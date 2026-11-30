@@ -1,4 +1,4 @@
-import type { SyncDb } from '../connection.ts'
+import type { Db } from '../connection.ts'
 
 /**
  * Ce qui est indexé pour un contexte, en deux textes séparés :
@@ -20,13 +20,13 @@ export type SearchScope = 'library' | 'published'
 
 /**
  * Recherche plein texte, isolée derrière cette interface : c'est le seul endroit où vit du SQL propre
- * au moteur (FTS5 pour SQLite ; tsvector + GIN pour un futur Postgres). Les méthodes reçoivent la base
- * ou la transaction en cours, pour que l'index soit mis à jour dans la même transaction que les données.
+ * au moteur (tsvector + GIN, `PgSearchIndex`). Les méthodes reçoivent la base ou la transaction en
+ * cours, pour que l'index soit mis à jour dans la même transaction que les données.
  */
 export interface ContextSearchIndex {
-  upsert(db: SyncDb, document: SearchDocument): void
+  upsert(db: Db, document: SearchDocument): Promise<void>
   /** Identifiants des contextes correspondants, du plus pertinent au moins pertinent. */
-  match(db: SyncDb, query: string, scope: SearchScope): string[]
+  match(db: Db, query: string, scope: SearchScope): Promise<string[]>
   /** Vrai si l'index ne contient aucun document (à reconstruire après une migration). */
-  isEmpty(db: SyncDb): boolean
+  isEmpty(db: Db): Promise<boolean>
 }

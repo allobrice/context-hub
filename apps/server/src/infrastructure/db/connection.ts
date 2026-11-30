@@ -1,43 +1,76 @@
 import { fileURLToPath } from 'node:url'
 
-import Database from 'better-sqlite3'
-import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
-import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
-import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core'
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
+import { migrate } from 'drizzle-orm/node-postgres/migrator'
+import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
+import pg from 'pg'
 
 import * as schema from './schema.ts'
 import type { ContextSearchIndex } from './search/ContextSearchIndex.ts'
-import { Fts5SearchIndex } from './search/Fts5SearchIndex.ts'
+import { PgSearchIndex } from './search/PgSearchIndex.ts'
 import { reindexAll } from './stores/contextRecords.ts'
 
 export type Schema = typeof schema
-export type AppDatabase = BetterSQLite3Database<Schema>
-/** Base ou transaction synchrone (better-sqlite3) : les deux s'utilisent de la même façon. */
-export type SyncDb = BaseSQLiteDatabase<'sync', Database.RunResult, Schema>
 
-export const MEMORY_DATABASE = ':memory:'
+/**
+ * Base Postgres ou transaction en cours, quel que soit le driver : `node-postgres` au runtime,
+ * PGlite dans les tests unitaires. Une transaction Drizzle est elle-même une `PgDatabase`.
+ */
+export type Db = PgDatabase<PgQueryResultHKT, Schema>
 
-const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../../drizzle', import.meta.url))
+/** Migrations Drizzle : baseline générée, puis migrations custom (plein texte, triggers). */
+export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../../drizzle', import.meta.url))
+
+/** Clé du verrou consultatif qui sérialise les migrations de deux processus démarrés ensemble. */
+const MIGRATION_LOCK_KEY = 4_242_001
 
 export interface DatabaseHandle {
-  readonly db: AppDatabase
-  readonly close: () => void
+  readonly db: Db
+  readonly close: () => Promise<void>
+}
+
+export interface OpenDatabaseOptions {
+  readonly searchIndex?: ContextSearchIndex
+  /** Erreur d'une connexion inactive du pool (ex. Postgres redémarré) : sans elle, le processus s'arrête. */
+  readonly onPoolError?: (error: Error) => void
+}
+
+/** Reconstruit l'index plein texte s'il est vide (base importée, index recréé par une migration). */
+export async function rebuildSearchIndexIfEmpty(
+  db: Db,
+  searchIndex: ContextSearchIndex,
+): Promise<void> {
+  if (await searchIndex.isEmpty(db)) await reindexAll(db, searchIndex)
+}
+
+async function migrateUnderLock(pool: pg.Pool, db: NodePgDatabase<Schema>): Promise<void> {
+  const lock = await pool.connect()
+  try {
+    await lock.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK_KEY])
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER })
+  } finally {
+    await lock.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK_KEY]).catch(() => undefined)
+    lock.release()
+  }
 }
 
 /**
- * Ouvre la base (fichier ou `:memory:`), active les clés étrangères, applique les migrations et
- * reconstruit l'index plein texte s'il est vide (une migration peut l'avoir recréé).
+ * Ouvre un pool sur `databaseUrl`, applique les migrations et reconstruit l'index plein texte s'il
+ * est vide.
  */
-export function openDatabase(
-  filename: string,
-  searchIndex: ContextSearchIndex = new Fts5SearchIndex(),
-): DatabaseHandle {
-  const client = new Database(filename)
-  if (filename !== MEMORY_DATABASE) client.pragma('journal_mode = WAL')
-  client.pragma('foreign_keys = ON')
-  client.pragma('busy_timeout = 5000')
-  const db = drizzle({ client, schema })
-  migrate(db, { migrationsFolder: MIGRATIONS_FOLDER })
-  if (searchIndex.isEmpty(db)) reindexAll(db, searchIndex)
-  return { db, close: () => client.close() }
+export async function openDatabase(
+  databaseUrl: string,
+  { searchIndex = new PgSearchIndex(), onPoolError }: OpenDatabaseOptions = {},
+): Promise<DatabaseHandle> {
+  const pool = new pg.Pool({ connectionString: databaseUrl })
+  pool.on('error', (error) => onPoolError?.(error))
+  try {
+    const db = drizzle({ client: pool, schema })
+    await migrateUnderLock(pool, db)
+    await rebuildSearchIndexIfEmpty(db, searchIndex)
+    return { db, close: () => pool.end() }
+  } catch (error) {
+    await pool.end()
+    throw error
+  }
 }

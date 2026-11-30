@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * La suite de contrat, contre l'adapter HTTP branché sur un vrai serveur (processus enfant,
- * base SQLite seedée neuve par test). Mêmes scénarios que `inMemory.contract.test.ts`.
+ * base Postgres seedée neuve par test). Mêmes scénarios que `inMemory.contract.test.ts`.
  */
 import { afterAll, beforeAll } from 'vitest'
 
@@ -15,9 +15,7 @@ beforeAll(async () => {
   template = await seedTemplate()
 }, 30_000)
 
-afterAll(() => {
-  removeTemplate(template)
-})
+afterAll(() => removeTemplate(template))
 
 describeServicesContract(
   'HTTP (serveur réel)',

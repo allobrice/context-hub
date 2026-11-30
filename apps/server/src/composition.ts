@@ -16,8 +16,8 @@ import { TaxonomyService } from './application/taxonomy/TaxonomyService.ts'
 import { MissionService } from './application/missions/MissionService.ts'
 import { WorkspaceService } from './application/workspaces/WorkspaceService.ts'
 import { OverviewService } from './application/overview/OverviewService.ts'
-import type { AppDatabase } from './infrastructure/db/connection.ts'
-import { Fts5SearchIndex } from './infrastructure/db/search/Fts5SearchIndex.ts'
+import type { Db } from './infrastructure/db/connection.ts'
+import { PgSearchIndex } from './infrastructure/db/search/PgSearchIndex.ts'
 import { DrizzleContextStore } from './infrastructure/db/stores/DrizzleContextStore.ts'
 import { DrizzleMissionStore } from './infrastructure/db/stores/DrizzleMissionStore.ts'
 import { DrizzleMcpReadLog } from './infrastructure/db/stores/DrizzleMcpReadLog.ts'
@@ -55,8 +55,8 @@ const newContextId = (): ContextId => toContextId(`ctx-${randomUUID()}`)
 const newWorkspaceId = (prefix: 'ws' | 'claim'): string => `${prefix}-${randomUUID()}`
 const newMissionId = (): string => `mission-${randomUUID()}`
 
-export function composeServer(db: AppDatabase, options: CompositionOptions) {
-  const searchIndex = new Fts5SearchIndex()
+export function composeServer(db: Db, options: CompositionOptions) {
+  const searchIndex = new PgSearchIndex()
   const contextStore = new DrizzleContextStore(db, searchIndex, options.clock)
   const taxonomyStore = new DrizzleTaxonomyStore(db, searchIndex)
   const onListenerError = (error: unknown) => {

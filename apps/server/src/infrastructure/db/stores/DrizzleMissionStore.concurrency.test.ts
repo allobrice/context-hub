@@ -1,14 +1,14 @@
 /**
  * Concurrence RÉELLE des prises de mission (SPEC §8.2, « une seule session gagne ») : chaque `take`
- * tourne dans un worker avec sa propre connexion SQLite sur un même fichier (WAL), et tous partent
- * ensemble (voir `test/concurrency/runConcurrently.ts`).
+ * tourne dans un worker avec sa propre connexion à une même base Postgres, et tous partent ensemble
+ * (voir `test/concurrency/runConcurrently.ts`).
  */
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import {
+  createPostgresDatabase,
+  type PostgresDatabase,
+} from '../../../test/concurrency/postgresDatabase.ts'
 import { failuresOf, runConcurrently } from '../../../test/concurrency/runConcurrently.ts'
 import { MISSION_NOW, readyMission } from '../../../test/missionFixtures.ts'
 import {
@@ -23,20 +23,19 @@ import { DrizzleMissionStore } from './DrizzleMissionStore.ts'
 const WORKER = new URL('../../../test/missionWorker.ts', import.meta.url)
 const SESSIONS = Array.from({ length: 10 }, (_, index) => `web-${String(index + 1)}`)
 
-let directory: string
-let filename: string
+let database: PostgresDatabase
 
 async function seedMissions(slugs: readonly string[]): Promise<void> {
-  const { db, close } = openDatabase(filename)
+  const { db, close } = await openDatabase(database.url)
   try {
-    db.insert(users).values({ id: 'brice', name: 'Brice' }).run()
+    await db.insert(users).values({ id: 'brice', name: 'Brice' })
     const store = new DrizzleMissionStore(db)
     for (const slug of slugs) {
       const { mission, event } = readyMission(slug)
       await store.create(mission, event)
     }
   } finally {
-    close()
+    await close()
   }
 }
 
@@ -46,21 +45,23 @@ function takeTogether(slug: string | null) {
     slug,
     at: MISSION_NOW.toISOString(),
   }))
-  return runConcurrently({ worker: WORKER, filename, tasks, isResult: isMissionTaskResult })
+  return runConcurrently({
+    worker: WORKER,
+    databaseUrl: database.url,
+    tasks,
+    isResult: isMissionTaskResult,
+  })
 }
 
 function outcomes(results: readonly unknown[]): MissionTaskResult[] {
   return results.filter(isMissionTaskResult)
 }
 
-beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'context-hub-missions-'))
-  filename = join(directory, 'concurrency.db')
+beforeEach(async () => {
+  database = await createPostgresDatabase()
 })
 
-afterEach(() => {
-  rmSync(directory, { recursive: true, force: true })
-})
+afterEach(() => database.drop())
 
 describe('DrizzleMissionStore en concurrence (workers, une connexion chacun)', () => {
   it('10 take simultanés sur la même mission : exactement 1 succès', async () => {

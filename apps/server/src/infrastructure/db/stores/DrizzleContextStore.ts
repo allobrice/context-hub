@@ -35,8 +35,7 @@ import type {
   StatusWrite,
 } from '../../../application/ports/ContextStore.ts'
 import type { UserId, Viewer } from '../../../application/viewer.ts'
-import type { AppDatabase, SyncDb } from '../connection.ts'
-import { deferred } from '../deferred.ts'
+import type { Db } from '../connection.ts'
 import { isoDate } from '../dates.ts'
 import { collections, contextDrafts, contexts, contextTags, contextVersions } from '../schema.ts'
 import type { ContextSearchIndex } from '../search/ContextSearchIndex.ts'
@@ -93,8 +92,12 @@ interface PublishedRow extends PublishedSummary {
  * Contextes publiés, avec leurs métadonnées PUBLIÉES (colonnes `published_*`) et le numéro et
  * l'estimation de leur version publiée. La portée appliquée est la portée publiée.
  */
-function publishedRows(db: SyncDb, viewer: Viewer, where: SQL | undefined): PublishedRow[] {
-  return db
+async function publishedRows(
+  db: Db,
+  viewer: Viewer,
+  where: SQL | undefined,
+): Promise<PublishedRow[]> {
+  const rows = await db
     .select({
       id: contexts.id,
       slug: contexts.slug,
@@ -117,24 +120,23 @@ function publishedRows(db: SyncDb, viewer: Viewer, where: SQL | undefined): Publ
     )
     .where(and(eq(contexts.status, 'published'), publishedVisibleTo(viewer), where))
     .orderBy(asc(contexts.slug))
-    .all()
-    .flatMap((row) =>
-      row.scopeKind === null || row.scopeValue === null
-        ? []
-        : [
-            {
-              id: toContextId(row.id),
-              slug: row.slug,
-              title: row.title ?? '',
-              description: row.description ?? '',
-              scope: scopeOf(row.scopeKind, row.scopeValue),
-              version: row.version,
-              tokenEstimate: row.tokenEstimate,
-              tags: parsePublishedTags(row.tags),
-              exposeAsPrompt: row.exposeAsPrompt,
-            },
-          ],
-    )
+  return rows.flatMap((row) =>
+    row.scopeKind === null || row.scopeValue === null
+      ? []
+      : [
+          {
+            id: toContextId(row.id),
+            slug: row.slug,
+            title: row.title ?? '',
+            description: row.description ?? '',
+            scope: scopeOf(row.scopeKind, row.scopeValue),
+            version: row.version,
+            tokenEstimate: row.tokenEstimate,
+            tags: parsePublishedTags(row.tags),
+            exposeAsPrompt: row.exposeAsPrompt,
+          },
+        ],
+  )
 }
 
 function toSummary(row: PublishedRow): PublishedSummary {
@@ -165,202 +167,184 @@ function draftColumns(
   }
 }
 
-/** Contextes sur SQLite (Drizzle). La pertinence FTS n'est pas utilisée pour trier la Bibliothèque. */
+/**
+ * Contextes sur Postgres (Drizzle). La pertinence plein texte n'est pas utilisée pour trier la
+ * Bibliothèque. Les écritures qui vérifient un état (concurrence optimiste) verrouillent d'abord la
+ * ligne du contexte (`FOR UPDATE`) : deux écritures concurrentes du même contexte se sérialisent.
+ */
 export class DrizzleContextStore implements ContextStore {
   constructor(
-    private readonly db: AppDatabase,
+    private readonly db: Db,
     private readonly searchIndex: ContextSearchIndex,
     private readonly clock: Clock,
   ) {}
 
-  search(viewer: Viewer, criteria: LibraryCriteria): Promise<ContextSearchResult> {
-    return deferred(() => {
-      const totals = this.statusCounts(viewer)
-      const conditions = [visibleTo(viewer), ...filterConditions(criteria)]
-      if (queryTerms(criteria.query).length > 0) {
-        const ids = this.searchIndex.match(this.db, criteria.query, 'library')
-        if (ids.length === 0) return { page: toPage([], 0, pageWindow(0, 1)), totals }
-        conditions.push(inArray(contexts.id, ids))
-      }
-      const where = and(...conditions)
-      const total = this.db.select({ total: count() }).from(contexts).where(where).get()?.total ?? 0
-      const window = pageWindow(total, criteria.page)
-      const rows = this.db
-        .select()
-        .from(contexts)
-        .where(where)
-        .orderBy(...orderOf(criteria.sort))
-        .limit(window.pageSize)
-        .offset(window.offset)
-        .all()
-      return { page: toPage(hydrate(this.db, rows, this.clock.now()), total, window), totals }
-    })
+  async search(viewer: Viewer, criteria: LibraryCriteria): Promise<ContextSearchResult> {
+    const totals = await this.statusCounts(viewer)
+    const conditions = [visibleTo(viewer), ...filterConditions(criteria)]
+    if (queryTerms(criteria.query).length > 0) {
+      const ids = await this.searchIndex.match(this.db, criteria.query, 'library')
+      if (ids.length === 0) return { page: toPage([], 0, pageWindow(0, 1)), totals }
+      conditions.push(inArray(contexts.id, ids))
+    }
+    const where = and(...conditions)
+    const [counted] = await this.db.select({ total: count() }).from(contexts).where(where)
+    const total = counted?.total ?? 0
+    const window = pageWindow(total, criteria.page)
+    const rows = await this.db
+      .select()
+      .from(contexts)
+      .where(where)
+      .orderBy(...orderOf(criteria.sort))
+      .limit(window.pageSize)
+      .offset(window.offset)
+    return { page: toPage(await hydrate(this.db, rows, this.clock.now()), total, window), totals }
   }
 
-  find(viewer: Viewer, reference: string): Promise<ContextDetail | null> {
-    return deferred(() => {
-      const row = this.db
-        .select()
-        .from(contexts)
-        .where(and(visibleTo(viewer), or(eq(contexts.id, reference), eq(contexts.slug, reference))))
-        .get()
-      if (!row) return null
-      const [context] = hydrate(this.db, [row], this.clock.now())
-      if (!context) return null
-      const collection =
-        row.collectionId === null
-          ? undefined
-          : this.db
-              .select({ name: collections.name })
-              .from(collections)
-              .where(eq(collections.id, row.collectionId))
-              .get()
-      return {
-        context,
-        history: history(this.db, row.id),
-        collectionName: collection?.name ?? null,
-      }
-    })
-  }
-
-  isSlugTaken(slug: string, exceptId: ContextId | null): Promise<boolean> {
-    return deferred(() => {
-      const bySlug = eq(contexts.slug, slug)
-      const where = exceptId === null ? bySlug : and(bySlug, ne(contexts.id, exceptId))
-      return this.db.select({ id: contexts.id }).from(contexts).where(where).get() !== undefined
-    })
-  }
-
-  countByScope(viewer: Viewer): Promise<Readonly<Record<ScopeKind, number>>> {
-    return deferred(() => {
-      const rows = this.db
-        .select({ kind: contexts.scopeKind, total: count() })
-        .from(contexts)
-        .where(visibleTo(viewer))
-        .groupBy(contexts.scopeKind)
-        .all()
-      const counts: Record<ScopeKind, number> = { personal: 0, project: 0, team: 0 }
-      for (const kind of SCOPE_KINDS)
-        counts[kind] = rows.find((row) => row.kind === kind)?.total ?? 0
-      return counts
-    })
-  }
-
-  isAuthor(id: ContextId, userId: UserId): Promise<boolean> {
-    return deferred(
-      () =>
-        this.db
-          .select({ id: contexts.id })
-          .from(contexts)
-          .where(and(eq(contexts.id, id), eq(contexts.authorId, userId)))
-          .get() !== undefined,
-    )
-  }
-
-  collectionExists(id: string): Promise<boolean> {
-    return deferred(
-      () =>
-        this.db
-          .select({ id: collections.id })
-          .from(collections)
-          .where(eq(collections.id, id))
-          .get() !== undefined,
-    )
-  }
-
-  listPublished(viewer: Viewer): Promise<readonly PublishedSummary[]> {
-    return deferred(() => publishedRows(this.db, viewer, undefined).map(toSummary))
-  }
-
-  findPublishedByIds(viewer: Viewer, ids: readonly string[]): Promise<readonly PublishedSummary[]> {
-    return deferred(() =>
-      ids.length === 0
+  async find(viewer: Viewer, reference: string): Promise<ContextDetail | null> {
+    const [row] = await this.db
+      .select()
+      .from(contexts)
+      .where(and(visibleTo(viewer), or(eq(contexts.id, reference), eq(contexts.slug, reference))))
+    if (!row) return null
+    const [context] = await hydrate(this.db, [row], this.clock.now())
+    if (!context) return null
+    const [collection] =
+      row.collectionId === null
         ? []
-        : publishedRows(this.db, viewer, inArray(contexts.id, [...new Set(ids)])).map(toSummary),
-    )
+        : await this.db
+            .select({ name: collections.name })
+            .from(collections)
+            .where(eq(collections.id, row.collectionId))
+    return {
+      context,
+      history: await history(this.db, row.id),
+      collectionName: collection?.name ?? null,
+    }
   }
 
-  findPublished(viewer: Viewer, slug: string): Promise<PublishedDetail | null> {
-    return deferred(() => {
-      const [row] = publishedRows(this.db, viewer, eq(contexts.slug, slug))
-      return row ? { summary: toSummary(row), history: history(this.db, row.id) } : null
-    })
+  async isSlugTaken(slug: string, exceptId: ContextId | null): Promise<boolean> {
+    const bySlug = eq(contexts.slug, slug)
+    const where = exceptId === null ? bySlug : and(bySlug, ne(contexts.id, exceptId))
+    const rows = await this.db.select({ id: contexts.id }).from(contexts).where(where).limit(1)
+    return rows.length > 0
   }
 
-  searchPublished(
+  async countByScope(viewer: Viewer): Promise<Readonly<Record<ScopeKind, number>>> {
+    const rows = await this.db
+      .select({ kind: contexts.scopeKind, total: count() })
+      .from(contexts)
+      .where(visibleTo(viewer))
+      .groupBy(contexts.scopeKind)
+    const counts: Record<ScopeKind, number> = { personal: 0, project: 0, team: 0 }
+    for (const kind of SCOPE_KINDS) counts[kind] = rows.find((row) => row.kind === kind)?.total ?? 0
+    return counts
+  }
+
+  async isAuthor(id: ContextId, userId: UserId): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: contexts.id })
+      .from(contexts)
+      .where(and(eq(contexts.id, id), eq(contexts.authorId, userId)))
+    return rows.length > 0
+  }
+
+  async collectionExists(id: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: collections.id })
+      .from(collections)
+      .where(eq(collections.id, id))
+    return rows.length > 0
+  }
+
+  async listPublished(viewer: Viewer): Promise<readonly PublishedSummary[]> {
+    return (await publishedRows(this.db, viewer, undefined)).map(toSummary)
+  }
+
+  async findPublishedByIds(
+    viewer: Viewer,
+    ids: readonly string[],
+  ): Promise<readonly PublishedSummary[]> {
+    if (ids.length === 0) return []
+    const rows = await publishedRows(this.db, viewer, inArray(contexts.id, [...new Set(ids)]))
+    return rows.map(toSummary)
+  }
+
+  async findPublished(viewer: Viewer, slug: string): Promise<PublishedDetail | null> {
+    const [row] = await publishedRows(this.db, viewer, eq(contexts.slug, slug))
+    return row ? { summary: toSummary(row), history: await history(this.db, row.id) } : null
+  }
+
+  async searchPublished(
     viewer: Viewer,
     { query, tags, collectionId, repo, limit }: PublishedSearch,
   ): Promise<readonly PublishedSummary[]> {
-    return deferred(() => {
-      // Texte PUBLIÉ uniquement : ni contenu ni métadonnées de brouillon ne remontent.
-      const ranked = this.searchIndex.match(this.db, query, 'published')
-      if (ranked.length === 0) return []
-      const conditions: SQL[] = [inArray(contexts.id, ranked)]
-      if (collectionId === UNCATEGORIZED_COLLECTION_ID)
-        conditions.push(isNull(contexts.publishedCollectionId))
-      else if (collectionId !== null)
-        conditions.push(eq(contexts.publishedCollectionId, collectionId))
-      // Filtre de pertinence (pas une frontière de sécurité) : hors des projets des autres repos.
-      if (repo !== null)
-        conditions.push(
-          sql`not (${contexts.publishedScopeKind} = 'project' and ${contexts.publishedScopeValue} <> ${repo})`,
-        )
-      const rank = new Map(ranked.map((id, index) => [id, index]))
-      const byRelevance = (a: PublishedSummary, b: PublishedSummary) =>
-        Number(isProjectOf(repo, b)) - Number(isProjectOf(repo, a)) ||
-        (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0)
-      return publishedRows(this.db, viewer, and(...conditions))
-        .filter((row) => tags.every((tag) => row.tags.includes(tag)))
-        .map(toSummary)
-        .sort(byRelevance)
-        .slice(0, limit)
-    })
+    // Texte PUBLIÉ uniquement : ni contenu ni métadonnées de brouillon ne remontent.
+    const ranked = await this.searchIndex.match(this.db, query, 'published')
+    if (ranked.length === 0) return []
+    const conditions: SQL[] = [inArray(contexts.id, ranked)]
+    if (collectionId === UNCATEGORIZED_COLLECTION_ID)
+      conditions.push(isNull(contexts.publishedCollectionId))
+    else if (collectionId !== null)
+      conditions.push(eq(contexts.publishedCollectionId, collectionId))
+    // Filtre de pertinence (pas une frontière de sécurité) : hors des projets des autres repos.
+    if (repo !== null)
+      conditions.push(
+        sql`not (${contexts.publishedScopeKind} = 'project' and ${contexts.publishedScopeValue} <> ${repo})`,
+      )
+    const rank = new Map(ranked.map((id, index) => [id, index]))
+    const byRelevance = (a: PublishedSummary, b: PublishedSummary) =>
+      Number(isProjectOf(repo, b)) - Number(isProjectOf(repo, a)) ||
+      (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0)
+    return (await publishedRows(this.db, viewer, and(...conditions)))
+      .filter((row) => tags.every((tag) => row.tags.includes(tag)))
+      .map(toSummary)
+      .sort(byRelevance)
+      .slice(0, limit)
   }
 
-  create({ id, metadata, draft, at }: CreateContextCommand): Promise<void> {
-    return deferred(() => {
-      this.db.transaction((tx) => {
-        const now = isoDate(at)
-        tx.insert(contexts)
-          .values({
-            id,
-            ...metadataColumns(metadata),
-            status: 'draft',
-            publishedVersion: null,
-            authorId: draft.authorId,
-            createdAt: now,
-            updatedAt: now,
-          })
-          .run()
-        writeTags(tx, id, metadata.tags, at)
-        tx.insert(contextDrafts)
-          .values(draftColumns(id, draft, null, at))
-          .run()
-        reindex(tx, this.searchIndex, id)
+  async create({ id, metadata, draft, at }: CreateContextCommand): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const now = isoDate(at)
+      await tx.insert(contexts).values({
+        id,
+        ...metadataColumns(metadata),
+        status: 'draft',
+        publishedVersion: null,
+        authorId: draft.authorId,
+        createdAt: now,
+        updatedAt: now,
       })
+      await writeTags(tx, id, metadata.tags, at)
+      await tx.insert(contextDrafts).values(draftColumns(id, draft, null, at))
+      await reindex(tx, this.searchIndex, id)
     })
   }
 
-  saveDraft({ id, expectedPublishedVersion, metadata, draft, at }: SaveDraftWrite): Promise<void> {
-    return deferred(() => {
-      this.db.transaction((tx) => {
-        this.assertPublishedVersion(tx, id, expectedPublishedVersion)
-        tx.update(contexts)
-          .set({ ...metadataColumns(metadata), updatedAt: isoDate(at) })
-          .where(eq(contexts.id, id))
-          .run()
-        writeTags(tx, id, metadata.tags, at)
-        const values = draftColumns(id, draft, expectedPublishedVersion, at)
-        tx.insert(contextDrafts)
-          .values(values)
-          .onConflictDoUpdate({ target: contextDrafts.contextId, set: values })
-          .run()
-        reindex(tx, this.searchIndex, id)
-      })
+  async saveDraft({
+    id,
+    expectedPublishedVersion,
+    metadata,
+    draft,
+    at,
+  }: SaveDraftWrite): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await this.assertPublishedVersion(tx, id, expectedPublishedVersion)
+      await tx
+        .update(contexts)
+        .set({ ...metadataColumns(metadata), updatedAt: isoDate(at) })
+        .where(eq(contexts.id, id))
+      await writeTags(tx, id, metadata.tags, at)
+      const values = draftColumns(id, draft, expectedPublishedVersion, at)
+      await tx
+        .insert(contextDrafts)
+        .values(values)
+        .onConflictDoUpdate({ target: contextDrafts.contextId, set: values })
+      await reindex(tx, this.searchIndex, id)
     })
   }
 
-  publish({
+  async publish({
     id,
     expectedPublishedVersion,
     metadata,
@@ -369,72 +353,63 @@ export class DrizzleContextStore implements ContextStore {
     expectedDraftUpdatedAt,
     at,
   }: PublishWrite): Promise<void> {
-    return deferred(() => {
-      this.db.transaction((tx) => {
-        this.assertPublishedVersion(tx, id, expectedPublishedVersion)
-        this.assertDraftUnchanged(tx, id, expectedDraftUpdatedAt)
-        const now = isoDate(at)
-        tx.insert(contextVersions)
-          .values({
-            contextId: id,
-            number: version.number,
-            content: version.content,
-            note: version.note,
-            authorId: version.authorId,
-            createdAt: now,
-            tokenEstimate: version.tokenEstimate,
-            falsePositives: JSON.stringify(falsePositives),
-          })
-          .run()
-        tx.update(contexts)
-          .set({
-            ...metadataColumns(metadata),
-            ...publishedMetadataColumns(metadata),
-            status: 'published',
-            publishedVersion: version.number,
-            updatedAt: now,
-          })
-          .where(eq(contexts.id, id))
-          .run()
-        tx.delete(contextDrafts).where(eq(contextDrafts.contextId, id)).run()
-        writeTags(tx, id, metadata.tags, at)
-        reindex(tx, this.searchIndex, id)
+    await this.db.transaction(async (tx) => {
+      await this.assertPublishedVersion(tx, id, expectedPublishedVersion)
+      await this.assertDraftUnchanged(tx, id, expectedDraftUpdatedAt)
+      const now = isoDate(at)
+      await tx.insert(contextVersions).values({
+        contextId: id,
+        number: version.number,
+        content: version.content,
+        note: version.note,
+        authorId: version.authorId,
+        createdAt: now,
+        tokenEstimate: version.tokenEstimate,
+        falsePositives: JSON.stringify(falsePositives),
       })
-    })
-  }
-
-  restoreDraft({ id, draft, at }: RestoreDraftWrite): Promise<void> {
-    return deferred(() => {
-      this.db.transaction((tx) => {
-        const published = this.publishedVersionOf(tx, id)
-        const values = draftColumns(id, draft, published, at)
-        tx.insert(contextDrafts)
-          .values(values)
-          .onConflictDoUpdate({ target: contextDrafts.contextId, set: values })
-          .run()
-        reindex(tx, this.searchIndex, id)
-      })
-    })
-  }
-
-  setStatus({ id, status, at }: StatusWrite): Promise<void> {
-    return deferred(() => {
-      const result = this.db
+      await tx
         .update(contexts)
-        .set({ status, updatedAt: isoDate(at) })
+        .set({
+          ...metadataColumns(metadata),
+          ...publishedMetadataColumns(metadata),
+          status: 'published',
+          publishedVersion: version.number,
+          updatedAt: now,
+        })
         .where(eq(contexts.id, id))
-        .run()
-      if (result.changes === 0) throw new ContextNotFoundError(id)
+      await tx.delete(contextDrafts).where(eq(contextDrafts.contextId, id))
+      await writeTags(tx, id, metadata.tags, at)
+      await reindex(tx, this.searchIndex, id)
     })
   }
 
-  private statusCounts(viewer: Viewer): StatusCounts {
-    const rows = this.db
+  async restoreDraft({ id, draft, at }: RestoreDraftWrite): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const published = await this.lockedPublishedVersionOf(tx, id)
+      const values = draftColumns(id, draft, published, at)
+      await tx
+        .insert(contextDrafts)
+        .values(values)
+        .onConflictDoUpdate({ target: contextDrafts.contextId, set: values })
+      await reindex(tx, this.searchIndex, id)
+    })
+  }
+
+  async setStatus({ id, status, at }: StatusWrite): Promise<void> {
+    const updated = await this.db
+      .update(contexts)
+      .set({ status, updatedAt: isoDate(at) })
+      .where(eq(contexts.id, id))
+      .returning({ id: contexts.id })
+    if (updated.length === 0) throw new ContextNotFoundError(id)
+  }
+
+  private async statusCounts(viewer: Viewer): Promise<StatusCounts> {
+    const rows = await this.db
       .select({ status: contexts.status, total: count() })
       .from(contexts)
       .where(visibleTo(viewer))
       .groupBy(contexts.status)
-      .all()
     const counts: Record<ContextStatus, number> = { published: 0, draft: 0, archived: 0 }
     for (const status of CONTEXT_STATUSES) {
       counts[status] = rows.find((row) => row.status === status)?.total ?? 0
@@ -442,42 +417,46 @@ export class DrizzleContextStore implements ContextStore {
     return { ...counts, total: counts.published + counts.draft + counts.archived }
   }
 
-  /** @throws ContextNotFoundError */
-  private publishedVersionOf(db: SyncDb, id: string): number | null {
-    const row = db
+  /**
+   * Version publiée du contexte, ligne VERROUILLÉE jusqu'à la fin de la transaction `tx` : une autre
+   * écriture du même contexte attend, puis relit l'état écrit par celle-ci.
+   * @throws ContextNotFoundError
+   */
+  private async lockedPublishedVersionOf(tx: Db, id: string): Promise<number | null> {
+    const [row] = await tx
       .select({ publishedVersion: contexts.publishedVersion })
       .from(contexts)
       .where(eq(contexts.id, id))
-      .get()
+      .for('update')
     if (!row) throw new ContextNotFoundError(id)
     return row.publishedVersion
   }
 
   /**
    * Le brouillon publié est celui qui a été relu et scanné : un brouillon enregistré entre-temps
-   * serait sinon écrasé (et publié sans avoir été scanné).
+   * serait sinon écrasé (et publié sans avoir été scanné). Appelé après `assertPublishedVersion`,
+   * qui a verrouillé le contexte.
    * @throws VersionConflictError
    */
-  private assertDraftUnchanged(db: SyncDb, id: string, expectedUpdatedAt: string): void {
-    const draft = db
+  private async assertDraftUnchanged(tx: Db, id: string, expectedUpdatedAt: string): Promise<void> {
+    const [draft] = await tx
       .select({ updatedAt: contextDrafts.updatedAt })
       .from(contextDrafts)
       .where(eq(contextDrafts.contextId, id))
-      .get()
     if (draft?.updatedAt === expectedUpdatedAt) return
-    const current = this.publishedVersionOf(db, id)
-    const latest = current === null ? null : versionOf(db, id, current)
+    const current = await this.lockedPublishedVersionOf(tx, id)
+    const latest = current === null ? null : await versionOf(tx, id, current)
     throw new VersionConflictError(current ?? 0, current ?? 0, latest ?? undefined)
   }
 
   /**
-   * Concurrence optimiste : vérifiée dans la transaction de l'écriture.
+   * Concurrence optimiste : vérifiée dans la transaction de l'écriture, sous verrou de ligne.
    * @throws VersionConflictError avec la version publiée entre-temps.
    */
-  private assertPublishedVersion(db: SyncDb, id: string, expected: number | null): void {
-    const current = this.publishedVersionOf(db, id)
+  private async assertPublishedVersion(tx: Db, id: string, expected: number | null): Promise<void> {
+    const current = await this.lockedPublishedVersionOf(tx, id)
     if (current === expected) return
-    const latest = current === null ? null : versionOf(db, id, current)
+    const latest = current === null ? null : await versionOf(tx, id, current)
     throw new VersionConflictError(expected ?? 0, current ?? 0, latest ?? undefined)
   }
 }

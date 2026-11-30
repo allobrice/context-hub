@@ -10,7 +10,7 @@ import {
 } from '@context-hub/domain/fixtures/workspaces.ts'
 import { isSystemAuthor, type WorkspaceEntry } from '@context-hub/domain/workspaces/types.ts'
 
-import type { SyncDb } from '../connection.ts'
+import type { Db } from '../connection.ts'
 import {
   workspaceClaims,
   workspaceEntries,
@@ -45,73 +45,67 @@ function entryRow(entry: WorkspaceEntry, shift: (iso: string) => string) {
   }
 }
 
-function seedWorkspace(
-  db: SyncDb,
+async function seedWorkspace(
+  db: Db,
   fixture: WorkspaceFixture,
   shift: (iso: string) => string,
-): void {
+): Promise<void> {
   const { workspace } = fixture
-  db.insert(workspaces)
-    .values({
-      id: workspace.id,
-      slug: workspace.slug,
-      title: workspace.title,
-      goal: workspace.goal,
-      status: workspace.status,
-      repos: JSON.stringify(workspace.repos),
-      createdBy: workspace.createdBy,
-      createdAt: shift(workspace.createdAt),
-      lastActivityAt: shift(workspace.lastActivityAt),
-      closedAt: workspace.closedAt === null ? null : shift(workspace.closedAt),
-      closedBy: workspace.closedAt === null ? null : workspace.createdBy,
-      nextSeq: fixture.entries.length + 1,
-    })
-    .run()
-  for (const member of fixture.members) {
-    db.insert(workspaceMembers)
-      .values({ workspaceId: workspace.id, ...member, addedAt: shift(member.addedAt) })
-      .run()
-  }
-  workspace.linkedContextIds.forEach((contextId, position) => {
-    db.insert(workspaceLinkedContexts)
-      .values({ workspaceId: workspace.id, contextId, position })
-      .run()
+  await db.insert(workspaces).values({
+    id: workspace.id,
+    slug: workspace.slug,
+    title: workspace.title,
+    goal: workspace.goal,
+    status: workspace.status,
+    repos: JSON.stringify(workspace.repos),
+    createdBy: workspace.createdBy,
+    createdAt: shift(workspace.createdAt),
+    lastActivityAt: shift(workspace.lastActivityAt),
+    closedAt: workspace.closedAt === null ? null : shift(workspace.closedAt),
+    closedBy: workspace.closedAt === null ? null : workspace.createdBy,
+    nextSeq: fixture.entries.length + 1,
   })
+  for (const member of fixture.members) {
+    await db
+      .insert(workspaceMembers)
+      .values({ workspaceId: workspace.id, ...member, addedAt: shift(member.addedAt) })
+  }
+  for (const [position, contextId] of workspace.linkedContextIds.entries()) {
+    await db
+      .insert(workspaceLinkedContexts)
+      .values({ workspaceId: workspace.id, contextId, position })
+  }
   for (const entry of fixture.entries)
-    db.insert(workspaceEntries).values(entryRow(entry, shift)).run()
+    await db.insert(workspaceEntries).values(entryRow(entry, shift))
   for (const claim of fixture.claims) {
-    db.insert(workspaceClaims)
-      .values({
-        id: claim.id,
-        workspaceId: claim.workspaceId,
-        repo: claim.repo,
-        area: claim.area,
-        holderUserId: claim.holder.userId,
-        holderSessionLabel: claim.holder.sessionLabel,
-        holderRepo: claim.holder.repo,
-        acquiredAt: shift(claim.acquiredAt),
-        expiresAt: shift(claim.expiresAt),
-        ttlMinutes: CLAIM_TTL_MINUTES,
-      })
-      .run()
+    await db.insert(workspaceClaims).values({
+      id: claim.id,
+      workspaceId: claim.workspaceId,
+      repo: claim.repo,
+      area: claim.area,
+      holderUserId: claim.holder.userId,
+      holderSessionLabel: claim.holder.sessionLabel,
+      holderRepo: claim.holder.repo,
+      acquiredAt: shift(claim.acquiredAt),
+      expiresAt: shift(claim.expiresAt),
+      ttlMinutes: CLAIM_TTL_MINUTES,
+    })
   }
   for (const participant of fixture.participants) {
-    db.insert(workspaceParticipants)
-      .values({
-        workspaceId: participant.workspaceId,
-        userId: participant.session.userId,
-        sessionLabel: participant.session.sessionLabel,
-        repo: participant.session.repo,
-        joinedAt: shift(participant.joinedAt),
-        lastSeenAt: shift(participant.lastSeenAt),
-        cursor: participant.cursor,
-      })
-      .run()
+    await db.insert(workspaceParticipants).values({
+      workspaceId: participant.workspaceId,
+      userId: participant.session.userId,
+      sessionLabel: participant.session.sessionLabel,
+      repo: participant.session.repo,
+      joinedAt: shift(participant.joinedAt),
+      lastSeenAt: shift(participant.lastSeenAt),
+      cursor: participant.cursor,
+    })
   }
 }
 
 /** À appeler dans la transaction du seed de démo, après les utilisateurs et les contextes. */
-export function seedWorkspaces(db: SyncDb, now: Date): void {
+export async function seedWorkspaces(db: Db, now: Date): Promise<void> {
   const shift = shifter(now)
-  for (const fixture of WORKSPACE_FIXTURES) seedWorkspace(db, fixture, shift)
+  for (const fixture of WORKSPACE_FIXTURES) await seedWorkspace(db, fixture, shift)
 }

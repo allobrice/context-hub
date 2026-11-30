@@ -10,7 +10,7 @@ import { titleSortKey } from '@context-hub/domain/library/criteria.ts'
 
 import type { ContextMetadata } from '../../../application/ports/ContextStore.ts'
 import type { Viewer } from '../../../application/viewer.ts'
-import type { SyncDb } from '../connection.ts'
+import type { Db } from '../connection.ts'
 import { isoDate } from '../dates.ts'
 import { contextDrafts, contexts, contextTags, contextVersions, mcpReads, tags } from '../schema.ts'
 import type { ContextSearchIndex } from '../search/ContextSearchIndex.ts'
@@ -62,48 +62,49 @@ function draftVersion(row: DraftRow, names: ReadonlyMap<string, string>): Contex
 }
 
 /** Tags de chaque contexte, dans l'ordre saisi. */
-export function tagsByContext(db: SyncDb, ids: readonly string[]): Map<string, string[]> {
+export async function tagsByContext(
+  db: Db,
+  ids: readonly string[],
+): Promise<Map<string, string[]>> {
   if (ids.length === 0) return new Map()
-  const rows = db
+  const rows = await db
     .select({ contextId: contextTags.contextId, tagName: contextTags.tagName })
     .from(contextTags)
     .where(inArray(contextTags.contextId, [...ids]))
     .orderBy(asc(contextTags.position))
-    .all()
   const grouped = groupBy(rows, (row) => row.contextId)
   return new Map([...grouped].map(([id, group]) => [id, group.map((row) => row.tagName)]))
 }
 
 /** Assemble les agrégats du domaine pour `rows`, en conservant leur ordre (4 à 6 requêtes en tout). */
-export function hydrate(db: SyncDb, rows: readonly ContextRow[], now: Date): Context[] {
+export async function hydrate(db: Db, rows: readonly ContextRow[], now: Date): Promise<Context[]> {
   if (rows.length === 0) return []
   const ids = rows.map((row) => row.id)
-  const tagLists = tagsByContext(db, ids)
+  const tagLists = await tagsByContext(db, ids)
 
-  const published = db
-    .select({ version: contextVersions })
-    .from(contextVersions)
-    .innerJoin(
-      contexts,
-      and(
-        eq(contextVersions.contextId, contexts.id),
-        eq(contextVersions.number, contexts.publishedVersion),
-      ),
-    )
-    .where(inArray(contexts.id, ids))
-    .all()
-    .map((row) => row.version)
-  const drafts = db.select().from(contextDrafts).where(inArray(contextDrafts.contextId, ids)).all()
+  const published = (
+    await db
+      .select({ version: contextVersions })
+      .from(contextVersions)
+      .innerJoin(
+        contexts,
+        and(
+          eq(contextVersions.contextId, contexts.id),
+          eq(contextVersions.number, contexts.publishedVersion),
+        ),
+      )
+      .where(inArray(contexts.id, ids))
+  ).map((row) => row.version)
+  const drafts = await db.select().from(contextDrafts).where(inArray(contextDrafts.contextId, ids))
 
   const since = isoDate(new Date(now.getTime() - MCP_READS_WINDOW_MS))
-  const reads = db
+  const reads = await db
     .select({ contextId: mcpReads.contextId, reads: count() })
     .from(mcpReads)
     .where(and(inArray(mcpReads.contextId, ids), gte(mcpReads.at, since)))
     .groupBy(mcpReads.contextId)
-    .all()
 
-  const names = userNamesIn(db, [
+  const names = await userNamesIn(db, [
     ...rows.map((row) => row.authorId),
     ...published.map((row) => row.authorId),
     ...drafts.map((row) => row.authorId),
@@ -136,14 +137,13 @@ export function hydrate(db: SyncDb, rows: readonly ContextRow[], now: Date): Con
 }
 
 /** Versions publiées d'un contexte, de la plus récente à la plus ancienne. */
-export function history(db: SyncDb, contextId: string): ContextVersion[] {
-  const rows = db
+export async function history(db: Db, contextId: string): Promise<ContextVersion[]> {
+  const rows = await db
     .select()
     .from(contextVersions)
     .where(eq(contextVersions.contextId, contextId))
     .orderBy(desc(contextVersions.number))
-    .all()
-  const names = userNamesIn(
+  const names = await userNamesIn(
     db,
     rows.map((row) => row.authorId),
   )
@@ -151,31 +151,40 @@ export function history(db: SyncDb, contextId: string): ContextVersion[] {
 }
 
 /** Version `number` d'un contexte, avec le nom de son auteur. */
-export function versionOf(db: SyncDb, contextId: string, number: number): ContextVersion | null {
-  const row = db
+export async function versionOf(
+  db: Db,
+  contextId: string,
+  number: number,
+): Promise<ContextVersion | null> {
+  const [row] = await db
     .select()
     .from(contextVersions)
     .where(and(eq(contextVersions.contextId, contextId), eq(contextVersions.number, number)))
-    .get()
   if (!row) return null
-  return toVersion(row, userNamesIn(db, [row.authorId]))
+  return toVersion(row, await userNamesIn(db, [row.authorId]))
 }
 
 /** Déclare les tags au registre (dernier usage = `at`) et réécrit ceux du contexte, dans l'ordre. */
-export function writeTags(db: SyncDb, contextId: string, names: readonly string[], at: Date): void {
+export async function writeTags(
+  db: Db,
+  contextId: string,
+  names: readonly string[],
+  at: Date,
+): Promise<void> {
   const unique = [...new Set(names)]
   const lastUsedAt = isoDate(at)
-  for (const name of unique) {
-    db.insert(tags)
-      .values({ name, lastUsedAt })
-      .onConflictDoUpdate({ target: tags.name, set: { lastUsedAt } })
-      .run()
-  }
-  db.delete(contextTags).where(eq(contextTags.contextId, contextId)).run()
   if (unique.length > 0) {
-    db.insert(contextTags)
+    // Ordre trié : deux transactions verrouillent les lignes du registre dans le même ordre.
+    await db
+      .insert(tags)
+      .values([...unique].sort().map((name) => ({ name, lastUsedAt })))
+      .onConflictDoUpdate({ target: tags.name, set: { lastUsedAt } })
+  }
+  await db.delete(contextTags).where(eq(contextTags.contextId, contextId))
+  if (unique.length > 0) {
+    await db
+      .insert(contextTags)
       .values(unique.map((tagName, position) => ({ contextId, tagName, position })))
-      .run()
   }
 }
 
@@ -220,28 +229,37 @@ export function parsePublishedTags(json: string): string[] {
  * Réécrit les tags PUBLIÉS des contextes publiés (taxonomie : renommage, fusion, suppression).
  * `rewrite` reçoit les tags d'un contexte et renvoie les nouveaux. Renvoie les contextes modifiés.
  */
-export function rewritePublishedTags(
-  db: SyncDb,
+export async function rewritePublishedTags(
+  db: Db,
   rewrite: (tags: readonly string[], contextId: string) => readonly string[],
-): string[] {
+): Promise<string[]> {
   const changed: string[] = []
-  const rows = db
+  const rows = await db
     .select({ id: contexts.id, tags: contexts.publishedTags })
     .from(contexts)
     .where(isNotNull(contexts.publishedVersion))
-    .all()
   for (const row of rows) {
     const current = parsePublishedTags(row.tags)
     const next = rewrite(current, row.id)
     if (next.length === current.length && next.every((tag, index) => tag === current[index]))
       continue
-    db.update(contexts)
+    await db
+      .update(contexts)
       .set({ publishedTags: JSON.stringify([...new Set(next)]) })
       .where(eq(contexts.id, row.id))
-      .run()
     changed.push(row.id)
   }
   return changed
+}
+
+/**
+ * Verrouille TOUS les contextes (`FOR UPDATE`, dans l'ordre des identifiants) jusqu'à la fin de la
+ * transaction : une écriture de taxonomie, qui réécrit les tags de plusieurs contextes, ne se
+ * mélange pas avec une écriture de contexte concurrente. Toujours avant de toucher au registre des
+ * tags (même ordre de verrouillage que `saveDraft` / `publish` : contexte, puis tags).
+ */
+export async function lockAllContexts(tx: Db): Promise<void> {
+  await tx.select({ id: contexts.id }).from(contexts).orderBy(asc(contexts.id)).for('update')
 }
 
 /** Portées appliquées aux métadonnées publiées : ce que voient les sessions MCP. */
@@ -252,29 +270,26 @@ export function publishedVisibleTo(viewer: Viewer): SQL {
   )
 }
 
-function contentOf(db: SyncDb, contextId: string, number: number | null): string | null {
+async function contentOf(db: Db, contextId: string, number: number | null): Promise<string | null> {
   if (number === null) return null
-  return (
-    db
-      .select({ content: contextVersions.content })
-      .from(contextVersions)
-      .where(and(eq(contextVersions.contextId, contextId), eq(contextVersions.number, number)))
-      .get()?.content ?? null
-  )
+  const [row] = await db
+    .select({ content: contextVersions.content })
+    .from(contextVersions)
+    .where(and(eq(contextVersions.contextId, contextId), eq(contextVersions.number, number)))
+  return row?.content ?? null
 }
 
 /** Recalcule l'entrée plein texte d'un contexte à partir de l'état en base. */
-export function reindex(db: SyncDb, index: ContextSearchIndex, contextId: string): void {
-  const row = db.select().from(contexts).where(eq(contexts.id, contextId)).get()
+export async function reindex(db: Db, index: ContextSearchIndex, contextId: string): Promise<void> {
+  const [row] = await db.select().from(contexts).where(eq(contexts.id, contextId))
   if (!row) return
-  const publishedContent = contentOf(db, contextId, row.publishedVersion)
-  const draftContent =
-    db
-      .select({ content: contextDrafts.content })
-      .from(contextDrafts)
-      .where(eq(contextDrafts.contextId, contextId))
-      .get()?.content ?? null
-  const currentTags = tagsByContext(db, [contextId]).get(contextId) ?? []
+  const publishedContent = await contentOf(db, contextId, row.publishedVersion)
+  const [draft] = await db
+    .select({ content: contextDrafts.content })
+    .from(contextDrafts)
+    .where(eq(contextDrafts.contextId, contextId))
+  const draftContent = draft?.content ?? null
+  const currentTags = (await tagsByContext(db, [contextId])).get(contextId) ?? []
   const currentText = [
     row.title,
     row.description,
@@ -293,10 +308,12 @@ export function reindex(db: SyncDb, index: ContextSearchIndex, contextId: string
           ...parsePublishedTags(row.publishedTags),
           publishedContent ?? '',
         ].join('\n')
-  index.upsert(db, { contextId, currentText, publishedText })
+  await index.upsert(db, { contextId, currentText, publishedText })
 }
 
 /** Reconstruit tout l'index (après une migration qui l'a recréé vide). */
-export function reindexAll(db: SyncDb, index: ContextSearchIndex): void {
-  for (const { id } of db.select({ id: contexts.id }).from(contexts).all()) reindex(db, index, id)
+export async function reindexAll(db: Db, index: ContextSearchIndex): Promise<void> {
+  for (const { id } of await db.select({ id: contexts.id }).from(contexts)) {
+    await reindex(db, index, id)
+  }
 }

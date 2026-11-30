@@ -3,7 +3,7 @@
  * sur sa propre connexion, lancé en même temps que les autres workers.
  */
 import { toUserId } from '../application/viewer.ts'
-import type { AppDatabase } from '../infrastructure/db/connection.ts'
+import type { Db } from '../infrastructure/db/connection.ts'
 import { DrizzleMissionStore } from '../infrastructure/db/stores/DrizzleMissionStore.ts'
 import { serveConcurrentTask } from './concurrency/serveConcurrentTask.ts'
 
@@ -36,7 +36,7 @@ function isMissionTask(value: unknown): value is MissionTask {
   )
 }
 
-async function execute(db: AppDatabase, task: MissionTask): Promise<MissionTaskResult> {
+async function execute(db: Db, task: MissionTask): Promise<MissionTaskResult> {
   const result = await new DrizzleMissionStore(db).take({
     viewer: { userId: toUserId('brice') },
     target: task.slug === null ? { next: { tags: [], repo: null } } : { slug: task.slug },

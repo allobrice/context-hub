@@ -10,14 +10,12 @@ const TOKEN = 'chub_empty-workspace-test-token-only'
 
 let database: TestDatabase
 
-beforeEach(() => {
-  database = createTestDatabase({ seed: false })
-  seedEmptyWorkspace(database.db, { now: database.clock.now(), token: TOKEN })
+beforeEach(async () => {
+  database = await createTestDatabase({ seed: false })
+  await seedEmptyWorkspace(database.db, { now: database.clock.now(), token: TOKEN })
 })
 
-afterEach(() => {
-  database.close()
-})
+afterEach(() => database.close())
 
 describe('seedEmptyWorkspace', () => {
   it('ne contient aucun contexte ni tag de démo', async () => {

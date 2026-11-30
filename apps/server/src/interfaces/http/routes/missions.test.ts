@@ -560,7 +560,7 @@ describe('actions humaines', () => {
   })
 
   it('userNames : nom réel des humains cités (validation, acteurs), pas leur identifiant', async () => {
-    renameUser(api.database, 'brice', 'Brice Le G.')
+    await renameUser(api.database, 'brice', 'Brice Le G.')
     const slug = await createDraft()
     const { mission, events, userNames } = await detail(
       await post(`/api/missions/${slug}/validate`),

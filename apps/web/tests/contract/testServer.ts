@@ -1,20 +1,30 @@
 /**
  * Serveur Context Hub réel pour la suite de contrat HTTP, lancé en PROCESSUS ENFANT (le front
  * n'importe jamais le code serveur) : seed d'une base modèle une fois, puis un serveur par test
- * sur une copie neuve de cette base, à l'écoute d'un port libre de 127.0.0.1.
+ * sur une copie neuve de cette base (`CREATE DATABASE … TEMPLATE`), à l'écoute d'un port libre de
+ * 127.0.0.1. Le Postgres vient du `globalSetup` (`postgresGlobalSetup.ts`).
  */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
+
+import pg from 'pg'
+import { inject } from 'vitest'
+
+declare module 'vitest' {
+  export interface ProvidedContext {
+    /** URL d'un rôle autorisé à créer des bases. */
+    postgresAdminUrl: string
+  }
+}
 
 const SERVER_DIR = join(import.meta.dirname, '../../../server')
 const TSX = join(SERVER_DIR, 'node_modules/.bin/tsx')
 const START_TIMEOUT_MS = 15_000
 
 export interface SeededTemplate {
-  readonly directory: string
-  readonly databasePath: string
+  /** Base modèle (nom généré ici : lettres, chiffres et `_` seulement). */
+  readonly database: string
   /** Jeton de dev du seed, propre à cette base temporaire. */
   readonly token: string
 }
@@ -60,25 +70,40 @@ function waitForOutput(
   })
 }
 
-/** Base de démo seedée une fois pour toute la suite. */
-export async function seedTemplate(): Promise<SeededTemplate> {
-  const directory = mkdtempSync(join(tmpdir(), 'context-hub-contract-'))
-  const databasePath = join(directory, 'template.db')
-  const seed = run(['src/infrastructure/db/cli/seed.ts'], { CONTEXT_HUB_DB_PATH: databasePath })
-  const token = await waitForOutput(seed, (output) => /chub_[\w-]+/.exec(output)?.[0] ?? null)
-  await new Promise((resolve) => seed.once('close', resolve))
-  return { directory, databasePath, token }
+async function asAdmin(statement: string): Promise<void> {
+  const client = new pg.Client({ connectionString: inject('postgresAdminUrl') })
+  await client.connect()
+  try {
+    await client.query(statement)
+  } finally {
+    await client.end()
+  }
 }
 
-let sequence = 0
+function databaseUrl(database: string): string {
+  const url = new URL(inject('postgresAdminUrl'))
+  url.pathname = `/${database}`
+  return url.toString()
+}
+
+const newDatabaseName = (prefix: string) => `${prefix}_${randomUUID().replaceAll('-', '')}`
+
+/** Base de démo seedée une fois pour toute la suite. */
+export async function seedTemplate(): Promise<SeededTemplate> {
+  const database = newDatabaseName('contract_template')
+  await asAdmin(`CREATE DATABASE ${database}`)
+  const seed = run(['src/infrastructure/db/cli/seed.ts'], { DATABASE_URL: databaseUrl(database) })
+  const token = await waitForOutput(seed, (output) => /chub_[\w-]+/.exec(output)?.[0] ?? null)
+  await new Promise((resolve) => seed.once('close', resolve))
+  return { database, token }
+}
 
 /** Un serveur sur une copie neuve de la base modèle (état identique à chaque test). */
 export async function startServer(template: SeededTemplate): Promise<RunningServer> {
-  sequence += 1
-  const databasePath = join(template.directory, `run-${sequence}.db`)
-  copyFileSync(template.databasePath, databasePath)
+  const database = newDatabaseName('contract_run')
+  await asAdmin(`CREATE DATABASE ${database} TEMPLATE ${template.database}`)
   const child = run(['src/main.ts'], {
-    CONTEXT_HUB_DB_PATH: databasePath,
+    DATABASE_URL: databaseUrl(database),
     CONTEXT_HUB_HOST: '127.0.0.1',
     CONTEXT_HUB_PORT: '0',
   })
@@ -91,14 +116,13 @@ export async function startServer(template: SeededTemplate): Promise<RunningServ
     stop: () =>
       new Promise((resolve) => {
         child.once('close', () => {
-          rmSync(databasePath, { force: true })
-          resolve()
+          void asAdmin(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`).then(resolve, resolve)
         })
         child.kill('SIGTERM')
       }),
   }
 }
 
-export function removeTemplate(template: SeededTemplate): void {
-  rmSync(template.directory, { recursive: true, force: true })
+export function removeTemplate(template: SeededTemplate): Promise<void> {
+  return asAdmin(`DROP DATABASE IF EXISTS ${template.database} WITH (FORCE)`)
 }

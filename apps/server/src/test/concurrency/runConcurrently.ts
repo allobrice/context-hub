@@ -1,14 +1,13 @@
 /**
- * Concurrence RÉELLE pour les tests de store : un worker par tâche, chacun avec SA connexion SQLite
- * sur un même fichier (WAL), tous libérés ensemble par une barrière `Atomics`. Dans un seul thread,
- * better-sqlite3 étant synchrone, des appels « concurrents » s'exécuteraient l'un après l'autre et
- * ne prouveraient rien.
+ * Concurrence RÉELLE pour les tests de store : un worker par tâche, chacun avec SA connexion à une
+ * même base Postgres, tous libérés ensemble par une barrière `Atomics`. Chaque transaction tourne
+ * donc sur sa propre connexion serveur, comme deux requêtes HTTP ou deux processus.
  */
 import { Worker } from 'node:worker_threads'
 
 /** Données transmises à chaque worker (voir `serveConcurrentTask`). */
 export interface WorkerEnvelope<TTask> {
-  readonly filename: string
+  readonly databaseUrl: string
   /** [0] : workers prêts ; [1] : départ (0 tant que le test n'a pas donné le signal). */
   readonly barrier: SharedArrayBuffer
   readonly task: TTask
@@ -23,8 +22,8 @@ export interface WorkerFailure {
 export interface ConcurrentRun<TTask, TResult> {
   /** Module du worker (il appelle `serveConcurrentTask`). */
   readonly worker: URL
-  /** Fichier SQLite partagé (pas `:memory:`, propre à chaque connexion). */
-  readonly filename: string
+  /** Base Postgres partagée (`createPostgresDatabase`). */
+  readonly databaseUrl: string
   readonly tasks: readonly TTask[]
   readonly isResult: (value: unknown) => value is TResult
 }
@@ -54,7 +53,7 @@ export async function runConcurrently<TTask, TResult>(
   const barrier = new SharedArrayBuffer(8)
   const flags = new Int32Array(barrier)
   const workers = run.tasks.map((task) => {
-    const workerData: WorkerEnvelope<TTask> = { filename: run.filename, barrier, task }
+    const workerData: WorkerEnvelope<TTask> = { databaseUrl: run.databaseUrl, barrier, task }
     return new Worker(run.worker, { workerData, execArgv: ['--import', 'tsx'] })
   })
   const results = workers.map(

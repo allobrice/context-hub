@@ -3,8 +3,8 @@ import { customType, pgTable, text } from 'drizzle-orm/pg-core'
 
 import { queryTerms } from '@context-hub/domain/library/criteria.ts'
 
-import type { Db } from '../pg/database.ts'
-import type { SearchDocument, SearchScope } from './ContextSearchIndex.ts'
+import type { Db } from '../connection.ts'
+import type { ContextSearchIndex, SearchDocument, SearchScope } from './ContextSearchIndex.ts'
 
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' })
 
@@ -57,7 +57,7 @@ function vector(text: string): SQL {
  * - `published` n'interroge que le texte publié : un terme présent seulement dans un brouillon
  *   (contenu, titre, description, tags) ne remonte jamais.
  */
-export class PgSearchIndex {
+export class PgSearchIndex implements ContextSearchIndex {
   async upsert(db: Db, document: SearchDocument): Promise<void> {
     const publishedText = document.publishedText ?? ''
     const values = {

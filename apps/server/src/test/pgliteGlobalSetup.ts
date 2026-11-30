@@ -10,12 +10,6 @@ import type { TestProject } from 'vitest/node'
 
 import { migratedDataDir } from './pgliteDatabase.ts'
 
-declare module 'vitest' {
-  export interface ProvidedContext {
-    pgliteDataDir: string
-  }
-}
-
 let directory: string | undefined
 
 export async function setup(project: TestProject): Promise<void> {

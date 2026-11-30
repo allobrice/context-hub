@@ -52,10 +52,10 @@ const METADATA: ContextMetadata = {
   scope: { kind: 'team', team: 'allovoisins' },
 }
 
-/** Message de l'erreur SQLite levée par `run` (Drizzle l'encapsule dans `cause`). */
-function sqliteErrorMessage(run: () => unknown): string {
+/** Message de l'erreur Postgres levée par `query` (Drizzle l'encapsule dans `cause`). */
+async function databaseErrorMessage(query: PromiseLike<unknown>): Promise<string> {
   try {
-    run()
+    await query
   } catch (error) {
     if (error instanceof Error && error.cause instanceof Error) return error.cause.message
     return String(error)
@@ -65,13 +65,11 @@ function sqliteErrorMessage(run: () => unknown): string {
 
 let database: TestDatabase
 
-beforeEach(() => {
-  database = createTestDatabase()
+beforeEach(async () => {
+  database = await createTestDatabase()
 })
 
-afterEach(() => {
-  database.close()
-})
+afterEach(() => database.close())
 
 describe('DrizzleContextStore : lecture', () => {
   it('reprend les compteurs d’en-tête des fixtures (42 · 31 · 8 · 3)', async () => {
@@ -238,7 +236,7 @@ describe('DrizzleContextStore : écriture', () => {
     expect(detail?.context.publishedVersion?.number).toBe(1)
     expect(detail?.context.draft).toBeNull()
     expect(detail?.history).toHaveLength(1)
-    expect(database.searchIndex.match(database.db, 'zorglub', 'published')).toEqual([ID])
+    expect(await database.searchIndex.match(database.db, 'zorglub', 'published')).toEqual([ID])
   })
 
   it('refuse de publier un brouillon modifié entre sa relecture et la publication', async () => {
@@ -256,16 +254,16 @@ describe('DrizzleContextStore : écriture', () => {
     expect((await database.contexts.find(BRICE, ID))?.context.status).toBe('draft')
   })
 
-  it('refuse aussi le DELETE d’une version publiée', () => {
-    expect(sqliteErrorMessage(() => database.db.run(sql`DELETE FROM context_versions`))).toMatch(
-      /immuable/,
-    )
+  it('refuse aussi le DELETE d’une version publiée', async () => {
+    expect(
+      await databaseErrorMessage(database.db.execute(sql`DELETE FROM context_versions`)),
+    ).toMatch(/immuable/)
   })
 
-  it('refuse l’UPDATE d’une version publiée (trigger d’immuabilité)', () => {
+  it('refuse l’UPDATE d’une version publiée (trigger d’immuabilité)', async () => {
     expect(
-      sqliteErrorMessage(() =>
-        database.db.run(sql`UPDATE context_versions SET content = 'falsifié'`),
+      await databaseErrorMessage(
+        database.db.execute(sql`UPDATE context_versions SET content = 'falsifié'`),
       ),
     ).toMatch(/immuable/)
   })
@@ -301,10 +299,12 @@ describe('DrizzleContextStore : écriture', () => {
     expect(detail?.context.title).toBe('Titre revu')
     expect(detail?.context.draft?.content).toContain('secret-terme-unique')
     // Le brouillon est cherchable dans la Bibliothèque, jamais dans la recherche publiée (MCP).
-    expect(database.searchIndex.match(database.db, 'secret-terme-unique', 'library')).toEqual([
-      NUXT4.id,
-    ])
-    expect(database.searchIndex.match(database.db, 'secret-terme-unique', 'published')).toEqual([])
+    expect(await database.searchIndex.match(database.db, 'secret-terme-unique', 'library')).toEqual(
+      [NUXT4.id],
+    )
+    expect(
+      await database.searchIndex.match(database.db, 'secret-terme-unique', 'published'),
+    ).toEqual([])
   })
 
   it('restaure une version dans le brouillon et change le statut', async () => {

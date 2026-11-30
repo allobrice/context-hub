@@ -69,6 +69,9 @@ export default defineConfig(({ mode }) => ({
           environment: 'node',
           include: ['tests/contract/**/*.test.ts'],
           fileParallelism: false,
+          globalSetup: ['tests/contract/postgresGlobalSetup.ts'],
+          // Démarrage d'un conteneur Postgres (et, la première fois, téléchargement de l'image).
+          hookTimeout: 120_000,
         },
       },
     ],

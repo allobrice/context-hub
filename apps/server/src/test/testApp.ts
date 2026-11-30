@@ -1,5 +1,5 @@
 /**
- * Support de test HTTP : l'app complète (composition.ts) sur une base en mémoire seedée, avec un
+ * Support de test HTTP : l'app complète (composition.ts) sur une base de test seedée (PGlite), avec un
  * journal capturé (pour vérifier qu'aucun contenu n'y fuit) et des helpers de requête authentifiée.
  */
 import { toContextId, type ContextId } from '@context-hub/domain/context/types.ts'
@@ -13,7 +13,7 @@ import { createTestDatabase, TEST_TOKEN, type TestDatabase } from './testDatabas
 
 export const WEB_ORIGIN = 'http://localhost:5173'
 /** Jeton de Camille, créé par `createTestApp` : pour vérifier les portées entre utilisateurs. */
-export const CAMILLE_TOKEN = 'chub_camille-test-token-for-in-memory-databases-only'
+export const CAMILLE_TOKEN = 'chub_camille-test-token-for-test-databases-only'
 
 export interface CapturedLog {
   readonly level: 'info' | 'error'
@@ -104,7 +104,7 @@ export async function createTestApp({
   clock,
   demoMissions = true,
 }: TestAppOptions = {}): Promise<TestApp> {
-  const database = createTestDatabase({ demoMissions, ...(clock ? { clock } : {}) })
+  const database = await createTestDatabase({ demoMissions, ...(clock ? { clock } : {}) })
   await database.users.createToken({
     userId: toUserId('camille'),
     tokenHash: hashApiToken(CAMILLE_TOKEN),
@@ -151,7 +151,7 @@ export async function createTestApp({
     missions,
     close: async () => {
       await mcp.close()
-      database.close()
+      await database.close()
     },
   }
 }

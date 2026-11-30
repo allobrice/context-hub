@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { createPgliteDatabase, type PgliteDatabase } from '../../../test/pgliteDatabase.ts'
-import { contexts, users } from '../pg/schema.ts'
+import { contexts, users } from '../schema.ts'
 import { indexableText, PgSearchIndex, searchTerms } from './PgSearchIndex.ts'
 
 describe('searchTerms', () => {

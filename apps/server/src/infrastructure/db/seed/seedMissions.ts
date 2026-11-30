@@ -8,7 +8,7 @@ import { MISSION_FIXTURES } from '@context-hub/domain/fixtures/missions.ts'
 import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
 import type { Mission, MissionEvent } from '@context-hub/domain/missions/types.ts'
 
-import type { SyncDb } from '../connection.ts'
+import type { Db } from '../connection.ts'
 import { missions } from '../schema.ts'
 import { appendEvent, insertTags, missionRow } from '../stores/missionRecords.ts'
 
@@ -56,12 +56,12 @@ function shiftEvent(event: MissionEvent, shift: Shift): MissionEvent {
   return { ...event, at: shift(event.at) }
 }
 
-export function seedMissions(db: SyncDb, now: Date): void {
+export async function seedMissions(db: Db, now: Date): Promise<void> {
   const shift = shifter(now)
   for (const fixture of MISSION_FIXTURES) {
     const mission = shiftMission(fixture.mission, shift)
-    db.insert(missions).values(missionRow(mission)).run()
-    insertTags(db, mission.id, mission.tags)
-    for (const event of fixture.events) appendEvent(db, shiftEvent(event, shift))
+    await db.insert(missions).values(missionRow(mission))
+    await insertTags(db, mission.id, mission.tags)
+    for (const event of fixture.events) await appendEvent(db, shiftEvent(event, shift))
   }
 }

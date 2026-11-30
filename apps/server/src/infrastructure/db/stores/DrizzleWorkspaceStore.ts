@@ -1,9 +1,8 @@
 /**
- * Workspaces en SQLite (Drizzle). Toute écriture qui touche au journal ou aux claims est une
- * transaction IMMEDIATE : le verrou d'écriture est pris au BEGIN, avant toute lecture. Deux
+ * Workspaces sur Postgres (Drizzle). Toute écriture qui touche au journal, aux claims ou aux
+ * participants commence par verrouiller la ligne `workspaces` (`SELECT … FOR UPDATE`) : deux
  * connexions (processus, workers) ne peuvent donc pas lire le même `next_seq` ni le même état des
- * claims : la seconde attend (`busy_timeout`) puis lit l'état écrit par la première.
- * En Postgres, l'équivalent est un `SELECT … FOR UPDATE` sur la ligne `workspaces`.
+ * claims ; la seconde attend puis lit l'état écrit par la première.
  */
 import { and, asc, count, desc, eq, gt, inArray, lt, lte, gte, ne, or } from 'drizzle-orm'
 
@@ -41,9 +40,8 @@ import type {
 } from '../../../application/ports/WorkspaceStore.ts'
 import type { SessionKey } from '../../../application/sessionKey.ts'
 import { toUserId, type UserId } from '../../../application/viewer.ts'
-import type { AppDatabase, SyncDb } from '../connection.ts'
+import type { Db } from '../connection.ts'
 import { isoDate } from '../dates.ts'
-import { deferred } from '../deferred.ts'
 import {
   users,
   workspaceClaims,
@@ -53,7 +51,6 @@ import {
   workspaceParticipants,
   workspaces,
 } from '../schema.ts'
-import { IMMEDIATE } from '../transactions.ts'
 import { userNameIn } from './userRecords.ts'
 
 type WorkspaceRow = typeof workspaces.$inferSelect
@@ -136,14 +133,13 @@ function toParticipant(row: ParticipantRow, userName: string): Participant {
   }
 }
 
-function linkedContextIdsIn(db: SyncDb, workspaceId: string): string[] {
-  return db
+async function linkedContextIdsIn(db: Db, workspaceId: string): Promise<string[]> {
+  const rows = await db
     .select({ contextId: workspaceLinkedContexts.contextId })
     .from(workspaceLinkedContexts)
     .where(eq(workspaceLinkedContexts.workspaceId, workspaceId))
     .orderBy(asc(workspaceLinkedContexts.position))
-    .all()
-    .map((row) => row.contextId)
+  return rows.map((row) => row.contextId)
 }
 
 function isSessionAuthor(author: NewEntry['author']): author is SessionKey {
@@ -151,15 +147,34 @@ function isSessionAuthor(author: NewEntry['author']): author is SessionKey {
 }
 
 /**
- * Ajoute une entrée DANS la transaction en cours : `seq` = `next_seq`, puis `next_seq + 1`.
- * L'appelant a ouvert une transaction IMMEDIATE (verrou d'écriture tenu jusqu'au COMMIT).
+ * Verrouille la ligne du workspace jusqu'à la fin de la transaction et renvoie son statut (null s'il
+ * n'existe pas). Toujours le premier accès d'une écriture au workspace.
  */
-function appendIn(tx: SyncDb, workspaceId: string, entry: NewEntry, at: Date): WorkspaceEntry {
-  const workspace = tx
+async function lockWorkspace(tx: Db, workspaceId: string): Promise<'open' | 'closed' | null> {
+  const [row] = await tx
+    .select({ status: workspaces.status })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId))
+    .for('update')
+  return row?.status ?? null
+}
+
+/**
+ * Ajoute une entrée DANS la transaction en cours : `seq` = `next_seq`, puis `next_seq + 1`. La
+ * lecture de `next_seq` verrouille la ligne du workspace (déjà verrouillée par l'appelant, sauf par
+ * la purge globale des claims) : jamais deux fois le même `seq`, jamais de trou.
+ */
+async function appendIn(
+  tx: Db,
+  workspaceId: string,
+  entry: NewEntry,
+  at: Date,
+): Promise<WorkspaceEntry> {
+  const [workspace] = await tx
     .select({ nextSeq: workspaces.nextSeq })
     .from(workspaces)
     .where(eq(workspaces.id, workspaceId))
-    .get()
+    .for('update')
   if (!workspace) throw new Error('Workspace inexistant')
   const seq = workspace.nextSeq
   const createdAt = isoDate(at)
@@ -178,12 +193,12 @@ function appendIn(tx: SyncDb, workspaceId: string, entry: NewEntry, at: Date): W
     suspicious: entry.suspicious,
     createdAt,
   }
-  tx.insert(workspaceEntries).values(row).run()
-  tx.update(workspaces)
+  await tx.insert(workspaceEntries).values(row)
+  await tx
+    .update(workspaces)
     .set({ nextSeq: seq + 1, lastActivityAt: createdAt })
     .where(eq(workspaces.id, workspaceId))
-    .run()
-  return toEntry(row, session ? userNameIn(tx, session.userId) : null)
+  return toEntry(row, session ? await userNameIn(tx, session.userId) : null)
 }
 
 function sessionClaimsCondition(
@@ -198,44 +213,45 @@ function sessionClaimsCondition(
 }
 
 /** Prolonge les claims non expirés de la session (échéance = maintenant + leur TTL). */
-function extendSessionClaimsIn(
-  tx: SyncDb,
+async function extendSessionClaimsIn(
+  tx: Db,
   workspaceId: string,
   session: SessionKey,
   at: Date,
-): number {
-  const claims = tx
+): Promise<number> {
+  const claims = await tx
     .select()
     .from(workspaceClaims)
     .where(
       and(sessionClaimsCondition(workspaceId, session), gt(workspaceClaims.expiresAt, isoDate(at))),
     )
-    .all()
   for (const claim of claims) {
-    tx.update(workspaceClaims)
+    await tx
+      .update(workspaceClaims)
       .set({ expiresAt: leaseUntil(at, claim.ttlMinutes) })
       .where(eq(workspaceClaims.id, claim.id))
-      .run()
   }
   return claims.length
 }
 
-function touchIn(
-  tx: SyncDb,
+/** L'appelant a verrouillé le workspace (`lockWorkspace`). */
+async function touchIn(
+  tx: Db,
   workspaceId: string,
   session: SessionKey,
   at: Date,
   cursor: number | null,
-): TouchResult {
+): Promise<TouchResult> {
   const now = isoDate(at)
   const key = and(
     eq(workspaceParticipants.workspaceId, workspaceId),
     eq(workspaceParticipants.userId, session.userId),
     eq(workspaceParticipants.sessionLabel, session.sessionLabel),
   )
-  const existing = tx.select().from(workspaceParticipants).where(key).get()
+  const [existing] = await tx.select().from(workspaceParticipants).where(key)
   if (existing) {
-    tx.update(workspaceParticipants)
+    await tx
+      .update(workspaceParticipants)
       .set({
         lastSeenAt: now,
         repo: session.repo ?? existing.repo,
@@ -243,248 +259,220 @@ function touchIn(
         cursor: cursor === null ? existing.cursor : Math.max(existing.cursor, cursor),
       })
       .where(key)
-      .run()
   } else {
-    tx.insert(workspaceParticipants)
-      .values({
-        workspaceId,
-        userId: session.userId,
-        sessionLabel: session.sessionLabel,
-        repo: session.repo,
-        joinedAt: now,
-        lastSeenAt: now,
-        cursor: cursor ?? 1,
-      })
-      .run()
+    await tx.insert(workspaceParticipants).values({
+      workspaceId,
+      userId: session.userId,
+      sessionLabel: session.sessionLabel,
+      repo: session.repo,
+      joinedAt: now,
+      lastSeenAt: now,
+      cursor: cursor ?? 1,
+    })
   }
-  const row = tx.select().from(workspaceParticipants).where(key).get()
+  const [row] = await tx.select().from(workspaceParticipants).where(key)
   if (!row) throw new Error('Participant introuvable après écriture')
   return {
-    participant: toParticipant(row, userNameIn(tx, session.userId) ?? session.userId),
-    extendedClaims: extendSessionClaimsIn(tx, workspaceId, session, at),
+    participant: toParticipant(row, (await userNameIn(tx, session.userId)) ?? session.userId),
+    extendedClaims: await extendSessionClaimsIn(tx, workspaceId, session, at),
   }
 }
 
-function claimsWithNames(db: SyncDb, condition: ReturnType<typeof and>): Claim[] {
-  return db
+async function claimsWithNames(db: Db, condition: ReturnType<typeof and>): Promise<Claim[]> {
+  const rows = await db
     .select({ claim: workspaceClaims, name: users.name })
     .from(workspaceClaims)
     .innerJoin(users, eq(users.id, workspaceClaims.holderUserId))
     .where(condition)
     .orderBy(asc(workspaceClaims.acquiredAt), asc(workspaceClaims.id))
-    .all()
-    .map(({ claim, name }) => toClaim(claim, name))
+  return rows.map(({ claim, name }) => toClaim(claim, name))
 }
 
-/** Supprime les claims expirés d'un workspace (ou de tous), une entrée système pour chacun. */
-function purgeExpiredIn(
-  tx: SyncDb,
+/**
+ * Supprime les claims expirés d'un workspace (ou de tous), une entrée système pour chacun. Un claim
+ * déjà supprimé par une purge concurrente (le DELETE attend son COMMIT, puis ne trouve plus rien)
+ * n'est pas annoncé une seconde fois. Workspaces traités dans l'ordre de leurs identifiants.
+ */
+async function purgeExpiredIn(
+  tx: Db,
   workspaceId: string | null,
   at: Date,
   expired: (claim: Claim) => NewEntry,
-): number {
+): Promise<number> {
   const now = isoDate(at)
   const condition =
     workspaceId === null
       ? lte(workspaceClaims.expiresAt, now)
       : and(eq(workspaceClaims.workspaceId, workspaceId), lte(workspaceClaims.expiresAt, now))
-  const claims = claimsWithNames(tx, condition)
-  for (const claim of claims) {
-    tx.delete(workspaceClaims).where(eq(workspaceClaims.id, claim.id)).run()
-    appendIn(tx, claim.workspaceId, expired(claim), at)
-  }
-  return claims.length
-}
-
-function isOpenIn(tx: SyncDb, workspaceId: string): boolean {
-  return (
-    tx
-      .select({ status: workspaces.status })
-      .from(workspaces)
-      .where(eq(workspaces.id, workspaceId))
-      .get()?.status === 'open'
+  const claims = (await claimsWithNames(tx, condition)).sort((a, b) =>
+    a.workspaceId < b.workspaceId ? -1 : a.workspaceId > b.workspaceId ? 1 : 0,
   )
+  let purged = 0
+  for (const claim of claims) {
+    const deleted = await tx
+      .delete(workspaceClaims)
+      .where(eq(workspaceClaims.id, claim.id))
+      .returning({ id: workspaceClaims.id })
+    if (deleted.length === 0) continue
+    await appendIn(tx, claim.workspaceId, expired(claim), at)
+    purged += 1
+  }
+  return purged
 }
 
 export class DrizzleWorkspaceStore implements WorkspaceStore {
-  private readonly db: AppDatabase
+  private readonly db: Db
 
-  constructor(db: AppDatabase) {
+  constructor(db: Db) {
     this.db = db
   }
 
-  findBySlug(slug: string): Promise<WorkspaceRecord | null> {
-    return deferred(() => {
-      const row = this.db
-        .select({ workspace: workspaces, createdByName: users.name })
-        .from(workspaces)
-        .innerJoin(users, eq(users.id, workspaces.createdBy))
-        .where(eq(workspaces.slug, slug))
-        .get()
-      if (!row) return null
-      return {
-        workspace: toWorkspace(row.workspace, linkedContextIdsIn(this.db, row.workspace.id)),
-        createdByName: row.createdByName,
-        closedByName:
-          row.workspace.closedBy === null ? null : userNameIn(this.db, row.workspace.closedBy),
-      }
-    })
+  async findBySlug(slug: string): Promise<WorkspaceRecord | null> {
+    const [row] = await this.db
+      .select({ workspace: workspaces, createdByName: users.name })
+      .from(workspaces)
+      .innerJoin(users, eq(users.id, workspaces.createdBy))
+      .where(eq(workspaces.slug, slug))
+    if (!row) return null
+    return {
+      workspace: toWorkspace(row.workspace, await linkedContextIdsIn(this.db, row.workspace.id)),
+      createdByName: row.createdByName,
+      closedByName:
+        row.workspace.closedBy === null ? null : await userNameIn(this.db, row.workspace.closedBy),
+    }
   }
 
-  isMember(workspaceId: string, userId: UserId): Promise<boolean> {
-    return deferred(
-      () =>
-        this.db
-          .select({ userId: workspaceMembers.userId })
-          .from(workspaceMembers)
-          .where(
-            and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)),
-          )
-          .get() !== undefined,
-    )
-  }
-
-  memberIds(workspaceId: string): Promise<readonly UserId[]> {
-    return deferred(() =>
-      this.db
-        .select({ userId: workspaceMembers.userId })
-        .from(workspaceMembers)
-        .where(eq(workspaceMembers.workspaceId, workspaceId))
-        .all()
-        .map((row) => toUserId(row.userId)),
-    )
-  }
-
-  listMembers(workspaceId: string): Promise<readonly WorkspaceMember[]> {
-    return deferred(() =>
-      this.db
-        .select({ member: workspaceMembers, name: users.name })
-        .from(workspaceMembers)
-        .innerJoin(users, eq(users.id, workspaceMembers.userId))
-        .where(eq(workspaceMembers.workspaceId, workspaceId))
-        .orderBy(asc(workspaceMembers.addedAt), asc(workspaceMembers.userId))
-        .all()
-        .map(({ member, name }) => ({
-          userId: member.userId,
-          name,
-          role: member.role,
-          addedAt: member.addedAt,
-        })),
-    )
-  }
-
-  listForMember(userId: UserId, now: Date): Promise<readonly WorkspaceListRow[]> {
-    return deferred(() => {
-      const rows = this.db
-        .select({ workspace: workspaces })
-        .from(workspaces)
-        .innerJoin(workspaceMembers, eq(workspaceMembers.workspaceId, workspaces.id))
-        .where(eq(workspaceMembers.userId, userId))
-        .orderBy(desc(workspaces.lastActivityAt), asc(workspaces.slug))
-        .all()
-      const ids = rows.map((row) => row.workspace.id)
-      if (ids.length === 0) return []
-      const lastSeen = new Map<string, string[]>()
-      for (const participant of this.db
-        .select({
-          workspaceId: workspaceParticipants.workspaceId,
-          lastSeenAt: workspaceParticipants.lastSeenAt,
-        })
-        .from(workspaceParticipants)
-        .where(inArray(workspaceParticipants.workspaceId, ids))
-        .all()) {
-        lastSeen.set(participant.workspaceId, [
-          ...(lastSeen.get(participant.workspaceId) ?? []),
-          participant.lastSeenAt,
-        ])
-      }
-      const claimCounts = new Map(
-        this.db
-          .select({ workspaceId: workspaceClaims.workspaceId, total: count() })
-          .from(workspaceClaims)
-          .where(
-            and(
-              inArray(workspaceClaims.workspaceId, ids),
-              gt(workspaceClaims.expiresAt, isoDate(now)),
-            ),
-          )
-          .groupBy(workspaceClaims.workspaceId)
-          .all()
-          .map((row) => [row.workspaceId, row.total]),
+  async isMember(workspaceId: string, userId: UserId): Promise<boolean> {
+    const rows = await this.db
+      .select({ userId: workspaceMembers.userId })
+      .from(workspaceMembers)
+      .where(
+        and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)),
       )
-      const linked = new Map<string, string[]>()
-      for (const link of this.db
-        .select()
-        .from(workspaceLinkedContexts)
-        .where(inArray(workspaceLinkedContexts.workspaceId, ids))
-        .orderBy(asc(workspaceLinkedContexts.position))
-        .all()) {
-        linked.set(link.workspaceId, [...(linked.get(link.workspaceId) ?? []), link.contextId])
-      }
-      return rows.map(({ workspace }) => ({
-        workspace: toWorkspace(workspace, linked.get(workspace.id) ?? []),
-        participantsLastSeen: lastSeen.get(workspace.id) ?? [],
-        activeClaimCount: claimCounts.get(workspace.id) ?? 0,
-      }))
-    })
+    return rows.length > 0
+  }
+
+  async memberIds(workspaceId: string): Promise<readonly UserId[]> {
+    const rows = await this.db
+      .select({ userId: workspaceMembers.userId })
+      .from(workspaceMembers)
+      .where(eq(workspaceMembers.workspaceId, workspaceId))
+    return rows.map((row) => toUserId(row.userId))
+  }
+
+  async listMembers(workspaceId: string): Promise<readonly WorkspaceMember[]> {
+    const rows = await this.db
+      .select({ member: workspaceMembers, name: users.name })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(eq(workspaceMembers.workspaceId, workspaceId))
+      .orderBy(asc(workspaceMembers.addedAt), asc(workspaceMembers.userId))
+    return rows.map(({ member, name }) => ({
+      userId: member.userId,
+      name,
+      role: member.role,
+      addedAt: member.addedAt,
+    }))
+  }
+
+  async listForMember(userId: UserId, now: Date): Promise<readonly WorkspaceListRow[]> {
+    const rows = await this.db
+      .select({ workspace: workspaces })
+      .from(workspaces)
+      .innerJoin(workspaceMembers, eq(workspaceMembers.workspaceId, workspaces.id))
+      .where(eq(workspaceMembers.userId, userId))
+      .orderBy(desc(workspaces.lastActivityAt), asc(workspaces.slug))
+    const ids = rows.map((row) => row.workspace.id)
+    if (ids.length === 0) return []
+    const lastSeen = new Map<string, string[]>()
+    const participantRows = await this.db
+      .select({
+        workspaceId: workspaceParticipants.workspaceId,
+        lastSeenAt: workspaceParticipants.lastSeenAt,
+      })
+      .from(workspaceParticipants)
+      .where(inArray(workspaceParticipants.workspaceId, ids))
+    for (const participant of participantRows) {
+      lastSeen.set(participant.workspaceId, [
+        ...(lastSeen.get(participant.workspaceId) ?? []),
+        participant.lastSeenAt,
+      ])
+    }
+    const claimRows = await this.db
+      .select({ workspaceId: workspaceClaims.workspaceId, total: count() })
+      .from(workspaceClaims)
+      .where(
+        and(inArray(workspaceClaims.workspaceId, ids), gt(workspaceClaims.expiresAt, isoDate(now))),
+      )
+      .groupBy(workspaceClaims.workspaceId)
+    const claimCounts = new Map(claimRows.map((row) => [row.workspaceId, row.total]))
+    const linked = new Map<string, string[]>()
+    const linkRows = await this.db
+      .select()
+      .from(workspaceLinkedContexts)
+      .where(inArray(workspaceLinkedContexts.workspaceId, ids))
+      .orderBy(asc(workspaceLinkedContexts.position))
+    for (const link of linkRows) {
+      linked.set(link.workspaceId, [...(linked.get(link.workspaceId) ?? []), link.contextId])
+    }
+    return rows.map(({ workspace }) => ({
+      workspace: toWorkspace(workspace, linked.get(workspace.id) ?? []),
+      participantsLastSeen: lastSeen.get(workspace.id) ?? [],
+      activeClaimCount: claimCounts.get(workspace.id) ?? 0,
+    }))
   }
 
   userName(userId: string): Promise<string | null> {
-    return deferred(() => userNameIn(this.db, userId))
+    return userNameIn(this.db, userId)
   }
 
   create({ workspace, creator, entry }: CreateWorkspaceWrite): Promise<boolean> {
-    return deferred(() =>
-      this.db.transaction((tx) => {
-        const taken = tx
-          .select({ id: workspaces.id })
-          .from(workspaces)
-          .where(eq(workspaces.slug, workspace.slug))
-          .get()
-        if (taken) return false
-        tx.insert(workspaces)
-          .values({
-            id: workspace.id,
-            slug: workspace.slug,
-            title: workspace.title,
-            goal: workspace.goal,
-            status: 'open',
-            repos: JSON.stringify(workspace.repos),
-            createdBy: workspace.createdBy,
-            createdAt: workspace.createdAt,
-            lastActivityAt: workspace.lastActivityAt,
-            closedAt: null,
-            closedBy: null,
-            nextSeq: 1,
-          })
-          .run()
-        tx.insert(workspaceMembers)
-          .values({
-            workspaceId: workspace.id,
-            userId: creator,
-            role: 'creator',
-            addedAt: workspace.createdAt,
-          })
-          .run()
-        workspace.linkedContextIds.forEach((contextId, position) => {
-          tx.insert(workspaceLinkedContexts)
-            .values({ workspaceId: workspace.id, contextId, position })
-            .run()
+    return this.db.transaction(async (tx) => {
+      // Slug déjà pris, y compris par une création concurrente : pas d'erreur, `false`.
+      const inserted = await tx
+        .insert(workspaces)
+        .values({
+          id: workspace.id,
+          slug: workspace.slug,
+          title: workspace.title,
+          goal: workspace.goal,
+          status: 'open',
+          repos: JSON.stringify(workspace.repos),
+          createdBy: workspace.createdBy,
+          createdAt: workspace.createdAt,
+          lastActivityAt: workspace.lastActivityAt,
+          closedAt: null,
+          closedBy: null,
+          nextSeq: 1,
         })
-        appendIn(tx, workspace.id, entry, new Date(workspace.createdAt))
-        return true
-      }, IMMEDIATE),
-    )
+        .onConflictDoNothing({ target: workspaces.slug })
+        .returning({ id: workspaces.id })
+      if (inserted.length === 0) return false
+      await tx.insert(workspaceMembers).values({
+        workspaceId: workspace.id,
+        userId: creator,
+        role: 'creator',
+        addedAt: workspace.createdAt,
+      })
+      if (workspace.linkedContextIds.length > 0) {
+        await tx.insert(workspaceLinkedContexts).values(
+          workspace.linkedContextIds.map((contextId, position) => ({
+            workspaceId: workspace.id,
+            contextId,
+            position,
+          })),
+        )
+      }
+      await appendIn(tx, workspace.id, entry, new Date(workspace.createdAt))
+      return true
+    })
   }
 
-  addMember(workspaceId: string, userId: UserId, at: Date): Promise<void> {
-    return deferred(() => {
-      this.db
-        .insert(workspaceMembers)
-        .values({ workspaceId, userId, role: 'member', addedAt: isoDate(at) })
-        .onConflictDoNothing()
-        .run()
-    })
+  async addMember(workspaceId: string, userId: UserId, at: Date): Promise<void> {
+    await this.db
+      .insert(workspaceMembers)
+      .values({ workspaceId, userId, role: 'member', addedAt: isoDate(at) })
+      .onConflictDoNothing()
   }
 
   close(
@@ -493,29 +481,24 @@ export class DrizzleWorkspaceStore implements WorkspaceStore {
     at: Date,
     entry: NewEntry,
   ): Promise<WorkspaceEntry | null> {
-    return deferred(() =>
-      this.db.transaction((tx) => {
-        if (!isOpenIn(tx, workspaceId)) return null
-        const appended = appendIn(tx, workspaceId, entry, at)
-        tx.delete(workspaceClaims).where(eq(workspaceClaims.workspaceId, workspaceId)).run()
-        tx.update(workspaces)
-          .set({ status: 'closed', closedAt: isoDate(at), closedBy: by })
-          .where(eq(workspaces.id, workspaceId))
-          .run()
-        return appended
-      }, IMMEDIATE),
-    )
+    return this.db.transaction(async (tx) => {
+      if ((await lockWorkspace(tx, workspaceId)) !== 'open') return null
+      const appended = await appendIn(tx, workspaceId, entry, at)
+      await tx.delete(workspaceClaims).where(eq(workspaceClaims.workspaceId, workspaceId))
+      await tx
+        .update(workspaces)
+        .set({ status: 'closed', closedAt: isoDate(at), closedBy: by })
+        .where(eq(workspaces.id, workspaceId))
+      return appended
+    })
   }
 
-  listIdleOpen(before: Date): Promise<readonly Workspace[]> {
-    return deferred(() =>
-      this.db
-        .select()
-        .from(workspaces)
-        .where(and(eq(workspaces.status, 'open'), lte(workspaces.lastActivityAt, isoDate(before))))
-        .all()
-        .map((row) => toWorkspace(row, [])),
-    )
+  async listIdleOpen(before: Date): Promise<readonly Workspace[]> {
+    const rows = await this.db
+      .select()
+      .from(workspaces)
+      .where(and(eq(workspaces.status, 'open'), lte(workspaces.lastActivityAt, isoDate(before))))
+    return rows.map((row) => toWorkspace(row, []))
   }
 
   appendEntry(
@@ -524,35 +507,35 @@ export class DrizzleWorkspaceStore implements WorkspaceStore {
     at: Date,
     activity: SessionActivity | null,
   ): Promise<AppendResult> {
-    return deferred(() =>
-      this.db.transaction((tx): AppendResult => {
-        if (!isOpenIn(tx, workspaceId)) return { kind: 'closed' }
-        const appended = appendIn(tx, workspaceId, entry, at)
-        if (activity) touchIn(tx, workspaceId, activity.session, activity.at, null)
-        return { kind: 'appended', entry: appended }
-      }, IMMEDIATE),
-    )
+    return this.db.transaction(async (tx): Promise<AppendResult> => {
+      if ((await lockWorkspace(tx, workspaceId)) !== 'open') return { kind: 'closed' }
+      const appended = await appendIn(tx, workspaceId, entry, at)
+      if (activity) await touchIn(tx, workspaceId, activity.session, activity.at, null)
+      return { kind: 'appended', entry: appended }
+    })
   }
 
-  readEntries(workspaceId: string, { since, before, limit }: EntryQuery): Promise<EntrySlice> {
-    return deferred(() => {
-      const base = this.db
-        .select({ entry: workspaceEntries, name: users.name })
-        .from(workspaceEntries)
-        .leftJoin(users, eq(users.id, workspaceEntries.authorUserId))
-      const rows =
-        before === undefined
-          ? base
-              .where(
-                and(
-                  eq(workspaceEntries.workspaceId, workspaceId),
-                  gte(workspaceEntries.seq, since ?? 1),
-                ),
-              )
-              .orderBy(asc(workspaceEntries.seq))
-              .limit(limit + 1)
-              .all()
-          : base
+  async readEntries(
+    workspaceId: string,
+    { since, before, limit }: EntryQuery,
+  ): Promise<EntrySlice> {
+    const base = this.db
+      .select({ entry: workspaceEntries, name: users.name })
+      .from(workspaceEntries)
+      .leftJoin(users, eq(users.id, workspaceEntries.authorUserId))
+    const rows =
+      before === undefined
+        ? await base
+            .where(
+              and(
+                eq(workspaceEntries.workspaceId, workspaceId),
+                gte(workspaceEntries.seq, since ?? 1),
+              ),
+            )
+            .orderBy(asc(workspaceEntries.seq))
+            .limit(limit + 1)
+        : (
+            await base
               .where(
                 and(
                   eq(workspaceEntries.workspaceId, workspaceId),
@@ -561,105 +544,92 @@ export class DrizzleWorkspaceStore implements WorkspaceStore {
               )
               .orderBy(desc(workspaceEntries.seq))
               .limit(limit + 1)
-              .all()
-              .reverse()
-      const hasMore = rows.length > limit
-      const kept =
-        before === undefined ? rows.slice(0, limit) : rows.slice(Math.max(0, rows.length - limit))
-      return { entries: kept.map(({ entry, name }) => toEntry(entry, name)), hasMore }
-    })
+          ).reverse()
+    const hasMore = rows.length > limit
+    const kept =
+      before === undefined ? rows.slice(0, limit) : rows.slice(Math.max(0, rows.length - limit))
+    return { entries: kept.map(({ entry, name }) => toEntry(entry, name)), hasMore }
   }
 
-  latestEntries(
+  async latestEntries(
     workspaceId: string,
     kind: EntryKind | null,
     limit: number,
   ): Promise<readonly WorkspaceEntry[]> {
-    return deferred(() =>
-      this.db
-        .select({ entry: workspaceEntries, name: users.name })
-        .from(workspaceEntries)
-        .leftJoin(users, eq(users.id, workspaceEntries.authorUserId))
-        .where(
-          kind === null
-            ? eq(workspaceEntries.workspaceId, workspaceId)
-            : and(eq(workspaceEntries.workspaceId, workspaceId), eq(workspaceEntries.kind, kind)),
-        )
-        .orderBy(desc(workspaceEntries.seq))
-        .limit(limit)
-        .all()
-        .reverse()
-        .map(({ entry, name }) => toEntry(entry, name)),
-    )
+    const rows = await this.db
+      .select({ entry: workspaceEntries, name: users.name })
+      .from(workspaceEntries)
+      .leftJoin(users, eq(users.id, workspaceEntries.authorUserId))
+      .where(
+        kind === null
+          ? eq(workspaceEntries.workspaceId, workspaceId)
+          : and(eq(workspaceEntries.workspaceId, workspaceId), eq(workspaceEntries.kind, kind)),
+      )
+      .orderBy(desc(workspaceEntries.seq))
+      .limit(limit)
+    return rows.reverse().map(({ entry, name }) => toEntry(entry, name))
   }
 
-  entryCounts(workspaceId: string): Promise<EntryCounts> {
-    return deferred(() => {
-      const totals = new Map(
-        this.db
-          .select({ kind: workspaceEntries.kind, total: count() })
-          .from(workspaceEntries)
-          .where(eq(workspaceEntries.workspaceId, workspaceId))
-          .groupBy(workspaceEntries.kind)
-          .all()
-          .map((row) => [row.kind, row.total]),
-      )
-      const counts: Record<EntryKind, number> = {
-        note: 0,
-        decision: 0,
-        question: 0,
-        handoff: 0,
-        status: 0,
-        system: 0,
-      }
-      for (const kind of ENTRY_KINDS) counts[kind] = totals.get(kind) ?? 0
-      return counts
-    })
+  async entryCounts(workspaceId: string): Promise<EntryCounts> {
+    const rows = await this.db
+      .select({ kind: workspaceEntries.kind, total: count() })
+      .from(workspaceEntries)
+      .where(eq(workspaceEntries.workspaceId, workspaceId))
+      .groupBy(workspaceEntries.kind)
+    const totals = new Map(rows.map((row) => [row.kind, row.total]))
+    const counts: Record<EntryKind, number> = {
+      note: 0,
+      decision: 0,
+      question: 0,
+      handoff: 0,
+      status: 0,
+      system: 0,
+    }
+    for (const kind of ENTRY_KINDS) counts[kind] = totals.get(kind) ?? 0
+    return counts
   }
 
   acquireClaim(write: AcquireClaimWrite): Promise<AcquireClaimResult> {
     const { workspaceId, session, repo, area, ttlMinutes, at } = write
-    return deferred(() =>
-      this.db.transaction((tx): AcquireClaimResult => {
-        if (!isOpenIn(tx, workspaceId)) return { kind: 'closed' }
-        purgeExpiredIn(tx, workspaceId, at, write.expired)
-        const active = claimsWithNames(
-          tx,
-          and(eq(workspaceClaims.workspaceId, workspaceId), eq(workspaceClaims.repo, repo)),
-        )
-        const own = active.find(
-          (claim) => isSameSession(claim.holder, session) && claim.area === area,
-        )
-        if (own) {
-          const expiresAt = leaseUntil(at, ttlMinutes)
-          tx.update(workspaceClaims)
-            .set({ expiresAt, ttlMinutes })
-            .where(eq(workspaceClaims.id, own.id))
-            .run()
-          return { kind: 'renewed', claim: { ...own, expiresAt } }
-        }
-        const conflict = active.find(
-          (claim) => !isSameSession(claim.holder, session) && claimsOverlap(claim, { repo, area }),
-        )
-        if (conflict) return { kind: 'conflict', claim: conflict }
-        const row = {
-          id: write.id,
-          workspaceId,
-          repo,
-          area,
-          holderUserId: session.userId,
-          holderSessionLabel: session.sessionLabel,
-          holderRepo: session.repo,
-          acquiredAt: isoDate(at),
-          expiresAt: leaseUntil(at, ttlMinutes),
-          ttlMinutes,
-        }
-        tx.insert(workspaceClaims).values(row).run()
-        const claim = toClaim(row, userNameIn(tx, session.userId) ?? session.userId)
-        appendIn(tx, workspaceId, write.announce(claim), at)
-        return { kind: 'acquired', claim }
-      }, IMMEDIATE),
-    )
+    return this.db.transaction(async (tx): Promise<AcquireClaimResult> => {
+      if ((await lockWorkspace(tx, workspaceId)) !== 'open') return { kind: 'closed' }
+      await purgeExpiredIn(tx, workspaceId, at, write.expired)
+      const active = await claimsWithNames(
+        tx,
+        and(eq(workspaceClaims.workspaceId, workspaceId), eq(workspaceClaims.repo, repo)),
+      )
+      const own = active.find(
+        (claim) => isSameSession(claim.holder, session) && claim.area === area,
+      )
+      if (own) {
+        const expiresAt = leaseUntil(at, ttlMinutes)
+        await tx
+          .update(workspaceClaims)
+          .set({ expiresAt, ttlMinutes })
+          .where(eq(workspaceClaims.id, own.id))
+        return { kind: 'renewed', claim: { ...own, expiresAt } }
+      }
+      const conflict = active.find(
+        (claim) => !isSameSession(claim.holder, session) && claimsOverlap(claim, { repo, area }),
+      )
+      if (conflict) return { kind: 'conflict', claim: conflict }
+      const row = {
+        id: write.id,
+        workspaceId,
+        repo,
+        area,
+        holderUserId: session.userId,
+        holderSessionLabel: session.sessionLabel,
+        holderRepo: session.repo,
+        acquiredAt: isoDate(at),
+        expiresAt: leaseUntil(at, ttlMinutes),
+        ttlMinutes,
+      }
+      await tx.insert(workspaceClaims).values(row)
+      const claim = toClaim(row, (await userNameIn(tx, session.userId)) ?? session.userId)
+      await appendIn(tx, workspaceId, write.announce(claim), at)
+      return { kind: 'acquired', claim }
+    })
   }
 
   releaseClaim({
@@ -669,29 +639,29 @@ export class DrizzleWorkspaceStore implements WorkspaceStore {
     at,
     announce,
   }: ReleaseClaimWrite): Promise<ReleaseClaimResult> {
-    return deferred(() =>
-      this.db.transaction((tx): ReleaseClaimResult => {
-        if (!isOpenIn(tx, workspaceId)) return { kind: 'closed' }
-        const [claim] = claimsWithNames(
-          tx,
-          and(eq(workspaceClaims.workspaceId, workspaceId), eq(workspaceClaims.id, claimId)),
-        )
-        if (!claim) return { kind: 'not-found' }
-        if (holder !== null && !isSameSession(claim.holder, holder)) return { kind: 'not-holder' }
-        tx.delete(workspaceClaims).where(eq(workspaceClaims.id, claimId)).run()
-        return { kind: 'released', claim, entry: appendIn(tx, workspaceId, announce(claim), at) }
-      }, IMMEDIATE),
-    )
+    return this.db.transaction(async (tx): Promise<ReleaseClaimResult> => {
+      if ((await lockWorkspace(tx, workspaceId)) !== 'open') return { kind: 'closed' }
+      const [claim] = await claimsWithNames(
+        tx,
+        and(eq(workspaceClaims.workspaceId, workspaceId), eq(workspaceClaims.id, claimId)),
+      )
+      if (!claim) return { kind: 'not-found' }
+      if (holder !== null && !isSameSession(claim.holder, holder)) return { kind: 'not-holder' }
+      await tx.delete(workspaceClaims).where(eq(workspaceClaims.id, claimId))
+      return {
+        kind: 'released',
+        claim,
+        entry: await appendIn(tx, workspaceId, announce(claim), at),
+      }
+    })
   }
 
   activeClaims(workspaceId: string, now: Date): Promise<readonly Claim[]> {
-    return deferred(() =>
-      claimsWithNames(
-        this.db,
-        and(
-          eq(workspaceClaims.workspaceId, workspaceId),
-          gt(workspaceClaims.expiresAt, isoDate(now)),
-        ),
+    return claimsWithNames(
+      this.db,
+      and(
+        eq(workspaceClaims.workspaceId, workspaceId),
+        gt(workspaceClaims.expiresAt, isoDate(now)),
       ),
     )
   }
@@ -702,26 +672,22 @@ export class DrizzleWorkspaceStore implements WorkspaceStore {
     except: Pick<SessionKey, 'userId' | 'sessionLabel'>,
     now: Date,
   ): Promise<readonly Claim[]> {
-    return deferred(() =>
-      claimsWithNames(
-        this.db,
-        and(
-          eq(workspaceClaims.workspaceId, workspaceId),
-          eq(workspaceClaims.repo, repo),
-          gt(workspaceClaims.expiresAt, isoDate(now)),
-          or(
-            ne(workspaceClaims.holderUserId, except.userId),
-            ne(workspaceClaims.holderSessionLabel, except.sessionLabel),
-          ),
+    return claimsWithNames(
+      this.db,
+      and(
+        eq(workspaceClaims.workspaceId, workspaceId),
+        eq(workspaceClaims.repo, repo),
+        gt(workspaceClaims.expiresAt, isoDate(now)),
+        or(
+          ne(workspaceClaims.holderUserId, except.userId),
+          ne(workspaceClaims.holderSessionLabel, except.sessionLabel),
         ),
       ),
     )
   }
 
   purgeExpiredClaims(now: Date, expired: (claim: Claim) => NewEntry): Promise<number> {
-    return deferred(() =>
-      this.db.transaction((tx) => purgeExpiredIn(tx, null, now, expired), IMMEDIATE),
-    )
+    return this.db.transaction((tx) => purgeExpiredIn(tx, null, now, expired))
   }
 
   touchParticipant(
@@ -730,21 +696,19 @@ export class DrizzleWorkspaceStore implements WorkspaceStore {
     at: Date,
     cursor: number | null,
   ): Promise<TouchResult> {
-    return deferred(() =>
-      this.db.transaction((tx) => touchIn(tx, workspaceId, session, at, cursor), IMMEDIATE),
-    )
+    return this.db.transaction(async (tx) => {
+      await lockWorkspace(tx, workspaceId)
+      return touchIn(tx, workspaceId, session, at, cursor)
+    })
   }
 
-  participants(workspaceId: string): Promise<readonly Participant[]> {
-    return deferred(() =>
-      this.db
-        .select({ participant: workspaceParticipants, name: users.name })
-        .from(workspaceParticipants)
-        .innerJoin(users, eq(users.id, workspaceParticipants.userId))
-        .where(eq(workspaceParticipants.workspaceId, workspaceId))
-        .orderBy(desc(workspaceParticipants.lastSeenAt), asc(workspaceParticipants.sessionLabel))
-        .all()
-        .map(({ participant, name }) => toParticipant(participant, name)),
-    )
+  async participants(workspaceId: string): Promise<readonly Participant[]> {
+    const rows = await this.db
+      .select({ participant: workspaceParticipants, name: users.name })
+      .from(workspaceParticipants)
+      .innerJoin(users, eq(users.id, workspaceParticipants.userId))
+      .where(eq(workspaceParticipants.workspaceId, workspaceId))
+      .orderBy(desc(workspaceParticipants.lastSeenAt), asc(workspaceParticipants.sessionLabel))
+    return rows.map(({ participant, name }) => toParticipant(participant, name))
   }
 }
