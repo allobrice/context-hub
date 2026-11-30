@@ -14,7 +14,7 @@ import { CopyField } from '../../../components/CopyField/CopyField.tsx'
 import { Icon } from '../../../components/Icon/Icon.tsx'
 import { cx } from '../../../lib/cx.ts'
 import { formatRelativeDate, formatShortDateTime } from '../../../lib/format.ts'
-import { elapsedLabel, scopeLabel } from '../shared/missionPresentation.ts'
+import { elapsedLabel, scopeLabel, shortCommit } from '../shared/missionPresentation.ts'
 import {
   codeFileStates,
   formatDayMonth,
@@ -132,7 +132,9 @@ function CodePanel({ mission }: { mission: Mission }) {
         <h2 id={headingId} className={styles.sectionTitle}>
           Code d’origine
         </h2>
-        <span className={styles.panelMeta}>{mission.codeRef.commit}</span>
+        <span className={styles.panelMeta} title={`Commit ${mission.codeRef.commit}`}>
+          {shortCommit(mission.codeRef.commit)}
+        </span>
       </div>
       <ul className={styles.list}>
         {codeFileStates(mission).map((file) => (

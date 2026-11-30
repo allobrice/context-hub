@@ -64,9 +64,10 @@ export function MissionTable({
                 <span
                   role="cell"
                   className={cx(styles.codeRef, code.tone === 'ok' ? styles.ok : styles.warn)}
+                  title={code.title}
                 >
                   <span className={styles.dot} aria-hidden="true" />
-                  {code.label}
+                  <span className={styles.codeRefLabel}>{code.label}</span>
                 </span>
                 <span role="cell" className={styles.statusCell}>
                   <span>

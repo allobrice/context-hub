@@ -7,6 +7,7 @@ import { toMissionSummary, type Mission } from '@context-hub/domain/missions/typ
 import {
   batchSegments,
   codeRefState,
+  shortCommit,
   deadlineLabel,
   lifecycleSteps,
   statusSubline,
@@ -50,10 +51,28 @@ describe('file (maquette 31)', () => {
     expect(codeRefState(summary('perf-lcp-carrousel'))).toEqual({
       tone: 'ok',
       label: 'À jour (a41c9e2)',
+      title: 'Commit a41c9e2',
     })
     expect(codeRefState(summary('perf-decouper-chunk-vendor'))).toEqual({
       tone: 'warn',
       label: '2 fichiers modifiés',
+      title: 'Commit a41c9e2',
+    })
+  })
+
+  it('abrège un SHA comme git, laisse intacte une autre référence', () => {
+    expect(shortCommit('83b896d1d8310f2f9c40392945b67cd857b84041')).toBe('83b896d')
+    expect(shortCommit('a41c9e2')).toBe('a41c9e2')
+    expect(shortCommit('release-2026-11')).toBe('release-2026-11')
+  })
+
+  it('code d’origine : un SHA complet est abrégé à 7 caractères, le complet reste disponible', () => {
+    const fixture = summary('perf-lcp-carrousel')
+    const full = '83b896d1d8310f2f9c40392945b67cd857b84041'
+    expect(codeRefState({ ...fixture, codeRef: { ...fixture.codeRef, commit: full } })).toEqual({
+      tone: 'ok',
+      label: 'À jour (83b896d)',
+      title: `Commit ${full}`,
     })
   })
 
