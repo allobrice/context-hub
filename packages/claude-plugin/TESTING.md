@@ -9,7 +9,7 @@ Le blocage et le journal ont déjà été vérifiés en réel par une session no
 
 ## 0. Préparation (une fois)
 
-1. Serveur : à la racine du monorepo, `pnpm --filter @context-hub/server db:seed` sur une base vide (note le jeton affiché), puis `pnpm dev`. Vérifier : `curl http://127.0.0.1:8787/api/health` → `{"status":"ok"}`.
+1. Serveur : à la racine du monorepo, `docker compose up -d db`, `pnpm --filter @context-hub/server db:seed` sur une base vide (note le jeton affiché), puis `pnpm dev`. Vérifier : `curl http://127.0.0.1:8787/api/health` → `{"status":"ok"}`.
 2. Dans **chacun des 3 terminaux** :
 
    ```sh

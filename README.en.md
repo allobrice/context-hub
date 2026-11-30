@@ -24,6 +24,7 @@ with **Workspaces**: a shared log and reserved areas of code.
 - [Connecting Claude Code](#connecting-claude-code)
 - [Best practices: what belongs in a context](#best-practices-what-belongs-in-a-context)
 - [Database](#database)
+- [Migrating from SQLite](#migrating-from-sqlite)
 - [Commands](#commands)
 - [Quality and tests](#quality-and-tests)
 - [Security](#security)
@@ -100,16 +101,17 @@ Details (in French): [`packages/claude-plugin/README.md`](packages/claude-plugin
 
 ```
                        ┌──────────────────────────────┐
- Browser ─────────────▶│ Vite (apps/web, :5173)       │
+ Browser ─────────────▶│ UI: Caddy (container, :8080) │
+                       │  or Vite (dev, :5173)        │
                        │  /api proxy → injects the    │
-                       │  token (Node side only)      │
+                       │  token (never the browser)   │
                        └──────────────┬───────────────┘
                                       │ HTTP /api
                                       ▼
  Claude Code ─── MCP ───▶ ┌──────────────────────────────┐      ┌──────────────────┐
-  (sessions)              │ Hono server (apps/server,    │─────▶│ SQLite           │
- Plugin (hooks) ─ REST ─▶ │ :8787)                       │      │ data/context-    │
-                          │  /api/*  REST + OpenAPI      │      │ hub.db (FTS5)    │
+  (sessions)              │ Hono server (apps/server,    │─────▶│ Postgres 18      │
+ Plugin (hooks) ─ REST ─▶ │ :8787)                       │      │ (`db` container, │
+                          │  /api/*  REST + OpenAPI      │      │ tsvector + GIN)  │
                           │  /mcp    Streamable HTTP     │      └──────────────────┘
                           └──────────────────────────────┘
                                       ▲
@@ -121,7 +123,7 @@ Details (in French): [`packages/claude-plugin/README.md`](packages/claude-plugin
 | Package                  | Role                                                                                                                                                      |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`               | React UI. Two data sources: `memory` (fixtures, no server) or `http` (server API). Layers `ui → application → domain` and `infrastructure → application`. |
-| `apps/server`            | Node server (Hono): REST API `/api`, MCP server `/mcp`, SQLite persistence (Drizzle), hourly workspace maintenance.                                       |
+| `apps/server`            | Node server (Hono): REST API `/api`, MCP server `/mcp`, Postgres persistence (Drizzle), hourly workspace maintenance.                                     |
 | `packages/domain`        | `@context-hub/domain`: types, zod schemas and pure business rules (scan, versions, claims, digest…), demo fixtures. Only dependency: `zod`.               |
 | `packages/claude-plugin` | Claude Code plugin `context-hub`: dependency-free ESM JavaScript, run by `node` in users' repos.                                                          |
 | `design-kit/`            | Read-only design reference: `SPEC.md` (source of truth), 30 PNG and HTML mockups, tokens.                                                                 |
@@ -136,21 +138,24 @@ Rules:
 
 ## Technologies
 
-| Area    | Technologies                                                                                                                                                                                                                                                  |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Common  | Node **24.22.1** (pinned by Volta and `.nvmrc`), pnpm **12** (workspaces), TypeScript **6** in strict mode (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`)                                                                                         |
-| Web     | React **19**, React Router **8**, TanStack Query **5**, Vite, SCSS modules (`sass-embedded`), `openapi-fetch` and `openapi-typescript`, `react-markdown` + `remark-gfm` + `rehype-sanitize`, Inter and JetBrains Mono fonts (`@fontsource`)                   |
-| Server  | Hono **4** (`@hono/node-server`), `@hono/zod-openapi` (typed routes and generated OpenAPI), MCP SDK **v2** (`@modelcontextprotocol/server`, protocols 2025-11-25 and 2026-07-28), Drizzle ORM + `drizzle-kit`, `better-sqlite3`, FTS5 full-text search, `tsx` |
-| Domain  | `zod` **4**                                                                                                                                                                                                                                                   |
-| Plugin  | ESM JavaScript typed with JSDoc (`checkJs`), native `fetch`, no dependencies                                                                                                                                                                                  |
-| Tooling | Vitest (jsdom, Testing Library), ESLint **9** (`typescript-eslint`, `boundaries`, `jsx-a11y`, `react-hooks`), Prettier, GitHub Actions                                                                                                                        |
+| Area    | Technologies                                                                                                                                                                                                                                                                           |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Common  | Node **24.22.1** (pinned by Volta and `.nvmrc`), pnpm **12** (workspaces), TypeScript **6** in strict mode (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`)                                                                                                                  |
+| Web     | React **19**, React Router **8**, TanStack Query **5**, Vite, SCSS modules (`sass-embedded`), `openapi-fetch` and `openapi-typescript`, `react-markdown` + `remark-gfm` + `rehype-sanitize`, Inter and JetBrains Mono fonts (`@fontsource`)                                            |
+| Server  | Hono **4** (`@hono/node-server`), `@hono/zod-openapi` (typed routes and generated OpenAPI), MCP SDK **v2** (`@modelcontextprotocol/server`, protocols 2025-11-25 and 2026-07-28), Drizzle ORM + `drizzle-kit`, Postgres **18** (`pg`), `tsvector` + `unaccent` full-text search, `tsx` |
+| Domain  | `zod` **4**                                                                                                                                                                                                                                                                            |
+| Plugin  | ESM JavaScript typed with JSDoc (`checkJs`), native `fetch`, no dependencies                                                                                                                                                                                                           |
+| Tooling | Vitest (jsdom, Testing Library, PGlite, Testcontainers), ESLint **9** (`typescript-eslint`, `boundaries`, `jsx-a11y`, `react-hooks`), Prettier, GitHub Actions, Docker Compose, Caddy                                                                                                  |
 
 ## Prerequisites
 
 - **Node 24.22.1**. Volta selects it automatically; otherwise `nvm use` reads `.nvmrc`.
 - **pnpm 12**: `corepack enable` installs the version declared in `packageManager`.
+- **Docker** with Compose v2: Postgres, and the full application in containers. The server tests and
+  the web app's HTTP contract tests also start a Postgres (Testcontainers).
 - **Claude Code**, optional: to read contexts through MCP and use the plugin.
-- A C++ compiler may be needed if `better-sqlite3` has no prebuilt binary for your platform.
+- A C++ compiler is only needed for the SQLite import tool (`better-sqlite3`), if no prebuilt binary
+  exists for your platform.
 
 ## Quick start
 
@@ -180,45 +185,46 @@ mockup states:
 
 Example: `http://localhost:5173/?mock=empty`.
 
-### Option B: full application (UI + server + MCP)
+### Option B: full application in containers (recommended)
 
-1. **Install dependencies**:
+Postgres, server and UI, in one command. Nothing is exposed on the network: ports are only published
+on `127.0.0.1`.
 
-   ```sh
-   pnpm install
-   ```
-
-2. **Create the database**, either:
+1. **Configure**:
 
    ```sh
-   pnpm --filter @context-hub/server db:seed   # demo data: 42 contexts, tags, collections, workspaces
-   pnpm --filter @context-hub/server db:init   # empty database: dev user and system collection
+   cp .env.example .env
    ```
 
-   The command prints an **API token** (`chub_…`) **only once**. Copy it: only its hash is stored, it
-   cannot be recovered. Lost token: `pnpm --filter @context-hub/server db:token` issues a new one
-   without touching the data.
+   In `.env`, choose a `POSTGRES_PASSWORD` (for example `openssl rand -hex 24`) and put the same
+   password in `DATABASE_URL`.
 
-3. **Configure the web app**:
+2. **Start**:
 
    ```sh
-   cp apps/web/.env.example apps/web/.env.local
+   docker compose up -d       # builds the images on first run
+   docker compose ps          # db, server and web: healthy
    ```
 
-   Then in `apps/web/.env.local`:
+   Migrations are applied when the server starts.
+
+3. **Create the database**, either (inside the server container):
 
    ```sh
-   VITE_DATA_SOURCE=http
-   CONTEXT_HUB_DEV_TOKEN=chub_…   # the token from step 2
+   docker compose exec server node --import tsx src/infrastructure/db/cli/seed.ts   # demo: 42 contexts…
+   docker compose exec server node --import tsx src/infrastructure/db/cli/init.ts   # empty database
    ```
 
-4. **Start** the server and the web app in parallel:
+   The command prints an **API token** (`chub_…`) **only once**: only its hash is stored.
+   Lost token: `docker compose exec server node --import tsx src/infrastructure/db/cli/token.ts`
+   issues a new one without touching the data. Coming from a SQLite database? See
+   [Migrating from SQLite](#migrating-from-sqlite) instead of this step.
 
-   ```sh
-   pnpm dev
-   ```
+4. **Connect the UI**: put the token in `CONTEXT_HUB_DEV_TOKEN` (`.env`), then
+   `docker compose up -d web`.
 
-   - UI: <http://localhost:5173>
+   - UI: <http://127.0.0.1:8080> (use `127.0.0.1`, not `localhost`: it is the origin allowed for
+     changes)
    - API: <http://127.0.0.1:8787/api> (contract: `/api/openapi.json`)
    - MCP: <http://127.0.0.1:8787/mcp>
 
@@ -228,21 +234,55 @@ Example: `http://localhost:5173/?mock=empty`.
    curl http://127.0.0.1:8787/api/health   # {"status":"ok"}
    ```
 
+Data lives in the Docker volume `context-hub_pgdata`: `docker compose down` then `up -d` keeps it.
+`docker compose down -v` **deletes** the volume, and therefore all the data.
+
+### Option C: development (hot reload)
+
+Postgres in a container, server and web app started by `pnpm dev`:
+
+1. `pnpm install`, then `cp .env.example .env` (Postgres password, as in option B).
+2. `docker compose up -d db`: Postgres only, published on `127.0.0.1:5432`.
+3. `pnpm --filter @context-hub/server db:seed` (or `db:init`): the token is printed once.
+4. Web app: `cp apps/web/.env.example apps/web/.env.local`, then `VITE_DATA_SOURCE=http` and
+   `CONTEXT_HUB_DEV_TOKEN=chub_…` in `apps/web/.env.local`.
+5. `pnpm dev`: UI on <http://localhost:5173>, API and MCP on `:8787`.
+
+The `server` container and `pnpm dev` use the same port (8787): stop one before starting the other
+(`docker compose stop server web`).
+
 ## Configuration
 
 `*.env.local` files are ignored by git. Copy the `.env.example` files to start from the defaults.
 
+### Docker Compose: `.env` at the root
+
+Copied from `.env.example`, ignored by git. Read by `docker compose`, and by the server scripts run
+from the host (`pnpm dev`, `db:*`).
+
+| Variable                     | Default              | Role                                                                           |
+| ---------------------------- | -------------------- | ------------------------------------------------------------------------------ |
+| `POSTGRES_PASSWORD`          | (required)           | Postgres password. No URL special characters (`openssl rand -hex 24`).         |
+| `POSTGRES_USER`              | `context_hub`        | Postgres user.                                                                 |
+| `POSTGRES_DB`                | `context_hub`        | Postgres database.                                                             |
+| `POSTGRES_PORT`              | `5432`               | Port published on the host's `127.0.0.1`.                                      |
+| `DATABASE_URL`               | (required)           | Database as seen from the host (`…@127.0.0.1:5432/…`), for the `pnpm` scripts. |
+| `CONTEXT_HUB_DEV_TOKEN`      | (none)               | Token injected on `/api` by the proxy of the containerized UI.                 |
+| `CONTEXT_HUB_WEB_PORT`       | `8080`               | Port of the containerized UI (and origin allowed by the server).               |
+| `CONTEXT_HUB_WORKSPACE_NAME` | `Espace AlloVoisins` | Space name displayed in the UI.                                                |
+
 ### Server: `apps/server/.env.local`
 
-> The server reads **only** `.env.local` (`--env-file-if-exists=.env.local`), not `.env`.
+> Outside a container, the server reads the root `.env` then `apps/server/.env.local` (which takes
+> precedence). In the container, `docker-compose.yml` provides these variables.
 
 | Variable                     | Default                     | Role                                                                      |
 | ---------------------------- | --------------------------- | ------------------------------------------------------------------------- |
+| `DATABASE_URL`               | (required)                  | Postgres database (`postgres://user:password@host:port/database`).        |
 | `CONTEXT_HUB_HOST`           | `127.0.0.1`                 | Listening interface (local only by default).                              |
 | `CONTEXT_HUB_PORT`           | `8787`                      | HTTP port.                                                                |
 | `CONTEXT_HUB_WEB_ORIGIN`     | `http://localhost:5173`     | Only origin allowed by CORS on `/api`.                                    |
 | `CONTEXT_HUB_WORKSPACE_NAME` | `Espace AlloVoisins`        | Space name displayed in the UI.                                           |
-| `CONTEXT_HUB_DB_PATH`        | `data/context-hub.db`       | SQLite database, relative to `apps/server` (folder created if needed).    |
 | `CONTEXT_HUB_ALLOWED_HOSTS`  | `localhost,127.0.0.1,[::1]` | Hosts accepted in the `Host` header on `/mcp` (DNS rebinding protection). |
 
 ### Web: `apps/web/.env.local`
@@ -289,7 +329,7 @@ methods: the server would be declared twice.
 
 On each use, whatever the method, all that remains is:
 
-1. the server running on `:8787` (`pnpm dev`);
+1. the server running on `:8787` (`docker compose up -d`, or `pnpm dev`);
 2. `CONTEXT_HUB_TOKEN` exported (one line in `~/.zshrc` is enough);
 3. if the server starts after Claude Code: `/mcp`, then reconnect `context-hub` (or restart
    `claude`).
@@ -372,7 +412,8 @@ in the UI, switch the scope to `project` if needed, then publish (the secret sca
 
 ## Database
 
-SQLite through Drizzle, file `apps/server/data/context-hub.db` by default (ignored by git).
+Postgres 18 through Drizzle (`drizzle-orm/node-postgres`), in the `db` service of `docker compose`
+(named volume `context-hub_pgdata`, `C.UTF-8` collation, port published on `127.0.0.1:5432`).
 
 | Command (prefix `pnpm --filter @context-hub/server`) | Role                                                                                                                       |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -381,34 +422,94 @@ SQLite through Drizzle, file `apps/server/data/context-hub.db` by default (ignor
 | `db:token`                                           | Issues a **new** token for a user of an existing database (`--user`, default `brice`; `--label`). Other tokens stay valid. |
 | `db:migrate`                                         | Applies migrations (`apps/server/drizzle/`).                                                                               |
 | `db:generate`                                        | Generates a migration after a Drizzle schema change.                                                                       |
+| `db:import-sqlite`                                   | Imports a Context Hub SQLite database (see [Migrating from SQLite](#migrating-from-sqlite)).                               |
 
+- These scripts target `DATABASE_URL` (the root `.env`). Inside the server container:
+  `docker compose exec server node --import tsx src/infrastructure/db/cli/<init|seed|token|migrate>.ts`.
 - The server applies migrations at startup.
 - An hourly job closes workspaces inactive for 30 days and purges expired claims.
-- **Start from scratch**: stop the server, delete `apps/server/data/context-hub.db*`, run `db:init`
-  or `db:seed` again, then copy the new token into `apps/web/.env.local` and `CONTEXT_HUB_TOKEN`.
+- **Start from scratch**: `docker compose down -v` (deletes the volume, and therefore **all** the
+  data), `docker compose up -d`, then `db:init` or `db:seed`, and copy the new token into `.env`
+  (`CONTEXT_HUB_DEV_TOKEN`), `apps/web/.env.local` and `CONTEXT_HUB_TOKEN`.
+- **Back up**: `docker compose exec db pg_dump -U context_hub context_hub > sauvegarde.sql`.
+
+## Migrating from SQLite
+
+To bring over a SQLite database from before the switch (`apps/server/data/context-hub.db`): contexts,
+versions, drafts, tags, collections, workspaces, missions, tokens and MCP reads. Existing tokens and
+the Claude Code configuration keep working.
+
+What `db:import-sqlite` guarantees:
+
+- the SQLite file is **never modified**: it is opened read-only, just long enough to make a
+  **timestamped backup** (SQLite `backup()` API, which includes the WAL journal), whose path is
+  printed; everything is read from that backup;
+- the source is checked (integrity, foreign keys, tables and columns identical to the schema);
+- the import is **a single** Postgres **transaction**. It refuses a non-empty database, unless
+  `--force` (which empties it in the same transaction);
+- before the COMMIT, every table is **verified**: same row count and same sha-256 fingerprint (rows
+  sorted by primary key, normalized values). The report is printed table by table; at the slightest
+  difference, everything is rolled back;
+- `--dry-run` does everything, verification included, then rolls back;
+- the fingerprint of the source file is computed again at the end: it has not changed.
+
+Step by step, from the repository root:
+
+```sh
+# 0. Stop `pnpm dev` (SQLite server): the database must not change during the import.
+cp .env.example .env                     # POSTGRES_PASSWORD, and the same in DATABASE_URL
+sha256sum apps/server/data/context-hub.db   # fingerprint before (optional)
+
+# 1. Postgres and server (migrated, empty database)
+docker compose up -d
+
+# 2. Rehearsal: check everything without writing anything
+pnpm --filter @context-hub/server db:import-sqlite -- --from apps/server/data/context-hub.db --dry-run
+
+# 3. Real import (same command, without --dry-run): a 100 % identical report is expected
+pnpm --filter @context-hub/server db:import-sqlite -- --from apps/server/data/context-hub.db
+
+# 4. Check with the existing token (expect 200)
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $CONTEXT_HUB_TOKEN" \
+  http://127.0.0.1:8787/api/workspaces
+```
+
+Then: put the token in `CONTEXT_HUB_DEV_TOKEN` (`.env`) for the UI (`docker compose up -d web`,
+<http://127.0.0.1:8080>). In Claude Code, `/mcp` must show `context-hub` connected (same URL
+`http://127.0.0.1:8787/mcp`, same `CONTEXT_HUB_TOKEN`).
+
+Relative paths are resolved from the folder where the command is run. `--backup-dir <dossier>`
+chooses where to write the backup (default: next to the database). The tool runs on the host (the
+native `better-sqlite3` module is not in the image), against the Postgres published on
+`127.0.0.1:5432`.
+
+**Rollback**: the SQLite file is intact. `docker compose down`, go back to the commit before the
+switch (`git checkout <commit>`), `pnpm install`, then `pnpm dev`: the SQLite server starts again on
+the same database.
 
 ## Commands
 
 At the root:
 
-| Command             | Role                                                                       |
-| ------------------- | -------------------------------------------------------------------------- |
-| `pnpm install`      | Dependencies of the whole monorepo.                                        |
-| `pnpm dev`          | Server (`:8787`) and web app (`:5173`) in parallel, with reload.           |
-| `pnpm build`        | Builds every package (the web app runs its typecheck before `vite build`). |
-| `pnpm -r typecheck` | `tsc` for every package.                                                   |
-| `pnpm -r lint`      | ESLint, zero warnings tolerated.                                           |
-| `pnpm -r test`      | Vitest for every package, one package at a time.                           |
-| `pnpm format`       | Prettier on the whole repo (`pnpm format:check` in CI).                    |
+| Command                | Role                                                                       |
+| ---------------------- | -------------------------------------------------------------------------- |
+| `pnpm install`         | Dependencies of the whole monorepo.                                        |
+| `pnpm dev`             | Server (`:8787`) and web app (`:5173`) in parallel, with reload.           |
+| `docker compose up -d` | Postgres, server (`:8787`) and UI (`:8080`) in containers.                 |
+| `pnpm build`           | Builds every package (the web app runs its typecheck before `vite build`). |
+| `pnpm -r typecheck`    | `tsc` for every package.                                                   |
+| `pnpm -r lint`         | ESLint, zero warnings tolerated.                                           |
+| `pnpm -r test`         | Vitest for every package, one package at a time.                           |
+| `pnpm format`          | Prettier on the whole repo (`pnpm format:check` in CI).                    |
 
 Per package (`pnpm --filter @context-hub/<package> <script>`):
 
-| Package         | Useful scripts                                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------------ |
-| `web`           | `dev`, `build`, `preview`, `test`, `test:watch`, `test:contract`, `api:generate` (regenerates OpenAPI types) |
-| `server`        | `dev`, `start`, `test`, `test:watch`, `db:*`, `openapi:export` (regenerates `openapi.json`)                  |
-| `domain`        | `test`, `test:watch`, `typecheck`, `lint`                                                                    |
-| `claude-plugin` | `test`, `typecheck` (`tsc --checkJs`), `lint`; validation: `claude plugin validate packages/claude-plugin`   |
+| Package         | Useful scripts                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------- |
+| `web`           | `dev`, `build`, `preview`, `test`, `test:watch`, `test:contract`, `api:generate` (regenerates OpenAPI types)    |
+| `server`        | `dev`, `start`, `test`, `test:watch`, `db:*`, `db:import-sqlite`, `openapi:export` (regenerates `openapi.json`) |
+| `domain`        | `test`, `test:watch`, `typecheck`, `lint`                                                                       |
+| `claude-plugin` | `test`, `typecheck` (`tsc --checkJs`), `lint`; validation: `claude plugin validate packages/claude-plugin`      |
 
 **After an API change**: `pnpm --filter @context-hub/server openapi:export`, then
 `pnpm --filter @context-hub/web api:generate`. An architecture test fails if the generated types are
@@ -422,15 +523,16 @@ Every task ends with the gate:
 pnpm -r typecheck && pnpm -r lint && pnpm -r test
 ```
 
-| Test type         | Where                                 | What it checks                                                                         |
-| ----------------- | ------------------------------------- | -------------------------------------------------------------------------------------- |
-| Domain unit tests | `packages/domain/src/**/*.test.ts`    | Pure rules: scan, versions, claim overlap (checked exhaustively), digest…              |
-| Server            | `apps/server/src/**/*.test.ts`        | Use cases, REST routes, MCP surface (real MCP client), migrations.                     |
-| Concurrency       | `apps/server/…/*.concurrency.test.ts` | Concurrent SQLite transactions (worker threads): log numbering, atomic claims.         |
-| UI                | `apps/web/src/**/*.test.tsx`          | Screens and mockup states with Testing Library (jsdom, `TZ=Europe/Paris`).             |
-| HTTP contract     | `apps/web/tests/contract`             | In-memory and HTTP repositories honor the same contract, against a real server.        |
-| Architecture      | `*/tests/architecture`                | Dependencies between packages and layers, hard-coded colors, up-to-date OpenAPI types. |
-| Plugin            | `packages/claude-plugin/tests`        | Handlers, `hook.mjs` run as a process, no dependencies.                                |
+| Test type         | Where                                 | What it checks                                                                                              |
+| ----------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Domain unit tests | `packages/domain/src/**/*.test.ts`    | Pure rules: scan, versions, claim overlap (checked exhaustively), digest…                                   |
+| Server            | `apps/server/src/**/*.test.ts`        | Use cases, REST routes, MCP surface (real MCP client), migrations, on PGlite (in-process Postgres).         |
+| Concurrency       | `apps/server/…/*.concurrency.test.ts` | Concurrent Postgres transactions (worker threads, one connection each): log, claims, missions, publication. |
+| SQLite import     | `apps/server/…/*.postgres.test.ts`    | Lossless import of a demo SQLite database, verification and rollback.                                       |
+| UI                | `apps/web/src/**/*.test.tsx`          | Screens and mockup states with Testing Library (jsdom, `TZ=Europe/Paris`).                                  |
+| HTTP contract     | `apps/web/tests/contract`             | In-memory and HTTP repositories honor the same contract, against a real server (Postgres).                  |
+| Architecture      | `*/tests/architecture`                | Dependencies between packages and layers, hard-coded colors, up-to-date OpenAPI types.                      |
+| Plugin            | `packages/claude-plugin/tests`        | Handlers, `hook.mjs` run as a process, no dependencies.                                                     |
 
 GitHub Actions CI (`.github/workflows/ci.yml`) runs on every PR and every push to `main`:
 
@@ -438,7 +540,8 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs on every PR and every push t
 - lint;
 - typecheck;
 - build;
-- the tests.
+- the tests (Docker required: Testcontainers starts Postgres 18);
+- building the Docker images.
 
 ## Security
 
@@ -452,15 +555,18 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs on every PR and every push t
   - in workspaces, secrets are replaced by `[secret masqué]` (secret masked) before storage.
 - **`/mcp`**: `Host` (DNS rebinding) and `Origin` validation. An MCP session is bound to the user who
   opened it.
-- **Network**: listens on `127.0.0.1` by default, CORS limited to the web app's origin.
+- **Network**: listens on `127.0.0.1` by default; in containers, ports are published on `127.0.0.1`
+  only. CORS limited to the web app's origin. The containerized UI's proxy injects a single token:
+  single-user, never to be exposed (see `ROADMAP.md`).
 - **Logs**: never any context content, entry body, request body or token.
 
 ## Troubleshooting
 
 **“Accès refusé par le serveur Context Hub” (access denied by the Context Hub server) in the UI (401)**
 
-The token in `apps/web/.env.local` does not exist in the database used by the server. This happens,
-for example, after recreating the database or changing `CONTEXT_HUB_DB_PATH`. Check:
+The `CONTEXT_HUB_DEV_TOKEN` token (`.env` for the containerized UI, `apps/web/.env.local` for Vite)
+does not exist in the database used by the server. This happens, for example, after recreating the
+database or changing `DATABASE_URL`. Check:
 
 ```sh
 grep CONTEXT_HUB_DEV_TOKEN apps/web/.env.local
@@ -474,9 +580,19 @@ A lost token cannot be recovered, but a new one can be issued without losing any
 pnpm --filter @context-hub/server db:token   # prints the new token only once
 ```
 
-Copy it into `CONTEXT_HUB_DEV_TOKEN` (and `CONTEXT_HUB_TOKEN`), then **restart `pnpm dev`**: Vite
-does not reload `.env.local` on the fly. If `CONTEXT_HUB_DB_PATH` is set, the command must see the
-same value as the server.
+Copy it into `CONTEXT_HUB_DEV_TOKEN` (and `CONTEXT_HUB_TOKEN`), then restart the UI
+(`docker compose up -d web`, or `pnpm dev`: Vite does not reload `.env.local` on the fly). The command
+must target the same database as the server (`DATABASE_URL`).
+
+**403 `FORBIDDEN_ORIGIN` on a change in the containerized UI**
+
+The UI was opened on `http://localhost:8080`: open <http://127.0.0.1:8080>, the allowed origin
+(`CONTEXT_HUB_WEB_ORIGIN`).
+
+**The server does not start: `DATABASE_URL` missing or Postgres unreachable**
+
+`docker compose ps` must show `db` healthy. Outside a container, `DATABASE_URL` comes from the root
+`.env` (or from `apps/server/.env.local`) and targets `127.0.0.1:5432`.
 
 **The `context-hub` MCP server does not show up or fails in Claude Code**
 
@@ -488,14 +604,16 @@ same value as the server.
 
 **Port already in use (`EADDRINUSE` on 8787 or 5173)**
 
-An old server is still running. `ss -ltnp | grep -E '8787|5173'` gives its PID. Otherwise, change
-`CONTEXT_HUB_PORT`, and update `CONTEXT_HUB_API_TARGET` and `VITE_MCP_URL` accordingly.
+An old server is still running, or the `server` container already holds 8787 during `pnpm dev`
+(`docker compose stop server web`). `ss -ltnp | grep -E '8787|5173'` gives the PID of a local
+process. Otherwise, change `CONTEXT_HUB_PORT`, and update `CONTEXT_HUB_API_TARGET` and
+`VITE_MCP_URL` accordingly.
 
 **`pnpm install` refuses a build script**
 
-Only `better-sqlite3` and `esbuild` are allowed (`allowBuilds` in `pnpm-workspace.yaml`). If
-`better-sqlite3` fails to load, the Node version does not match its binary: `nvm use` or Volta, then
-`pnpm install`.
+Only `better-sqlite3` (SQLite import tool) and `esbuild` are allowed (`allowBuilds` in
+`pnpm-workspace.yaml`). If `better-sqlite3` fails to load, the Node version does not match its
+binary: `nvm use` or Volta, then `pnpm install`.
 
 **API type errors in the web app**
 
@@ -506,7 +624,7 @@ Regenerate the contract: `openapi:export` on the server, then `api:generate` on 
 ```
 context-hub/
 ├── apps/
-│   ├── web/                    # React UI (Vite)
+│   ├── web/                    # React UI (Vite); Dockerfile + Caddyfile (UI image)
 │   │   ├── src/application/    #   ports (repository interfaces) and use cases
 │   │   ├── src/infrastructure/ #   in-memory (fixtures, ?mock=) and http (openapi-fetch, generated types)
 │   │   ├── src/ui/             #   app (routes, layout), components, features/*, styles (tokens, themes)
@@ -515,7 +633,8 @@ context-hub/
 │       ├── src/application/    #   use cases (contexts, taxonomy, workspaces, auth, MCP)
 │       ├── src/infrastructure/ #   db (Drizzle, stores, seed, CLI), config, events, logging
 │       ├── src/interfaces/     #   http (REST routes + OpenAPI) and mcp (resources and tools)
-│       ├── drizzle/            #   SQL migrations
+│       ├── drizzle/            #   SQL migrations (Postgres)
+│       ├── Dockerfile          #   server image
 │       └── openapi.json        #   API contract (committed)
 ├── packages/
 │   ├── domain/                 # @context-hub/domain: types, zod schemas, pure rules, fixtures
@@ -523,6 +642,8 @@ context-hub/
 ├── design-kit/                 # SPEC.md, mockups, tokens (read-only)
 ├── .claude-plugin/             # local plugin marketplace
 ├── .github/workflows/ci.yml    # CI
+├── docker-compose.yml          # Postgres, server and UI (ports on 127.0.0.1)
+├── .env.example                # compose and script variables (copy to .env)
 ├── CLAUDE.md                   # monorepo rules (for agents and humans)
 └── ROADMAP.md                  # out of scope for v1
 ```
@@ -541,9 +662,10 @@ All the documents below are in French.
 
 Main v1 limitations:
 
-- **Authentication**: Bearer tokens only, no OAuth. The UI only authenticates in development,
-  through the Vite proxy.
+- **Authentication**: Bearer tokens only, no OAuth. The UI only authenticates through a proxy that
+  injects a single token (Vite in dev, Caddy in a container): single-user.
 - **A single server instance** and a single team.
-- **No deployment and no Docker**.
+- **Local only**: `docker compose` for a workstation, no deployment (TLS, backups, multi-user: see
+  `ROADMAP.md`).
 - **Workspace UI updates** by polling, not SSE.
 - **Plugin**: a write through Bash (`sed -i`, `>`) is not blocked.
