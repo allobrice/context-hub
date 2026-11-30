@@ -1,0 +1,68 @@
+# Context Hub en local : Postgres, serveur (API /api + MCP /mcp) et UI.
+#   cp .env.example .env   # puis renseigner POSTGRES_PASSWORD (et CONTEXT_HUB_DEV_TOKEN)
+#   docker compose up -d
+# Tous les ports ne sont publiés que sur 127.0.0.1 : rien n'est exposé sur le réseau.
+name: context-hub
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-context_hub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant (voir .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:-context_hub}
+      # Tri octet par octet (comme SQLite), indépendant de la locale de l'image.
+      POSTGRES_INITDB_ARGS: --locale-provider=builtin --builtin-locale=C.UTF-8
+    volumes:
+      # Postgres 18 : le volume se monte sur /var/lib/postgresql (PGDATA en sous-dossier versionné).
+      - pgdata:/var/lib/postgresql
+    ports:
+      # Publié pour les scripts lancés depuis l'hôte (db:import-sqlite, pnpm dev).
+      - 127.0.0.1:${POSTGRES_PORT:-5432}:5432
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    image: context-hub-server:local
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-context_hub}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-context_hub}
+      # 0.0.0.0 DANS le conteneur ; seul 127.0.0.1 de l'hôte est publié (ports ci-dessous).
+      CONTEXT_HUB_HOST: 0.0.0.0
+      CONTEXT_HUB_PORT: 8787
+      # Origine de l'UI conteneurisée : CORS et refus des mutations d'une autre origine.
+      CONTEXT_HUB_WEB_ORIGIN: http://127.0.0.1:${CONTEXT_HUB_WEB_PORT:-8080}
+      # `Host` accepté sur /mcp (protection contre le DNS rebinding), inchangé.
+      CONTEXT_HUB_ALLOWED_HOSTS: localhost,127.0.0.1,[::1]
+      CONTEXT_HUB_WORKSPACE_NAME: ${CONTEXT_HUB_WORKSPACE_NAME:-Espace AlloVoisins}
+    ports:
+      # http://127.0.0.1:8787/mcp : l'URL de .mcp.json et du plugin, inchangée.
+      - 127.0.0.1:8787:8787
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: context-hub-web:local
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+    environment:
+      # Injecté par Caddy sur /api (voir apps/web/Caddyfile) ; vide : l'UI reçoit des 401.
+      CONTEXT_HUB_DEV_TOKEN: ${CONTEXT_HUB_DEV_TOKEN:-}
+    ports:
+      - 127.0.0.1:${CONTEXT_HUB_WEB_PORT:-8080}:8080
+
+volumes:
+  pgdata:
