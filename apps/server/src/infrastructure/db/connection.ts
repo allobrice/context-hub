@@ -25,7 +25,8 @@ export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../../drizzle', impor
 const MIGRATION_LOCK_KEY = 4_242_001
 
 export interface DatabaseHandle {
-  readonly db: Db
+  /** Base `node-postgres` : utilisable partout où `Db` est attendu. */
+  readonly db: NodePgDatabase<Schema>
   readonly close: () => Promise<void>
 }
 

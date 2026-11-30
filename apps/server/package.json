@@ -15,6 +15,7 @@
     "db:init": "tsx --env-file-if-exists=../../.env --env-file-if-exists=.env.local src/infrastructure/db/cli/init.ts",
     "db:seed": "tsx --env-file-if-exists=../../.env --env-file-if-exists=.env.local src/infrastructure/db/cli/seed.ts",
     "db:token": "tsx --env-file-if-exists=../../.env --env-file-if-exists=.env.local src/infrastructure/db/cli/token.ts",
+    "db:import-sqlite": "tsx --env-file-if-exists=../../.env --env-file-if-exists=.env.local src/infrastructure/db/cli/importSqlite.ts",
     "openapi:export": "tsx src/cli/exportOpenApi.ts"
   },
   "dependencies": {
@@ -32,8 +33,10 @@
     "@electric-sql/pglite": "0.6.1",
     "@modelcontextprotocol/client": "2.4.0",
     "@testcontainers/postgresql": "12.2.2",
+    "@types/better-sqlite3": "9.6.0",
     "@types/node": "26.6.6",
     "@types/pg": "8.23.1",
+    "better-sqlite3": "13.2.0",
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
     "tsx": "4.23.15",
