@@ -26,12 +26,16 @@
     "better-sqlite3": "13.2.0",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.21",
+    "pg": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
     "@modelcontextprotocol/client": "2.4.0",
+    "@testcontainers/postgresql": "12.2.2",
     "@types/better-sqlite3": "9.6.0",
     "@types/node": "26.6.6",
+    "@types/pg": "8.23.1",
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
     "tsx": "4.23.15",

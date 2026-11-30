@@ -7,7 +7,11 @@ workspaceConcurrency: 1
 allowBuilds:
   '@parcel/watcher': false
   better-sqlite3: true
+  # Dépendances optionnelles de Testcontainers (ssh, protobuf) : inutiles ici.
+  cpu-features: false
   esbuild: true
+  protobufjs: false
+  ssh2: false
 minimumReleaseAgeExclude:
   - '@tanstack/query-core@5.108.3'
   - '@tanstack/query-devtools@5.108.3'

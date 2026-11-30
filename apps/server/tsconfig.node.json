@@ -4,5 +4,5 @@
     "types": ["node"],
     "allowJs": true
   },
-  "include": ["vitest.config.ts", "drizzle.config.ts", "tests"]
+  "include": ["vitest.config.ts", "drizzle.config.ts", "drizzle-pg.config.ts", "tests"]
 }
