@@ -206,6 +206,11 @@
 .panelMeta {
   @include mono(var(--text-xs));
 
+  // Ne repousse jamais le titre ni ne déborde de la carte, quelle que soit la référence affichée.
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--fg-3);
 }
 

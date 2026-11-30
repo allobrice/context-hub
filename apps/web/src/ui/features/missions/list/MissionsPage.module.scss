@@ -365,7 +365,16 @@ $columns: 44px minmax(0, 3fr) 150px 170px 190px 130px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  // Cellule de grille : peut rétrécir sous son contenu, qui ne déborde jamais sur la colonne voisine.
+  min-width: 0;
   font-size: var(--text-sm);
+}
+
+.codeRefLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ok {

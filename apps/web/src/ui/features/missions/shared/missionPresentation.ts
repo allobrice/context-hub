@@ -84,15 +84,28 @@ export function changedCodeFiles(mission: Pick<Mission, 'codeRef' | 'freshness'>
   return mission.codeRef.files.filter((path) => changed.has(path))
 }
 
-/** Code d'origine : à jour, ou N fichiers modifiés depuis la création (dernier contrôle connu). */
+const FULL_SHA = /^[0-9a-f]{8,64}$/i
+const SHORT_SHA_LENGTH = 7
+
+/** SHA abrégé comme le fait git (7 caractères) ; une autre référence est laissée telle quelle. */
+export function shortCommit(commit: string): string {
+  return FULL_SHA.test(commit) ? commit.slice(0, SHORT_SHA_LENGTH) : commit
+}
+
+/**
+ * Code d'origine : à jour, ou N fichiers modifiés depuis la création (dernier contrôle connu). Le
+ * libellé porte le SHA abrégé ; `title` garde le commit complet (infobulle).
+ */
 export function codeRefState(mission: Pick<Mission, 'codeRef' | 'freshness'>): {
   readonly tone: 'ok' | 'warn'
   readonly label: string
+  readonly title: string
 } {
   const changed = changedCodeFiles(mission).length
+  const title = `Commit ${mission.codeRef.commit}`
   return changed === 0
-    ? { tone: 'ok', label: `À jour (${mission.codeRef.commit})` }
-    : { tone: 'warn', label: plural(changed, 'fichier modifié', 'fichiers modifiés') }
+    ? { tone: 'ok', label: `À jour (${shortCommit(mission.codeRef.commit)})`, title }
+    : { tone: 'warn', label: plural(changed, 'fichier modifié', 'fichiers modifiés'), title }
 }
 
 /**
