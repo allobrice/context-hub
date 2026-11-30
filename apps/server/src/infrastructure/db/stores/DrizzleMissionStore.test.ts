@@ -1,6 +1,5 @@
-import Database from 'better-sqlite3'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { createMission } from '@context-hub/domain/missions/lifecycle.ts'
 import { MISSION_FILTER_STATUSES, type MissionResult } from '@context-hub/domain/missions/types.ts'
@@ -31,14 +30,12 @@ const RESULT: MissionResult = {
 let database: TestDatabase
 let store: DrizzleMissionStore
 
-beforeEach(() => {
-  database = createTestDatabase({ demoMissions: false })
+beforeEach(async () => {
+  database = await createTestDatabase({ demoMissions: false })
   store = new DrizzleMissionStore(database.db)
 })
 
-afterEach(() => {
-  database.close()
-})
+afterEach(() => database.close())
 
 async function seed(
   slug: string,
@@ -336,11 +333,10 @@ describe('DrizzleMissionStore : rejet, réouverture, échéances', () => {
     })
     expect(appliedStatus(result)).toBe('deleted')
     expect(await store.findBySlug(BRICE, 'draft-1')).toBeNull()
-    const tags = database.db
+    const tags = await database.db
       .select()
       .from(missionTags)
       .where(eq(missionTags.missionId, mission.id))
-      .all()
     expect(tags).toEqual([])
     const events = await store.events(mission.id)
     expect(events.at(-1)).toMatchObject({
@@ -410,16 +406,16 @@ describe('DrizzleMissionStore : list', () => {
 
   it('ne lit pas le prompt : la requête de liste ne sélectionne pas la colonne', async () => {
     await seed('lcp-home')
-    const prepare = vi.spyOn(Database.prototype, 'prepare')
+    const capture = database.captureQueries()
     const { missions } = await store.list(BRICE, {
       ...QUERY,
       statuses: MISSION_FILTER_STATUSES.all,
       archiveLimit: null,
     })
-    const listSql = prepare.mock.calls
-      .map(([source]) => source)
-      .filter((source) => source.includes('from "missions"') && !source.includes('count('))
-    prepare.mockRestore()
+    const listSql = capture.queries.filter(
+      (source) => source.includes('from "missions"') && !source.includes('count('),
+    )
+    capture.stop()
     expect(listSql).not.toHaveLength(0)
     for (const source of listSql) {
       expect(source).not.toMatch(/"prompt"/)
@@ -500,10 +496,10 @@ describe('DrizzleMissionStore : batchOrigin', () => {
       at: later(1),
     })
 
-    const prepare = vi.spyOn(Database.prototype, 'prepare')
+    const capture = database.captureQueries()
     const origin = await store.batchOrigin(BRICE, 'batch-perf')
-    const queries = prepare.mock.calls.length
-    prepare.mockRestore()
+    const queries = capture.queries.length
+    capture.stop()
 
     expect(origin).toEqual({
       label: 'Audit perf · premier passage',
@@ -532,12 +528,12 @@ describe('DrizzleMissionStore : balayage et modification', () => {
     for (const index of [1, 2, 3, 4, 5]) {
       await seed(`oubliee-${String(index)}`, {}, later(-14 * 24 * 60 - index))
     }
-    const prepare = vi.spyOn(Database.prototype, 'prepare')
+    const capture = database.captureQueries()
     const swept = await store.expireDue(later(1))
-    const loads = prepare.mock.calls
-      .map(([source]) => source)
-      .filter((source) => source.startsWith('select') && /from "(mission_tags|users)"/.test(source))
-    prepare.mockRestore()
+    const loads = capture.queries.filter(
+      (source) => source.startsWith('select') && /from "(mission_tags|users)"/.test(source),
+    )
+    capture.stop()
     expect(swept).toEqual({ expired: 5, released: 0 })
     expect(loads).toHaveLength(2)
   })

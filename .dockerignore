@@ -1,0 +1,18 @@
+# Contexte de build des images (apps/server/Dockerfile, apps/web/Dockerfile).
+# Jamais de données, de secrets ni de dépendances installées sur l'hôte dans une image.
+**/node_modules
+**/dist
+**/coverage
+**/data
+**/*.db
+**/*.db-*
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+.claude
+.playwright-mcp
+design-kit
+**/*.local
+**/*:Zone.Identifier

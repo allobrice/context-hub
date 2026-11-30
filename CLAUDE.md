@@ -6,7 +6,7 @@ Des « contextes » Markdown réutilisables, versionnés et partagés, que les s
 
 ```
 apps/web/          # UI React (Vite) : voir apps/web/CLAUDE.md
-apps/server/       # serveur Hono : API REST /api, MCP /mcp, SQLite (voir apps/server/CLAUDE.md)
+apps/server/       # serveur Hono : API REST /api, MCP /mcp, Postgres (voir apps/server/CLAUDE.md)
 packages/domain/   # @context-hub/domain : types, schémas, règles pures (SPEC §2), tests à côté des sources
 packages/claude-plugin/ # plugin Claude Code « context-hub » (Workspaces, SPEC §7) : voir son README.md
 design-kit/        # référence de design, lecture seule (SPEC.md = source de vérité)
@@ -43,7 +43,8 @@ Appliquée par `no-restricted-imports` et `eslint-plugin-boundaries` dans `eslin
 - `eslint.config.js` (racine) : une seule config ; ses motifs sont relatifs à la racine, quel que soit le dossier d'où l'on lance `eslint`.
 - `.prettierrc.json` : sans point-virgule, guillemets simples, 100 colonnes.
 - `workspaceConcurrency: 1` : `pnpm -r` traite un paquet à la fois (trois Vitest en parallèle rendaient les tests d'UI instables).
-- pnpm refuse les scripts de build non approuvés : `allowBuilds` dans `pnpm-workspace.yaml` (`better-sqlite3` et `esbuild` autorisés).
+- pnpm refuse les scripts de build non approuvés : `allowBuilds` dans `pnpm-workspace.yaml` (`better-sqlite3`, pour l'outil d'import SQLite, et `esbuild` autorisés).
+- `docker compose up -d` lance Postgres, le serveur et l'UI (`docker-compose.yml`, `.env` copié de `.env.example`). `pnpm dev` et les tests du serveur et du contrat web demandent Docker : Postgres du compose (`docker compose up -d db`) et Testcontainers.
 - Les fixtures de démo (`packages/domain/src/fixtures/`) sont partagées par le front (in-memory) et le seed du serveur.
 
 ## Interdits communs

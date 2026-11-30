@@ -3,7 +3,7 @@
  * sa propre connexion, lancée en même temps que les autres workers.
  */
 import { toUserId } from '../application/viewer.ts'
-import type { AppDatabase } from '../infrastructure/db/connection.ts'
+import type { Db } from '../infrastructure/db/connection.ts'
 import { DrizzleWorkspaceStore } from '../infrastructure/db/stores/DrizzleWorkspaceStore.ts'
 import { serveConcurrentTask } from './concurrency/serveConcurrentTask.ts'
 
@@ -41,7 +41,7 @@ function isWorkerTask(value: unknown): value is WorkerTask {
   )
 }
 
-async function execute(db: AppDatabase, task: WorkerTask): Promise<WorkerResult> {
+async function execute(db: Db, task: WorkerTask): Promise<WorkerResult> {
   const store = new DrizzleWorkspaceStore(db)
   const at = new Date(task.at)
   switch (task.kind) {

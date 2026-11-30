@@ -13,13 +13,11 @@ const AT = new Date('2026-11-23T10:30:00Z')
 
 let database: TestDatabase
 
-beforeEach(() => {
-  database = createTestDatabase()
+beforeEach(async () => {
+  database = await createTestDatabase()
 })
 
-afterEach(() => {
-  database.close()
-})
+afterEach(() => database.close())
 
 async function tagsOf(slug: string): Promise<readonly string[]> {
   return (await database.contexts.find(BRICE, slug))?.context.tags ?? []

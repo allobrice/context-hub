@@ -5,17 +5,21 @@
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { drizzle } from 'drizzle-orm/node-postgres'
+import pg from 'pg'
+
 import { systemClock } from '../application/ports/Clock.ts'
 import { composeServer } from '../composition.ts'
-import { MEMORY_DATABASE, openDatabase } from '../infrastructure/db/connection.ts'
+import * as schema from '../infrastructure/db/schema.ts'
 import { consoleLogger } from '../infrastructure/logging/jsonLogger.ts'
 import { OPENAPI_DOCUMENT } from '../interfaces/http/app.ts'
 
 const OUTPUT = fileURLToPath(new URL('../../openapi.json', import.meta.url))
 
-const database = openDatabase(MEMORY_DATABASE)
+// Le contrat ne dépend pas des données : aucune requête n'est émise, le pool ne se connecte jamais.
+const pool = new pg.Pool()
 try {
-  const { app } = composeServer(database.db, {
+  const { app } = composeServer(drizzle({ client: pool, schema }), {
     clock: systemClock,
     logger: consoleLogger,
     webOrigin: 'http://localhost',
@@ -26,5 +30,5 @@ try {
   writeFileSync(OUTPUT, `${JSON.stringify(document, null, 2)}\n`)
   console.info(`Contrat OpenAPI écrit : ${OUTPUT}`)
 } finally {
-  database.close()
+  await pool.end()
 }

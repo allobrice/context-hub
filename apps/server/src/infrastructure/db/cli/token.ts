@@ -8,7 +8,7 @@ import { parseArgs } from 'node:util'
 import { openDatabase } from '../connection.ts'
 import { issueApiToken } from '../seed/issueApiToken.ts'
 import { DEV_USER, isSeeded } from '../seed/seedDemoData.ts'
-import { databasePath } from './databasePath.ts'
+import { databaseUrl, describeDatabase } from './databaseUrl.ts'
 
 const DEFAULT_LABEL = 'Jeton émis par db:token'
 const LABEL_MAX_LENGTH = 100
@@ -22,26 +22,28 @@ const { values } = parseArgs({
 const userId = values.user.trim()
 const label = values.label.trim().slice(0, LABEL_MAX_LENGTH) || DEFAULT_LABEL
 
-const path = databasePath()
-const { db, close } = openDatabase(path)
+const url = databaseUrl()
+const { db, close } = await openDatabase(url)
 try {
-  if (!isSeeded(db)) {
-    console.error(`La base ${path} est vide : lancer d’abord db:init (ou db:seed).`)
+  if (!(await isSeeded(db))) {
+    console.error(
+      `La base ${describeDatabase(url)} est vide : lancer d’abord db:init (ou db:seed).`,
+    )
     process.exitCode = 1
   } else {
-    const issued = issueApiToken(db, { userId, label, now: new Date() })
+    const issued = await issueApiToken(db, { userId, label, now: new Date() })
     if (issued === null) {
-      console.error(`Utilisateur « ${userId} » inconnu dans ${path}.`)
+      console.error(`Utilisateur « ${userId} » inconnu dans ${describeDatabase(url)}.`)
       process.exitCode = 1
     } else {
       console.info(`Nouveau jeton pour « ${userId} » (affiché une seule fois, non récupérable) :`)
       console.info(`\n  ${issued.token}\n`)
       console.info(
-        'À placer dans apps/web/.env.local (CONTEXT_HUB_DEV_TOKEN, puis relancer pnpm dev) et dans CONTEXT_HUB_TOKEN.',
+        'À placer dans .env (CONTEXT_HUB_DEV_TOKEN, puis relancer l’UI) et dans CONTEXT_HUB_TOKEN.',
       )
       console.info('Les jetons déjà émis restent valides.')
     }
   }
 } finally {
-  close()
+  await close()
 }

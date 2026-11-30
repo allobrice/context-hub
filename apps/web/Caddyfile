@@ -1,0 +1,36 @@
+# UI Context Hub en conteneur : fichiers du build Vite, et /api relayé vers le serveur avec le jeton
+# injecté ICI (comme le proxy de `vite dev`) : il n'entre ni dans le bundle ni dans le navigateur.
+#
+# ⚠️ Mono-utilisateur par construction : toute requête qui atteint ce port agit avec le jeton de
+# CONTEXT_HUB_DEV_TOKEN. Port publié sur 127.0.0.1 seulement (docker-compose.yml). Bloquant avant tout
+# déploiement exposé (voir ROADMAP.md).
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		-Server
+	}
+
+	# /mcp n'est PAS relayé : les sessions Claude Code parlent au serveur (127.0.0.1:8787) avec leur
+	# propre jeton ; relayer /mcp ici offrirait un MCP authentifié à tout processus local.
+	handle /api/* {
+		reverse_proxy server:8787 {
+			header_up Authorization "Bearer {env.CONTEXT_HUB_DEV_TOKEN}"
+		}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

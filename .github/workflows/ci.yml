@@ -41,7 +41,8 @@ jobs:
   test:
     name: Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Les suites `postgres` (serveur) et `contract` (web) démarrent un Postgres 18 (Testcontainers).
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -56,3 +57,18 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r test
+
+  images:
+    name: Images Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Construit les images du serveur et de l'UI telles que les lance `docker compose up`.
+      - run: docker compose build
+        env:
+          POSTGRES_PASSWORD: ci-build-only

@@ -1,6 +1,6 @@
 # Context Hub serveur (`apps/server`)
 
-Serveur Node (Hono) : API REST `/api/*` pour l'UI, serveur MCP Streamable HTTP `/mcp` pour les sessions Claude Code, persistance SQLite (Drizzle + better-sqlite3). Règles communes : `CLAUDE.md` racine.
+Serveur Node (Hono) : API REST `/api/*` pour l'UI, serveur MCP Streamable HTTP `/mcp` pour les sessions Claude Code, persistance Postgres (Drizzle + `pg`). Règles communes : `CLAUDE.md` racine.
 
 > Construit par phases : 2 (persistance), 3 (REST), 4 (MCP), 7 (Workspaces) et 10 (Missions, en cours). Connexion des clients MCP : `README.md`.
 
@@ -8,27 +8,28 @@ Serveur Node (Hono) : API REST `/api/*` pour l'UI, serveur MCP Streamable HTTP `
 
 Depuis `apps/server` (ou `pnpm --filter @context-hub/server <script>` depuis la racine) :
 
-| Commande              | Rôle                                                                                     |
-| --------------------- | ---------------------------------------------------------------------------------------- |
-| `pnpm dev`            | Serveur en watch (`tsx watch`), lit `.env.local` s'il existe (voir `.env.example`)       |
-| `pnpm start`          | Serveur sans watch                                                                       |
-| `pnpm openapi:export` | Réécrit `openapi.json` (contrat commité, source des types du front)                      |
-| `pnpm typecheck`      | `tsc` sur `src` (`tsconfig.app.json`) et l'outillage (`tsconfig.node.json`)              |
-| `pnpm lint`           | ESLint (config racine)                                                                   |
-| `pnpm test`           | Vitest : bases SQLite en mémoire, seedées                                                |
-| `pnpm db:generate`    | `drizzle-kit generate` : migration SQL depuis `schema.ts`, à commiter dans `drizzle/`    |
-| `pnpm db:migrate`     | Applique les migrations à la base (`CONTEXT_HUB_DB_PATH`, défaut `data/context-hub.db`)  |
-| `pnpm db:seed`        | Migre puis seede une base **vide** ; affiche le jeton de dev une seule fois              |
-| `pnpm db:init`        | Migre puis prépare une base **vide** (utilisateur, jeton, collection système), sans démo |
-| `pnpm db:token`       | Émet un nouveau jeton (`--user`, défaut `brice` ; `--label`) sur une base existante      |
+| Commande                | Rôle                                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| `pnpm dev`              | Serveur en watch (`tsx watch`), lit `../../.env` puis `.env.local` (voir `.env.example`) |
+| `pnpm start`            | Serveur sans watch                                                                       |
+| `pnpm openapi:export`   | Réécrit `openapi.json` (contrat commité, source des types du front)                      |
+| `pnpm typecheck`        | `tsc` sur `src` (`tsconfig.app.json`) et l'outillage (`tsconfig.node.json`)              |
+| `pnpm lint`             | ESLint (config racine)                                                                   |
+| `pnpm test`             | Vitest : projet `unit` (PGlite), puis `postgres` (Postgres 18 : Testcontainers)          |
+| `pnpm db:generate`      | `drizzle-kit generate` : migration SQL depuis `schema.ts`, à commiter dans `drizzle/`    |
+| `pnpm db:migrate`       | Applique les migrations à la base de `DATABASE_URL`                                      |
+| `pnpm db:seed`          | Migre puis seede une base **vide** ; affiche le jeton de dev une seule fois              |
+| `pnpm db:init`          | Migre puis prépare une base **vide** (utilisateur, jeton, collection système), sans démo |
+| `pnpm db:token`         | Émet un nouveau jeton (`--user`, défaut `brice` ; `--label`) sur une base existante      |
+| `pnpm db:import-sqlite` | Importe une base SQLite d'avant la bascule (`-- --from <f.db> [--dry-run] [--force]`)    |
 
-Le code est exécuté par `tsx` (pas d'étape de build) : le domaine partagé est consommé en sources TS.
+Les scripts `db:*` visent `DATABASE_URL` (le Postgres du `docker compose`, publié sur `127.0.0.1:5432`). Le code est exécuté par `tsx` (pas d'étape de build, y compris dans l'image Docker : `node --import tsx`) : le domaine partagé est consommé en sources TS. Dans le conteneur, les scripts se lancent par `docker compose exec server node --import tsx src/infrastructure/db/cli/<script>.ts`.
 
 ## Arborescence
 
 ```
 src/
-  main.ts           # démarrage : config, base migrée, composition, écoute 127.0.0.1
+  main.ts           # démarrage : config, base migrée, composition, écoute (127.0.0.1 ; 0.0.0.0 en conteneur)
   composition.ts    # câblage unique (stores → cas d'usage → app Hono), partagé par main, CLI et tests
   cli/              # exportOpenApi.ts
   application/      # cas d'usage (ContextService, TaxonomyService, OverviewService (sidebar), workspaces/WorkspaceService,
@@ -41,19 +42,21 @@ src/
   infrastructure/config/ # env.ts : configuration validée par Zod
   infrastructure/logging/ # logger JSON
   infrastructure/db/
-    schema.ts       # schéma Drizzle portable (text/integer, dates ISO UTC)
-    connection.ts   # openDatabase : pragmas (foreign_keys, WAL) + migrations
-    search/         # ContextSearchIndex (interface) + Fts5SearchIndex : SEUL SQL propre à SQLite
-    transactions.ts # IMMEDIATE : transaction verrouillée dès le BEGIN
+    schema.ts       # schéma Drizzle Postgres (pgTable : text/integer/boolean, dates ISO UTC, JSON en text)
+    connection.ts   # openDatabase : pool pg, migrations sous verrou consultatif, index reconstruit si vide ; type Db
+    search/         # ContextSearchIndex (interface) + PgSearchIndex (tsvector + GIN, unaccent)
+    transactions.ts # verrous : clés des verrous consultatifs, lockForTransaction
     stores/         # Drizzle*Store : implémentations des ports ; scopeRecords.ts (portée commune contextes/missions)
     seed/           # seedDemoData : fixtures du domaine + jeton de dev
-    cli/            # migrate.ts, seed.ts, init.ts, token.ts
-  test/             # support de test : base en mémoire seedée (createTestDatabase), app complète (createTestApp),
-                    # ManualClock, concurrency/ (harnais worker_threads + barrière Atomics), workspaceWorker.ts,
-                    # missionWorker.ts, missionFixtures.ts
-drizzle/            # migrations : 0000 générée, 0001 custom (FTS5 + trigger d'immuabilité), 0004 workspaces,
-                    # 0005 missions, 0006 custom (triggers append-only de mission_events)
-tests/architecture/ # garde-fous : couches, dépendances, immuabilité des versions
+    import/         # import d'une base SQLite (tables.ts, sqliteSource.ts, fingerprint.ts, importSqlite.ts)
+    cli/            # migrate.ts, seed.ts, init.ts, token.ts, importSqlite.ts, databaseUrl.ts
+  test/             # support de test : base PGlite seedée (createTestDatabase, pgliteDatabase.ts), app complète
+                    # (createTestApp), ManualClock, concurrency/ (Postgres par test, harnais worker_threads +
+                    # barrière Atomics), *Worker.ts, missionFixtures.ts
+drizzle/            # migrations Postgres : 0000 baseline générée, 0001 custom (unaccent, index plein texte),
+                    # 0002 custom (triggers plpgsql d'immuabilité et du journal des missions)
+Dockerfile          # image du serveur (contexte : racine du dépôt)
+tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal append-only, conteneurisation
 ```
 
 ## Règle de couches
@@ -62,16 +65,23 @@ tests/architecture/ # garde-fous : couches, dépendances, immuabilité des versi
 
 ## Persistance : règles
 
-- **Portabilité Postgres** : pas de SQL spécifique hors `search/Fts5SearchIndex.ts` et des migrations custom `0001` (FTS5, immuabilité des versions) et `0006` (journal des missions append-only : triggers `BEFORE UPDATE` / `BEFORE DELETE`, à porter en plpgsql). Dates en ISO 8601 UTC (`dates.ts` : `isoDate`, `toUtcIso`) : triables lexicographiquement.
-- **Versions immuables** : `context_versions` n'est jamais mis à jour ni supprimé (insert seulement). Triggers `BEFORE UPDATE` et `BEFORE DELETE … RAISE(ABORT)` en défense en profondeur ; `immutable-versions.test.ts` le vérifie.
-- **Métadonnées publiées séparées** : `contexts.published_*` (titre, description, collection, portée, tags JSON) ne sont écrites qu'à la **publication**, après le scan ; les colonnes courantes portent le brouillon (UI). MCP (`listPublished`, `findPublished`, `searchPublished`, colonne FTS `published_text`) ne lit **que** les métadonnées publiées et applique la portée publiée. La taxonomie (renommer, fusionner, supprimer) met à jour les deux.
+- **Postgres seul** (`drizzle-orm/node-postgres`, `DATABASE_URL`). Le SQL propre au moteur vit dans `search/PgSearchIndex.ts` et les migrations custom (`0001` plein texte, `0002` triggers). Dates en ISO 8601 UTC dans du `text` (`dates.ts` : `isoDate`, `toUtcIso`), triables lexicographiquement ; la base est créée en collation `C.UTF-8` (`docker-compose.yml`), comme le tri octet par octet de SQLite. JSON en `text`. Types natifs (`timestamptz`, `jsonb`) : voir `ROADMAP.md`.
+- **Stores asynchrones** : chaque méthode est `async`, chaque transaction `db.transaction(async (tx) => …)`. Les helpers reçoivent `Db` (base ou transaction, `node-postgres` ou PGlite).
+- **Verrous** (READ COMMITTED : sans eux, deux transactions liraient le même état puis écriraient chacune le leur) : toute écriture qui lit avant d'écrire verrouille ce qu'elle lit.
+  - Ligne parente en `SELECT … FOR UPDATE` (`.for('update')`) : `workspaces` (`next_seq`, claims, participants, fermeture), `missions` (take, apply, renew, update), `contexts` (vérification optimiste de `saveDraft`, `publish`, `restoreDraft`).
+  - `FOR UPDATE SKIP LOCKED` : `next` des missions et balayage des échéances (une mission tenue par une autre transaction est sautée, jamais traitée deux fois).
+  - Taxonomie (pas de ligne parente) : verrou consultatif `ADVISORY_LOCKS.taxonomy` puis tous les contextes dans l'ordre des identifiants, **avant** le registre des tags. `writeTags` insère les tags en ordre trié. Même ordre partout : contexte, puis tags (pas d'interblocage).
+  - Création concurrente d'un slug pris (workspace, mission) : `ON CONFLICT DO NOTHING` → `false`, jamais une erreur de contrainte.
+- **Versions immuables** : `context_versions` n'est jamais mis à jour ni supprimé (insert seulement). Triggers plpgsql `BEFORE UPDATE` / `BEFORE DELETE` (`context_hub_reject_change`) en défense en profondeur ; `immutable-versions.test.ts` le vérifie (migration et exécution).
+- **Métadonnées publiées séparées** : `contexts.published_*` (titre, description, collection, portée, tags JSON) ne sont écrites qu'à la **publication**, après le scan ; les colonnes courantes portent le brouillon (UI). MCP (`listPublished`, `findPublished`, `searchPublished`, vecteur `published_tsv`) ne lit **que** les métadonnées publiées et applique la portée publiée. La taxonomie (renommer, fusionner, supprimer) met à jour les deux.
 - **Un seul brouillon par contexte** : `context_drafts` a `context_id` pour clé primaire.
 - **Portées** : `visibleTo(viewer)` sur toutes les lectures. `personal` réservé à son propriétaire (`scope_value` = id utilisateur), `team` et `project` visibles de tout utilisateur authentifié. Un contexte hors portée est introuvable (null, donc 404), pas interdit.
-- **Concurrence optimiste** : `saveDraft` et `publish` vérifient `expectedPublishedVersion` dans la transaction de l'écriture et lèvent `VersionConflictError` avec la version publiée entre-temps.
-- **Recherche** : FTS5, termes en préfixe, sans accents, tous requis ; chaque terme est quoté (aucun opérateur FTS5 injectable). Scope `published` (MCP) sans le contenu du brouillon. L'index est mis à jour dans la transaction de chaque écriture (`reindex`).
+- **Concurrence optimiste** : `saveDraft` et `publish` vérifient `expectedPublishedVersion` dans la transaction de l'écriture, sous verrou de la ligne `contexts`, et lèvent `VersionConflictError` avec la version publiée entre-temps (`DrizzleContextStore.concurrency.test.ts`).
+- **Recherche** (`PgSearchIndex`) : `tsvector` + GIN, config `simple` + `unaccent`. Texte indexé réduit à ses mots (`indexableText`, comme `unicode61`) ; termes du domaine découpés en mots (`searchTerms`), chacun **paramètre** cité par `quote_literal` puis `:*` (préfixe), tous requis (`&&`), tri par `ts_rank`. Aucun opérateur `tsquery` injectable, jamais de concaténation SQL. Deux vecteurs : `library_tsv` (courant + publié, UI) et `published_tsv` (publié seulement, MCP : aucun terme de brouillon). L'index est mis à jour dans la transaction de chaque écriture (`reindex`) et reconstruit au démarrage s'il est vide.
 - **Jetons** : `generateApiToken` (`chub_` + 256 bits), seul le sha-256 est stocké (`hashApiToken`). Le jeton n'est affiché qu'une fois, par `db:seed`, `db:init` ou `db:token` (`issueApiToken`, qui n'en révoque aucun autre).
 - `mcpReads7d` = nombre de lignes `mcp_reads` des 7 derniers jours (horloge injectée).
-- better-sqlite3 est synchrone ; les ports sont asynchrones (portabilité) : `deferred()` convertit, une exception devient un rejet.
+- **Tests** : projet Vitest `unit` sur **PGlite** (Postgres en processus, avec `unaccent`) : migrations appliquées une fois (`pgliteGlobalSetup.ts`), pool d'instances par fichier vidé par `TRUNCATE`, seed de démo restauré depuis un instantané. PGlite n'a qu'une connexion : la concurrence se teste dans le projet `postgres` (`*.concurrency.test.ts`, `*.postgres.test.ts`) sur un vrai Postgres 18 (Testcontainers, ou `TEST_DATABASE_URL` : rôle autorisé à créer des bases), une base neuve par test, lancé après `unit`, un fichier à la fois. `captureQueries()` compte les requêtes émises.
+- **Import SQLite** (`import/`, `db:import-sqlite`) : source jamais modifiée (lecture seule, sauvegarde par `backup()`, lectures sur la sauvegarde), schéma vérifié, une transaction, empreinte sha-256 de chaque table comparée avant COMMIT. Rapport sans valeurs.
 
 ## API REST : règles
 
@@ -110,8 +120,8 @@ Ne pas confondre : `OverviewService` / `GET /api/workspace` (singulier) = naviga
 
 - **Accès** : seuls les membres (`workspace_members` : créateur + invités). Non-membre : 403 `WORKSPACE_FORBIDDEN` ; slug inconnu : 404. Tout membre peut inviter, libérer de force et fermer.
 - **Fermé** : lecture seule ; toute écriture (entrée, claim, join, heartbeat, invitation) : 410 `WORKSPACE_CLOSED`. `check-write` reste permis (plus aucun claim).
-- **`seq` sans trou** : attribué depuis `workspaces.next_seq` dans une transaction **IMMEDIATE** (`{ behavior: 'immediate' }`), jamais de `MAX(seq) + 1`. Postgres : `SELECT … FOR UPDATE` sur la ligne `workspaces`.
-- **Claims atomiques** : purge des expirés (une entrée `system/claim` chacun), vérification du chevauchement (`claimsOverlap`, règle conservatrice) et insertion dans une même transaction IMMEDIATE. Une session qui reprend exactement sa zone la renouvelle ; elle peut réserver une zone incluse dans la sienne.
+- **`seq` sans trou** : attribué depuis `workspaces.next_seq`, lu sous `SELECT … FOR UPDATE` de la ligne `workspaces`, jamais de `MAX(seq) + 1`.
+- **Claims atomiques** : purge des expirés (une entrée `system/claim` chacun), vérification du chevauchement (`claimsOverlap`, règle conservatrice) et insertion dans une même transaction, sous verrou de la ligne `workspaces`. Une session qui reprend exactement sa zone la renouvelle ; elle peut réserver une zone incluse dans la sienne.
 - **Repo d'un claim** : par défaut celui que la session a déclaré à son join (le plugin le déduit du remote git), jamais retapé par le modèle : un repo mal saisi rendrait le claim inopérant, puisque `check-write` interroge avec le repo de la session. Un repo hors du workspace (s'il en déclare) : 422 `repo-not-in-workspace` ; aucun repo connu : 422 `repo-required`.
 - **TTL** : 30 min par défaut, renouvelé par l'activité de la session (entrée postée, heartbeat, claim). Un claim expiré n'est plus opposable même avant sa purge.
 - **Scan** : chaque entrée passe par `redactEntry` : secrets **remplacés** (`[secret masqué]`, rien n'est stocké), injection suspecte conservée mais signalée (`suspicious`). Titre ou objectif avec un secret : 422 `secret-in-metadata`.
@@ -120,18 +130,18 @@ Ne pas confondre : `OverviewService` / `GET /api/workspace` (singulier) = naviga
 - **Maintenance** : tâche `workspaces` de la boucle de maintenance (`composition.ts` → `main.ts`, au démarrage puis toutes les heures) : `closeIdleWorkspaces()` (fermeture à 30 j sans activité, purge des claims expirés).
 - **Notifications** : `WorkspaceEvents` → `LegacySessions.notifyWorkspaceUpdated` (sessions 2025 membres et abonnées à `workspace://{slug}`). Le bus 2026 n'est pas utilisé (pas de contrôle d'appartenance, voir ROADMAP).
 - **Journal** : outil, slug, résultat, utilisateur ; jamais le corps d'une entrée (testé).
-- **Tests de concurrence** : `DrizzleWorkspaceStore.concurrency.test.ts` lance des `worker_threads` (`--import tsx`) via `test/concurrency/runConcurrently.ts`, une connexion SQLite chacun sur un fichier WAL, libérés ensemble par une barrière `Atomics`. Dans un seul thread, better-sqlite3 étant synchrone, des appels « concurrents » seraient sérialisés et ne prouveraient rien. Les mêmes scénarios passent aussi par REST et par le client MCP.
+- **Tests de concurrence** : `DrizzleWorkspaceStore.concurrency.test.ts` lance des `worker_threads` (`--import tsx`) via `test/concurrency/runConcurrently.ts`, une connexion Postgres chacun (ouverte avant le départ) sur une même base, libérés ensemble par une barrière `Atomics`. Les mêmes scénarios passent aussi par REST et par le client MCP (en processus, sur PGlite : sérialisés).
 - **Seed** : `seedWorkspaces` (fixtures des maquettes 23 à 30), dates décalées de `DEMO_NOW` vers le « maintenant » du seed.
 
 ## Missions (phase 10, SPEC §8)
 
 - **Domaine** : `@context-hub/domain/missions/` (`types.ts` : union discriminée par statut ; `lifecycle.ts` : `transition(mission, command, actor, now) → Result<Transition, TransitionError>`, table `MISSION_TRANSITIONS` ; `template.ts` : `validatePromptTemplate`). Le store n'a aucune règle de cycle de vie propre : il applique `transition`.
-- **Atomicité** : chaque écriture (`take`, `apply`, `renew`, `expireDue`) est UNE transaction IMMEDIATE : lecture, `transition`, écriture de la mission et de son événement. Postgres : `SELECT … FOR UPDATE` (et `SKIP LOCKED` pour `next`).
+- **Atomicité** : chaque écriture (`take`, `apply`, `renew`, `update`, `expireDue`) est UNE transaction : lecture de la mission sous `SELECT … FOR UPDATE` (`SKIP LOCKED` pour `next` et le balayage), `transition`, écriture de la mission et de son événement.
 - **Échu balayé en transaction** : `take` et `expireDue` libèrent d'abord les réservations échues (événement `released`, détail « réservation expirée ») et expirent les missions non prises arrivées à échéance. Une mission ne reste jamais bloquée jusqu'au job (tâche `missions` de la maintenance).
 - **File (`list`)** : résumés seulement, colonnes explicites sans `prompt` ni empreinte du jeton (`SUMMARY_COLUMNS`). Les filtres « Archivées » et « Toutes » ne listent que les `MISSION_ARCHIVE_LIMIT` (100) missions closes le plus récemment (`closed_at`) ; les missions ouvertes ne sont pas bornées (expiration à 14 jours) et les compteurs restent exacts (requête de comptage séparée). Écart assumé à SPEC §8.4, qui ne prévoit pas de limite (audit phase 10 F-P2-4).
 - **`next`** : prête, visible (portée), qui porte TOUS les tags demandés et le repo s'il est donné ; tri priorité, ancienneté, id.
 - **Jeton de réservation** : `take` stocke le sha-256 du jeton remis à la session (`claim_token_hash`, jamais le jeton). Une session détentrice doit le présenter pour `complete`, `release`, `drop`, `freshness` et `renew` (sinon `token-mismatch`) : deux sessions de même label sur deux machines ne peuvent pas agir l'une pour l'autre. Effacé dès que la réservation disparaît.
-- **Journal append-only** : `mission_events` sans clé étrangère (l'événement de rejet survit à la suppression de la mission ; slug et titre copiés), `id` autoincrémenté pour l'ordre. Triggers (migration `0006`) et `tests/architecture/append-only-mission-events.test.ts`.
+- **Journal append-only** : `mission_events` sans clé étrangère (l'événement de rejet survit à la suppression de la mission ; slug et titre copiés), `id` d'identité pour l'ordre. Triggers plpgsql (migration `0002`) et `tests/architecture/append-only-mission-events.test.ts`.
 - **Tags** : `mission_tags`, sans lien avec le registre `tags` de la bibliothèque (renommer ou fusionner un tag de contexte ne touche pas les missions).
 - **Tests de concurrence** : `DrizzleMissionStore.concurrency.test.ts` (10 `take` sur une mission → 1 succès ; 10 `next` sur 3 missions → 3 succès distincts, 7 « file vide »).
 - **Cas d'usage** : `application/missions/MissionService.ts`, commun au REST (humains) et au MCP (sessions). Création et « Modifier » relues par `reviewMission` (domaine) : gabarit (§8.3, 422 avec `missingSections`), prompt ≤ 8 000 caractères (vérifié AVANT le gabarit), secret dans le prompt, le titre, le résumé, l'origine, les tags ou les fichiers → 422 (jamais masqué), instruction suspecte → 422 d'une session, `suspicious: true` d'un humain. Les sorties d'une session (`result`, raison d'abandon ou de rejet) sont conservées, secrets masqués (`redactMissionResult`, `redactReason`).

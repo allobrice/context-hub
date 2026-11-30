@@ -1,17 +1,16 @@
 /**
- * Concurrence RÉELLE : chaque opération tourne dans un worker avec sa propre connexion SQLite sur un
- * même fichier (WAL), et toutes partent ensemble. Dans un seul thread, better-sqlite3 étant
- * synchrone, des appels « concurrents » s'exécuteraient l'un après l'autre et ne prouveraient rien.
+ * Concurrence RÉELLE : chaque opération tourne dans un worker avec sa propre connexion à une même
+ * base Postgres, et toutes partent ensemble (voir `test/concurrency/runConcurrently.ts`).
  */
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { claimsOverlap } from '@context-hub/domain/workspaces/claims.ts'
 
 import { toUserId } from '../../../application/viewer.ts'
+import {
+  createPostgresDatabase,
+  type PostgresDatabase,
+} from '../../../test/concurrency/postgresDatabase.ts'
 import { failuresOf, runConcurrently } from '../../../test/concurrency/runConcurrently.ts'
 import {
   isWorkerResult,
@@ -26,14 +25,12 @@ const WORKER = new URL('../../../test/workspaceWorker.ts', import.meta.url)
 const AT = '2026-11-23T10:00:00.000Z'
 const WORKSPACE_ID = 'ws-concurrency'
 
-let directory: string
-let filename: string
+let database: PostgresDatabase
 
 beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), 'context-hub-'))
-  filename = join(directory, 'concurrency.db')
-  const { db, close } = openDatabase(filename)
-  db.insert(users).values({ id: 'brice', name: 'Brice' }).run()
+  database = await createPostgresDatabase()
+  const { db, close } = await openDatabase(database.url)
+  await db.insert(users).values({ id: 'brice', name: 'Brice' })
   await new DrizzleWorkspaceStore(db).create({
     workspace: {
       id: WORKSPACE_ID,
@@ -58,18 +55,16 @@ beforeEach(async () => {
       suspicious: false,
     },
   })
-  close()
+  await close()
 })
 
-afterEach(() => {
-  rmSync(directory, { recursive: true, force: true })
-})
+afterEach(() => database.drop())
 
 /** Lance les opérations ensemble, chacune dans un worker avec sa connexion. */
 function runTogether(operations: readonly WorkspaceOperation[]) {
   return runConcurrently({
     worker: WORKER,
-    filename,
+    databaseUrl: database.url,
     tasks: operations.map((operation) => ({ ...operation, workspaceId: WORKSPACE_ID, at: AT })),
     isResult: isWorkerResult,
   })

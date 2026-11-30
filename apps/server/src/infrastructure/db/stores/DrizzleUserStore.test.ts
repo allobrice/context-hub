@@ -10,23 +10,20 @@ const AT = new Date('2026-11-23T10:30:00Z')
 
 let database: TestDatabase
 
-beforeEach(() => {
-  database = createTestDatabase()
+beforeEach(async () => {
+  database = await createTestDatabase()
 })
 
-afterEach(() => {
-  database.close()
-})
+afterEach(() => database.close())
 
 describe('DrizzleUserStore', () => {
   it('authentifie le porteur d’un jeton par son hash et note le dernier usage', async () => {
     const user = await database.users.authenticate(hashApiToken(TEST_TOKEN), AT)
     expect(user).toEqual({ id: 'brice', name: 'Brice' })
-    const row = database.db
+    const [row] = await database.db
       .select()
       .from(apiTokens)
       .where(eq(apiTokens.tokenHash, hashApiToken(TEST_TOKEN)))
-      .get()
     expect(row?.lastUsedAt).toBe(AT.toISOString())
   })
 
@@ -42,7 +39,7 @@ describe('DrizzleUserStore', () => {
       label: 'Poste de Camille',
       at: AT,
     })
-    const stored = database.db.select().from(apiTokens).all()
+    const stored = await database.db.select().from(apiTokens)
     expect(stored.some((row) => row.tokenHash.includes(token))).toBe(false)
     expect(JSON.stringify(stored)).not.toContain(token)
     expect(await database.users.authenticate(hashApiToken(token), AT)).toMatchObject({

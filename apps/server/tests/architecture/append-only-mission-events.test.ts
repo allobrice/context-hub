@@ -1,7 +1,7 @@
 /**
  * Garde-fou : le journal du cycle de vie des missions est append-only (SPEC §8.1). Aucun code serveur
- * ne fait d'UPDATE ni de DELETE sur `mission_events` ; les triggers de la migration 0006 l'interdisent
- * aussi en base.
+ * ne fait d'UPDATE ni de DELETE sur `mission_events` ; les triggers de la migration `immutability`
+ * l'interdisent aussi en base.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -9,8 +9,8 @@ import { join, relative } from 'node:path'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
-import { MEMORY_DATABASE, openDatabase } from '../../src/infrastructure/db/connection.ts'
 import { missionEvents } from '../../src/infrastructure/db/schema.ts'
+import { createPgliteDatabase } from '../../src/test/pgliteDatabase.ts'
 
 const ROOT = join(import.meta.dirname, '../..')
 
@@ -22,10 +22,10 @@ function sourceFiles(dir: string): string[] {
   })
 }
 
-/** Message de l'erreur SQLite, que Drizzle enveloppe dans `cause`. */
-function sqliteFailure(run: () => unknown): string {
+/** Message de l'erreur Postgres, que Drizzle enveloppe dans `cause`. */
+async function databaseFailure(query: PromiseLike<unknown>): Promise<string> {
   try {
-    run()
+    await query
   } catch (error) {
     const cause = error instanceof Error ? error.cause : undefined
     return cause instanceof Error ? cause.message : String(error)
@@ -44,25 +44,25 @@ describe('mission_events', () => {
     expect(offenders).toEqual([])
   })
 
-  it('refuse UPDATE et DELETE en base (triggers)', () => {
-    const { db, close } = openDatabase(MEMORY_DATABASE)
+  it('refuse UPDATE et DELETE en base (triggers)', async () => {
+    const { db, close } = await createPgliteDatabase()
     try {
-      db.insert(missionEvents)
-        .values({
-          missionId: 'm-1',
-          missionSlug: 'm-1',
-          missionTitle: 'M',
-          at: '2026-11-25T10:00:00.000Z',
-          type: 'created',
-          actorSystem: 'job',
-        })
-        .run()
-      expect(sqliteFailure(() => db.run(sql`UPDATE mission_events SET detail = 'x'`))).toMatch(
+      await db.insert(missionEvents).values({
+        missionId: 'm-1',
+        missionSlug: 'm-1',
+        missionTitle: 'M',
+        at: '2026-11-25T10:00:00.000Z',
+        type: 'created',
+        actorSystem: 'job',
+      })
+      expect(
+        await databaseFailure(db.execute(sql`UPDATE mission_events SET detail = 'x'`)),
+      ).toMatch(/append-only/)
+      expect(await databaseFailure(db.execute(sql`DELETE FROM mission_events`))).toMatch(
         /append-only/,
       )
-      expect(sqliteFailure(() => db.run(sql`DELETE FROM mission_events`))).toMatch(/append-only/)
     } finally {
-      close()
+      await close()
     }
   })
 })

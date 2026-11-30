@@ -1,7 +1,7 @@
 /**
  * Persistance des Missions. Les invariants de concurrence vivent ICI : chaque écriture est UNE
- * transaction verrouillée dès son début (IMMEDIATE en SQLite ; en Postgres, `SELECT … FOR UPDATE`, et
- * `FOR UPDATE SKIP LOCKED` pour `next`) qui lit la mission, applique la `transition` du domaine,
+ * transaction qui lit la mission sous verrou de ligne (`SELECT … FOR UPDATE`, et
+ * `FOR UPDATE SKIP LOCKED` pour `next`), applique la `transition` du domaine,
  * écrit la mission et son événement. Deux sessions ne peuvent donc pas prendre la même mission.
  *
  * `take` et `expireDue` commencent par balayer l'échu, dans la même transaction : réservations

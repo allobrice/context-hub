@@ -5,7 +5,14 @@ import { z } from 'zod'
  * démarrage avec un message clair plutôt qu'un comportement dégradé.
  */
 const EnvSchema = z.object({
-  /** Écoute locale par défaut (dev) : jamais exposé sur le réseau sans le décider. */
+  /** Base Postgres (`postgres://utilisateur:mot-de-passe@hôte:port/base`). */
+  DATABASE_URL: z
+    .string({ error: 'requise (ex. postgres://context_hub:…@127.0.0.1:5432/context_hub)' })
+    .min(1),
+  /**
+   * Écoute locale par défaut (dev) : jamais exposé sur le réseau sans le décider. Dans le conteneur,
+   * `0.0.0.0` : le port n'est publié que sur `127.0.0.1` de l'hôte (docker-compose.yml).
+   */
   CONTEXT_HUB_HOST: z.string().min(1).default('127.0.0.1'),
   /** 0 : port libre choisi par le système (tests), lu dans la ligne `server.listening`. */
   CONTEXT_HUB_PORT: z.coerce.number().int().min(0).max(65_535).default(8787),
@@ -17,6 +24,7 @@ const EnvSchema = z.object({
 })
 
 export interface ServerConfig {
+  readonly databaseUrl: string
   readonly host: string
   readonly port: number
   readonly webOrigin: string
@@ -33,6 +41,7 @@ export function readServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
   }
   const { data } = parsed
   return {
+    databaseUrl: data.DATABASE_URL,
     host: data.CONTEXT_HUB_HOST,
     port: data.CONTEXT_HUB_PORT,
     webOrigin: new URL(data.CONTEXT_HUB_WEB_ORIGIN).origin,

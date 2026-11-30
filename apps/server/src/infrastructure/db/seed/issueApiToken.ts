@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 
 import { generateApiToken, hashApiToken } from '../../../application/auth/apiToken.ts'
-import type { SyncDb } from '../connection.ts'
+import type { Db } from '../connection.ts'
 import { isoDate } from '../dates.ts'
 import { apiTokens, users } from '../schema.ts'
 
@@ -18,21 +18,19 @@ export interface IssueApiTokenOptions {
  * Seul le hash est stocké : le jeton renvoyé n'est affiché qu'une fois. `null` si l'utilisateur
  * n'existe pas.
  */
-export function issueApiToken(
-  db: SyncDb,
+export async function issueApiToken(
+  db: Db,
   { userId, label, now, token }: IssueApiTokenOptions,
-): { token: string } | null {
-  const user = db.select({ id: users.id }).from(users).where(eq(users.id, userId)).get()
+): Promise<{ token: string } | null> {
+  const [user] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId))
   if (user === undefined) return null
   const issued = token ?? generateApiToken()
-  db.insert(apiTokens)
-    .values({
-      tokenHash: hashApiToken(issued),
-      userId,
-      label,
-      createdAt: isoDate(now),
-      lastUsedAt: null,
-    })
-    .run()
+  await db.insert(apiTokens).values({
+    tokenHash: hashApiToken(issued),
+    userId,
+    label,
+    createdAt: isoDate(now),
+    lastUsedAt: null,
+  })
   return { token: issued }
 }

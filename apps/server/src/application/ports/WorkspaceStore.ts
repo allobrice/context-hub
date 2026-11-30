@@ -1,6 +1,6 @@
 /**
  * Persistance des Workspaces. Les invariants de concurrence vivent ICI, dans une transaction
- * d'écriture verrouillée dès son début (IMMEDIATE en SQLite, `SELECT … FOR UPDATE` en Postgres) :
+ * d'écriture verrouillée dès son début (`SELECT … FOR UPDATE`) :
  * - `seq` attribué depuis `workspaces.next_seq` dans la transaction de l'insertion (sans trou) ;
  * - claims : purge des expirés, vérification du chevauchement et insertion dans une seule transaction.
  */

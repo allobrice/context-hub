@@ -1,12 +1,12 @@
 /**
- * Schéma Drizzle de Context Hub.
+ * Schéma Drizzle de Context Hub (Postgres).
  *
- * Portable vers Postgres : uniquement des colonnes `text` / `integer`, dates en ISO 8601 UTC
- * (`Date#toISOString()`, triables lexicographiquement), JSON sérialisé en `text`, aucune fonction SQL
- * propre à SQLite. Le seul SQL spécifique (FTS5, triggers d'immuabilité) vit dans les migrations custom
- * `drizzle/0001_*.sql` et `drizzle/0006_*.sql`, et dans `search/Fts5SearchIndex.ts`.
+ * Volontairement proche du schéma SQLite d'origine (import sans transformation) : dates en ISO 8601
+ * UTC dans du `text` (`Date#toISOString()`, triables lexicographiquement sous la collation `C`),
+ * JSON sérialisé en `text`, booléens en `boolean`. Le SQL propre au moteur (plein texte, triggers
+ * d'immuabilité) vit dans les migrations custom et dans `search/PgSearchIndex.ts`.
  */
-import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { boolean, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
 
 import { SCOPE_KINDS } from '@context-hub/domain/context/types.ts'
 import {
@@ -15,13 +15,13 @@ import {
   PRIORITIES,
 } from '@context-hub/domain/missions/types.ts'
 
-export const users = sqliteTable('users', {
+export const users = pgTable('users', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
 })
 
 /** Jetons d'API : seul le hash sha-256 est stocké, jamais le jeton. */
-export const apiTokens = sqliteTable(
+export const apiTokens = pgTable(
   'api_tokens',
   {
     tokenHash: text('token_hash').primaryKey(),
@@ -35,17 +35,17 @@ export const apiTokens = sqliteTable(
   (table) => [index('api_tokens_user_idx').on(table.userId)],
 )
 
-export const collections = sqliteTable('collections', {
+export const collections = pgTable('collections', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   description: text('description').notNull(),
   /** « Sans collection » : ni renommable, ni supprimable. */
-  system: integer('system', { mode: 'boolean' }).notNull().default(false),
+  system: boolean('system').notNull().default(false),
   /** Ordre d'affichage (la collection système reste en dernier). */
   position: integer('position').notNull(),
 })
 
-export const contexts = sqliteTable(
+export const contexts = pgTable(
   'contexts',
   {
     id: text('id').primaryKey(),
@@ -60,7 +60,7 @@ export const contexts = sqliteTable(
     /** Propriétaire (personal), repo (project) ou équipe (team). */
     scopeValue: text('scope_value').notNull(),
     /** Modèle réutilisable à publier comme prompt MCP (brouillon compris). */
-    exposeAsPrompt: integer('expose_as_prompt', { mode: 'boolean' }).notNull().default(false),
+    exposeAsPrompt: boolean('expose_as_prompt').notNull().default(false),
     status: text('status', { enum: ['draft', 'published', 'archived'] }).notNull(),
     /** Numéro de la version lue par les sessions MCP, null si jamais publié. */
     publishedVersion: integer('published_version'),
@@ -74,9 +74,7 @@ export const contexts = sqliteTable(
     /** Tags publiés, en JSON (`string[]`). */
     publishedTags: text('published_tags').notNull().default('[]'),
     /** Exposé comme prompt MCP : seule valeur lue par `prompts/list` (SPEC §8.5). */
-    publishedExposeAsPrompt: integer('published_expose_as_prompt', { mode: 'boolean' })
-      .notNull()
-      .default(false),
+    publishedExposeAsPrompt: boolean('published_expose_as_prompt').notNull().default(false),
     authorId: text('author_id')
       .notNull()
       .references(() => users.id),
@@ -92,8 +90,8 @@ export const contexts = sqliteTable(
   ],
 )
 
-/** Versions publiées. IMMUABLES : jamais d'UPDATE (trigger + aucune méthode d'écriture hors insert). */
-export const contextVersions = sqliteTable(
+/** Versions publiées. IMMUABLES : jamais d'UPDATE ni de DELETE (triggers + aucune méthode d'écriture hors insert). */
+export const contextVersions = pgTable(
   'context_versions',
   {
     contextId: text('context_id')
@@ -114,7 +112,7 @@ export const contextVersions = sqliteTable(
 )
 
 /** Brouillon en cours au-dessus de la version publiée : un seul par contexte. */
-export const contextDrafts = sqliteTable('context_drafts', {
+export const contextDrafts = pgTable('context_drafts', {
   contextId: text('context_id')
     .primaryKey()
     .references(() => contexts.id),
@@ -131,12 +129,12 @@ export const contextDrafts = sqliteTable('context_drafts', {
 })
 
 /** Registre des tags : un tag existe indépendamment des contextes. */
-export const tags = sqliteTable('tags', {
+export const tags = pgTable('tags', {
   name: text('name').primaryKey(),
   lastUsedAt: text('last_used_at'),
 })
 
-export const contextTags = sqliteTable(
+export const contextTags = pgTable(
   'context_tags',
   {
     contextId: text('context_id')
@@ -155,10 +153,10 @@ export const contextTags = sqliteTable(
 )
 
 /** Lectures MCP (resource ou `get_context`) : alimente `mcpReads7d`. */
-export const mcpReads = sqliteTable(
+export const mcpReads = pgTable(
   'mcp_reads',
   {
-    id: integer('id').primaryKey({ autoIncrement: true }),
+    id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
     contextId: text('context_id')
       .notNull()
       .references(() => contexts.id),
@@ -174,10 +172,10 @@ export const mcpReads = sqliteTable(
 // ── Workspaces (SPEC §7) ──────────────────────────────────────────────────────
 
 /**
- * Workspaces. `next_seq` est le compteur des entrées : lu et incrémenté dans la transaction
- * IMMEDIATE de chaque insertion (jamais de `MAX(seq) + 1`), d'où des `seq` sans trou ni doublon.
+ * Workspaces. `next_seq` est le compteur des entrées : lu et incrémenté sous verrou de ligne
+ * (`SELECT … FOR UPDATE`) à chaque insertion (jamais de `MAX(seq) + 1`), d'où des `seq` sans trou ni doublon.
  */
-export const workspaces = sqliteTable(
+export const workspaces = pgTable(
   'workspaces',
   {
     id: text('id').primaryKey(),
@@ -201,7 +199,7 @@ export const workspaces = sqliteTable(
 )
 
 /** Qui a accès à un workspace : son créateur et les invités. */
-export const workspaceMembers = sqliteTable(
+export const workspaceMembers = pgTable(
   'workspace_members',
   {
     workspaceId: text('workspace_id')
@@ -220,7 +218,7 @@ export const workspaceMembers = sqliteTable(
 )
 
 /** Contextes liés à un workspace (inclus dans le résumé injecté aux sessions). */
-export const workspaceLinkedContexts = sqliteTable(
+export const workspaceLinkedContexts = pgTable(
   'workspace_linked_contexts',
   {
     workspaceId: text('workspace_id')
@@ -238,7 +236,7 @@ export const workspaceLinkedContexts = sqliteTable(
  * Journal. Le corps est stocké APRÈS le scan : un secret n'est jamais écrit en base. Auteur : une
  * session (`author_user_id`, `author_session_label`, `author_repo`) ou le serveur (`system_source`).
  */
-export const workspaceEntries = sqliteTable(
+export const workspaceEntries = pgTable(
   'workspace_entries',
   {
     workspaceId: text('workspace_id')
@@ -256,7 +254,7 @@ export const workspaceEntries = sqliteTable(
     authorRepo: text('author_repo'),
     systemSource: text('system_source', { enum: ['claim', 'hook', 'lifecycle'] }),
     redactions: integer('redactions').notNull().default(0),
-    suspicious: integer('suspicious', { mode: 'boolean' }).notNull().default(false),
+    suspicious: boolean('suspicious').notNull().default(false),
     createdAt: text('created_at').notNull(),
   },
   (table) => [
@@ -266,7 +264,7 @@ export const workspaceEntries = sqliteTable(
 )
 
 /** Zones réservées. Un claim expiré n'est plus opposable ; il est purgé (avec une entrée système). */
-export const workspaceClaims = sqliteTable(
+export const workspaceClaims = pgTable(
   'workspace_claims',
   {
     id: text('id').primaryKey(),
@@ -297,7 +295,7 @@ export const workspaceClaims = sqliteTable(
 )
 
 /** Sessions qui ont rejoint un workspace : une par (utilisateur, label). */
-export const workspaceParticipants = sqliteTable(
+export const workspaceParticipants = pgTable(
   'workspace_participants',
   {
     workspaceId: text('workspace_id')
@@ -323,7 +321,7 @@ export const workspaceParticipants = sqliteTable(
  * label, repo) ; le nom de l'utilisateur est joint à la lecture. Les listes et le résultat sont du JSON.
  * Seul le hash du jeton de réservation est stocké.
  */
-export const missions = sqliteTable(
+export const missions = pgTable(
   'missions',
   {
     id: text('id').primaryKey(),
@@ -357,7 +355,7 @@ export const missions = sqliteTable(
     linkedContextIds: text('linked_context_ids').notNull().default('[]'),
     workspaceId: text('workspace_id').references(() => workspaces.id),
     /** Instruction suspecte conservée (mission créée par un humain). */
-    suspicious: integer('suspicious', { mode: 'boolean' }).notNull().default(false),
+    suspicious: boolean('suspicious').notNull().default(false),
     validationBy: text('validation_by').references(() => users.id),
     validationAt: text('validation_at'),
     claimUserId: text('claim_user_id').references(() => users.id),
@@ -387,7 +385,7 @@ export const missions = sqliteTable(
 )
 
 /** Tags d'une mission : texte libre validé, sans lien avec le registre de la bibliothèque. */
-export const missionTags = sqliteTable(
+export const missionTags = pgTable(
   'mission_tags',
   {
     missionId: text('mission_id')
@@ -404,14 +402,14 @@ export const missionTags = sqliteTable(
 )
 
 /**
- * Journal du cycle de vie, APPEND-ONLY (triggers en défense en profondeur, migration 0006). Sans clé
+ * Journal du cycle de vie, APPEND-ONLY (triggers en défense en profondeur, migration custom). Sans clé
  * étrangère : l'événement de rejet survit à la suppression de la mission, d'où la copie du slug et
  * du titre. `id` ordonne deux événements de la même milliseconde.
  */
-export const missionEvents = sqliteTable(
+export const missionEvents = pgTable(
   'mission_events',
   {
-    id: integer('id').primaryKey({ autoIncrement: true }),
+    id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
     missionId: text('mission_id').notNull(),
     missionSlug: text('mission_slug').notNull(),
     missionTitle: text('mission_title').notNull(),

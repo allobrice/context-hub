@@ -4,7 +4,7 @@
  */
 import type { Mission, MissionEvent } from '@context-hub/domain/missions/types.ts'
 
-import type { SyncDb } from '../connection.ts'
+import type { Db } from '../connection.ts'
 import type { missions } from '../schema.ts'
 import { missionEvents, missionTags } from '../schema.ts'
 import { scopeColumns } from './scopeRecords.ts'
@@ -64,31 +64,31 @@ export function missionRow(mission: Mission): typeof missions.$inferInsert {
   }
 }
 
-export function insertTags(db: SyncDb, missionId: string, tags: readonly string[]): void {
+export async function insertTags(
+  db: Db,
+  missionId: string,
+  tags: readonly string[],
+): Promise<void> {
   if (tags.length === 0) return
-  db.insert(missionTags)
-    .values(tags.map((tag, position) => ({ missionId, tag, position })))
-    .run()
+  await db.insert(missionTags).values(tags.map((tag, position) => ({ missionId, tag, position })))
 }
 
 /** Ajoute un événement au journal append-only. */
-export function appendEvent(db: SyncDb, event: MissionEvent): void {
+export async function appendEvent(db: Db, event: MissionEvent): Promise<void> {
   const { actor } = event
   // `MissionEventActor` n'a pas de discriminant : session = a un label, humain = `userId` seul,
   // job = `system`. À revoir si une variante gagne l'un de ces champs.
   const session = 'sessionLabel' in actor ? actor : null
-  db.insert(missionEvents)
-    .values({
-      missionId: event.missionId,
-      missionSlug: event.missionSlug,
-      missionTitle: event.missionTitle,
-      at: event.at,
-      type: event.type,
-      actorUserId: 'userId' in actor ? actor.userId : null,
-      actorSessionLabel: session?.sessionLabel ?? null,
-      actorRepo: session?.repo ?? null,
-      actorSystem: 'system' in actor ? actor.system : null,
-      detail: event.detail,
-    })
-    .run()
+  await db.insert(missionEvents).values({
+    missionId: event.missionId,
+    missionSlug: event.missionSlug,
+    missionTitle: event.missionTitle,
+    at: event.at,
+    type: event.type,
+    actorUserId: 'userId' in actor ? actor.userId : null,
+    actorSessionLabel: session?.sessionLabel ?? null,
+    actorRepo: session?.repo ?? null,
+    actorSystem: 'system' in actor ? actor.system : null,
+    detail: event.detail,
+  })
 }

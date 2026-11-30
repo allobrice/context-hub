@@ -19,7 +19,7 @@ Les scripts sont du JavaScript ESM **sans dépendance** (Node 18 ou plus récent
 
 ## Installation
 
-Prérequis : un serveur Context Hub qui tourne (`pnpm dev` à la racine de ce monorepo, port `8787`) et un jeton d'API (`pnpm --filter @context-hub/server db:seed` l'affiche une fois).
+Prérequis : un serveur Context Hub qui tourne sur le port `8787` (`docker compose up -d` à la racine de ce monorepo, ou `docker compose up -d db` puis `pnpm dev`) et un jeton d'API (`pnpm --filter @context-hub/server db:seed` l'affiche une fois).
 
 1. Exporter les variables dans le shell qui lance Claude Code (par exemple dans `~/.zshrc`) :
 

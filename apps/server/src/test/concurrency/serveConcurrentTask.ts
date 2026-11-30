@@ -1,13 +1,13 @@
 /**
- * Côté worker de `runConcurrently` : ouvre SA connexion SQLite sur le fichier partagé, se déclare
- * prêt, attend le signal de départ commun, exécute la tâche et rend son résultat (ou l'erreur).
+ * Côté worker de `runConcurrently` : ouvre SA connexion à la base partagée, se déclare prêt, attend
+ * le signal de départ commun, exécute la tâche et rend son résultat (ou l'erreur).
  */
 import { parentPort, workerData } from 'node:worker_threads'
 
-import Database from 'better-sqlite3'
-import { drizzle } from 'drizzle-orm/better-sqlite3'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import pg from 'pg'
 
-import type { AppDatabase } from '../../infrastructure/db/connection.ts'
+import type { Db } from '../../infrastructure/db/connection.ts'
 import * as schema from '../../infrastructure/db/schema.ts'
 import type { WorkerEnvelope, WorkerFailure } from './runConcurrently.ts'
 
@@ -18,8 +18,8 @@ function isEnvelope<TTask>(
   return (
     typeof value === 'object' &&
     value !== null &&
-    'filename' in value &&
-    typeof value.filename === 'string' &&
+    'databaseUrl' in value &&
+    typeof value.databaseUrl === 'string' &&
     'barrier' in value &&
     value.barrier instanceof SharedArrayBuffer &&
     'task' in value &&
@@ -29,25 +29,25 @@ function isEnvelope<TTask>(
 
 async function serve<TTask, TResult>(
   envelope: WorkerEnvelope<TTask>,
-  execute: (db: AppDatabase, task: TTask) => Promise<TResult>,
+  execute: (db: Db, task: TTask) => Promise<TResult>,
 ): Promise<TResult> {
-  const client = new Database(envelope.filename)
-  client.pragma('busy_timeout = 20000')
-  client.pragma('foreign_keys = ON')
-  const flags = new Int32Array(envelope.barrier)
-  Atomics.add(flags, 0, 1)
-  Atomics.wait(flags, 1, 0)
+  // Une seule connexion, ouverte AVANT la barrière : au départ, toutes les transactions partent.
+  const pool = new pg.Pool({ connectionString: envelope.databaseUrl, max: 1 })
   try {
-    return await execute(drizzle({ client, schema }), envelope.task)
+    ;(await pool.connect()).release()
+    const flags = new Int32Array(envelope.barrier)
+    Atomics.add(flags, 0, 1)
+    Atomics.wait(flags, 1, 0)
+    return await execute(drizzle({ client: pool, schema }), envelope.task)
   } finally {
-    client.close()
+    await pool.end()
   }
 }
 
 /** À appeler au niveau du module du worker. */
 export function serveConcurrentTask<TTask, TResult>(
   isTask: (task: unknown) => task is TTask,
-  execute: (db: AppDatabase, task: TTask) => Promise<TResult>,
+  execute: (db: Db, task: TTask) => Promise<TResult>,
 ): void {
   const port = parentPort
   if (port === null || !isEnvelope(workerData, isTask)) return

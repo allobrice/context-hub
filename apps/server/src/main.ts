@@ -4,13 +4,17 @@ import { serve } from '@hono/node-server'
 import { runMaintenance } from './application/maintenance.ts'
 import { systemClock } from './application/ports/Clock.ts'
 import { composeServer } from './composition.ts'
-import { databasePath } from './infrastructure/db/cli/databasePath.ts'
 import { readServerConfig } from './infrastructure/config/env.ts'
 import { openDatabase } from './infrastructure/db/connection.ts'
 import { consoleLogger } from './infrastructure/logging/jsonLogger.ts'
 
 const config = readServerConfig()
-const database = openDatabase(databasePath())
+const database = await openDatabase(config.databaseUrl, {
+  // Connexion inactive perdue (Postgres redémarré) : le pool en rouvre une à la requête suivante.
+  onPoolError: (error) => {
+    consoleLogger.error('db.pool_error', { error: error.name })
+  },
+})
 const { app, mcp, maintenance } = composeServer(database.db, {
   clock: systemClock,
   logger: consoleLogger,
@@ -42,8 +46,7 @@ function shutdown(): void {
   // Ferme d'abord les sessions MCP (flux SSE ouverts), sinon `server.close` attendrait leur fin.
   void mcp.close().finally(() => {
     server.close(() => {
-      database.close()
-      process.exit(0)
+      void database.close().finally(() => process.exit(0))
     })
   })
 }

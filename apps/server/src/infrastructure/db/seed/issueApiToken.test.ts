@@ -6,17 +6,15 @@ import { issueApiToken } from './issueApiToken.ts'
 
 let database: TestDatabase
 
-beforeEach(() => {
-  database = createTestDatabase()
+beforeEach(async () => {
+  database = await createTestDatabase()
 })
 
-afterEach(() => {
-  database.close()
-})
+afterEach(() => database.close())
 
 describe('issueApiToken', () => {
   it('émet un jeton utilisable sans révoquer les jetons existants', async () => {
-    const issued = issueApiToken(database.db, {
+    const issued = await issueApiToken(database.db, {
       userId: 'brice',
       label: 'Réémis',
       now: database.clock.now(),
@@ -31,9 +29,13 @@ describe('issueApiToken', () => {
     })
   })
 
-  it('refuse un utilisateur inconnu', () => {
+  it('refuse un utilisateur inconnu', async () => {
     expect(
-      issueApiToken(database.db, { userId: 'inconnu', label: 'x', now: database.clock.now() }),
+      await issueApiToken(database.db, {
+        userId: 'inconnu',
+        label: 'x',
+        now: database.clock.now(),
+      }),
     ).toBeNull()
   })
 })
