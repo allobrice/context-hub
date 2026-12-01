@@ -1724,7 +1724,8 @@
             "enum": [
               "claim",
               "hook",
-              "lifecycle"
+              "lifecycle",
+              "mission"
             ]
           }
         },

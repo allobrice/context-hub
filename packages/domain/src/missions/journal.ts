@@ -1,0 +1,95 @@
+/**
+ * Ligne de journal d'un workspace (entrée système, source `mission`) pour un événement d'une mission
+ * rattachée : la session mère suit l'avancement du lot sans ouvrir chaque mission.
+ *
+ * ⚠️ Le prompt n'y figure JAMAIS : c'est une instruction écrite par un tiers, et le journal est
+ * injecté dans le contexte des autres sessions. Le titre et une raison (rejet, abandon) restent des
+ * données libres : ramenées à une ligne, la raison bornée.
+ */
+import type { Deliverable, Mission, MissionEvent, MissionEventActor } from './types.ts'
+
+/** Longueur maximale d'une raison (rejet, abandon) recopiée dans le journal. */
+export const MISSION_JOURNAL_REASON_MAX_LENGTH = 200
+
+/** Ce que la ligne lit de la mission APRÈS l'événement (jamais le prompt). */
+export type MissionJournalSubject = Pick<Mission, 'status' | 'result'>
+
+/**
+ * Texte court de l'entrée système d'un événement de mission ; `null` pour un événement qui n'a pas sa
+ * place dans le journal du workspace (`freshness` : contrôle interne à la mission, fréquent, sans
+ * changement d'état visible pour les autres sessions).
+ */
+export function missionJournalLine(
+  event: MissionEvent,
+  mission: MissionJournalSubject,
+): string | null {
+  const subject = `Mission « ${oneLine(event.missionTitle)} »`
+  const by = sessionSuffix(event.actor)
+  const reason = event.detail === null ? '' : ` : ${shortReason(event.detail)}`
+  switch (event.type) {
+    case 'created':
+      return `${subject} créée${by} (${mission.status === 'draft' ? 'à valider' : 'prête'})`
+    case 'validated':
+      return `${subject} validée`
+    case 'rejected':
+      return `${subject} rejetée${reason}`
+    case 'taken':
+      return `${subject} prise${by}`
+    case 'released':
+      return `${subject} libérée${releasedSuffix(event)}`
+    case 'freshness':
+      return null
+    case 'completed':
+      return `${subject} terminée${by}${completedSuffix(mission)}`
+    case 'dropped':
+      return `${subject} abandonnée${by}${reason}`
+    case 'expired':
+      return `${subject} expirée`
+    case 'reopened':
+      return `${subject} rouverte`
+    case 'edited':
+      return `${subject} modifiée${reason}`
+    case 'unblocked':
+      return `${subject} débloquée${reason}`
+  }
+}
+
+/** « par ios-1 » pour une session ; rien pour un humain (identifiant illisible) ou le job. */
+function sessionSuffix(actor: MissionEventActor): string {
+  return 'sessionLabel' in actor ? ` par ${actor.sessionLabel}` : ''
+}
+
+function releasedSuffix(event: MissionEvent): string {
+  if ('sessionLabel' in event.actor) return sessionSuffix(event.actor)
+  if ('userId' in event.actor) return event.detail === null ? '' : ` (${oneLine(event.detail)})`
+  return event.detail === null ? '' : ` : ${oneLine(event.detail)}`
+}
+
+function completedSuffix(mission: MissionJournalSubject): string {
+  if (mission.result === null) return ''
+  const deliverables = mission.result.deliverables.map(deliverableLabel).join(', ')
+  const unmet = mission.result.acceptanceMet ? '' : ' (critères d’acceptation non remplis)'
+  return `${deliverables === '' ? '' : ` : ${deliverables}`}${unmet}`
+}
+
+function deliverableLabel(deliverable: Deliverable): string {
+  switch (deliverable.kind) {
+    case 'pr':
+      return `PR ${oneLine(deliverable.ref)}`
+    case 'commit':
+      return `commit ${oneLine(deliverable.ref)}`
+    case 'url':
+      return oneLine(deliverable.ref)
+  }
+}
+
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, ' ').trim()
+}
+
+function shortReason(text: string): string {
+  const line = oneLine(text)
+  return line.length > MISSION_JOURNAL_REASON_MAX_LENGTH
+    ? `${line.slice(0, MISSION_JOURNAL_REASON_MAX_LENGTH - 1)}…`
+    : line
+}

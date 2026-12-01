@@ -67,6 +67,7 @@ const SYSTEM_SOURCE_LABELS: Readonly<Record<SystemSource, string>> = {
   claim: 'claim',
   hook: 'hook PreToolUse',
   lifecycle: 'cycle de vie',
+  mission: 'mission',
 }
 
 /** Un blocage d'écriture par le hook : fond danger (maquette 26, #48). */

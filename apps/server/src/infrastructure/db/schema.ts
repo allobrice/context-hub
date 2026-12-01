@@ -252,7 +252,7 @@ export const workspaceEntries = pgTable(
     authorUserId: text('author_user_id').references(() => users.id),
     authorSessionLabel: text('author_session_label'),
     authorRepo: text('author_repo'),
-    systemSource: text('system_source', { enum: ['claim', 'hook', 'lifecycle'] }),
+    systemSource: text('system_source', { enum: ['claim', 'hook', 'lifecycle', 'mission'] }),
     redactions: integer('redactions').notNull().default(0),
     suspicious: boolean('suspicious').notNull().default(false),
     createdAt: text('created_at').notNull(),

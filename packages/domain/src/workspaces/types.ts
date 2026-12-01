@@ -52,11 +52,13 @@ export const AUTHORED_ENTRY_KINDS = [
   'status',
 ] as const satisfies readonly AuthoredEntryKind[]
 
-export type SystemSource = 'claim' | 'hook' | 'lifecycle'
+/** `mission` : événement d'une mission rattachée au workspace (`missionJournalLine`). */
+export type SystemSource = 'claim' | 'hook' | 'lifecycle' | 'mission'
 export const SYSTEM_SOURCES = [
   'claim',
   'hook',
   'lifecycle',
+  'mission',
 ] as const satisfies readonly SystemSource[]
 
 export interface SystemAuthor {

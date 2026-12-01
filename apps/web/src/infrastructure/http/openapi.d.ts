@@ -4278,7 +4278,7 @@ export interface components {
         EntryKind: "note" | "decision" | "question" | "handoff" | "status" | "system";
         SystemAuthor: {
             /** @enum {string} */
-            system: "claim" | "hook" | "lifecycle";
+            system: "claim" | "hook" | "lifecycle" | "mission";
         };
         PostEntryInput: {
             /**
