@@ -126,9 +126,9 @@ La Bibliothèque garde recherche, filtres, tri, page et vue dans l'URL (`library
 ### Workspaces (phase 9, SPEC §7)
 
 - Journal : une première page (`before`, les 20 plus récentes), **jamais rechargée en entier** ; puis la fin du journal (`since=<prochain seq>`) lue à chaque événement `journal` ; le polling (`refetchInterval` 3 s, `refetchIntervalInBackground: false` : arrêté onglet masqué, et pour un workspace fermé) n'est qu'un **repli**, actif seulement flux coupé. La lecture **fusionne** les entrées dans le cache (`journal.ts`, `mergeEntries` : par `seq`, sans doublon). « Charger les entrées précédentes » fusionne de même. Intervalle configurable (`AppConfig.workspacePollMs`, court en test).
-- La page ne doit pas lire `data` / `dataUpdatedAt` de la requête de polling : ils changent à chaque passage et re-rendaient toute la page toutes les 3 s (en repli) (mesuré : 13 rendus en 400 ms, contre 1). L'heure de synchronisation est lue par `useLastSync` dans l'indicateur « En direct » (sans âge tant que le flux est ouvert ; l'âge ne s'affiche qu'en repli), qui se re-rend seul chaque seconde ; les heures relatives du journal, toutes les 30 s.
+- La page ne doit pas lire `data` / `dataUpdatedAt` de la requête de polling : ils changent à chaque passage et re-rendaient toute la page toutes les 3 s en repli (mesuré : 13 rendus en 400 ms, contre 1). L'heure de synchronisation est lue par `useLastSync` dans l'indicateur « En direct » (sans âge tant que le flux est ouvert ; l'âge ne s'affiche qu'en repli), qui se re-rend seul chaque seconde ; les heures relatives du journal, toutes les 30 s.
 - Le corps d'une entrée est une **donnée non fiable** écrite par une session : rendu en texte brut (`white-space: pre-wrap`), jamais en Markdown ; « Proposer comme contexte » ne fait que préremplir l'éditeur (brouillon, publié par un humain après scan).
-- Une nouvelle entrée reçue invalide le détail (claims, participants, compteurs) ; sinon le détail est rafraîchi toutes les 30 s (repli ; l'événement `workspaces` l'invalide en direct).
+- Une nouvelle entrée reçue invalide le détail (claims, participants, compteurs) ; le détail est aussi relu toutes les 30 s pour un workspace ouvert, pour la présence (« vu il y a… », échéances des claims) que les triggers ignorent, en plus de l'invalidation par l'événement `workspaces`.
 
 ### Erreurs
 
