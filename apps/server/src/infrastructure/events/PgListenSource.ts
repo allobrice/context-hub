@@ -11,7 +11,16 @@ export interface PgListenRetry {
   readonly maxMs: number
 }
 
-const DEFAULT_RETRY: PgListenRetry = { initialMs: 500, maxMs: 30_000 }
+/** Plafond de 5 s : l'UI ne reste pas plus longtemps sans événement après une coupure courte. */
+export const DEFAULT_LISTEN_RETRY: PgListenRetry = { initialMs: 500, maxMs: 5_000 }
+
+/**
+ * Client dédié : keepalive TCP, pour qu'une connexion coupée sans fermeture (NAT, réseau) finisse
+ * par lever une erreur, donc une reconnexion, au lieu d'une écoute muette.
+ */
+export function listenClientConfig(databaseUrl: string): pg.ClientConfig {
+  return { connectionString: databaseUrl, keepAlive: true }
+}
 
 /** Ferme un client dont on ne veut plus rien entendre (erreurs de fermeture comprises). */
 async function discard(client: pg.Client): Promise<void> {
@@ -34,7 +43,7 @@ export class PgListenSource implements ListenSource {
   constructor(databaseUrl: string, options: { logger: Logger; retry?: PgListenRetry }) {
     this.databaseUrl = databaseUrl
     this.logger = options.logger
-    this.retry = options.retry ?? DEFAULT_RETRY
+    this.retry = options.retry ?? DEFAULT_LISTEN_RETRY
   }
 
   async start(handlers: {
@@ -48,7 +57,7 @@ export class PgListenSource implements ListenSource {
 
     /** Ouvre un client qui écoute ; en cas d'échec, il est fermé et l'erreur se propage. */
     const connect = async (): Promise<void> => {
-      const client = new pg.Client({ connectionString: this.databaseUrl })
+      const client = new pg.Client(listenClientConfig(this.databaseUrl))
       // Seul `current` compte : un client remplacé ou arrêté ne déclenche plus rien.
       client.on('error', () => {
         lost(client)
