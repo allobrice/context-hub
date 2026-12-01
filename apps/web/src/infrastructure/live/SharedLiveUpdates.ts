@@ -1,4 +1,4 @@
-import { LiveChangedSchema } from '@context-hub/domain/live/events.ts'
+import { LiveDomainSchema, type LiveDomain } from '@context-hub/domain/live/events.ts'
 
 import type { LiveEvent, LiveUpdates } from '../../application/ports/LiveUpdates.ts'
 import { notifyAll } from './listeners.ts'
@@ -237,7 +237,7 @@ function openStream(
   }
 }
 
-/** `changed` du serveur, validé par `LiveChangedSchema` ; invalide → null (ignoré). */
+/** `changed` du serveur, lu avec tolérance (voir `toChanged`) ; illisible → null (ignoré). */
 function readChanged(message: Event): LiveEvent | null {
   if (!(message instanceof MessageEvent)) return null
   const data: unknown = message.data
@@ -251,9 +251,20 @@ function readChanged(message: Event): LiveEvent | null {
   return toChanged(payload)
 }
 
+/**
+ * Lecture tolérante d'un `changed` : un onglet resté ouvert pendant une mise à jour du serveur doit
+ * continuer d'invalider ce qu'il connaît. Champs en trop acceptés, domaines inconnus écartés ;
+ * l'événement n'est ignoré que s'il ne reste aucun domaine connu. Le serveur, lui, émet selon le
+ * schéma strict `LiveChangedSchema`.
+ */
 function toChanged(payload: unknown): LiveEvent | null {
-  const parsed = LiveChangedSchema.safeParse(payload)
-  return parsed.success ? { kind: 'changed', domains: parsed.data.domains } : null
+  if (!isRecord(payload) || !Array.isArray(payload.domains)) return null
+  const domains = new Set<LiveDomain>()
+  for (const value of payload.domains) {
+    const parsed = LiveDomainSchema.safeParse(value)
+    if (parsed.success) domains.add(parsed.data)
+  }
+  return domains.size === 0 ? null : { kind: 'changed', domains: [...domains] }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -335,7 +335,7 @@ describe('createSharedLiveUpdates', () => {
     expect(events).toEqual([{ kind: 'resync' }])
   })
 
-  it('ignore un `changed` invalide (domaine inconnu, JSON cassé, champ en trop)', async () => {
+  it('ignore un `changed` sans domaine connu, du JSON cassé ou une forme inattendue', async () => {
     const { sources, tab } = browser()
     const a = track(listen(tab()))
     const b = track(listen(tab()))
@@ -344,13 +344,36 @@ describe('createSharedLiveUpdates', () => {
     source.ready()
 
     source.serverEvent('changed', JSON.stringify({ domains: ['users'] }))
+    source.serverEvent('changed', JSON.stringify({ domains: ['future'] }))
     source.serverEvent('changed', '{"domains": [')
     source.serverEvent('changed', JSON.stringify({ domains: [] }))
-    source.serverEvent('changed', JSON.stringify({ domains: ['contexts'], id: 'x' }))
+    source.serverEvent('changed', JSON.stringify({ domains: 'contexts' }))
+    source.serverEvent('changed', JSON.stringify(['contexts']))
     await flush()
 
     expect(a.events).toEqual([])
     expect(b.events).toEqual([])
+  })
+
+  it('compatibilité ascendante : champ en trop accepté, domaines inconnus écartés', async () => {
+    const { sources, tab } = browser()
+    const a = track(listen(tab()))
+    const b = track(listen(tab()))
+    await flush()
+    const source = lastSource(sources)
+    source.ready()
+
+    // Un serveur plus récent qu'un onglet resté ouvert : nouveau champ, nouveau domaine.
+    source.serverEvent('changed', JSON.stringify({ domains: ['contexts'], id: 'x' }))
+    source.serverEvent('changed', JSON.stringify({ domains: ['missions', 'future'] }))
+    await flush()
+
+    const expected: LiveEvent[] = [
+      { kind: 'changed', domains: ['contexts'] },
+      { kind: 'changed', domains: ['missions'] },
+    ]
+    expect(a.events).toEqual(expected)
+    expect(b.events).toEqual(expected)
   })
 
   it('sans `navigator.locks`, chaque onglet ouvre son propre EventSource', async () => {
