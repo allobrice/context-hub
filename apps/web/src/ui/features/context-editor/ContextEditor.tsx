@@ -130,6 +130,19 @@ export function ContextEditor({
   const remoteSnapshot = useMemo(() => (detail ? editorSnapshot(detail) : null), [detail])
   // Pendant l'enregistrement, le cache reçoit déjà la réponse avant que la référence ne la suive.
   const remoteChanged = !save.isPending && remoteSnapshot !== reference
+  // Rien à protéger (aucune saisie, ni copie locale, conflit ou contenu remplacé en attente) :
+  // la version distante est adoptée sans bandeau, en remontant l'éditeur sur le détail relu.
+  // Typiquement, l'éditeur ouvert sur le cache reçoit juste après une relecture plus récente.
+  const adoptRemote =
+    remoteChanged &&
+    !dirty &&
+    localCopy === null &&
+    conflict === null &&
+    beforeRebase === null &&
+    onReload !== undefined
+  useEffect(() => {
+    if (adoptRemote) onReload()
+  }, [adoptRemote, onReload])
   const [reloadOpen, setReloadOpen] = useState(false)
   const [remoteDiffOpen, setRemoteDiffOpen] = useState(false)
 
@@ -251,6 +264,8 @@ export function ContextEditor({
       baseVersion: conflict.latestVersion,
     })
     setConflict(null)
+    // L'utilisateur repart de la dernière version : le détail relu n'est plus « modifié ailleurs ».
+    setReference(remoteSnapshot)
   }
 
   const saveStatus = saveStatusLabel({
@@ -284,7 +299,7 @@ export function ContextEditor({
       />
 
       <div className={styles.body}>
-        {remoteChanged && (
+        {remoteChanged && !adoptRemote && (
           <EditorAlert
             tone="info"
             icon="refresh"

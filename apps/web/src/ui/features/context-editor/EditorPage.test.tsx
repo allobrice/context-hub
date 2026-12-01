@@ -348,6 +348,67 @@ describe('Modification distante pendant l’édition (temps réel)', () => {
     expect(screen.queryByRole('status', { name: BANNER })).not.toBeInTheDocument()
   })
 
+  it('sans saisie en cours, une modification distante est adoptée sans bandeau', async () => {
+    const services = createTestServices()
+    renderApp(EDIT, { services })
+    await screen.findByRole('textbox', { name: 'Contenu Markdown du contexte' })
+
+    const detail = await services.contexts.get(ID)
+    const initial = stateFromDetail(detail)
+    await services.contexts.saveDraft({
+      id: detail.context.id,
+      baseVersion: initial.baseVersion,
+      draft: { ...initial.values, content: 'Contenu distant' },
+      falsePositives: [],
+    })
+    services.live.emit({ kind: 'changed', domains: ['contexts'] })
+
+    await waitFor(() => {
+      expect(contentValue()).toBe('Contenu distant')
+    })
+    await settle()
+    expect(screen.queryByRole('status', { name: BANNER })).not.toBeInTheDocument()
+  })
+
+  it('avec une saisie en cours, la même modification distante affiche le bandeau', async () => {
+    const services = createTestServices()
+    renderApp(EDIT, { services })
+    const title = await screen.findByRole('textbox', { name: 'Titre' })
+    await userEvent.type(title, ' (local)')
+
+    const detail = await services.contexts.get(ID)
+    const initial = stateFromDetail(detail)
+    await services.contexts.saveDraft({
+      id: detail.context.id,
+      baseVersion: initial.baseVersion,
+      draft: { ...initial.values, content: 'Contenu distant' },
+      falsePositives: [],
+    })
+    services.live.emit({ kind: 'changed', domains: ['contexts'] })
+
+    expect(await banner()).toBeInTheDocument()
+    expect(contentValue()).not.toBe('Contenu distant')
+  })
+
+  it('« Repartir de la vN » après un conflit retire le bandeau de modification distante', async () => {
+    const services = createTestServices('conflict')
+    renderApp(EDIT, { services })
+    const title = await screen.findByRole('textbox', { name: 'Titre' })
+    await userEvent.type(title, ' (local)')
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }))
+    const alert = await screen.findByRole('alert', {
+      name: 'Enregistrement refusé : conflit de version',
+    })
+    // La publication concurrente déclenche un événement : le détail relu diffère de l'éditeur.
+    services.live.emit({ kind: 'changed', domains: ['contexts'] })
+    expect(await banner()).toBeInTheDocument()
+
+    await userEvent.click(within(alert).getByRole('button', { name: 'Repartir de la v5' }))
+    await settle()
+    expect(screen.queryByRole('status', { name: BANNER })).not.toBeInTheDocument()
+    expect(contentValue()).toContain('Les middlewares nommés')
+  })
+
   it('une relecture en échec après chargement laisse l’éditeur affiché', async () => {
     const services = createTestServices()
     renderApp(EDIT, { services })
