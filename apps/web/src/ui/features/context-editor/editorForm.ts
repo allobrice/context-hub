@@ -170,6 +170,21 @@ export function stateFromDetail({ context }: ContextDetail): EditorState {
   }
 }
 
+/** Clés d'objet triées : deux réponses égales donnent la même chaîne, quel que soit leur ordre. */
+function sortedKeys(_key: string, value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value
+  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+}
+
+/**
+ * Empreinte stable de ce que l'éditeur affiche d'un contexte (valeurs du formulaire et version
+ * publiée) : le bandeau « modifié ailleurs » compare celle du détail relu à celle de référence.
+ */
+export function editorSnapshot(detail: ContextDetail): string {
+  const { values, baseVersion } = stateFromDetail(detail)
+  return JSON.stringify({ values, baseVersion }, sortedKeys)
+}
+
 /** État initial d'une création (maquette 14) : portée Personnel, titre éventuellement prérempli. */
 /**
  * État d'un nouveau contexte, éventuellement prérempli (« Proposer comme contexte » depuis un

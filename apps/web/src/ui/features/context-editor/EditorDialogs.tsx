@@ -58,11 +58,20 @@ export interface DiffDialogProps {
   title: string
   before: string
   after: string
+  /** Ce à quoi le brouillon est comparé, dans l'aide du dialog. */
+  baseLabel?: string
   onClose: () => void
 }
 
 /** « Voir les différences » (maquette 15) : version publiée entre-temps → votre brouillon. */
-export function DiffDialog({ open, title, before, after, onClose }: DiffDialogProps) {
+export function DiffDialog({
+  open,
+  title,
+  before,
+  after,
+  baseLabel = 'la version publiée',
+  onClose,
+}: DiffDialogProps) {
   const lines = open ? lineDiff(before, after) : []
   return (
     <ConfirmDialog
@@ -75,7 +84,7 @@ export function DiffDialog({ open, title, before, after, onClose }: DiffDialogPr
     >
       <p className={styles.help}>
         Lignes <span className={styles.diffAdded}>+ ajoutées</span> par votre brouillon,{' '}
-        <span className={styles.diffRemoved}>− retirées</span> par rapport à la version publiée.
+        <span className={styles.diffRemoved}>− retirées</span> par rapport à {baseLabel}.
       </p>
       <pre className={styles.diff} aria-label="Différences ligne à ligne">
         {lines.map((line, index) => (
