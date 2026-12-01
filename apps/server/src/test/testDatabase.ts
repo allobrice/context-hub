@@ -2,6 +2,7 @@
  * Support de test : base Postgres en processus (PGlite), migrée et seedée avec les fixtures, horloge
  * figée sur le « maintenant » des maquettes. Seul `src/test/` assemble l'infrastructure pour les tests.
  */
+import type { PGlite } from '@electric-sql/pglite'
 import { eq } from 'drizzle-orm'
 
 import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
@@ -26,6 +27,8 @@ export const CAMILLE: Viewer = { userId: toUserId('camille') }
 
 export interface TestDatabase {
   readonly db: Db
+  /** Client PGlite brut (ex. `listen`). */
+  readonly client: PGlite
   /** Enregistre le SQL émis (voir `QueryCapture`). */
   readonly captureQueries: () => QueryCapture
   readonly clock: Clock
@@ -53,7 +56,7 @@ export async function createTestDatabase({
   const clock: Clock = injected ?? { now: () => new Date(DEMO_NOW) }
   const searchIndex = new PgSearchIndex()
   const now = clock.now()
-  const { db, captureQueries, close } = await createPgliteDatabase(
+  const { db, client, captureQueries, close } = await createPgliteDatabase(
     seed
       ? {
           // Le seed est déterministe pour ces options : construit une fois, puis restauré.
@@ -71,6 +74,7 @@ export async function createTestDatabase({
   )
   return {
     db,
+    client,
     captureQueries,
     clock,
     searchIndex,

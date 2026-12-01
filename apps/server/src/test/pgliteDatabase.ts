@@ -40,6 +40,8 @@ declare module 'vitest' {
 
 export interface PgliteDatabase {
   readonly db: Db
+  /** Client PGlite brut (ex. `listen`). */
+  readonly client: PGlite
   /** Enregistre le SQL émis par Drizzle (nombre de requêtes, colonnes lues). */
   readonly captureQueries: () => QueryCapture
   readonly close: () => Promise<void>
@@ -155,6 +157,7 @@ export async function createPgliteDatabase(fixture?: Fixture): Promise<PgliteDat
   }
   return {
     db,
+    client: instance.client,
     captureQueries: () => {
       const queries: string[] = []
       captures.add(queries)
