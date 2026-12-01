@@ -4536,7 +4536,7 @@ export interface components {
             at: string;
             actor: components["schemas"]["MissionEventActor"];
             /** @enum {string} */
-            type: "created" | "validated" | "rejected" | "taken" | "released" | "freshness" | "completed" | "dropped" | "expired" | "reopened" | "edited";
+            type: "created" | "validated" | "rejected" | "taken" | "released" | "freshness" | "completed" | "dropped" | "expired" | "reopened" | "edited" | "unblocked";
             detail: string | null;
         };
         MissionEventActor: components["schemas"]["SessionRef"] | {
@@ -4629,10 +4629,10 @@ export interface components {
             message: string;
             details: {
                 /** @enum {string} */
-                rejection: "invalid-status" | "actor-not-allowed" | "not-holder" | "claim-expired" | "not-due" | "reason-required" | "summary-required";
+                rejection: "invalid-status" | "actor-not-allowed" | "not-holder" | "claim-expired" | "not-due" | "prerequisites-pending" | "reason-required" | "summary-required";
                 status: components["schemas"]["MissionStatus"];
                 /** @enum {string} */
-                command: "validate" | "reject" | "take" | "release" | "expireClaim" | "freshness" | "complete" | "drop" | "expire" | "reopen" | "renew" | "edit";
+                command: "validate" | "reject" | "take" | "release" | "expireClaim" | "freshness" | "complete" | "drop" | "expire" | "reopen" | "unblock" | "renew" | "edit";
             };
         };
         /** @description Mission modifiée entre-temps : recharger. */

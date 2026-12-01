@@ -2750,7 +2750,8 @@
               "dropped",
               "expired",
               "reopened",
-              "edited"
+              "edited",
+              "unblocked"
             ]
           },
           "detail": {
@@ -3166,6 +3167,7 @@
                   "not-holder",
                   "claim-expired",
                   "not-due",
+                  "prerequisites-pending",
                   "reason-required",
                   "summary-required"
                 ]
@@ -3186,6 +3188,7 @@
                   "drop",
                   "expire",
                   "reopen",
+                  "unblock",
                   "renew",
                   "edit"
                 ]

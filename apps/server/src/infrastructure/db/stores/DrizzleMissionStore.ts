@@ -501,7 +501,8 @@ async function sweepIn(tx: Db, now: Date): Promise<SweepResult> {
       .where(and(inArray(missions.status, ['draft', 'ready']), lte(missions.expiresAt, at)))
       .orderBy(asc(missions.id))
       .for('update', { skipLocked: true }),
-    { type: 'expire' },
+    // Prérequis non terminés : calculés en phase 2 (dépendances pas encore persistées).
+    { type: 'expire', pendingPrerequisites: 0 },
   )
   return { expired, released }
 }
@@ -675,7 +676,8 @@ export class DrizzleMissionStore implements MissionStore {
       if (row === undefined) return { kind: 'slug' in target ? 'not-found' : 'empty' }
       const result = transition(
         await load(tx, row),
-        { type: 'take' },
+        // Prérequis non terminés : calculés en phase 2 (dépendances pas encore persistées).
+        { type: 'take', pendingPrerequisites: 0 },
         { kind: 'session', session },
         at,
       )

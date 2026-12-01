@@ -265,6 +265,8 @@ export type MissionEventType =
   | 'reopened'
   /** « Modifier » par un humain (à valider ou prête) : détail = champs changés. */
   | 'edited'
+  /** Fin de l'attente (job) : le dernier prérequis est terminé, l'échéance est repoussée. */
+  | 'unblocked'
 export const MISSION_EVENT_TYPES = [
   'created',
   'validated',
@@ -277,6 +279,7 @@ export const MISSION_EVENT_TYPES = [
   'expired',
   'reopened',
   'edited',
+  'unblocked',
 ] as const satisfies readonly MissionEventType[]
 
 /** Auteur d'un événement : SPEC §8.1, plus le job de maintenance (expirations). */

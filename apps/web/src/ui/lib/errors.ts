@@ -83,6 +83,7 @@ const TRANSITION_MESSAGES: Readonly<Record<TransitionRejection, string>> = {
   'not-holder': 'Seule la session qui a pris la mission peut faire cette action.',
   'claim-expired': 'La réservation de la session a expiré.',
   'not-due': 'L’échéance n’est pas atteinte.',
+  'prerequisites-pending': 'La mission attend qu’un prérequis soit terminé.',
   'reason-required': 'Une raison est obligatoire.',
   'summary-required': 'Un résumé du résultat est obligatoire.',
 }

@@ -120,6 +120,8 @@ function eventLabel(
       return `Rouverte par ${who}`
     case 'edited':
       return event.detail === null ? `Modifiée par ${who}` : `Modifiée par ${who} · ${event.detail}`
+    case 'unblocked':
+      return 'Débloquée : prérequis terminés'
   }
 }
 

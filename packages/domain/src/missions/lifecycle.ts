@@ -31,14 +31,20 @@ import {
 export type MissionCommand =
   | { readonly type: 'validate' }
   | { readonly type: 'reject'; readonly reason: string | null }
-  | { readonly type: 'take' }
+  /**
+   * `pendingPrerequisites` (ici et pour `expire`, `unblock`) : prérequis non terminés, comptés par le
+   * store sous verrou. Le cycle de vie n'a pas accès aux autres missions : il reçoit ce fait.
+   */
+  | { readonly type: 'take'; readonly pendingPrerequisites: number }
   | { readonly type: 'release' }
   | { readonly type: 'expireClaim' }
   | { readonly type: 'freshness'; readonly changedFiles: readonly string[] }
   | { readonly type: 'complete'; readonly result: MissionResult }
   | { readonly type: 'drop'; readonly reason: string }
-  | { readonly type: 'expire' }
+  | { readonly type: 'expire'; readonly pendingPrerequisites: number }
   | { readonly type: 'reopen' }
+  /** Le dernier prérequis vient de se terminer : la mission en attente redevient prenable. */
+  | { readonly type: 'unblock'; readonly pendingPrerequisites: number }
 
 export type MissionCommandType = MissionCommand['type']
 export const MISSION_COMMAND_TYPES = [
@@ -52,6 +58,7 @@ export const MISSION_COMMAND_TYPES = [
   'drop',
   'expire',
   'reopen',
+  'unblock',
 ] as const satisfies readonly MissionCommandType[]
 
 export interface TransitionRule {
@@ -59,7 +66,10 @@ export interface TransitionRule {
   readonly actors: readonly ActorKind[]
 }
 
-/** SPEC §8.2. `expireClaim` : réservation échue (job, ou au début d'un `take`). */
+/**
+ * SPEC §8.2. `expireClaim` : réservation échue (job, ou au début d'un `take`). `unblock` : fin de
+ * l'attente (dérivée, la mission reste `ready`), hors SPEC.
+ */
 export const MISSION_TRANSITIONS = {
   validate: { from: ['draft'], actors: ['human'] },
   reject: { from: ['draft'], actors: ['human'] },
@@ -71,6 +81,7 @@ export const MISSION_TRANSITIONS = {
   drop: { from: ['ready', 'in_progress'], actors: ['session', 'human'] },
   expire: { from: ['draft', 'ready'], actors: ['job'] },
   reopen: { from: ['done', 'dropped'], actors: ['human'] },
+  unblock: { from: ['ready'], actors: ['job'] },
 } as const satisfies Record<MissionCommandType, TransitionRule>
 
 export type TransitionRejection =
@@ -82,8 +93,13 @@ export type TransitionRejection =
   | 'not-holder'
   /** La réservation de la session est échue : elle n'est plus opposable. */
   | 'claim-expired'
-  /** Échéance pas encore atteinte (expiration, réservation échue). */
+  /**
+   * Échéance pas encore atteinte (expiration, réservation échue). Une mission dont un prérequis est
+   * ouvert n'expire pas : l'attente ne lui est pas imputable.
+   */
   | 'not-due'
+  /** Un prérequis n'est pas terminé : la mission attend (`take`, `unblock`). */
+  | 'prerequisites-pending'
   | 'reason-required'
   | 'summary-required'
 
@@ -93,6 +109,7 @@ export const TRANSITION_REJECTIONS = [
   'not-holder',
   'claim-expired',
   'not-due',
+  'prerequisites-pending',
   'reason-required',
   'summary-required',
 ] as const satisfies readonly TransitionRejection[]
@@ -186,6 +203,7 @@ export function transition(
       })
     case 'take': {
       if (mission.status !== 'ready' || actor.kind !== 'session') return refuse('invalid-status')
+      if (command.pendingPrerequisites > 0) return refuse('prerequisites-pending')
       const claim = {
         session: actor.session,
         acquiredAt: at,
@@ -265,7 +283,8 @@ export function transition(
     }
     case 'expire':
       if (mission.status !== 'draft' && mission.status !== 'ready') return refuse('invalid-status')
-      if (!isLeaseExpired(mission, now)) return refuse('not-due')
+      if (command.pendingPrerequisites > 0 || !isLeaseExpired(mission, now))
+        return refuse('not-due')
       return updated({ ...mission, status: 'expired', closedAt: at, updatedAt: at }, 'expired')
     case 'reopen':
       if (mission.status !== 'done' && mission.status !== 'dropped') return refuse('invalid-status')
@@ -281,6 +300,17 @@ export function transition(
         },
         'reopened',
       )
+    case 'unblock': {
+      if (mission.status !== 'ready') return refuse('invalid-status')
+      if (command.pendingPrerequisites > 0) return refuse('prerequisites-pending')
+      // L'échéance a couru pendant l'attente : la mission regagne au moins un délai complet.
+      const expiresAt = Math.max(Date.parse(mission.expiresAt), now.getTime() + MISSION_EXPIRY_MS)
+      return updated(
+        { ...mission, expiresAt: new Date(expiresAt).toISOString(), updatedAt: at },
+        'unblocked',
+        MISSION_EVENT_DETAILS.unblocked,
+      )
+    }
   }
 }
 

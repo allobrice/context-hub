@@ -215,14 +215,15 @@ function missionIn(status: MissionStatus): Mission {
 const COMMANDS: Readonly<Record<MissionCommandType, MissionCommand>> = {
   validate: { type: 'validate' },
   reject: { type: 'reject', reason: 'Doublon' },
-  take: { type: 'take' },
+  take: { type: 'take', pendingPrerequisites: 0 },
   release: { type: 'release' },
   expireClaim: { type: 'expireClaim' },
   freshness: { type: 'freshness', changedFiles: ['pages/index.vue'] },
   complete: { type: 'complete', result: RESULT },
   drop: { type: 'drop', reason: 'Plus pertinent' },
-  expire: { type: 'expire' },
+  expire: { type: 'expire', pendingPrerequisites: 0 },
   reopen: { type: 'reopen' },
+  unblock: { type: 'unblock', pendingPrerequisites: 0 },
 }
 
 /**
@@ -310,7 +311,10 @@ const INVALID_STATUS_CELLS = ALL_CELLS.filter((cell) => !allowsStatus(cell))
 const ACTOR_NOT_ALLOWED_CELLS = ALL_CELLS.filter((cell) => allowsStatus(cell) && !allowsActor(cell))
 const ALLOWED_CELLS = ALL_CELLS.filter((cell) => allowsStatus(cell) && allowsActor(cell))
 
-/** Les cases autorisées, recopiées de SPEC §8.2 (plus `freshness` et `expireClaim`, techniques). */
+/**
+ * Les cases autorisées, recopiées de SPEC §8.2 (plus `freshness` et `expireClaim`, techniques, et
+ * `unblock`, levée de l'attente d'une mission dont le dernier prérequis est terminé).
+ */
 const SPEC_ALLOWED_CELLS = [
   'validate · draft · human',
   'reject · draft · human',
@@ -328,6 +332,7 @@ const SPEC_ALLOWED_CELLS = [
   'expire · ready · job',
   'reopen · done · human',
   'reopen · dropped · human',
+  'unblock · ready · job',
 ]
 
 const run = (cell: Cell) =>
@@ -481,6 +486,18 @@ describe('take', () => {
     })
     expect(next.event).toEqual(eventOf('taken', OTHER_USER, null))
   })
+
+  it.each([1, 3])(
+    'refuse tant que %i prérequis ne sont pas terminés (prerequisites-pending)',
+    (n) => {
+      const command: MissionCommand = { type: 'take', pendingPrerequisites: n }
+      expect(expectErr(transition(readyMission(), command, sessionActor(HOLDER), NOW))).toEqual({
+        rejection: 'prerequisites-pending',
+        status: 'ready',
+        command: 'take',
+      })
+    },
+  )
 })
 
 describe('release', () => {
@@ -637,6 +654,51 @@ describe('expire', () => {
       updatedAt: MISSION_DUE,
     })
     expect(next.event).toEqual(eventOf('expired', { system: 'job' }, null, now))
+  })
+
+  it.each([
+    ['draft', draftMission()],
+    ['ready', readyMission()],
+  ])(
+    '%s : pas d’expiration tant qu’un prérequis est ouvert, même échue (not-due)',
+    (_, mission) => {
+      const command: MissionCommand = { type: 'expire', pendingPrerequisites: 1 }
+      const late = new Date(Date.parse(MISSION_DUE) + MISSION_EXPIRY_MS)
+      expect(rejectionOf(transition(mission, command, JOB, late))).toBe('not-due')
+    },
+  )
+})
+
+describe('unblock', () => {
+  it('ready → ready, échéance repoussée à maintenant + 14 jours, événement unblocked', () => {
+    const mission = readyMission()
+    const next = expectUpdated(transition(mission, COMMANDS.unblock, JOB, NOW))
+    expect(next.mission).toEqual({
+      ...mission,
+      expiresAt: '2026-12-09T10:00:00.000Z',
+      updatedAt: NOW_ISO,
+    })
+    expect(next.event).toEqual(eventOf('unblocked', { system: 'job' }, 'prérequis terminés'))
+  })
+
+  it('garde une échéance plus lointaine que maintenant + 14 jours', () => {
+    const later = '2027-01-15T10:00:00.000Z'
+    const next = expectUpdated(
+      transition(readyMission({ expiresAt: later }), COMMANDS.unblock, JOB, NOW),
+    )
+    expect(next.mission.expiresAt).toBe(later)
+  })
+
+  it('repousse aussi une échéance déjà passée', () => {
+    const next = expectUpdated(
+      transition(readyMission({ expiresAt: CREATED_AT }), COMMANDS.unblock, JOB, NOW),
+    )
+    expect(next.mission.expiresAt).toBe('2026-12-09T10:00:00.000Z')
+  })
+
+  it('refuse tant qu’un prérequis reste ouvert (prerequisites-pending)', () => {
+    const command: MissionCommand = { type: 'unblock', pendingPrerequisites: 1 }
+    expect(rejectionOf(transition(readyMission(), command, JOB, NOW))).toBe('prerequisites-pending')
   })
 })
 

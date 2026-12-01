@@ -85,6 +85,22 @@ describe('historyItems', () => {
     )
   })
 
+  it('fin de l’attente par le job : « Débloquée : prérequis terminés »', () => {
+    const { mission, events } = fixture('perf-lcp-carrousel')
+    const unblocked: MissionEvent = {
+      missionId: mission.id,
+      missionSlug: mission.slug,
+      missionTitle: mission.title,
+      at: mission.updatedAt,
+      actor: { system: 'job' },
+      type: 'unblocked',
+      detail: 'prérequis terminés',
+    }
+    expect(historyItems(withNames(mission, [...events, unblocked]))[0]?.label).toBe(
+      'Débloquée : prérequis terminés',
+    )
+  })
+
   it('un contrôle de fraîcheur isolé reste une ligne', () => {
     const { mission, events } = fixture('perf-precharger-polices')
     const [created, , taken, freshness] = events
