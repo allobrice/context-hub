@@ -423,3 +423,7 @@ $columns: 44px minmax(0, 3fr) 150px 170px 190px 130px;
 .mono {
   font-family: var(--font-mono);
 }
+
+.changed {
+  @include live-highlight;
+}

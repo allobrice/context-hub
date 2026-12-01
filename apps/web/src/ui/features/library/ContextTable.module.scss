@@ -159,3 +159,7 @@
 .mono {
   @include mono(var(--text-sm), 400);
 }
+
+.changed {
+  @include live-highlight;
+}
