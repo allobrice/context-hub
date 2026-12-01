@@ -386,19 +386,55 @@ export function editEvent(
   userId: string,
   now: Date,
 ): MissionEvent | null {
-  const changed = EDITED_FIELDS.filter(([field]) =>
+  const changed = changedFields(before, after)
+  if (changed.length === 0) return null
+  return editedEvent(before, after.title, changed.join(', '), userId, now)
+}
+
+/** Résultat d'une modification : la mission réécrite et l'événement « Modifiée par … » à tracer. */
+export interface AppliedEdit {
+  readonly mission: DraftMission | ReadyMission
+  readonly event: MissionEvent
+}
+
+/**
+ * Applique « Modifier » à une mission à valider ou prête. Une mission prête **validée** repasse à
+ * valider, sans validation : ce qu'une session exécute doit être ce qu'un humain a validé. Le détail
+ * de l'événement (toujours `edited`) le mentionne. Rien de changé : null, la validation reste.
+ */
+export function applyEdit(
+  before: DraftMission | ReadyMission,
+  changes: MissionEdit,
+  userId: string,
+  now: Date,
+): AppliedEdit | null {
+  const changed = changedFields(before, changes)
+  if (changed.length === 0) return null
+  const updatedAt = now.toISOString()
+  const unvalidated = before.status === 'ready' && before.validation !== null
+  const mission: DraftMission | ReadyMission = unvalidated
+    ? { ...before, ...changes, status: 'draft', validation: null, updatedAt }
+    : { ...before, ...changes, updatedAt }
+  const detail = changed.join(', ') + (unvalidated ? ' (validation retirée)' : '')
+  return { mission, event: editedEvent(before, changes.title, detail, userId, now) }
+}
+
+function changedFields(before: Mission, after: MissionEdit): string[] {
+  return EDITED_FIELDS.filter(([field]) =>
     field === 'tags'
       ? before.tags.join('\n') !== after.tags.join('\n')
       : before[field] !== after[field],
   ).map(([, label]) => label)
-  if (changed.length === 0) return null
-  return eventOf(
-    { ...before, title: after.title },
-    { kind: 'human', userId },
-    now,
-    'edited',
-    changed.join(', '),
-  )
+}
+
+function editedEvent(
+  before: Mission,
+  title: string,
+  detail: string,
+  userId: string,
+  now: Date,
+): MissionEvent {
+  return eventOf({ ...before, title }, { kind: 'human', userId }, now, 'edited', detail)
 }
 
 function eventActorOf(actor: MissionActor): MissionEventActor {

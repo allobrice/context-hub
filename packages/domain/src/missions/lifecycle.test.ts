@@ -6,6 +6,7 @@ import type { Result } from '../shared/result.ts'
 import {
   MISSION_COMMAND_TYPES,
   MISSION_TRANSITIONS,
+  applyEdit,
   createMission,
   editEvent,
   initialStatus,
@@ -840,5 +841,55 @@ describe('editEvent', () => {
       'tags',
     )
     expect(editEvent(mission, edit(mission), 'u', NOW)).toBeNull()
+  })
+})
+
+describe('applyEdit', () => {
+  const edit = (mission: ReadyMission | DraftMission) => ({
+    title: mission.title,
+    summary: mission.summary,
+    prompt: mission.prompt,
+    priority: mission.priority,
+    tags: mission.tags,
+  })
+
+  it('une mission prête validée repasse à valider, sans validation, et l’événement le dit', () => {
+    const mission = readyMission()
+    const result = applyEdit(mission, { ...edit(mission), priority: 'P3' }, 'u-lead', NOW)
+    expect(result?.mission).toMatchObject({ status: 'draft', validation: null, priority: 'P3' })
+    expect(result?.mission.updatedAt).toBe(NOW_ISO)
+    expect(result?.event).toMatchObject({
+      type: 'edited',
+      actor: { userId: 'u-lead' },
+      detail: 'priorité (validation retirée)',
+    })
+  })
+
+  it('une mission prête sans validation reste prête, sans mention dans le détail', () => {
+    const mission = { ...readyMission(), validation: null }
+    const result = applyEdit(mission, { ...edit(mission), title: 'Autre' }, 'u', NOW)
+    expect(result?.mission).toMatchObject({ status: 'ready', validation: null, title: 'Autre' })
+    expect(result?.event.detail).toBe('titre')
+  })
+
+  it('une mission à valider reste à valider', () => {
+    const mission = draftMission()
+    const result = applyEdit(mission, { ...edit(mission), summary: 'Neuf' }, 'u', NOW)
+    expect(result?.mission).toMatchObject({ status: 'draft', validation: null, summary: 'Neuf' })
+    expect(result?.event.detail).toBe('résumé')
+  })
+
+  it('sans changement effectif : null, la validation est conservée', () => {
+    const mission = readyMission()
+    expect(applyEdit(mission, edit(mission), 'u', NOW)).toBeNull()
+  })
+
+  it('l’événement reprend le détail d’editEvent hors mention de validation', () => {
+    const mission = readyMission()
+    const changes = { ...edit(mission), tags: ['a'] }
+    const result = applyEdit(mission, changes, 'u', NOW)
+    expect(result?.event.detail).toBe(
+      `${editEvent(mission, changes, 'u', NOW)?.detail} (validation retirée)`,
+    )
   })
 })
