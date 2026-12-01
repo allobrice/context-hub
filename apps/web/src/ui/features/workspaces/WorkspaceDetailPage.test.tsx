@@ -143,6 +143,23 @@ describe('Workspace : en direct', () => {
     expect(befores).toHaveLength(2)
   })
 
+  it('flux ouvert : après plus de 100 nouvelles entrées, un événement journal lit toute la fin', async () => {
+    const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
+    renderApp(URL, { services })
+    await journal()
+
+    // Un écart de plus d'une page `since` (100) : la fin se lit en plusieurs pages.
+    for (let index = 1; index <= 105; index += 1) {
+      await services.workspaces.postEntry('migration-auth', {
+        kind: 'note',
+        body: `Note distante ${index}.`,
+      })
+    }
+    services.live.emit({ kind: 'changed', domains: ['journal'] })
+    expect(await screen.findByText('Note distante 105.')).toBeInTheDocument()
+    expect(seqs(await journal())[0]).toBe('#153')
+  })
+
   it('indicateur : « En direct » sans âge flux ouvert, « mis à jour il y a » flux coupé', async () => {
     const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
     renderApp(URL, { services })
