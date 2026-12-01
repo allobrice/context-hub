@@ -411,10 +411,19 @@ export function applyEdit(
   const changed = changedFields(before, changes)
   if (changed.length === 0) return null
   const updatedAt = now.toISOString()
+  // Champ par champ : un objet plus large que MissionEdit (typage structurel) ne recopie rien d'autre.
+  const edited = {
+    title: changes.title,
+    summary: changes.summary,
+    prompt: changes.prompt,
+    priority: changes.priority,
+    tags: changes.tags,
+    updatedAt,
+  }
   const unvalidated = before.status === 'ready' && before.validation !== null
   const mission: DraftMission | ReadyMission = unvalidated
-    ? { ...before, ...changes, status: 'draft', validation: null, updatedAt }
-    : { ...before, ...changes, updatedAt }
+    ? { ...before, ...edited, status: 'draft', validation: null }
+    : { ...before, ...edited }
   const detail = changed.join(', ') + (unvalidated ? ' (validation retirée)' : '')
   return { mission, event: editedEvent(before, changes.title, detail, userId, now) }
 }

@@ -884,6 +884,19 @@ describe('applyEdit', () => {
     expect(applyEdit(mission, edit(mission), 'u', NOW)).toBeNull()
   })
 
+  it('ne recopie que les cinq champs modifiables, jamais un champ en trop', () => {
+    const mission = readyMission()
+    // Un appelant pourrait passer un objet plus large que MissionEdit (typage structurel).
+    const changes = { ...edit(mission), title: 'Autre', status: 'done', workspaceId: 'w-pirate' }
+    const result = applyEdit(mission, changes, 'u', NOW)
+    expect(result?.mission).toMatchObject({ status: 'draft', title: 'Autre' })
+    expect(result?.mission.workspaceId).toBe(mission.workspaceId)
+
+    const unvalidated = { ...mission, validation: null }
+    const kept = applyEdit(unvalidated, changes, 'u', NOW)
+    expect(kept?.mission).toMatchObject({ status: 'ready', title: 'Autre', workspaceId: null })
+  })
+
   it('l’événement reprend le détail d’editEvent hors mention de validation', () => {
     const mission = readyMission()
     const changes = { ...edit(mission), tags: ['a'] }
