@@ -31,11 +31,12 @@ Formatage : `pnpm format` à la racine. Fin de chaque tâche : la gate du `CLAUD
 src/
   main.tsx         # point d'assemblage : instancie l'infrastructure et l'injecte dans l'UI
   application/     # ports (interfaces) + cas d'usage
-  infrastructure/  # in-memory/ (InMemory*Repository, ?mock=*), http/ (Http*Repository, client openapi-fetch,
+  infrastructure/  # live/ (SharedLiveUpdates, InMemoryLiveUpdates), in-memory/ (InMemory*Repository, ?mock=*), http/ (Http*Repository, client openapi-fetch,
                    # types générés), config/env.ts, createInMemoryServices / createHttpServices
   ui/
-    app/           # router (lazy), providers, layout
+    app/           # router (lazy), providers, layout, live/ (liveInvalidation, useLiveUpdates, LiveUpdatesBridge)
     components/    # composants génériques
+    lib/           # utilitaires d'UI (rovingIndex, useRecentlyChanged…)
     features/      # library/ context-detail/ context-editor/ taxonomy/ mcp/ workspaces/
     styles/        # tokens, thèmes, mixins, reset
   test/            # setup Vitest, helpers de rendu
@@ -53,7 +54,7 @@ Les fichiers `*.test.ts(x)` peuvent importer `src/test/` ; seul `src/test/` asse
 
 ## Données et états simulés
 
-- Ports dans `src/application/ports/` (`ContextRepository`, `TaxonomyRepository`, `OverviewRepository` pour la navigation, `WorkspaceRepository` pour les Workspaces, `Clock`) ; l'UI les reçoit via `useServices()`, jamais en import direct.
+- Ports dans `src/application/ports/` (`ContextRepository`, `TaxonomyRepository`, `OverviewRepository` pour la navigation, `WorkspaceRepository` pour les Workspaces, `LiveUpdates` pour le temps réel, `Clock`) ; l'UI les reçoit via `useServices()`, jamais en import direct.
 - Fixtures dans `packages/domain/src/fixtures/` (partagées avec le seed du serveur) : les textes et compteurs des maquettes **sont** les fixtures. `contexts.test.ts` (à côté) vérifie chaque compteur visible (statuts, collections, portées, tags, fusion) : le mettre à jour avec toute modification des fixtures.
 - Horloge figée au 23/11/2026 11:12 (`demoClock`, sur `DEMO_NOW` du domaine) pour que « il y a 2 h », « hier »… correspondent aux maquettes. Les tests tournent en `TZ=Europe/Paris`.
 - Le repository in-memory joue le rôle du serveur : il revalide le brouillon (`draftRejections`) et rescanne le contenu à la publication (`publishRejections`) ; l'UI n'est jamais seule juge.
@@ -70,6 +71,16 @@ Les fichiers `*.test.ts(x)` peuvent importer `src/test/` ; seul `src/test/` asse
 - Dev : `pnpm dev` à la racine lance serveur et front. Le proxy Vite envoie `/api` vers `CONTEXT_HUB_API_TARGET` (défaut `http://127.0.0.1:8787`) et **injecte le jeton côté Node** (`CONTEXT_HUB_DEV_TOKEN`, sans préfixe `VITE_`, dans `.env.local`) : il n'entre jamais dans le bundle ni dans le navigateur. Voir `.env.example`.
 - `VITE_MCP_URL` : URL du serveur MCP du bloc « Utiliser dans Claude Code » (absente : `https://[HÔTE]/mcp`).
 - **Suite de contrat unique** (`src/test/contract/servicesContract.ts`) : mêmes scénarios contre l'in-memory (`inMemory.contract.test.ts`, projet `unit`) et contre l'adapter HTTP sur un vrai serveur seedé neuf à chaque test (`tests/contract/http.contract.test.ts`, projet `contract`, lancé après `unit` pour ne pas disputer le CPU aux tests d'UI). Toute évolution d'un port s'y teste pour les deux adapters.
+
+## Temps réel
+
+- Port `LiveUpdates` (`application/ports/`) : l'UI s'abonne à des domaines (`contexts`, `taxonomy`, `workspaces`, `journal`, `missions`) et suit l'état de la connexion. Le flux n'apporte **aucune donnée** : un événement ne fait qu'invalider des requêtes.
+- `SharedLiveUpdates` (HTTP) : **un seul** `EventSource` `/api/events` pour tous les onglets. Le leader est élu par `navigator.locks` et relaie par `BroadcastChannel('context-hub-live')` ; sans l'une de ces API, chaque onglet ouvre son flux. Si le navigateur abandonne la reconnexion, le flux est rouvert après 5 s. `resync` (ou reconnexion) invalide tout.
+- `InMemoryLiveUpdates` (`emit`, `setConnected`) dans `InMemoryAppServices` : les tests simulent un événement ou une coupure.
+- `LiveUpdatesBridge` (dans `AppProviders`) → `useLiveUpdates` : chaque domaine invalide ses requêtes (`liveInvalidation.ts`, testé). Le **cache de pages du journal n'est jamais invalidé** (il se fusionne, voir Workspaces). `refetchOnWindowFocus: true` rattrape ce qu'un onglet masqué a manqué.
+- Mise en évidence : `useRecentlyChanged` (`ui/lib/`) marque brièvement les lignes nouvelles ou modifiées des listes Bibliothèque, Missions et Workspaces.
+- Éditeur : si le contexte change ailleurs pendant l'édition, bandeau « Ce contexte a été modifié ailleurs » (`editorSnapshot` dans `editorForm.ts`) avec « Recharger » et « Comparer » ; l'écran d'erreur n'apparaît que sans donnée.
+- Le serveur et le proxy : voir `apps/server/CLAUDE.md` (« Temps réel de l'UI »).
 
 ## Routes
 
@@ -114,10 +125,10 @@ La Bibliothèque garde recherche, filtres, tri, page et vue dans l'URL (`library
 
 ### Workspaces (phase 9, SPEC §7)
 
-- Journal : une première page (`before`, les 20 plus récentes), **jamais rechargée en entier** ; puis un polling `since=<prochain seq>` (`refetchInterval` 3 s, `refetchIntervalInBackground: false` : arrêté onglet masqué, et pour un workspace fermé) qui **fusionne** les entrées dans le cache (`journal.ts`, `mergeEntries` : par `seq`, sans doublon). « Charger les entrées précédentes » fusionne de même. Intervalle configurable (`AppConfig.workspacePollMs`, court en test).
-- La page ne doit pas lire `data` / `dataUpdatedAt` de la requête de polling : ils changent à chaque passage et re-rendaient toute la page toutes les 3 s (mesuré : 13 rendus en 400 ms, contre 1). L'heure de synchronisation est lue par `useLastSync` dans l'indicateur « En direct », qui se re-rend seul chaque seconde ; les heures relatives du journal, toutes les 30 s.
+- Journal : une première page (`before`, les 20 plus récentes), **jamais rechargée en entier** ; puis la fin du journal (`since=<prochain seq>`) lue à chaque événement `journal` ; le polling (`refetchInterval` 3 s, `refetchIntervalInBackground: false` : arrêté onglet masqué, et pour un workspace fermé) n'est qu'un **repli**, actif seulement flux coupé. La lecture **fusionne** les entrées dans le cache (`journal.ts`, `mergeEntries` : par `seq`, sans doublon). « Charger les entrées précédentes » fusionne de même. Intervalle configurable (`AppConfig.workspacePollMs`, court en test).
+- La page ne doit pas lire `data` / `dataUpdatedAt` de la requête de polling : ils changent à chaque passage et re-rendaient toute la page toutes les 3 s (en repli) (mesuré : 13 rendus en 400 ms, contre 1). L'heure de synchronisation est lue par `useLastSync` dans l'indicateur « En direct » (sans âge tant que le flux est ouvert ; l'âge ne s'affiche qu'en repli), qui se re-rend seul chaque seconde ; les heures relatives du journal, toutes les 30 s.
 - Le corps d'une entrée est une **donnée non fiable** écrite par une session : rendu en texte brut (`white-space: pre-wrap`), jamais en Markdown ; « Proposer comme contexte » ne fait que préremplir l'éditeur (brouillon, publié par un humain après scan).
-- Une nouvelle entrée reçue invalide le détail (claims, participants, compteurs) ; sinon le détail est rafraîchi toutes les 30 s.
+- Une nouvelle entrée reçue invalide le détail (claims, participants, compteurs) ; sinon le détail est rafraîchi toutes les 30 s (repli ; l'événement `workspaces` l'invalide en direct).
 
 ### Erreurs
 

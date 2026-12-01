@@ -34,13 +34,17 @@ src/
   cli/              # exportOpenApi.ts
   application/      # cas d'usage (ContextService, TaxonomyService, OverviewService (sidebar), workspaces/WorkspaceService,
                     # AuthService, mcp/ContextCatalog), ports (ContextStore, TaxonomyStore, WorkspaceStore, MissionStore,
-                    # UserStore, McpReadLog, ContextEvents, WorkspaceEvents, Clock, Logger), Viewer, sessionKey.ts (session
+                    # UserStore, McpReadLog, ContextEvents, WorkspaceEvents, LiveChanges, Clock, Logger), Viewer, sessionKey.ts (session
                     # qui écrit), maintenance.ts (tâches périodiques nommées) ; sans Hono ni Drizzle
   interfaces/http/  # app.ts (middlewares, routes, OpenAPI), routes/*, schemas.ts (transport), errors.ts, middleware/
   interfaces/mcp/   # mountMcp.ts (aiguillage 2025 / 2026-07-28), legacySessions.ts, contextHubServer.ts (surface MCP),
                     # workspaceSurface.ts (outils workspace_*, propose_context, workspace://{slug})
   infrastructure/config/ # env.ts : configuration validée par Zod
   infrastructure/logging/ # logger JSON
+  infrastructure/events/ # temps réel de l'UI : liveTables.ts (LIVE_TABLES, UNWATCHED_TABLES, LIVE_CHANNEL), LiveRelay.ts
+                    # (createLiveRelay : regroupe 200 ms en domaines), PgListenSource.ts (client pg dédié, LISTEN),
+                    # PgliteListenSource.ts (tests) ; InProcessContextEvents.ts (bus MCP)
+  shutdown.ts       # closeHttpServer : arrêt propre (voir « Temps réel de l'UI »)
   infrastructure/db/
     schema.ts       # schéma Drizzle Postgres (pgTable : text/integer/boolean, dates ISO UTC, JSON en text)
     connection.ts   # openDatabase : pool pg, migrations sous verrou consultatif, index reconstruit si vide ; type Db
@@ -54,9 +58,10 @@ src/
                     # (createTestApp), ManualClock, concurrency/ (Postgres par test, harnais worker_threads +
                     # barrière Atomics), *Worker.ts, missionFixtures.ts
 drizzle/            # migrations Postgres : 0000 baseline générée, 0001 custom (unaccent, index plein texte),
-                    # 0002 custom (triggers plpgsql d'immuabilité et du journal des missions)
+                    # 0002 custom (triggers plpgsql d'immuabilité et du journal des missions),
+                    # 0003 custom (NOTIFY des changements : fonction et triggers du temps réel)
 Dockerfile          # image du serveur (contexte : racine du dépôt)
-tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal append-only, conteneurisation
+tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal append-only, tables surveillées (live-tables), conteneurisation
 ```
 
 ## Règle de couches
@@ -65,7 +70,7 @@ tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal 
 
 ## Persistance : règles
 
-- **Postgres seul** (`drizzle-orm/node-postgres`, `DATABASE_URL`). Le SQL propre au moteur vit dans `search/PgSearchIndex.ts` et les migrations custom (`0001` plein texte, `0002` triggers). Dates en ISO 8601 UTC dans du `text` (`dates.ts` : `isoDate`, `toUtcIso`), triables lexicographiquement ; la base est créée en collation `C.UTF-8` (`docker-compose.yml`), comme le tri octet par octet de SQLite. JSON en `text`. Types natifs (`timestamptz`, `jsonb`) : voir `ROADMAP.md`.
+- **Postgres seul** (`drizzle-orm/node-postgres`, `DATABASE_URL`). Le SQL propre au moteur vit dans `search/PgSearchIndex.ts` et les migrations custom (`0001` plein texte, `0002` triggers, `0003` NOTIFY). Dates en ISO 8601 UTC dans du `text` (`dates.ts` : `isoDate`, `toUtcIso`), triables lexicographiquement ; la base est créée en collation `C.UTF-8` (`docker-compose.yml`), comme le tri octet par octet de SQLite. JSON en `text`. Types natifs (`timestamptz`, `jsonb`) : voir `ROADMAP.md`.
 - **Stores asynchrones** : chaque méthode est `async`, chaque transaction `db.transaction(async (tx) => …)`. Les helpers reçoivent `Db` (base ou transaction, `node-postgres` ou PGlite).
 - **Verrous** (READ COMMITTED : sans eux, deux transactions liraient le même état puis écriraient chacune le leur) : toute écriture qui lit avant d'écrire verrouille ce qu'elle lit.
   - Ligne parente en `SELECT … FOR UPDATE` (`.for('update')`) : `workspaces` (`next_seq`, claims, participants, fermeture), `missions` (take, apply, renew, update), `contexts` (vérification optimiste de `saveDraft`, `publish`, `restoreDraft`).
@@ -81,6 +86,7 @@ tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal 
 - **Jetons** : `generateApiToken` (`chub_` + 256 bits), seul le sha-256 est stocké (`hashApiToken`). Le jeton n'est affiché qu'une fois, par `db:seed`, `db:init` ou `db:token` (`issueApiToken`, qui n'en révoque aucun autre).
 - `mcpReads7d` = nombre de lignes `mcp_reads` des 7 derniers jours (horloge injectée).
 - **Tests** : projet Vitest `unit` sur **PGlite** (Postgres en processus, avec `unaccent`) : migrations appliquées une fois (`pgliteGlobalSetup.ts`), pool d'instances par fichier vidé par `TRUNCATE`, seed de démo restauré depuis un instantané. PGlite n'a qu'une connexion : la concurrence se teste dans le projet `postgres` (`*.concurrency.test.ts`, `*.postgres.test.ts`) sur un vrai Postgres 18 (Testcontainers, ou `TEST_DATABASE_URL` : rôle autorisé à créer des bases), une base neuve par test, lancé après `unit`, un fichier à la fois. `captureQueries()` compte les requêtes émises.
+- **Tables surveillées** : chaque table de `schema.ts` figure dans `LIVE_TABLES` (domaines invalidés) ou dans `UNWATCHED_TABLES` (`infrastructure/events/liveTables.ts`) ; `tests/architecture/live-tables.test.ts` échoue sinon. Une nouvelle table impose donc de la classer ET de poser ses triggers dans une migration (voir « Temps réel de l'UI »).
 - **Import SQLite** (`import/`, `db:import-sqlite`) : source jamais modifiée (lecture seule, sauvegarde par `backup()`, lectures sur la sauvegarde), schéma vérifié, une transaction, empreinte sha-256 de chaque table comparée avant COMMIT. Rapport sans valeurs.
 
 ## API REST : règles
@@ -113,6 +119,17 @@ tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal 
 - Collection inconnue : 422 `TAXONOMY_RULE` (`unknown-collection`), pas une erreur de clé étrangère.
 - Sessions MCP 2025 : 20 par utilisateur au plus (429), 500 au total (503).
 - Scan : répétitions bornées dans les règles d'instructions suspectes (pas de ReDoS) ; jetons `chub_` détectés. Tests de non-régression : `src/interfaces/http/security.test.ts`.
+
+## Temps réel de l'UI
+
+L'UI est prévenue des changements par un flux SSE ; le serveur ne dit **jamais** quoi a changé, seulement quels domaines (`contexts`, `taxonomy`, `workspaces`, `journal`, `missions`, `@context-hub/domain/live/events.ts`) : le client relit par l'API, qui applique la portée et l'authentification.
+
+- **Source** : migration `0003_live_events.sql`. `context_hub_notify_change()` fait `pg_notify('context_hub_changes', TG_TABLE_NAME)` ; triggers par instruction (`AFTER INSERT/UPDATE/DELETE`) sur les tables de `LIVE_TABLES`, donc un seul NOTIFY par instruction, même pour un lot. Les `UPDATE` de présence ne notifient pas (triggers par ligne avec `WHEN`) : `workspace_participants.last_seen_at` / `cursor`, `workspace_claims.expires_at`, `missions.claim_expires_at` (heartbeats). Sans cela, chaque heartbeat de session relirait l'UI.
+- **Écoute** : `LiveChanges` (port) ← `PgListenSource` (client `pg` **dédié**, hors du pool, `LISTEN`; en cas de coupure, reconnexion avec attente croissante puis `resync`) ; `PgliteListenSource` en test. `LiveRelay` (`createLiveRelay`) traduit table → domaines et regroupe sur 200 ms.
+- **Route** `GET /api/events` (`routes/events.ts`, derrière le Bearer comme tout `/api/*`) : SSE `ready` (à l'ouverture), `changed` (`{ domains }`), `resync` (écoute coupée puis rétablie : tout relire) ; commentaire `: ping` toutes les 25 s. Aucun contenu, aucun identifiant. Une seule écoute Postgres par processus, quel que soit le nombre de flux.
+- **Arrêt propre** (`shutdown.ts`, `closeHttpServer`) : seuls les flux `/api/events` sont terminés (signal d'arrêt), les autres requêtes finissent ; fermeture forcée après 10 s. Sans cela, un flux ouvert bloquerait indéfiniment `server.close()`.
+- **Proxy** : `apps/web/Caddyfile` relaie `/api/events` sans compression et avec `flush_interval -1` (sinon les événements sont retenus).
+- **Ajouter une table** : la classer dans `liveTables.ts` et créer ses triggers par une nouvelle migration custom (`pnpm db:generate --custom`), jamais en éditant `0003`.
 
 ## Workspaces (phase 7, SPEC §7)
 
