@@ -143,6 +143,22 @@ describe('Workspace : en direct', () => {
     expect(befores).toHaveLength(2)
   })
 
+  it('indicateur : « En direct » sans âge flux ouvert, « mis à jour il y a » flux coupé', async () => {
+    const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
+    renderApp(URL, { services })
+    await journal()
+    const status = await screen.findByText('En direct')
+    expect(status).toHaveAttribute('role', 'status')
+    await new Promise((resolve) => setTimeout(resolve, 1_200))
+    expect(screen.getByText('En direct')).toBeInTheDocument()
+    expect(screen.queryByText(/mis à jour il y a/)).not.toBeInTheDocument()
+
+    act(() => {
+      services.live.setConnected(false)
+    })
+    expect(await screen.findByText(/En direct · mis à jour il y a \d+ s/)).toBeInTheDocument()
+  })
+
   it('flux coupé puis rétabli : le polling reprend puis s’arrête', async () => {
     const services = liveServices()
     const readEntries = vi.spyOn(services.workspaces, 'readEntries')
