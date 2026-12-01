@@ -3,6 +3,7 @@ import { serve } from '@hono/node-server'
 
 import { runMaintenance } from './application/maintenance.ts'
 import { systemClock } from './application/ports/Clock.ts'
+import { closeHttpServer } from './shutdown.ts'
 import { composeServer } from './composition.ts'
 import { readServerConfig } from './infrastructure/config/env.ts'
 import { openDatabase } from './infrastructure/db/connection.ts'
@@ -17,6 +18,7 @@ const database = await openDatabase(config.databaseUrl, {
     consoleLogger.error('db.pool_error', { error: error.name })
   },
 })
+const shutdownController = new AbortController()
 const live = await createLiveRelay(
   new PgListenSource(config.databaseUrl, { logger: consoleLogger }),
   { logger: consoleLogger },
@@ -25,6 +27,7 @@ const { app, mcp, maintenance } = composeServer(database.db, {
   clock: systemClock,
   logger: consoleLogger,
   live,
+  shutdownSignal: shutdownController.signal,
   webOrigin: config.webOrigin,
   workspaceName: config.workspaceName,
   allowedHosts: config.allowedHosts,
@@ -48,15 +51,17 @@ const maintenanceTimer = setInterval(
 )
 maintenanceTimer.unref()
 
+/** Délai laissé aux requêtes en cours avant de couper les connexions restantes. */
+const SHUTDOWN_GRACE_MS = 10_000
+
 function shutdown(): void {
   clearInterval(maintenanceTimer)
-  // Ferme d'abord les sessions MCP et le relais (arrêt de l'écoute), puis coupe les connexions
-  // restantes (flux SSE de /api/events) : sans cela, `server.close` attendrait leur fin.
-  void Promise.allSettled([mcp.close(), live.close()]).then(() => {
-    server.close(() => {
-      void database.close().finally(() => process.exit(0))
-    })
-    if ('closeAllConnections' in server) server.closeAllConnections()
+  // Ferme d'abord les sessions MCP et le relais (arrêt de l'écoute), puis termine les flux SSE de
+  // /api/events (sinon `server.close` attendrait leur fin) ; les autres requêtes sont menées à terme.
+  void Promise.allSettled([mcp.close(), live.close()]).then(async () => {
+    shutdownController.abort()
+    await closeHttpServer(server, SHUTDOWN_GRACE_MS)
+    await database.close().finally(() => process.exit(0))
   })
 }
 

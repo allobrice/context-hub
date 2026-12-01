@@ -43,6 +43,8 @@ export interface CompositionOptions {
   readonly live?: LiveChanges
   /** Silence maximal du flux SSE avant un ping, en ms (tests : court). */
   readonly heartbeatMs?: number
+  /** Signal d'arrêt du serveur : termine les flux SSE de /api/events. */
+  readonly shutdownSignal?: AbortSignal
   readonly newContextId?: () => ContextId
   /** Identifiants des workspaces et claims (tests : prévisibles). */
   readonly newWorkspaceId?: (prefix: 'ws' | 'claim') => string
@@ -109,6 +111,7 @@ export function composeServer(db: Db, options: CompositionOptions) {
     missions,
     live: options.live ?? noLiveChanges,
     ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
+    ...(options.shutdownSignal ? { shutdownSignal: options.shutdownSignal } : {}),
     logger: options.logger,
     webOrigin: options.webOrigin,
   })

@@ -38,6 +38,8 @@ export interface HttpAppDependencies {
   readonly live: LiveChanges
   /** Silence maximal du flux SSE avant un ping (ms) ; défaut 25 s. */
   readonly heartbeatMs?: number
+  /** Signal d'arrêt du serveur : termine les flux SSE ouverts. */
+  readonly shutdownSignal?: AbortSignal
   readonly logger: Logger
   /** Seule origine autorisée par CORS (le front). */
   readonly webOrigin: string
@@ -78,7 +80,12 @@ export function createHttpApp(deps: HttpAppDependencies): OpenAPIHono<AppEnv> {
   registerTaxonomyRoutes(app, deps.taxonomy)
   registerWorkspaceRoutes(app, deps.workspaces)
   registerMissionRoutes(app, deps.missions)
-  registerEventsRoutes(app, deps.live, deps.heartbeatMs ?? DEFAULT_HEARTBEAT_MS)
+  registerEventsRoutes(
+    app,
+    deps.live,
+    deps.heartbeatMs ?? DEFAULT_HEARTBEAT_MS,
+    deps.shutdownSignal,
+  )
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
     type: 'http',

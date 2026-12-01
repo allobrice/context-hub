@@ -77,6 +77,8 @@ export interface TestAppOptions {
   readonly live?: LiveChanges
   /** Silence maximal du flux SSE avant un ping, en ms. */
   readonly heartbeatMs?: number
+  /** Signal d'arrêt du serveur (termine les flux SSE). */
+  readonly shutdownSignal?: AbortSignal
 }
 
 let workspaceSequence = 0
@@ -112,6 +114,7 @@ export async function createTestApp({
   demoMissions = true,
   live: injectedLive,
   heartbeatMs,
+  shutdownSignal,
 }: TestAppOptions = {}): Promise<TestApp> {
   const database = await createTestDatabase({ demoMissions, ...(clock ? { clock } : {}) })
   await database.users.createToken({
@@ -130,6 +133,7 @@ export async function createTestApp({
     logger,
     live,
     ...(heartbeatMs === undefined ? {} : { heartbeatMs }),
+    ...(shutdownSignal ? { shutdownSignal } : {}),
     webOrigin: WEB_ORIGIN,
     workspaceName: 'Espace AlloVoisins',
     allowedHosts: ['localhost', '127.0.0.1'],

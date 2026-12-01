@@ -135,6 +135,16 @@ describe('GET /api/events', () => {
     await expect.poll(() => active).toBe(0)
   })
 
+  it('le signal d’arrêt termine le flux ouvert, le reste de l’app continue de répondre', async () => {
+    const controller = new AbortController()
+    api = await createTestApp({ shutdownSignal: controller.signal })
+    const { reader } = await openStream(api)
+    await readUntil(reader, (t) => t.includes('event: ready'))
+    controller.abort()
+    await expect.poll(async () => (await reader.read()).done).toBe(true)
+    expect((await api.request('/api/workspace')).status).toBe(200)
+  })
+
   it('est documenté dans le contrat OpenAPI (text/event-stream)', async () => {
     api = await createTestApp()
     const response = await api.request('/api/openapi.json')

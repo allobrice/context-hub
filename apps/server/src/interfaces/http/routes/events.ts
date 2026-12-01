@@ -40,6 +40,7 @@ export function registerEventsRoutes(
   app: OpenAPIHono<AppEnv>,
   live: LiveChanges,
   heartbeatMs: number,
+  shutdown?: AbortSignal,
 ): void {
   documentEventsRoute(app)
 
@@ -54,11 +55,15 @@ export function registerEventsRoutes(
         queue.push(signal)
         wake?.()
       })
-      stream.onAbort(() => {
+      const close = (): void => {
         state.closed = true
         unsubscribe()
         wake?.()
-      })
+      }
+      stream.onAbort(close)
+      // Arrêt du serveur : le flux se termine proprement (les autres requêtes sont menées à terme).
+      shutdown?.addEventListener('abort', close, { once: true })
+      if (shutdown?.aborted === true) close()
 
       try {
         await stream.writeSSE({ event: 'ready', data: '{}' })
@@ -88,6 +93,7 @@ export function registerEventsRoutes(
           }
         }
       } finally {
+        shutdown?.removeEventListener('abort', close)
         unsubscribe()
       }
     })
