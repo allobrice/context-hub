@@ -157,7 +157,7 @@ describe('Workspace : en direct', () => {
     }
     services.live.emit({ kind: 'changed', domains: ['journal'] })
     expect(await screen.findByText('Note distante 105.')).toBeInTheDocument()
-    expect(seqs(await journal())[0]).toBe('#153')
+    expect(seqs(await journal())[0]).toBe(`#${String(48 + 105)}`)
   })
 
   it('indicateur : « En direct » sans âge flux ouvert, « mis à jour il y a » flux coupé', async () => {
