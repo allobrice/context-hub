@@ -6,6 +6,7 @@ import type {
 } from '../../../application/ports/WorkspaceRepository.ts'
 import type { AuthoredEntryKind, WorkspaceDetail } from '@context-hub/domain/workspaces/types.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
+import { useLiveConnected } from '../../app/live/useLiveUpdates.ts'
 import { queryKeys } from '../../app/queries.ts'
 import {
   EMPTY_JOURNAL,
@@ -60,6 +61,7 @@ export function useJournal(slug: string, live: boolean) {
   const { workspaces, config } = useServices()
   const queryClient = useQueryClient()
   const journalKey = workspaceKeys.journal(slug)
+  const connected = useLiveConnected()
 
   const journal = useQuery({
     queryKey: journalKey,
@@ -88,7 +90,7 @@ export function useJournal(slug: string, live: boolean) {
       return Date.now()
     },
     enabled: live && journal.isSuccess,
-    refetchInterval: config.workspacePollMs ?? DEFAULT_POLL_MS,
+    refetchInterval: connected ? false : (config.workspacePollMs ?? DEFAULT_POLL_MS),
     refetchIntervalInBackground: false,
     staleTime: 0,
     // Chaque passage renouvelle `data` et `dataUpdatedAt`. Les lire ici re-rendait TOUTE la page à

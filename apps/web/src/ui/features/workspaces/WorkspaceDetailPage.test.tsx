@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -91,8 +91,9 @@ describe('Workspace : détail (maquette 26)', () => {
 })
 
 describe('Workspace : en direct', () => {
-  it('ajoute les nouvelles entrées par polling `since`, sans recharger le journal', async () => {
+  it('flux coupé : ajoute les nouvelles entrées par polling `since`, sans recharger le journal', async () => {
     const services = liveServices()
+    services.live.setConnected(false)
     const readEntries = vi.spyOn(services.workspaces, 'readEntries')
     renderApp(URL, { services })
     await journal()
@@ -112,6 +113,61 @@ describe('Workspace : en direct', () => {
     )
     expect(pages.filter((kind) => kind === 'before')).toEqual(['before'])
     expect(pages.filter((kind) => kind === 'since').length).toBeGreaterThan(0)
+  })
+
+  it('flux ouvert : un événement journal charge la fin sans attendre le polling', async () => {
+    const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
+    const readEntries = vi.spyOn(services.workspaces, 'readEntries')
+    renderApp(URL, { services })
+    await journal()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Charger les entrées précédentes (#1–#28)' }),
+    )
+    await waitFor(() => {
+      expect(seqs(screen.getByRole('list', { name: /Entrées du journal/ }))).toContain('#28')
+    })
+
+    await services.workspaces.postEntry('migration-auth', {
+      kind: 'decision',
+      body: 'Événement poussé par le serveur.',
+    })
+    expect(screen.queryByText('Événement poussé par le serveur.')).not.toBeInTheDocument()
+    services.live.emit({ kind: 'changed', domains: ['journal'] })
+    expect(await screen.findByText('Événement poussé par le serveur.')).toBeInTheDocument()
+
+    // Les entrées anciennes déjà chargées restent affichées ; la première page n'est lue qu'une fois.
+    const list = await journal()
+    expect(seqs(list)[0]).toBe('#49')
+    expect(seqs(list)).toContain('#28')
+    const befores = readEntries.mock.calls.filter(([, query]) => 'before' in query)
+    expect(befores).toHaveLength(2)
+  })
+
+  it('flux coupé puis rétabli : le polling reprend puis s’arrête', async () => {
+    const services = liveServices()
+    const readEntries = vi.spyOn(services.workspaces, 'readEntries')
+    renderApp(URL, { services })
+    await journal()
+    const sinceCalls = () => readEntries.mock.calls.filter(([, query]) => 'since' in query).length
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    // Une seule lecture initiale du `tail` ; aucun polling tant que le flux est ouvert.
+    const initial = sinceCalls()
+    expect(initial).toBeLessThanOrEqual(1)
+
+    act(() => {
+      services.live.setConnected(false)
+    })
+    await waitFor(() => {
+      expect(sinceCalls()).toBeGreaterThan(initial + 1)
+    })
+
+    act(() => {
+      services.live.setConnected(true)
+    })
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    const settled = sinceCalls()
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    expect(sinceCalls()).toBe(settled)
   })
 
   it('composer : publie comme brice · ui, le secret est masqué par le serveur', async () => {
