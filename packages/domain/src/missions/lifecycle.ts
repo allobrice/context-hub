@@ -368,13 +368,20 @@ export interface MissionEdit {
   readonly tags: readonly string[]
 }
 
-const EDITED_FIELDS = [
-  ['title', 'titre'],
-  ['summary', 'résumé'],
-  ['prompt', 'prompt'],
-  ['priority', 'priorité'],
-  ['tags', 'tags'],
-] as const
+/**
+ * Copie de `changes` réduite aux champs de `MissionEdit`, champ par champ : un objet plus large
+ * (typage structurel) ne recopie rien d'autre. Un champ ajouté à `MissionEdit` et oublié ici ne
+ * compile pas (propriété manquante).
+ */
+function pickEdit(changes: MissionEdit): MissionEdit {
+  return {
+    title: changes.title,
+    summary: changes.summary,
+    prompt: changes.prompt,
+    priority: changes.priority,
+    tags: changes.tags,
+  }
+}
 
 /**
  * Événement « Modifiée par … » : trace de ce qu'un humain a changé avant de valider. Détail = champs
@@ -411,15 +418,7 @@ export function applyEdit(
   const changed = changedFields(before, changes)
   if (changed.length === 0) return null
   const updatedAt = now.toISOString()
-  // Champ par champ : un objet plus large que MissionEdit (typage structurel) ne recopie rien d'autre.
-  const edited = {
-    title: changes.title,
-    summary: changes.summary,
-    prompt: changes.prompt,
-    priority: changes.priority,
-    tags: changes.tags,
-    updatedAt,
-  }
+  const edited = { ...pickEdit(changes), updatedAt }
   const unvalidated = before.status === 'ready' && before.validation !== null
   const mission: DraftMission | ReadyMission = unvalidated
     ? { ...before, ...edited, status: 'draft', validation: null }
@@ -428,12 +427,23 @@ export function applyEdit(
   return { mission, event: editedEvent(before, changes.title, detail, userId, now) }
 }
 
+/**
+ * Libellés des champs réellement changés, dans l'ordre de `MissionEdit`. Le `Record` sur
+ * `keyof MissionEdit` est exhaustif : un champ ajouté à `MissionEdit` sans être comparé ne compile pas.
+ */
 function changedFields(before: Mission, after: MissionEdit): string[] {
-  return EDITED_FIELDS.filter(([field]) =>
-    field === 'tags'
-      ? before.tags.join('\n') !== after.tags.join('\n')
-      : before[field] !== after[field],
-  ).map(([, label]) => label)
+  const fields: Readonly<
+    Record<keyof MissionEdit, { readonly label: string; readonly changed: boolean }>
+  > = {
+    title: { label: 'titre', changed: before.title !== after.title },
+    summary: { label: 'résumé', changed: before.summary !== after.summary },
+    prompt: { label: 'prompt', changed: before.prompt !== after.prompt },
+    priority: { label: 'priorité', changed: before.priority !== after.priority },
+    tags: { label: 'tags', changed: before.tags.join('\n') !== after.tags.join('\n') },
+  }
+  return Object.values(fields)
+    .filter((field) => field.changed)
+    .map((field) => field.label)
 }
 
 function editedEvent(
