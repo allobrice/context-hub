@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import { SYSTEM_SOURCES } from '../workspaces/types.ts'
 import { MISSION_EVENT_DETAILS } from './eventDetails.ts'
-import { MISSION_JOURNAL_REASON_MAX_LENGTH, missionJournalLine } from './journal.ts'
+import {
+  MISSION_JOURNAL_MAX_DELIVERABLES,
+  MISSION_JOURNAL_REASON_MAX_LENGTH,
+  missionJournalLine,
+} from './journal.ts'
 import {
   MISSION_EVENT_TYPES,
   type MissionEvent,
@@ -119,6 +123,33 @@ describe('missionJournalLine', () => {
     expect(missionJournalLine(eventOf('completed'), mission('done', result))).toBe(
       'Mission « Contrat API » terminée par ios-1 : https://x.test/a',
     )
+  })
+
+  it('borne les livrables : chaque référence tronquée, au plus N affichés, puis « +N »', () => {
+    const long = 'r'.repeat(MISSION_JOURNAL_REASON_MAX_LENGTH + 50)
+    const extra = 3
+    const deliverables = Array.from(
+      { length: MISSION_JOURNAL_MAX_DELIVERABLES + extra },
+      (_, i) => ({ kind: 'commit', ref: i === 0 ? long : `c${String(i)}` }) as const,
+    )
+    const line = missionJournalLine(
+      eventOf('completed'),
+      mission('done', { ...RESULT, deliverables }),
+    )
+    expect(line).toContain(`commit ${'r'.repeat(MISSION_JOURNAL_REASON_MAX_LENGTH - 1)}…,`)
+    expect(line).not.toContain(long)
+    expect(line).toContain(`c${String(MISSION_JOURNAL_MAX_DELIVERABLES - 1)}`)
+    expect(line).not.toContain(`c${String(MISSION_JOURNAL_MAX_DELIVERABLES)}`)
+    expect(line?.endsWith(` +${String(extra)}`)).toBe(true)
+  })
+
+  it('libération : le détail est borné comme une raison', () => {
+    const detail = 'y'.repeat(MISSION_JOURNAL_REASON_MAX_LENGTH + 50)
+    for (const actor of [HUMAN, JOB]) {
+      const line = missionJournalLine(eventOf('released', actor, detail), mission('ready')) ?? ''
+      expect(line).not.toContain(detail)
+      expect(line).toContain(`${'y'.repeat(MISSION_JOURNAL_REASON_MAX_LENGTH - 1)}…`)
+    }
   })
 
   it('la fraîcheur ne va pas au journal du workspace (détail interne à la mission)', () => {

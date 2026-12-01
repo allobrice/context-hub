@@ -4,12 +4,14 @@
  *
  * ⚠️ Le prompt n'y figure JAMAIS : c'est une instruction écrite par un tiers, et le journal est
  * injecté dans le contexte des autres sessions. Le titre et une raison (rejet, abandon) restent des
- * données libres : ramenées à une ligne, la raison bornée.
+ * données libres : ramenées à une ligne, et bornées (raison, détail, livrables).
  */
 import type { Deliverable, Mission, MissionEvent, MissionEventActor } from './types.ts'
 
-/** Longueur maximale d'une raison (rejet, abandon) recopiée dans le journal. */
+/** Longueur maximale d'un texte libre recopié (raison, détail, référence de livrable). */
 export const MISSION_JOURNAL_REASON_MAX_LENGTH = 200
+/** Livrables cités au plus ; les suivants sont comptés (« +N »). */
+export const MISSION_JOURNAL_MAX_DELIVERABLES = 3
 
 /** Ce que la ligne lit de la mission APRÈS l'événement (jamais le prompt). */
 export type MissionJournalSubject = Pick<Mission, 'status' | 'result'>
@@ -25,7 +27,7 @@ export function missionJournalLine(
 ): string | null {
   const subject = `Mission « ${oneLine(event.missionTitle)} »`
   const by = sessionSuffix(event.actor)
-  const reason = event.detail === null ? '' : ` : ${shortReason(event.detail)}`
+  const reason = event.detail === null ? '' : ` : ${bounded(event.detail)}`
   switch (event.type) {
     case 'created':
       return `${subject} créée${by} (${mission.status === 'draft' ? 'à valider' : 'prête'})`
@@ -61,13 +63,16 @@ function sessionSuffix(actor: MissionEventActor): string {
 
 function releasedSuffix(event: MissionEvent): string {
   if ('sessionLabel' in event.actor) return sessionSuffix(event.actor)
-  if ('userId' in event.actor) return event.detail === null ? '' : ` (${oneLine(event.detail)})`
-  return event.detail === null ? '' : ` : ${oneLine(event.detail)}`
+  if (event.detail === null) return ''
+  return 'userId' in event.actor ? ` (${bounded(event.detail)})` : ` : ${bounded(event.detail)}`
 }
 
 function completedSuffix(mission: MissionJournalSubject): string {
   if (mission.result === null) return ''
-  const deliverables = mission.result.deliverables.map(deliverableLabel).join(', ')
+  const all = mission.result.deliverables
+  const shown = all.slice(0, MISSION_JOURNAL_MAX_DELIVERABLES).map(deliverableLabel).join(', ')
+  const hidden = all.length - MISSION_JOURNAL_MAX_DELIVERABLES
+  const deliverables = hidden > 0 ? `${shown} +${String(hidden)}` : shown
   const unmet = mission.result.acceptanceMet ? '' : ' (critères d’acceptation non remplis)'
   return `${deliverables === '' ? '' : ` : ${deliverables}`}${unmet}`
 }
@@ -75,11 +80,11 @@ function completedSuffix(mission: MissionJournalSubject): string {
 function deliverableLabel(deliverable: Deliverable): string {
   switch (deliverable.kind) {
     case 'pr':
-      return `PR ${oneLine(deliverable.ref)}`
+      return `PR ${bounded(deliverable.ref)}`
     case 'commit':
-      return `commit ${oneLine(deliverable.ref)}`
+      return `commit ${bounded(deliverable.ref)}`
     case 'url':
-      return oneLine(deliverable.ref)
+      return bounded(deliverable.ref)
   }
 }
 
@@ -87,7 +92,8 @@ function oneLine(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
-function shortReason(text: string): string {
+/** Texte libre ramené à une ligne et borné à `MISSION_JOURNAL_REASON_MAX_LENGTH` caractères. */
+function bounded(text: string): string {
   const line = oneLine(text)
   return line.length > MISSION_JOURNAL_REASON_MAX_LENGTH
     ? `${line.slice(0, MISSION_JOURNAL_REASON_MAX_LENGTH - 1)}…`

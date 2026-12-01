@@ -47,15 +47,14 @@ describe('CreateMissionInputSchema : dépendances et workspace', () => {
     })
   })
 
-  it(`refuse plus de ${String(MISSION_MAX_DEPENDENCIES)} dépendances`, () => {
-    const dependsOn = Array.from(
-      { length: MISSION_MAX_DEPENDENCIES + 1 },
-      (_, i) => `m-${String(i)}`,
-    )
-    expect(CreateMissionInputSchema.safeParse({ ...CREATE, dependsOn }).success).toBe(false)
-    expect(
-      CreateMissionInputSchema.safeParse({ ...CREATE, dependsOn: dependsOn.slice(1) }).success,
-    ).toBe(true)
+  it('borne de transport : le double de la règle, pour que la règle donne un 422 explicite', () => {
+    const slugs = (count: number) => Array.from({ length: count }, (_, i) => `m-${String(i)}`)
+    const parse = (count: number) =>
+      CreateMissionInputSchema.safeParse({ ...CREATE, dependsOn: slugs(count) }).success
+    // Au-delà de la règle (reviewDependencies : too-many-dependencies) mais transportable.
+    expect(parse(MISSION_MAX_DEPENDENCIES + 1)).toBe(true)
+    expect(parse(MISSION_MAX_DEPENDENCIES * 2)).toBe(true)
+    expect(parse(MISSION_MAX_DEPENDENCIES * 2 + 1)).toBe(false)
   })
 
   it('refuse un slug invalide (dépendance ou workspace)', () => {

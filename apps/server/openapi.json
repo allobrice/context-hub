@@ -3037,7 +3037,7 @@
               "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
               "description": "Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel »."
             },
-            "maxItems": 10,
+            "maxItems": 20,
             "default": [],
             "description": "Prérequis : slugs de missions existantes du même lot (`origin.batchId`)."
           },

@@ -257,6 +257,54 @@ describe('POST /api/missions', () => {
   })
 })
 
+describe('champs de la phase 2 : refusés tant qu’ils ne sont pas pris en charge', () => {
+  /** 400 VALIDATION_FAILED dont l'unique problème porte sur `path`. */
+  async function expectNotYetSupported(response: Response, path: string) {
+    expect(response.status).toBe(400)
+    const body = await error(response)
+    expect(body).toMatchObject({ code: 'VALIDATION_FAILED', details: { issues: [{ path }] } })
+  }
+
+  it('création : `dependsOn` non vide refusé, sans rien créer', async () => {
+    const slug = await createReady()
+    const response = await post('/api/missions', { ...missionInput(), dependsOn: [slug] })
+    await expectNotYetSupported(response, 'dependsOn')
+    const list = MissionListSchema.parse(await (await api.request('/api/missions')).json())
+    expect(list.items).toHaveLength(1)
+  })
+
+  it('création : `workspace` non nul refusé', async () => {
+    const response = await post('/api/missions', { ...missionInput(), workspace: 'feature-x' })
+    await expectNotYetSupported(response, 'workspace')
+  })
+
+  it('création : champs absents, ou à leur valeur neutre, acceptés', async () => {
+    expect((await post('/api/missions', missionInput())).status).toBe(201)
+    const neutral = { ...missionInput(), dependsOn: [], workspace: null }
+    expect((await post('/api/missions', neutral)).status).toBe(201)
+  })
+
+  it('take : `next.approvedOnly: true` refusé', async () => {
+    await createReady()
+    const response = await post('/api/missions/take', { ...WEB_1, next: { approvedOnly: true } })
+    await expectNotYetSupported(response, 'next.approvedOnly')
+  })
+
+  it('take : `next.batch` non nul refusé', async () => {
+    await createReady()
+    const response = await post('/api/missions/take', { ...WEB_1, next: { batch: 'lot-1' } })
+    await expectNotYetSupported(response, 'next.batch')
+  })
+
+  it('take : champs absents, ou à leur valeur neutre, acceptés', async () => {
+    await createReady()
+    await createReady()
+    const neutral = { ...WEB_1, next: { batch: null, approvedOnly: false } }
+    expect((await post('/api/missions/take', neutral)).status).toBe(200)
+    expect((await post('/api/missions/take', { session: 'web-2', next: {} })).status).toBe(200)
+  })
+})
+
 describe('GET /api/missions', () => {
   /**
    * File : une mission expirée (créée 15 jours avant les autres), puis, une minute d'écart chacune,

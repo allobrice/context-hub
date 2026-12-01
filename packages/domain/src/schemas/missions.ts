@@ -272,9 +272,13 @@ export const CreateMissionInputSchema = z
     }),
     codeRef: CodeRefInputSchema,
     linkedContextIds: MissionInputFields.linkedContextIds.default([]),
-    dependsOn: z.array(MissionSlugSchema).max(MISSION_MAX_DEPENDENCIES).default([]).meta({
-      description: 'Prérequis : slugs de missions existantes du même lot (`origin.batchId`).',
-    }),
+    dependsOn: z
+      .array(MissionSlugSchema)
+      .max(MISSION_MAX_DEPENDENCIES * 2)
+      .default([])
+      .meta({
+        description: 'Prérequis : slugs de missions existantes du même lot (`origin.batchId`).',
+      }),
     workspace: WorkspaceSlugSchema.nullable().default(null).meta({
       description: 'Workspace de la feature : son journal suit le cycle de vie de la mission.',
     }),
