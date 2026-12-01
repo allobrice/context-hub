@@ -31,6 +31,7 @@ Les scripts `db:*` visent `DATABASE_URL` (le Postgres du `docker compose`, publi
 src/
   main.ts           # démarrage : config, base migrée, composition, écoute (127.0.0.1 ; 0.0.0.0 en conteneur)
   composition.ts    # câblage unique (stores → cas d'usage → app Hono), partagé par main, CLI et tests
+  shutdown.ts       # closeHttpServer : arrêt propre (voir « Temps réel de l'UI »)
   cli/              # exportOpenApi.ts
   application/      # cas d'usage (ContextService, TaxonomyService, OverviewService (sidebar), workspaces/WorkspaceService,
                     # AuthService, mcp/ContextCatalog), ports (ContextStore, TaxonomyStore, WorkspaceStore, MissionStore,
@@ -44,7 +45,6 @@ src/
   infrastructure/events/ # temps réel de l'UI : liveTables.ts (LIVE_TABLES, UNWATCHED_TABLES, LIVE_CHANNEL), LiveRelay.ts
                     # (createLiveRelay : regroupe 200 ms en domaines), PgListenSource.ts (client pg dédié, LISTEN),
                     # PgliteListenSource.ts (tests) ; InProcessContextEvents.ts (bus MCP)
-  shutdown.ts       # closeHttpServer : arrêt propre (voir « Temps réel de l'UI »)
   infrastructure/db/
     schema.ts       # schéma Drizzle Postgres (pgTable : text/integer/boolean, dates ISO UTC, JSON en text)
     connection.ts   # openDatabase : pool pg, migrations sous verrou consultatif, index reconstruit si vide ; type Db
@@ -125,7 +125,7 @@ tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal 
 L'UI est prévenue des changements par un flux SSE ; le serveur ne dit **jamais** quoi a changé, seulement quels domaines (`contexts`, `taxonomy`, `workspaces`, `journal`, `missions`, `@context-hub/domain/live/events.ts`) : le client relit par l'API, qui applique la portée et l'authentification.
 
 - **Source** : migration `0003_live_events.sql`. `context_hub_notify_change()` fait `pg_notify('context_hub_changes', TG_TABLE_NAME)` ; triggers par instruction (`AFTER INSERT/UPDATE/DELETE`) sur les tables de `LIVE_TABLES`, donc un seul NOTIFY par instruction, même pour un lot. Les `UPDATE` de présence ne notifient pas (triggers par ligne avec `WHEN`) : `workspace_participants.last_seen_at` / `cursor`, `workspace_claims.expires_at`, `missions.claim_expires_at` (heartbeats). Sans cela, chaque heartbeat de session relirait l'UI.
-- **Écoute** : `LiveChanges` (port) ← `PgListenSource` (client `pg` **dédié**, hors du pool, `LISTEN`, keepalive TCP ; en cas de coupure, reconnexion avec attente doublée de 0,5 à 5 s au plus, puis `resync`) ; `PgliteListenSource` en test. `LiveRelay` (`createLiveRelay`) traduit table → domaines et regroupe sur 200 ms.
+- **Écoute** : `LiveChanges` (port) ← `PgListenSource` (client `pg` **dédié**, hors du pool, `LISTEN`, keepalive TCP ; en cas de coupure, reconnexion avec attente doublée de 0,5 à 5 s au plus, puis `resync`) ; `PgliteListenSource` en test ; de bout en bout sur un vrai Postgres (écriture d'une autre connexion → client SSE) : `routes/events.postgres.test.ts`. `LiveRelay` (`createLiveRelay`) traduit table → domaines et regroupe sur 200 ms.
 - **Route** `GET /api/events` (`routes/events.ts`, derrière le Bearer comme tout `/api/*`) : SSE `ready` (à l'ouverture), `changed` (`{ domains }`), `resync` (écoute coupée puis rétablie : tout relire) ; commentaire `: ping` toutes les 25 s. Aucun contenu, aucun identifiant. Une seule écoute Postgres par processus, quel que soit le nombre de flux.
 - **Arrêt propre** (`shutdown.ts`, `closeHttpServer`) : seuls les flux `/api/events` sont terminés (signal d'arrêt), les autres requêtes finissent ; fermeture forcée après 10 s. Sans cela, un flux ouvert bloquerait indéfiniment `server.close()`.
 - **Proxy** : `apps/web/Caddyfile` relaie `/api/events` sans compression et avec `flush_interval -1` (sinon les événements sont retenus).
