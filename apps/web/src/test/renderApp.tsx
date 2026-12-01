@@ -1,8 +1,11 @@
 import { render } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 
-import type { AppConfig, AppServices } from '../application/services.ts'
-import { createInMemoryServices } from '../infrastructure/createInMemoryServices.ts'
+import type { AppConfig } from '../application/services.ts'
+import {
+  createInMemoryServices,
+  type InMemoryAppServices,
+} from '../infrastructure/createInMemoryServices.ts'
 import type { MockMode } from '../infrastructure/in-memory/mockMode.ts'
 import { AppProviders } from '../ui/app/providers/AppProviders.tsx'
 import { createQueryClient } from '../ui/app/providers/createQueryClient.ts'
@@ -12,13 +15,14 @@ import { appRoutes } from '../ui/app/routes.tsx'
 export function createTestServices(
   mode: MockMode = 'normal',
   config: AppConfig = { mcpUrl: null },
-): AppServices {
+): InMemoryAppServices {
   return createInMemoryServices({ mode: () => mode, latencyMs: 0, slowLatencyMs: 0 }, config)
 }
 
 export interface RenderAppOptions {
   mode?: MockMode
-  services?: AppServices
+  /** Services in-memory : `services.live` (`emit`, `setConnected`) reste accessible au test. */
+  services?: InMemoryAppServices
 }
 
 /** Monte l'application complète (routes, providers, adapters in-memory sans latence) sur `url`. */
