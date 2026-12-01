@@ -197,9 +197,16 @@ describe('Workspace : en direct', () => {
     act(() => {
       services.live.setConnected(true)
     })
-    await new Promise((resolve) => setTimeout(resolve, 60))
-    const settled = sinceCalls()
-    await new Promise((resolve) => setTimeout(resolve, 120))
+    // Attend que le compte se stabilise (deux relevés égaux à 100 ms, plus de trois intervalles
+    // de polling), au lieu d'un délai fixe : une machine chargée ne fait que retarder l'arrêt.
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+    let settled = -1
+    while (sinceCalls() !== settled) {
+      settled = sinceCalls()
+      await wait(100)
+    }
+    // Arrêté : aucune lecture de plus pendant l'équivalent de dix intervalles.
+    await wait(300)
     expect(sinceCalls()).toBe(settled)
   })
 

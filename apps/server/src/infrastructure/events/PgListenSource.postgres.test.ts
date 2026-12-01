@@ -135,7 +135,7 @@ describe('PgListenSource', () => {
   it("l'arrêt pendant une nouvelle tentative en attente l'annule", async () => {
     const onTable = vi.fn()
     const onReconnected = vi.fn()
-    const retry = { initialMs: 400, maxMs: 400 }
+    const retry = { initialMs: 1_000, maxMs: 1_000 }
     const stop = await startSource({ onTable, onReconnected }, retry)
     const [pid] = await listenerPids()
     await writer.query('SELECT pg_terminate_backend($1)', [pid])
@@ -145,7 +145,7 @@ describe('PgListenSource', () => {
       },
       { timeout: TIMEOUT },
     )
-    // La nouvelle tentative est en attente (400 ms) : on l'arrête avant son échéance.
+    // La nouvelle tentative est en attente (1 s) : on l'arrête bien avant son échéance.
     await stop()
     await new Promise((resolve) => setTimeout(resolve, retry.initialMs * 2))
     expect(await listenerPids()).toHaveLength(0)
