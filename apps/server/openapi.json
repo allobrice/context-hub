@@ -2870,7 +2870,11 @@
                     "too-many-files",
                     "slug-taken",
                     "unknown-context",
-                    "team-required"
+                    "team-required",
+                    "too-many-dependencies",
+                    "duplicate-dependency",
+                    "unknown-dependency",
+                    "dependency-outside-batch"
                   ]
                 }
               },

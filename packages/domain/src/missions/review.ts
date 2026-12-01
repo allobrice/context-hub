@@ -44,6 +44,14 @@ export type MissionRuleViolation =
   | 'slug-taken'
   | 'unknown-context'
   | 'team-required'
+  /** Plus de `MISSION_MAX_DEPENDENCIES` prérequis. */
+  | 'too-many-dependencies'
+  /** Le même prérequis est cité deux fois. */
+  | 'duplicate-dependency'
+  /** Prérequis introuvable (inexistant ou hors de la portée du viewer). */
+  | 'unknown-dependency'
+  /** Prérequis d'un autre lot, ou mission créée hors lot. */
+  | 'dependency-outside-batch'
 
 export const MISSION_RULE_VIOLATIONS = [
   'title-empty',
@@ -64,6 +72,10 @@ export const MISSION_RULE_VIOLATIONS = [
   'slug-taken',
   'unknown-context',
   'team-required',
+  'too-many-dependencies',
+  'duplicate-dependency',
+  'unknown-dependency',
+  'dependency-outside-batch',
 ] as const satisfies readonly MissionRuleViolation[]
 
 /** Champs relus : texte libre, tags et référence de code. */

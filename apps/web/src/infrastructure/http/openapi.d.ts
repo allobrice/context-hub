@@ -4560,7 +4560,7 @@ export interface components {
             code: "MISSION_RULE";
             message: string;
             details: {
-                violations: ("title-empty" | "control-character" | "title-too-long" | "summary-empty" | "summary-too-long" | "prompt-too-long" | "template-incomplete" | "secret-detected" | "suspicious-instruction" | "tag-invalid" | "too-many-tags" | "repo-invalid" | "commit-invalid" | "path-invalid" | "too-many-files" | "slug-taken" | "unknown-context" | "team-required")[];
+                violations: ("title-empty" | "control-character" | "title-too-long" | "summary-empty" | "summary-too-long" | "prompt-too-long" | "template-incomplete" | "secret-detected" | "suspicious-instruction" | "tag-invalid" | "too-many-tags" | "repo-invalid" | "commit-invalid" | "path-invalid" | "too-many-files" | "slug-taken" | "unknown-context" | "team-required" | "too-many-dependencies" | "duplicate-dependency" | "unknown-dependency" | "dependency-outside-batch")[];
                 missingSections: ("objective" | "finding" | "files" | "todo" | "acceptance")[];
             };
         };

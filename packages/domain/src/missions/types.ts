@@ -311,6 +311,8 @@ export const MISSION_ORIGIN_LABEL_MAX_LENGTH = 200
 export const MISSION_REASON_MAX_LENGTH = 1_000
 export const MISSION_MAX_TAGS = 10
 export const MISSION_MAX_FILES = 50
+/** Prérequis d'une mission : missions existantes de son lot. */
+export const MISSION_MAX_DEPENDENCIES = 10
 /** Filtres « Archivées » et « Toutes » : seules les N missions closes le plus récemment sont listées. */
 export const MISSION_ARCHIVE_LIMIT = 100
 

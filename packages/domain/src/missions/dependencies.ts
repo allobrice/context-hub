@@ -1,0 +1,62 @@
+/**
+ * Dépendances entre missions d'un même lot : une mission prête dont un prérequis n'est pas terminé
+ * est « en attente ». L'attente est DÉRIVÉE (comme « Inactif » pour un workspace), pas un statut :
+ * la mission reste `ready` ; le store compte les prérequis ouverts et passe ce fait au cycle de vie.
+ *
+ * Une mission ne dépend que de missions existantes de son lot : le graphe est acyclique par
+ * construction (une mission ne peut pas citer une mission créée après elle).
+ */
+import type { MissionRuleViolation } from './review.ts'
+import { MISSION_MAX_DEPENDENCIES, type Mission, type MissionStatus } from './types.ts'
+
+/** Prérequis tel qu'il est affiché et transporté : de quoi dire ce qu'on attend. */
+export interface MissionPrerequisite {
+  readonly slug: string
+  readonly title: string
+  readonly status: MissionStatus
+}
+
+/** Mission citée en dépendance, telle que le store l'a trouvée. */
+export interface FoundDependency {
+  readonly slug: string
+  readonly batchId: string | null
+}
+
+/** Prérequis non terminés (statut autre que `done`), dans l'ordre reçu. */
+export function pendingPrerequisites(
+  prereqs: readonly MissionPrerequisite[],
+): MissionPrerequisite[] {
+  return prereqs.filter((prereq) => prereq.status !== 'done')
+}
+
+/** En attente : prête, avec au moins un prérequis non terminé. */
+export function isWaiting(
+  mission: Pick<Mission, 'status'>,
+  prereqs: readonly MissionPrerequisite[],
+): boolean {
+  return mission.status === 'ready' && pendingPrerequisites(prereqs).length > 0
+}
+
+/**
+ * Dépendances demandées à la création : au plus `MISSION_MAX_DEPENDENCIES`, sans doublon, toutes
+ * trouvées (`found` : missions existantes et visibles), toutes du lot `batchId`. Une mission hors lot
+ * (`batchId` null) ne peut dépendre de rien.
+ */
+export function reviewDependencies(
+  dependsOn: readonly string[],
+  batchId: string | null,
+  found: readonly FoundDependency[],
+): MissionRuleViolation[] {
+  const violations = new Set<MissionRuleViolation>()
+  if (dependsOn.length > MISSION_MAX_DEPENDENCIES) violations.add('too-many-dependencies')
+  if (new Set(dependsOn).size !== dependsOn.length) violations.add('duplicate-dependency')
+  const bySlug = new Map(found.map((mission) => [mission.slug, mission]))
+  for (const slug of dependsOn) {
+    const mission = bySlug.get(slug)
+    if (mission === undefined) violations.add('unknown-dependency')
+    else if (batchId === null || mission.batchId !== batchId) {
+      violations.add('dependency-outside-batch')
+    }
+  }
+  return [...violations]
+}
