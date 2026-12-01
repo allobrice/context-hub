@@ -46,8 +46,11 @@ afterEach(async () => {
   await database.drop()
 })
 
-async function startSource(handlers: { onTable(t: string): void; onReconnected(): void }) {
-  const source = new PgListenSource(database.url, { logger, retry: RETRY })
+async function startSource(
+  handlers: { onTable(t: string): void; onReconnected(): void },
+  retry = RETRY,
+) {
+  const source = new PgListenSource(database.url, { logger, retry })
   const stop = await source.start(handlers)
   stops.push(stop)
   return stop
@@ -122,10 +125,30 @@ describe('PgListenSource', () => {
       },
       { timeout: TIMEOUT },
     )
+    await writeCollection('c')
     await new Promise((resolve) => setTimeout(resolve, RETRY.maxMs * 2))
     expect(await listenerPids()).toHaveLength(0)
-    await writeCollection('c')
     expect(onTable).not.toHaveBeenCalled()
+    expect(onReconnected).not.toHaveBeenCalled()
+  })
+
+  it("l'arrêt pendant une nouvelle tentative en attente l'annule", async () => {
+    const onTable = vi.fn()
+    const onReconnected = vi.fn()
+    const retry = { initialMs: 400, maxMs: 400 }
+    const stop = await startSource({ onTable, onReconnected }, retry)
+    const [pid] = await listenerPids()
+    await writer.query('SELECT pg_terminate_backend($1)', [pid])
+    await vi.waitFor(
+      () => {
+        expect(errorEvents).toContain('live.listener_lost')
+      },
+      { timeout: TIMEOUT },
+    )
+    // La nouvelle tentative est en attente (400 ms) : on l'arrête avant son échéance.
+    await stop()
+    await new Promise((resolve) => setTimeout(resolve, retry.initialMs * 2))
+    expect(await listenerPids()).toHaveLength(0)
     expect(onReconnected).not.toHaveBeenCalled()
   })
 })
