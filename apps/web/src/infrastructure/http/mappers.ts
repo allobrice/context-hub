@@ -7,9 +7,9 @@ import { toContextId, type Context } from '@context-hub/domain/context/types.ts'
 import {
   missionFromFields,
   toMissionSummary,
-  type Mission,
   type MissionDetail,
   type MissionList,
+  type MissionView,
 } from '@context-hub/domain/missions/types.ts'
 import type { Collection } from '@context-hub/domain/taxonomy/types.ts'
 import type {
@@ -75,13 +75,18 @@ export function toClaim(dto: Schemas['Claim']): Claim {
 
 // ── Missions ────────────────────────────────────────────────────────────────
 
-/** Forme plate du contrat → union discriminée du domaine (`missionFromFields`). */
-export function toMission(dto: Schemas['Mission']): Mission {
-  const { status, validation, claim, result, dropReason, closedAt, ...core } = dto
-  return missionFromFields(
+/**
+ * Forme plate du contrat → union discriminée du domaine (`missionFromFields`), avec les faits dérivés
+ * calculés par le serveur (prérequis, attente, approbation) tels quels.
+ */
+export function toMission(dto: Schemas['Mission']): MissionView {
+  const { status, validation, claim, result, dropReason, closedAt, ...rest } = dto
+  const { dependsOn, waiting, humanApproved, ...core } = rest
+  const mission = missionFromFields(
     { ...core, linkedContextIds: core.linkedContextIds.map(toContextId) },
     { status, validation, claim, result, dropReason, closedAt },
   )
+  return { ...mission, dependsOn, waiting, humanApproved }
 }
 
 export function toMissionDetail(dto: Schemas['MissionDetail']): MissionDetail {

@@ -2257,6 +2257,21 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "dependsOn": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissionPrerequisite"
+            },
+            "description": "Prérequis : missions du même lot que celle-ci attend."
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "En attente : prête, avec au moins un prérequis non terminé (pas un statut)."
+          },
+          "humanApproved": {
+            "type": "boolean",
+            "description": "Validée ou créée par un humain : déroulable sans nouvel accord."
           }
         },
         "required": [
@@ -2281,7 +2296,10 @@
           "createdAt",
           "expiresAt",
           "closedAt",
-          "updatedAt"
+          "updatedAt",
+          "dependsOn",
+          "waiting",
+          "humanApproved"
         ]
       },
       "Priority": {
@@ -2483,6 +2501,25 @@
           "after"
         ]
       },
+      "MissionPrerequisite": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MissionStatus"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "status"
+        ]
+      },
       "MissionFacets": {
         "type": "object",
         "properties": {
@@ -2669,6 +2706,21 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "dependsOn": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissionPrerequisite"
+            },
+            "description": "Prérequis : missions du même lot que celle-ci attend."
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "En attente : prête, avec au moins un prérequis non terminé (pas un statut)."
+          },
+          "humanApproved": {
+            "type": "boolean",
+            "description": "Validée ou créée par un humain : déroulable sans nouvel accord."
           }
         },
         "required": [
@@ -2694,7 +2746,10 @@
           "createdAt",
           "expiresAt",
           "closedAt",
-          "updatedAt"
+          "updatedAt",
+          "dependsOn",
+          "waiting",
+          "humanApproved"
         ]
       },
       "MissionLinkedContext": {
@@ -2972,6 +3027,30 @@
             },
             "maxItems": 10,
             "default": []
+          },
+          "dependsOn": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "description": "Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel »."
+            },
+            "maxItems": 10,
+            "default": [],
+            "description": "Prérequis : slugs de missions existantes du même lot (`origin.batchId`)."
+          },
+          "workspace": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "default": null,
+            "description": "Workspace de la feature : son journal suit le cycle de vie de la mission."
           }
         },
         "required": [
@@ -3412,9 +3491,25 @@
                 "pattern": "^[\\w.-]+\\/[\\w.-]+$",
                 "default": null,
                 "description": "`owner/name`, ex. « allovoisins/front »."
+              },
+              "batch": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[\\w.-]+$",
+                "default": null,
+                "description": "Seulement ce lot."
+              },
+              "approvedOnly": {
+                "type": "boolean",
+                "default": false,
+                "description": "Seulement une mission validée ou créée par un humain."
               }
             },
-            "description": "Prochaine mission prête portant tous ces tags (et ce repo)."
+            "description": "Prochaine mission prête portant tous ces tags (et ce repo, ce lot)."
           }
         },
         "required": [

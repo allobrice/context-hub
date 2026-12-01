@@ -12,6 +12,7 @@ import { estimateTokens } from '../context/tokens.ts'
 import type { ContextId, Scope } from '../context/types.ts'
 import type { Lease } from '../sessions/lease.ts'
 import type { SessionRef } from '../sessions/session.ts'
+import type { MissionPrerequisite } from './dependencies.ts'
 
 export type MissionStatus = 'draft' | 'ready' | 'in_progress' | 'done' | 'dropped' | 'expired'
 export const MISSION_STATUSES = [
@@ -344,8 +345,24 @@ export const MISSION_FILTER_STATUSES: Readonly<
 export type MissionStatusCounts = Readonly<Record<MissionStatus, number>>
 export type MissionFilterCounts = Readonly<Record<MissionQueueFilter, number>>
 
+/**
+ * Faits dérivés servis avec une mission (API, MCP, UI), jamais stockés : ses prérequis, l'attente
+ * (`isWaiting`) et l'approbation humaine (`isHumanApproved`). Construits par `toMissionView`.
+ */
+export interface MissionDerived {
+  /** Prérequis (missions du même lot), dans l'ordre de la création. */
+  readonly dependsOn: readonly MissionPrerequisite[]
+  /** Prête, avec au moins un prérequis non terminé : « En attente » (pas un statut). */
+  readonly waiting: boolean
+  /** Validée par un humain, ou créée par un humain : déroulable sans nouvel accord. */
+  readonly humanApproved: boolean
+}
+
+/** Mission telle qu'elle est servie : la mission et ses faits dérivés. */
+export type MissionView<M extends Mission = Mission> = M & MissionDerived
+
 /** Une ligne de la file : tout sauf le prompt (MCP `mission_list` comme l'UI). */
-export type MissionSummary = Omit<Mission, 'prompt'>
+export type MissionSummary = Omit<MissionView, 'prompt'>
 
 /**
  * Valeurs proposées par les menus Tags et Repo de la file : celles de toutes les missions visibles
@@ -379,7 +396,7 @@ export interface MissionLinkedContext {
 }
 
 export interface MissionDetail {
-  readonly mission: Mission
+  readonly mission: MissionView
   /** Estimation (≈ tokens) du prompt. */
   readonly promptTokens: number
   readonly linkedContexts: readonly MissionLinkedContext[]
@@ -419,7 +436,7 @@ export interface MissionBatch {
 }
 
 /** Ligne de file : la mission sans son prompt (champ par champ, pour ne rien transporter de plus). */
-export function toMissionSummary(mission: Mission): MissionSummary {
+export function toMissionSummary(mission: MissionView): MissionSummary {
   return {
     id: mission.id,
     slug: mission.slug,
@@ -443,6 +460,9 @@ export function toMissionSummary(mission: Mission): MissionSummary {
     expiresAt: mission.expiresAt,
     closedAt: mission.closedAt,
     updatedAt: mission.updatedAt,
+    dependsOn: mission.dependsOn,
+    waiting: mission.waiting,
+    humanApproved: mission.humanApproved,
   }
 }
 

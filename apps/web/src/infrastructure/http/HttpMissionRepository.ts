@@ -76,6 +76,9 @@ export class HttpMissionRepository implements MissionRepository {
             tags: [...command.tags],
             codeRef: { ...command.codeRef, files: [...command.codeRef.files] },
             linkedContextIds: [...command.linkedContextIds],
+            // Le formulaire de l'UI ne pose ni prérequis ni workspace (lots créés par les sessions).
+            dependsOn: [],
+            workspace: null,
           },
         }),
       ),

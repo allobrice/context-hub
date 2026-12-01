@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { MISSION_FIXTURES, type MissionFixture } from '@context-hub/domain/fixtures/missions.ts'
 import type { Mission, MissionEvent } from '@context-hub/domain/missions/types.ts'
+import { toMissionView } from '@context-hub/domain/missions/view.ts'
 
 import {
   codeFileStates,
@@ -26,7 +27,7 @@ function withNames(
   events: readonly MissionEvent[],
   userNames: Readonly<Record<string, string>> = DEMO_NAMES,
 ) {
-  return { mission, events, userNames }
+  return { mission: toMissionView(mission, []), events, userNames }
 }
 
 function labels(slug: string): string[] {
