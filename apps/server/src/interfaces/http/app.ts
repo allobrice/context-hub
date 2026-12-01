@@ -5,6 +5,7 @@ import { requestId } from 'hono/request-id'
 
 import type { AuthService } from '../../application/auth/AuthService.ts'
 import type { ContextService } from '../../application/contexts/ContextService.ts'
+import type { LiveChanges } from '../../application/ports/LiveChanges.ts'
 import type { Logger } from '../../application/ports/Logger.ts'
 import type { TaxonomyService } from '../../application/taxonomy/TaxonomyService.ts'
 import type { OverviewService } from '../../application/overview/OverviewService.ts'
@@ -15,6 +16,7 @@ import { handleError, notFound, validationHook } from './errors.ts'
 import { authenticate } from './middleware/authenticate.ts'
 import { rejectCrossOriginMutations } from './middleware/rejectCrossOriginMutations.ts'
 import { requestLogging } from './middleware/requestLogging.ts'
+import { DEFAULT_HEARTBEAT_MS, registerEventsRoutes } from './routes/events.ts'
 import { registerContextRoutes } from './routes/contexts.ts'
 import { registerTaxonomyRoutes } from './routes/taxonomy.ts'
 import { registerMissionRoutes } from './routes/missions.ts'
@@ -33,6 +35,9 @@ export interface HttpAppDependencies {
   readonly overview: OverviewService
   readonly workspaces: WorkspaceService
   readonly missions: MissionService
+  readonly live: LiveChanges
+  /** Silence maximal du flux SSE avant un ping (ms) ; défaut 25 s. */
+  readonly heartbeatMs?: number
   readonly logger: Logger
   /** Seule origine autorisée par CORS (le front). */
   readonly webOrigin: string
@@ -73,6 +78,7 @@ export function createHttpApp(deps: HttpAppDependencies): OpenAPIHono<AppEnv> {
   registerTaxonomyRoutes(app, deps.taxonomy)
   registerWorkspaceRoutes(app, deps.workspaces)
   registerMissionRoutes(app, deps.missions)
+  registerEventsRoutes(app, deps.live, deps.heartbeatMs ?? DEFAULT_HEARTBEAT_MS)
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
     type: 'http',

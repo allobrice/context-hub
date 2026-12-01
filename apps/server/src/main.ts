@@ -6,6 +6,8 @@ import { systemClock } from './application/ports/Clock.ts'
 import { composeServer } from './composition.ts'
 import { readServerConfig } from './infrastructure/config/env.ts'
 import { openDatabase } from './infrastructure/db/connection.ts'
+import { createLiveRelay } from './infrastructure/events/LiveRelay.ts'
+import { PgListenSource } from './infrastructure/events/PgListenSource.ts'
 import { consoleLogger } from './infrastructure/logging/jsonLogger.ts'
 
 const config = readServerConfig()
@@ -15,9 +17,14 @@ const database = await openDatabase(config.databaseUrl, {
     consoleLogger.error('db.pool_error', { error: error.name })
   },
 })
+const live = await createLiveRelay(
+  new PgListenSource(config.databaseUrl, { logger: consoleLogger }),
+  { logger: consoleLogger },
+)
 const { app, mcp, maintenance } = composeServer(database.db, {
   clock: systemClock,
   logger: consoleLogger,
+  live,
   webOrigin: config.webOrigin,
   workspaceName: config.workspaceName,
   allowedHosts: config.allowedHosts,
@@ -43,11 +50,13 @@ maintenanceTimer.unref()
 
 function shutdown(): void {
   clearInterval(maintenanceTimer)
-  // Ferme d'abord les sessions MCP (flux SSE ouverts), sinon `server.close` attendrait leur fin.
-  void mcp.close().finally(() => {
+  // Ferme d'abord les sessions MCP et le relais (arrêt de l'écoute), puis coupe les connexions
+  // restantes (flux SSE de /api/events) : sans cela, `server.close` attendrait leur fin.
+  void Promise.allSettled([mcp.close(), live.close()]).then(() => {
     server.close(() => {
       void database.close().finally(() => process.exit(0))
     })
+    if ('closeAllConnections' in server) server.closeAllConnections()
   })
 }
 
