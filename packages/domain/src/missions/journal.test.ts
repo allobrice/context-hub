@@ -171,6 +171,45 @@ describe('missionJournalLine', () => {
     )
   })
 
+  it('retire une séquence d’échappement ANSI (caractère de contrôle ESC)', () => {
+    const reason = '\u001b[31mrouge\u001b[0m et \u0000nul'
+    const line = missionJournalLine(eventOf('dropped', HUMAN, reason), mission('dropped')) ?? ''
+    expect(line).toBe('Mission « Contrat API » abandonnée : [31mrouge[0m et nul')
+  })
+
+  it('retire les marques bidirectionnelles (U+202E) du titre et de la raison', () => {
+    const event = {
+      ...eventOf('dropped', HUMAN, 'raison \u202Eesrevni\u202C ici'),
+      missionTitle: 'Contrat\u202E API',
+    }
+    expect(missionJournalLine(event, mission('dropped'))).toBe(
+      'Mission « Contrat API » abandonnée : raison esrevni ici',
+    )
+  })
+
+  it('retire les caractères de contrôle d’une référence de livrable', () => {
+    const result: MissionResult = {
+      ...RESULT,
+      deliverables: [{ kind: 'url', ref: 'https://exemple.test/\u001b]8;;x\u0007lien' }],
+    }
+    const line = missionJournalLine(eventOf('completed'), mission('done', result)) ?? ''
+    expect(line).toContain('https://exemple.test/]8;;xlien')
+    expect(line).not.toMatch(/\p{Cc}/u)
+  })
+
+  it('tronque par points de code : un emoji à la borne n’est pas coupé en deux', () => {
+    const reason = `${'x'.repeat(MISSION_JOURNAL_REASON_MAX_LENGTH - 2)}${'😀'.repeat(10)}`
+    const line = missionJournalLine(eventOf('dropped', HUMAN, reason), mission('dropped')) ?? ''
+    expect(line.endsWith(`${'x'.repeat(MISSION_JOURNAL_REASON_MAX_LENGTH - 2)}😀…`)).toBe(true)
+    expect(line).not.toMatch(/\p{Cs}/u)
+  })
+
+  it('une raison d’emojis à la borne exacte n’est pas tronquée', () => {
+    const reason = '😀'.repeat(MISSION_JOURNAL_REASON_MAX_LENGTH)
+    const line = missionJournalLine(eventOf('dropped', HUMAN, reason), mission('dropped')) ?? ''
+    expect(line.endsWith(` : ${reason}`)).toBe(true)
+  })
+
   it('tronque une raison trop longue', () => {
     const reason = 'x'.repeat(MISSION_JOURNAL_REASON_MAX_LENGTH + 50)
     const line = missionJournalLine(eventOf('dropped', HUMAN, reason), mission('dropped')) ?? ''

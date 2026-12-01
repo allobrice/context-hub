@@ -88,14 +88,27 @@ function deliverableLabel(deliverable: Deliverable): string {
   }
 }
 
+/**
+ * Texte libre ramené à une ligne : espaces (retours à la ligne compris) réduits à un seul, puis
+ * caractères de contrôle (`\p{Cc}` : ESC des séquences ANSI, NUL…) et de format (`\p{Cf}` : marques
+ * bidirectionnelles comme U+202E, caractères invisibles) retirés.
+ */
 function oneLine(text: string): string {
-  return text.replace(/\s+/g, ' ').trim()
+  return text
+    .replace(/\s+/gu, ' ')
+    .replace(/[\p{Cc}\p{Cf}]/gu, '')
+    .replace(/ {2,}/g, ' ')
+    .trim()
 }
 
-/** Texte libre ramené à une ligne et borné à `MISSION_JOURNAL_REASON_MAX_LENGTH` caractères. */
+/**
+ * Texte libre ramené à une ligne et borné à `MISSION_JOURNAL_REASON_MAX_LENGTH` points de code
+ * (jamais une paire de substitution UTF-16 coupée en deux).
+ */
 function bounded(text: string): string {
   const line = oneLine(text)
-  return line.length > MISSION_JOURNAL_REASON_MAX_LENGTH
-    ? `${line.slice(0, MISSION_JOURNAL_REASON_MAX_LENGTH - 1)}…`
+  const codePoints = Array.from(line)
+  return codePoints.length > MISSION_JOURNAL_REASON_MAX_LENGTH
+    ? `${codePoints.slice(0, MISSION_JOURNAL_REASON_MAX_LENGTH - 1).join('')}…`
     : line
 }
