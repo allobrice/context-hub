@@ -34,6 +34,7 @@ function filtersOf(domain: LiveDomain): readonly InvalidateQueryFilters[] {
 /**
  * Filtres d'invalidation d'un événement temps réel (fonction pure). `resync` relit tout sauf la
  * page `journal` : elle rattrape son retard par le `tail`, jamais par un rechargement complet.
+ * Chaque filtre n'y figure qu'une fois, même si plusieurs domaines le partagent.
  */
 export function invalidationFilters(event: LiveEvent): readonly InvalidateQueryFilters[] {
   if (event.kind === 'resync') {
@@ -44,5 +45,8 @@ export function invalidationFilters(event: LiveEvent): readonly InvalidateQueryF
       },
     ]
   }
-  return event.domains.flatMap(filtersOf)
+  // Un filtre partagé (`OVERVIEW`) n'apparaît qu'une fois : invalider deux fois la même requête
+  // annulerait la première relecture pour en lancer une seconde (écritures de taxonomie :
+  // `['taxonomy', 'contexts']`). Les filtres sont dédoublonnés par identité.
+  return [...new Set([...new Set(event.domains)].flatMap(filtersOf))]
 }

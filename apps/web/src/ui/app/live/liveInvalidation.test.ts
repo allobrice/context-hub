@@ -49,6 +49,19 @@ describe('invalidationFilters', () => {
     expect(invalidated({ kind: 'changed', domains: ['missions'] })).toEqual([OVERVIEW, MISSIONS])
   })
 
+  it('plusieurs domaines : chaque filtre une seule fois (vue d’ensemble relue une fois)', () => {
+    const filters = invalidationFilters({ kind: 'changed', domains: ['taxonomy', 'contexts'] })
+    const overview = filters.filter(
+      (filter) => JSON.stringify(filter.queryKey) === JSON.stringify(OVERVIEW),
+    )
+    expect(overview).toHaveLength(1)
+    expect(invalidated({ kind: 'changed', domains: ['taxonomy', 'contexts'] })).toEqual([
+      OVERVIEW,
+      CONTEXTS,
+      TAXONOMY,
+    ])
+  })
+
   it('resync : tout sauf la page de journal en cache', () => {
     expect(invalidated({ kind: 'resync' })).toEqual(ALL.filter((key) => key !== WS_JOURNAL))
   })
