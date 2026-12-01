@@ -501,8 +501,8 @@ async function sweepIn(tx: Db, now: Date): Promise<SweepResult> {
       .where(and(inArray(missions.status, ['draft', 'ready']), lte(missions.expiresAt, at)))
       .orderBy(asc(missions.id))
       .for('update', { skipLocked: true }),
-    // Prérequis non terminés : calculés en phase 2 (dépendances pas encore persistées).
-    { type: 'expire', pendingPrerequisites: 0 },
+    // Prérequis vivants : calculés en phase 2 (dépendances pas encore persistées).
+    { type: 'expire', livePrerequisites: 0 },
   )
   return { expired, released }
 }

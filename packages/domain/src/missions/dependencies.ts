@@ -29,6 +29,17 @@ export function pendingPrerequisites(
   return prereqs.filter((prereq) => prereq.status !== 'done')
 }
 
+/** Statuts d'un prérequis qui peut encore aboutir. */
+const LIVE_STATUSES: ReadonlySet<MissionStatus> = new Set(['draft', 'ready', 'in_progress'])
+
+/**
+ * Prérequis encore vivants (à valider, prêts ou en cours), dans l'ordre reçu. Un prérequis abandonné
+ * ou expiré ne passera jamais à `done` : il bloque la prise, mais ne retient plus l'expiration.
+ */
+export function livePrerequisites(prereqs: readonly MissionPrerequisite[]): MissionPrerequisite[] {
+  return prereqs.filter((prereq) => LIVE_STATUSES.has(prereq.status))
+}
+
 /** En attente : prête, avec au moins un prérequis non terminé. */
 export function isWaiting(
   mission: Pick<Mission, 'status'>,

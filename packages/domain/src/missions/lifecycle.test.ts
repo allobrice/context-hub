@@ -221,7 +221,7 @@ const COMMANDS: Readonly<Record<MissionCommandType, MissionCommand>> = {
   freshness: { type: 'freshness', changedFiles: ['pages/index.vue'] },
   complete: { type: 'complete', result: RESULT },
   drop: { type: 'drop', reason: 'Plus pertinent' },
-  expire: { type: 'expire', pendingPrerequisites: 0 },
+  expire: { type: 'expire', livePrerequisites: 0 },
   reopen: { type: 'reopen' },
   unblock: { type: 'unblock', pendingPrerequisites: 0 },
 }
@@ -656,17 +656,19 @@ describe('expire', () => {
     expect(next.event).toEqual(eventOf('expired', { system: 'job' }, null, now))
   })
 
-  it.each([
-    ['draft', draftMission()],
-    ['ready', readyMission()],
-  ])(
-    '%s : pas d’expiration tant qu’un prérequis est ouvert, même échue (not-due)',
-    (_, mission) => {
-      const command: MissionCommand = { type: 'expire', pendingPrerequisites: 1 }
-      const late = new Date(Date.parse(MISSION_DUE) + MISSION_EXPIRY_MS)
-      expect(rejectionOf(transition(mission, command, JOB, late))).toBe('not-due')
-    },
-  )
+  it('ready : pas d’expiration tant qu’un prérequis est vivant, même échue (not-due)', () => {
+    const command: MissionCommand = { type: 'expire', livePrerequisites: 1 }
+    const late = new Date(Date.parse(MISSION_DUE) + MISSION_EXPIRY_MS)
+    expect(rejectionOf(transition(readyMission(), command, JOB, late))).toBe('not-due')
+  })
+
+  it('draft : expire à l’échéance, même avec un prérequis vivant', () => {
+    const command: MissionCommand = { type: 'expire', livePrerequisites: 1 }
+    const now = new Date(MISSION_DUE)
+    expect(expectUpdated(transition(draftMission(), command, JOB, now)).mission.status).toBe(
+      'expired',
+    )
+  })
 })
 
 describe('unblock', () => {

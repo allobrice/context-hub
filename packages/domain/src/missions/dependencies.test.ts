@@ -2,12 +2,44 @@ import { describe, expect, it } from 'vitest'
 
 import {
   isWaiting,
+  livePrerequisites,
   pendingPrerequisites,
   reviewDependencies,
   type FoundDependency,
   type MissionPrerequisite,
 } from './dependencies.ts'
-import { MISSION_MAX_DEPENDENCIES, MISSION_STATUSES, type MissionStatus } from './types.ts'
+import { transition } from './lifecycle.ts'
+import {
+  MISSION_EXPIRY_MS,
+  MISSION_MAX_DEPENDENCIES,
+  MISSION_STATUSES,
+  type MissionCore,
+  type MissionStatus,
+  type ReadyMission,
+} from './types.ts'
+
+/** Mission prête créée à l'instant 0 : son échéance tombe à `MISSION_EXPIRY_MS`. */
+function missionFixture(): MissionCore {
+  return {
+    id: 'm-1',
+    slug: 'ios-ecran',
+    title: 'Écran iOS',
+    summary: 'Implémenter l’écran',
+    prompt: '## Objectif',
+    priority: 'P2',
+    tags: [],
+    scope: { kind: 'team', team: 'mobile' },
+    origin: { label: 'Feature', batchId: 'b-1', session: null, createdBy: 'u-lead' },
+    codeRef: { repo: 'allovoisins/ios', commit: 'abc1234', files: [] },
+    freshness: null,
+    linkedContextIds: [],
+    workspaceId: null,
+    suspicious: false,
+    createdAt: new Date(0).toISOString(),
+    expiresAt: new Date(MISSION_EXPIRY_MS).toISOString(),
+    updatedAt: new Date(0).toISOString(),
+  }
+}
 
 const prerequisite = (slug: string, status: MissionStatus): MissionPrerequisite => ({
   slug,
@@ -34,6 +66,63 @@ describe('pendingPrerequisites', () => {
 
   it('aucun prérequis : rien en attente', () => {
     expect(pendingPrerequisites([])).toEqual([])
+  })
+})
+
+describe('livePrerequisites', () => {
+  it.each(['draft', 'ready', 'in_progress'] as const)('un prérequis %s est vivant', (status) => {
+    expect(livePrerequisites([prerequisite('a', status)])).toHaveLength(1)
+  })
+
+  it.each(['done', 'dropped', 'expired'] as const)(
+    'un prérequis %s ne l’est plus : il ne bloque pas l’expiration',
+    (status) => {
+      expect(livePrerequisites([prerequisite('a', status)])).toEqual([])
+    },
+  )
+
+  it('garde l’ordre reçu', () => {
+    const prereqs = [
+      prerequisite('a', 'in_progress'),
+      prerequisite('b', 'dropped'),
+      prerequisite('c', 'ready'),
+    ]
+    expect(livePrerequisites(prereqs)).toEqual([prereqs[0], prereqs[2]])
+  })
+})
+
+describe('expiration d’une mission prête selon ses prérequis (livePrerequisites → expire)', () => {
+  const due = new Date(MISSION_EXPIRY_MS)
+  const ready: ReadyMission = {
+    ...missionFixture(),
+    status: 'ready',
+    validation: null,
+    claim: null,
+    result: null,
+    dropReason: null,
+    closedAt: null,
+  }
+  const expireWith = (prereqs: readonly MissionPrerequisite[]) =>
+    transition(
+      ready,
+      { type: 'expire', livePrerequisites: livePrerequisites(prereqs).length },
+      { kind: 'job' },
+      due,
+    )
+
+  it.each(['dropped', 'expired'] as const)(
+    'prérequis %s : la mission expire à son échéance',
+    (status) => {
+      const result = expireWith([prerequisite('a', status)])
+      expect(result.ok && result.value.kind === 'updated' && result.value.mission.status).toBe(
+        'expired',
+      )
+    },
+  )
+
+  it('prérequis in_progress : la mission n’expire pas', () => {
+    const result = expireWith([prerequisite('a', 'in_progress')])
+    expect(result.ok ? null : result.error.rejection).toBe('not-due')
   })
 })
 

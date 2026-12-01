@@ -32,8 +32,10 @@ export type MissionCommand =
   | { readonly type: 'validate' }
   | { readonly type: 'reject'; readonly reason: string | null }
   /**
-   * `pendingPrerequisites` (ici et pour `expire`, `unblock`) : prérequis non terminés, comptés par le
-   * store sous verrou. Le cycle de vie n'a pas accès aux autres missions : il reçoit ce fait.
+   * Faits comptés par le store sous verrou (le cycle de vie n'a pas accès aux autres missions) :
+   * `pendingPrerequisites` (`take`, `unblock`) = prérequis non terminés (`pendingPrerequisites` de
+   * `dependencies.ts`) ; `livePrerequisites` (`expire`) = prérequis encore vivants
+   * (`livePrerequisites`), un prérequis abandonné ou expiré ne retenant pas l'expiration.
    */
   | { readonly type: 'take'; readonly pendingPrerequisites: number }
   | { readonly type: 'release' }
@@ -41,7 +43,7 @@ export type MissionCommand =
   | { readonly type: 'freshness'; readonly changedFiles: readonly string[] }
   | { readonly type: 'complete'; readonly result: MissionResult }
   | { readonly type: 'drop'; readonly reason: string }
-  | { readonly type: 'expire'; readonly pendingPrerequisites: number }
+  | { readonly type: 'expire'; readonly livePrerequisites: number }
   | { readonly type: 'reopen' }
   /** Le dernier prérequis vient de se terminer : la mission en attente redevient prenable. */
   | { readonly type: 'unblock'; readonly pendingPrerequisites: number }
@@ -94,8 +96,8 @@ export type TransitionRejection =
   /** La réservation de la session est échue : elle n'est plus opposable. */
   | 'claim-expired'
   /**
-   * Échéance pas encore atteinte (expiration, réservation échue). Une mission dont un prérequis est
-   * ouvert n'expire pas : l'attente ne lui est pas imputable.
+   * Échéance pas encore atteinte (expiration, réservation échue). Une mission prête dont un prérequis
+   * est encore vivant n'expire pas : l'attente ne lui est pas imputable.
    */
   | 'not-due'
   /** Un prérequis n'est pas terminé : la mission attend (`take`, `unblock`). */
@@ -281,11 +283,13 @@ export function transition(
         reason,
       )
     }
-    case 'expire':
+    case 'expire': {
       if (mission.status !== 'draft' && mission.status !== 'ready') return refuse('invalid-status')
-      if (command.pendingPrerequisites > 0 || !isLeaseExpired(mission, now))
-        return refuse('not-due')
+      // Seule une mission prête attend ses prérequis ; un brouillon attend un humain et expire.
+      const waiting = mission.status === 'ready' && command.livePrerequisites > 0
+      if (waiting || !isLeaseExpired(mission, now)) return refuse('not-due')
       return updated({ ...mission, status: 'expired', closedAt: at, updatedAt: at }, 'expired')
+    }
     case 'reopen':
       if (mission.status !== 'done' && mission.status !== 'dropped') return refuse('invalid-status')
       return updated(
