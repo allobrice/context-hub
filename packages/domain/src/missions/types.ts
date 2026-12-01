@@ -361,8 +361,17 @@ export interface MissionDerived {
 /** Mission telle qu'elle est servie : la mission et ses faits dérivés. */
 export type MissionView<M extends Mission = Mission> = M & MissionDerived
 
-/** Une ligne de la file : tout sauf le prompt (MCP `mission_list` comme l'UI). */
-export type MissionSummary = Omit<MissionView, 'prompt'>
+/**
+ * `Omit` appliqué à chaque membre d'une union : `Omit` seul aplatit l'union en un objet dont chaque
+ * champ est l'union de ses variantes, et perd la discrimination (ici par `status`).
+ */
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
+
+/**
+ * Une ligne de la file : tout sauf le prompt (MCP `mission_list` comme l'UI). Reste discriminée par
+ * `status` : `summary.status === 'in_progress'` rétrécit `claim` au claim non nul.
+ */
+export type MissionSummary = DistributiveOmit<MissionView, 'prompt'>
 
 /**
  * Valeurs proposées par les menus Tags et Repo de la file : celles de toutes les missions visibles
@@ -435,35 +444,12 @@ export interface MissionBatch {
   readonly total: number
 }
 
-/** Ligne de file : la mission sans son prompt (champ par champ, pour ne rien transporter de plus). */
+/** Ligne de file : la mission sans son prompt (seul champ retiré ; la discrimination est gardée). */
 export function toMissionSummary(mission: MissionView): MissionSummary {
-  return {
-    id: mission.id,
-    slug: mission.slug,
-    title: mission.title,
-    summary: mission.summary,
-    priority: mission.priority,
-    tags: mission.tags,
-    scope: mission.scope,
-    status: mission.status,
-    origin: mission.origin,
-    codeRef: mission.codeRef,
-    freshness: mission.freshness,
-    linkedContextIds: mission.linkedContextIds,
-    workspaceId: mission.workspaceId,
-    suspicious: mission.suspicious,
-    validation: mission.validation,
-    claim: mission.claim,
-    result: mission.result,
-    dropReason: mission.dropReason,
-    createdAt: mission.createdAt,
-    expiresAt: mission.expiresAt,
-    closedAt: mission.closedAt,
-    updatedAt: mission.updatedAt,
-    dependsOn: mission.dependsOn,
-    waiting: mission.waiting,
-    humanApproved: mission.humanApproved,
-  }
+  // Le prompt est écarté à dessein (jamais transporté dans la file) : la variable reste inutilisée.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { prompt, ...summary } = mission
+  return summary
 }
 
 /** Estimation (≈ tokens) affichée avec le prompt rendu. */

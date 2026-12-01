@@ -1,15 +1,18 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 
 import { MISSION_FIXTURES } from '../fixtures/missions.ts'
 import {
   InconsistentMissionError,
   MISSION_STATUSES,
   missionFromFields,
+  toMissionSummary,
   type Mission,
   type MissionCore,
   type MissionStatus,
   type MissionStatusFields,
+  type MissionClaim,
 } from './types.ts'
+import { toMissionView } from './view.ts'
 
 /** Sépare une mission en cœur + champs plats, comme le font les colonnes SQL et le DTO. */
 function flatten(mission: Mission): { core: MissionCore; fields: MissionStatusFields } {
@@ -91,5 +94,25 @@ describe('missionFromFields', () => {
     const empty = { validation: null, claim: null, result: null, dropReason: null, closedAt: null }
     expect(missionFromFields(core, { status: 'draft', ...empty }).status).toBe('draft')
     expect(missionFromFields(core, { status: 'ready', ...empty }).status).toBe('ready')
+  })
+})
+
+describe('toMissionSummary', () => {
+  it.each(MISSION_FIXTURES.map(({ mission }) => mission))(
+    '$slug : tout sauf le prompt',
+    (mission) => {
+      const view = toMissionView(mission, [])
+      const summary = toMissionSummary(view)
+      expect(summary).not.toHaveProperty('prompt')
+      const { prompt, ...rest } = view
+      expect(prompt).toBe(mission.prompt)
+      expect(summary).toEqual(rest)
+    },
+  )
+
+  it('reste discriminée par status (Omit distributif)', () => {
+    const summary = toMissionSummary(toMissionView(BASE, []))
+    if (summary.status === 'in_progress') expectTypeOf(summary.claim).toEqualTypeOf<MissionClaim>()
+    if (summary.status === 'draft') expectTypeOf(summary.claim).toEqualTypeOf<null>()
   })
 })

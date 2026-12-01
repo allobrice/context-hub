@@ -110,7 +110,7 @@ export function codeRefState(mission: Pick<Mission, 'codeRef' | 'freshness'>): {
 
 /**
  * Sous-ligne du statut dans la file : qui, depuis quand, ou ce qui est attendu (SPEC §8.4).
- * `MissionSummary` n'est pas discriminée par statut : les champs propres à un statut sont testés.
+ * `MissionSummary` est discriminée par statut : une mission en cours a toujours son claim.
  */
 export function statusSubline(mission: MissionSummary, now: Date): string {
   const closed = (verb: string) =>
@@ -125,7 +125,6 @@ export function statusSubline(mission: MissionSummary, now: Date): string {
         ? 'à revérifier avant de prendre'
         : 'en attente d’une session'
     case 'in_progress':
-      if (mission.claim === null) return 'en cours'
       // Échue mais pas encore balayée : la session ne travaille plus, la mission sera libérée.
       return isLeaseExpired(mission.claim, now)
         ? `${mission.claim.session.sessionLabel} · réservation échue`
