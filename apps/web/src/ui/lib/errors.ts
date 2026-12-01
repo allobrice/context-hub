@@ -75,6 +75,7 @@ const MISSION_RULE_MESSAGES: Readonly<Record<MissionRuleViolation, string>> = {
   'duplicate-dependency': 'Un même prérequis est cité deux fois.',
   'unknown-dependency': 'Un prérequis n’existe pas ou n’est pas visible.',
   'dependency-outside-batch': 'Un prérequis doit être une mission du même lot.',
+  'dependency-closed': 'Un prérequis a expiré ou a été abandonné : il n’aboutira jamais.',
 }
 
 const TRANSITION_MESSAGES: Readonly<Record<TransitionRejection, string>> = {

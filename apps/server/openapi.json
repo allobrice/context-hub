@@ -2931,7 +2931,8 @@
                     "too-many-dependencies",
                     "duplicate-dependency",
                     "unknown-dependency",
-                    "dependency-outside-batch"
+                    "dependency-outside-batch",
+                    "dependency-closed"
                   ]
                 }
               },

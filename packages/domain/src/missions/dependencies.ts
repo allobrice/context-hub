@@ -20,6 +20,7 @@ export interface MissionPrerequisite {
 export interface FoundDependency {
   readonly slug: string
   readonly batchId: string | null
+  readonly status: MissionStatus
 }
 
 /** Prérequis non terminés (statut autre que `done`), dans l'ordre reçu. */
@@ -28,6 +29,9 @@ export function pendingPrerequisites(
 ): MissionPrerequisite[] {
   return prereqs.filter((prereq) => prereq.status !== 'done')
 }
+
+/** Statuts d'un prérequis qui ne passera jamais à `done` (aucune commande ne rouvre `expired`). */
+const CLOSED_STATUSES: ReadonlySet<MissionStatus> = new Set(['expired', 'dropped'])
 
 /** Statuts d'un prérequis qui peut encore aboutir. */
 const LIVE_STATUSES: ReadonlySet<MissionStatus> = new Set(['draft', 'ready', 'in_progress'])
@@ -50,8 +54,9 @@ export function isWaiting(
 
 /**
  * Dépendances demandées à la création : au plus `MISSION_MAX_DEPENDENCIES`, sans doublon, toutes
- * trouvées (`found` : missions existantes et visibles), toutes du lot `batchId`. Une mission hors lot
- * (`batchId` null) ne peut dépendre de rien.
+ * trouvées (`found` : missions existantes et visibles), toutes du lot `batchId`, aucune expirée ni
+ * abandonnée (la nouvelle mission attendrait un prérequis qui n'aboutira jamais). Un prérequis `done`
+ * reste accepté. Une mission hors lot (`batchId` null) ne peut dépendre de rien.
  */
 export function reviewDependencies(
   dependsOn: readonly string[],
@@ -67,7 +72,7 @@ export function reviewDependencies(
     if (mission === undefined) violations.add('unknown-dependency')
     else if (batchId === null || mission.batchId !== batchId) {
       violations.add('dependency-outside-batch')
-    }
+    } else if (CLOSED_STATUSES.has(mission.status)) violations.add('dependency-closed')
   }
   return [...violations]
 }

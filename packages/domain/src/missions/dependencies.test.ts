@@ -149,10 +149,11 @@ describe('isWaiting', () => {
 
 describe('reviewDependencies', () => {
   const BATCH = 'b-1'
-  const found = (slug: string, batchId: string | null = BATCH): FoundDependency => ({
-    slug,
-    batchId,
-  })
+  const found = (
+    slug: string,
+    batchId: string | null = BATCH,
+    status: MissionStatus = 'ready',
+  ): FoundDependency => ({ slug, batchId, status })
 
   it('aucune dépendance : rien à redire, même sans lot', () => {
     expect(reviewDependencies([], null, [])).toEqual([])
@@ -182,6 +183,28 @@ describe('reviewDependencies', () => {
 
   it('mission créée hors lot : aucune dépendance possible (dependency-outside-batch)', () => {
     expect(reviewDependencies(['a'], null, [found('a', null)])).toEqual([
+      'dependency-outside-batch',
+    ])
+  })
+
+  it.each(['draft', 'ready', 'in_progress', 'done'] as const)(
+    'prérequis %s : accepté (il peut encore aboutir, ou a abouti)',
+    (status) => {
+      expect(reviewDependencies(['a'], BATCH, [found('a', BATCH, status)])).toEqual([])
+    },
+  )
+
+  it.each(['expired', 'dropped'] as const)(
+    'prérequis %s : dependency-closed (la mission ne pourrait jamais être prise)',
+    (status) => {
+      expect(reviewDependencies(['a'], BATCH, [found('a', BATCH, status)])).toEqual([
+        'dependency-closed',
+      ])
+    },
+  )
+
+  it('prérequis clos d’un autre lot : seule la violation de lot est relevée', () => {
+    expect(reviewDependencies(['a'], BATCH, [found('a', 'b-2', 'expired')])).toEqual([
       'dependency-outside-batch',
     ])
   })
