@@ -39,7 +39,7 @@ Le prompt fait au plus 8 000 caractères. **Aucun secret** (jeton, mot de passe,
 
 Pour une feature répartie sur plusieurs repos ou plateformes :
 
-1. La session mère rejoint le workspace de la feature (`/context-hub:new` ou `/context-hub:join`), puis crée le lot : un même `batchId`, portée `team` ou `project`, `workspace` = le slug de la feature, un tag par plateforme (`api`, `web`, `ios`…), et `dependsOn` pour l'ordre (contrat d'abord).
+1. La session mère rejoint le workspace de la feature (`/context-hub:new` ou `/context-hub:join`), puis crée le lot : un même `batchId`, portée `team` (la portée `project` est liée à un seul repo : un prérequis d'un autre repo y serait refusé, `dependency-outside-scope`), `workspace` = le slug de la feature, un tag par plateforme (`api`, `web`, `ios`…), `codeRepo` = le repo cible de chaque mission, et `dependsOn` pour l'ordre (contrat d'abord). Le déroulé complet de la session mère est dans le skill `orchestrer-une-feature`.
 2. Les missions sont **à valider**. Un humain les relit et les valide dans l'UI (file filtrée par lot, « Valider la mission »). Une mission validée puis modifiée **repasse à valider**, si bien qu'une session ne prend que ce qu'un humain a validé.
 3. Dans chaque repo, l'utilisateur tape `/context-hub:worker <batchId> <tag>` : la session déroule les missions validées de son tag (skill `travailler-en-ouvrier`).
 
