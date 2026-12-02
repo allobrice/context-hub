@@ -543,6 +543,13 @@ const AUTH_MISSIONS: readonly MissionFixture[] = [
     events: [
       created(ENDPOINT),
       validated(ENDPOINT),
+      event(
+        ENDPOINT,
+        'unblocked',
+        { system: 'job' },
+        CONTRACT_DONE_AGO,
+        MISSION_EVENT_DETAILS.unblocked,
+      ),
       event(ENDPOINT, 'taken', API_1, API_TAKEN_AGO),
     ],
     dependsOn: [CONTRACT.slug],

@@ -73,6 +73,17 @@ describe('fixtures des missions (maquette 31 et lot à dépendances)', () => {
     const web = bySlug('auth-session-web')
     expect(toMissionView(web.mission, fixturePrerequisites('auth-session-web')).waiting).toBe(false)
     expect(web.events.map((event) => event.type)).toContain('unblocked')
+    // L'API attendait aussi le contrat : débloquée à sa fin, avant d'être prise.
+    const contractDone = bySlug('auth-contrat-session').events.at(-1)?.at
+    expect(bySlug('auth-endpoint-session').events.map(({ type, at }) => [type, at])).toEqual(
+      expect.arrayContaining([['unblocked', contractDone]]),
+    )
+    expect(bySlug('auth-endpoint-session').events.map((event) => event.type)).toEqual([
+      'created',
+      'validated',
+      'unblocked',
+      'taken',
+    ])
 
     const ios = toMissionView(
       bySlug('auth-session-ios').mission,
