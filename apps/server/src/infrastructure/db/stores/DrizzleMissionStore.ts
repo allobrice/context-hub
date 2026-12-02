@@ -891,8 +891,12 @@ export class DrizzleMissionStore implements MissionStore {
   take(write: TakeWrite): Promise<TakeResult> {
     const { target } = write
     return this.db.transaction(async (tx): Promise<TakeResult> => {
-      // Par slug : prérequis verrouillés en premier, avant que le balayage ne tienne quoi que ce soit.
+      // Par slug : prérequis verrouillés en premier, puis la cible, avant que le balayage ne tienne
+      // quoi que ce soit. Sinon deux prises par slug s'interbloquent : le balayage de l'une
+      // (SKIP LOCKED) tient la cible de l'autre, et chacune attend la sienne. Le balayage ne fait
+      // ensuite que sauter ce qu'il ne peut pas verrouiller : il n'attend jamais.
       const slugFacts = 'slug' in target ? await lockPrerequisitesOfSlug(tx, target.slug) : []
+      if ('slug' in target) await lockVisibleIn(tx, write.viewer, target.slug)
       const swept = await sweepIn(tx, write.at)
       return { ...(await takeIn(tx, write, slugFacts)), swept }
     })

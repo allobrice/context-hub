@@ -372,4 +372,45 @@ describe('DrizzleMissionStore en concurrence (workers, une connexion chacun)', (
     },
     120_000,
   )
+
+  it('take par slug d’une cible tenue : n’a encore rien balayé (aucun interblocage entre deux prises)', async () => {
+    await withSeedStore(async (store) => {
+      for (const slug of ['echue-x', 'echue-y']) {
+        await createReady(store, slug)
+        await takeAs(store, slug, `prep-${slug}`)
+      }
+    })
+    // Réservations échues : le balayage de la prise de Y croiserait X.
+    const at = new Date(MISSION_NOW.getTime() + 60 * 60_000).toISOString()
+    const { db, close } = await openDatabase(database.url)
+    const { db: observer, close: closeObserver } = await openDatabase(database.url)
+    let running: Promise<unknown[]> = Promise.resolve([])
+    try {
+      // Le test joue la session B : son balayage tient Y pendant que A prend Y par slug.
+      await db.transaction(async (tx) => {
+        await tx.select().from(missions).where(eq(missions.slug, 'echue-y')).for('update')
+        running = runConcurrently({
+          worker: WORKER,
+          databaseUrl: database.url,
+          tasks: [{ session: 'web-a', slug: 'echue-y', at }],
+          isResult: isMissionTaskResult,
+        })
+        await waitForLockWaiters(observer, 1)
+        // B veut maintenant X, sa propre cible : A, bloquée sur Y, ne doit pas la tenir (sinon
+        // A attend B et B attend A : Postgres annule l'une des deux).
+        const free = await tx
+          .select({ id: missions.id })
+          .from(missions)
+          .where(eq(missions.slug, 'echue-x'))
+          .for('update', { skipLocked: true })
+        expect(free).toHaveLength(1)
+      })
+      const results = await running
+      expect(failuresOf(results)).toEqual([])
+      expect(outcomes(results)).toMatchObject([{ outcome: 'taken', slug: 'echue-y' }])
+    } finally {
+      await closeObserver()
+      await close()
+    }
+  }, 120_000)
 })
