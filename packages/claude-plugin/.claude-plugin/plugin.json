@@ -1,8 +1,8 @@
 {
   "name": "context-hub",
-  "version": "0.2.0",
-  "description": "Context Hub : workspaces (journal partagé entre sessions Claude Code, zones du code réservées) et missions (travail préparé par une session pour une autre, pris par une seule, exécuté après accord de l'utilisateur).",
+  "version": "0.3.0",
+  "description": "Context Hub : workspaces (journal partagé entre sessions Claude Code, zones du code réservées), missions (travail préparé par une session pour une autre, pris par une seule, exécuté après accord de l'utilisateur) et orchestration d'une feature multi-plateformes (lot avec prérequis, validé par un humain, déroulé par des sessions ouvrières avec un accord par lot).",
   "author": { "name": "AlloVoisins" },
   "license": "UNLICENSED",
-  "keywords": ["context-hub", "workspaces", "missions", "mcp", "collaboration"]
+  "keywords": ["context-hub", "workspaces", "missions", "orchestration", "mcp", "collaboration"]
 }

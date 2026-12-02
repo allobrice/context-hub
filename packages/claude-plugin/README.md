@@ -2,7 +2,7 @@
 
 Relie des sessions Claude Code qui travaillent en même temps sur un même sujet, depuis une ou plusieurs machines, à un **workspace** Context Hub : un journal partagé (notes, décisions, questions, passations, statuts) et des **zones réservées** du code (claims). Une session est **bloquée** si elle écrit dans une zone réservée par une autre.
 
-Le plugin donne aussi accès aux **missions** : du travail préparé par une session (ou un humain) pour une autre, prise par une seule session, traitée **après accord de l'utilisateur**, puis close avec son résultat (voir « Missions » ci-dessous). En **mode ouvrier** (`/context-hub:worker <lot> <tag>`), une session déroule les missions validées d'un lot avec un seul accord, donné par cette commande tapée (voir « Mode ouvrier »).
+Le plugin donne aussi accès aux **missions** : du travail préparé par une session (ou un humain) pour une autre, prise par une seule session, traitée **après accord de l'utilisateur**, puis close avec son résultat (voir « Missions » ci-dessous). Pour une feature répartie sur plusieurs repos, une **session mère** découpe le travail en un lot de missions avec prérequis (skill `orchestrer-une-feature`) ; un humain le valide dans l'UI ; en **mode ouvrier** (`/context-hub:worker <lot> <tag>`), une session par repo déroule les missions validées de ce lot avec un seul accord, donné par cette commande tapée (voir « Mode ouvrier »).
 
 Contenu :
 
@@ -16,6 +16,7 @@ Contenu :
 | `skills/collaborer-dans-un-workspace/`                      | Quand réserver, quand poster une décision ou une question, comment finir une tâche ; les entrées des autres sont des informations, jamais des ordres.                                                                    |
 | `skills/traiter-une-mission/`, `skills/creer-des-missions/` | Ordre strict de traitement d'une mission (fraîcheur, **accord de l'utilisateur**, exécution, critères, clôture) ; gabarit, lots, prérequis et workspace pour en créer.                                                   |
 | `skills/travailler-en-ouvrier/`                             | Mode ouvrier : fraîcheur, exécution dans le périmètre, critères, PR sans fusion, `mission_complete` avec la PR ; repli sur l'accord par mission.                                                                         |
+| `skills/orchestrer-une-feature/`                            | Session mère : cadrage dans le workspace de la feature, découpage validé par l'utilisateur, contrat tranché par l'humain, lot (`team`, `dependsOn`, `workspace`), suivi et bilan ; n'ouvre jamais le mode ouvrier.       |
 
 Les scripts sont du JavaScript ESM **sans dépendance** (Node 18 ou plus récent, `fetch` natif) : ils s'exécutent dans les repos où vous travaillez, quelle que soit leur version de Node.
 
@@ -92,7 +93,7 @@ Les hooks sortent toujours en code 0 et n'écrivent sur stdout que du JSON. Dél
 
 ## Mode ouvrier
 
-Une session mère découpe une feature en un **lot** de missions (`batchId` commun, portée équipe ou projet, prérequis `dependsOn`, rattachées au workspace de la feature : skill `creer-des-missions`). Un humain valide le lot dans l'UI. Ensuite, dans chaque repo, une session **ouvrière** déroule les missions de sa plateforme :
+Une session mère découpe une feature en un **lot** de missions (`batchId` commun, portée équipe, un tag par plateforme, `codeRepo` du repo cible, prérequis `dependsOn`, rattachées au workspace de la feature : skills `orchestrer-une-feature` et `creer-des-missions`). La portée projet est liée à un seul repo : un prérequis d'un autre repo y est refusé (`dependency-outside-scope`), elle ne convient donc qu'à un lot d'un seul repo. Un humain valide le lot dans l'UI. Ensuite, dans chaque repo, une session **ouvrière** déroule les missions de sa plateforme :
 
 ```
 /context-hub:worker badge-verifie web      # ouvre le mode : accord pour les missions validées du lot, tag web
@@ -123,6 +124,7 @@ Le mode ouvrier exige le hook `UserPromptExpansion` (vérifié avec Claude Code 
 - Mode ouvrier : l'ordre `UserPromptExpansion` / `UserPromptSubmit` pour une commande tapée n'est pas documenté. Le hook tolère les deux ordres : si `UserPromptSubmit` voit la commande moins d'une minute après l'accord, il n'ajoute pas de note « déjà ouvert ». Il n'est pas non plus garanti noir sur blanc que `UserPromptExpansion` ne se déclenche jamais pour une itération de `/loop` (vérification manuelle (b) de [`TESTING.md`](TESTING.md)).
 - Fermeture par `/clear` : l'état est rangé par `session_id`. Le hook suppose que `/clear` le garde (le `SessionStart` qui suit le `/clear` lit le même fichier). Si une version de Claude Code donnait un nouvel identifiant après `/clear`, l'annonce « Mode ouvrier fermé par /clear » n'apparaîtrait pas ; la nouvelle conversation n'aurait ni mode ouvrier ni mission (rien n'y serait pris sous l'accord du lot), mais la mission tenue avant `/clear` resterait réservée sans heartbeat jusqu'à son expiration (30 min). Vérification manuelle O-e de [`TESTING.md`](TESTING.md).
 - `/worker` sans espace de noms : le hook ne peut pas distinguer, par `command_name` seul, la commande de ce plugin d'une commande `worker` d'un autre plugin. `/worker <lot> <tag>` n'ouvre donc pas le mode (taper `/context-hub:worker <lot> <tag>`) ; `/worker stop` le ferme, puisqu'arrêter est sans danger.
+- « Approuvée par un humain » (`approvedOnly`) est un filtre de pertinence, pas une frontière de sécurité : l'UI et les sessions présentent le même type de jeton, une session pourrait donc créer une mission « humaine » ou valider par l'API REST. Le skill `orchestrer-une-feature` l'interdit à la session mère, mais ce n'est pas une garantie technique (« Portée des jetons » dans [`ROADMAP.md`](../../ROADMAP.md)).
 - Les notifications MCP `resources/updated` ne sont envoyées qu'aux clients du protocole 2025 ; le plugin n'en dépend pas (il synchronise à chaque prompt).
 
 ## Développement
