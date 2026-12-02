@@ -178,6 +178,26 @@ describe('MissionService : entrées system/mission', () => {
     ])
   })
 
+  it('« Modifier » est journalisé, validation retirée comprise', async () => {
+    const draft = await api.missions.createBySession(BRICE, input('À relire'), SESSION)
+    const validated = await api.missions.validate(BRICE, draft.mission.slug)
+    await api.missions.update(BRICE, draft.mission.slug, {
+      title: 'Relue',
+      expectedUpdatedAt: validated.mission.updatedAt,
+    })
+    const lines = await missionLines()
+    expect(lines.at(-1)).toMatch(/^Mission « Relue » modifiée : .*validation retirée/)
+  })
+
+  it('« Modifier » sans changement n’écrit rien', async () => {
+    const created = await api.missions.createByHuman(BRICE, input('Stable'))
+    await api.missions.update(BRICE, created.mission.slug, {
+      title: 'Stable',
+      expectedUpdatedAt: created.mission.updatedAt,
+    })
+    expect(await missionLines()).toEqual(['Mission « Stable » créée (prête)'])
+  })
+
   it('un rejet est journalisé, même si la mission est supprimée', async () => {
     const draft = await api.missions.createBySession(BRICE, input('Refusée'), SESSION)
     await api.missions.reject(BRICE, draft.mission.slug, 'Hors sujet')

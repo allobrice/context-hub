@@ -842,7 +842,7 @@ export class DrizzleMissionStore implements MissionStore {
       }
       // Règle du domaine : une mission prête validée repasse à valider. Rien de changé : rien d'écrit.
       const edited = applyEdit(mission, changes, viewer.userId, at)
-      if (edited === null) return { kind: 'updated', mission }
+      if (edited === null) return { kind: 'updated', mission, event: null }
       const updated = { ...edited.mission, suspicious: changes.suspicious }
       await tx
         .update(missions)
@@ -858,7 +858,7 @@ export class DrizzleMissionStore implements MissionStore {
       await tx.delete(missionTags).where(eq(missionTags.missionId, row.id))
       await insertTags(tx, row.id, updated.tags)
       await appendEvent(tx, edited.event)
-      return { kind: 'updated', mission: updated }
+      return { kind: 'updated', mission: updated, event: edited.event }
     })
   }
 

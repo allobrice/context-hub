@@ -284,7 +284,11 @@ export class MissionService {
         suspicious: review.suspicious,
       },
     })
-    return this.detail(viewer, updatedOrThrow(slug, result))
+    const mission = updatedOrThrow(slug, result)
+    if (result.kind === 'updated' && result.event !== null) {
+      await this.journalWriter.write([journalEntry({ mission, event: result.event })])
+    }
+    return this.detail(viewer, mission)
   }
 
   // ── Actions humaines (UI) ──────────────────────────────────────────────────

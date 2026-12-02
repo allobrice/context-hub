@@ -189,7 +189,12 @@ export interface UpdateWrite {
 }
 
 export type UpdateResult =
-  | { readonly kind: 'updated'; readonly mission: DraftMission | ReadyMission }
+  | {
+      readonly kind: 'updated'
+      readonly mission: DraftMission | ReadyMission
+      /** Événement `edited` écrit ; null si rien n'a changé (rien n'est écrit). */
+      readonly event: MissionEvent | null
+    }
   | { readonly kind: 'not-found' }
   | { readonly kind: 'conflict'; readonly updatedAt: string }
   /** Seules les missions à valider ou prêtes se modifient. */
