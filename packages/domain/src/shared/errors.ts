@@ -20,6 +20,7 @@ export type DomainErrorCode =
   | 'MISSION_RULE'
   | 'MISSION_CONFLICT'
   | 'MISSION_RESERVATION'
+  | 'MISSION_PREREQUISITES_UNSTABLE'
 
 export abstract class DomainError extends Error {
   abstract readonly code: DomainErrorCode

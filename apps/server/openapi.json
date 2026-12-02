@@ -2859,6 +2859,37 @@
           }
         ]
       },
+      "MissionPrerequisitesUnstableError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "MISSION_PREREQUISITES_UNSTABLE"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "rereads": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "rereads"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "details"
+        ],
+        "description": "Prérequis changés à chaque relecture pendant la création : rejouer la demande."
+      },
       "MissionRuleError": {
         "type": "object",
         "properties": {
@@ -6914,6 +6945,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NotFoundError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Prérequis changés à chaque relecture pendant la création : rejouer la demande",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissionPrerequisitesUnstableError"
                 }
               }
             }

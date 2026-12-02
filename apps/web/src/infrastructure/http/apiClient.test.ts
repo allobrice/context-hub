@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { MissionPrerequisitesUnstableError } from '@context-hub/domain/missions/errors.ts'
 import { DraftRejectedError, VersionConflictError } from '@context-hub/domain/shared/errors.ts'
 
 import { RepositoryUnavailableError, UnauthorizedError } from '../../application/errors.ts'
@@ -42,6 +43,16 @@ describe('unwrap : traduction des réponses de l’API', () => {
     })
     await expect(error).rejects.toBeInstanceOf(VersionConflictError)
     await expect(error).rejects.toMatchObject({ baseVersion: 4, latestVersion: 5, latest })
+  })
+
+  it('409 → MissionPrerequisitesUnstableError (création à rejouer)', async () => {
+    const error = getWorkspace(409, {
+      code: 'MISSION_PREREQUISITES_UNSTABLE',
+      message: 'Prérequis instables',
+      details: { rereads: 5 },
+    })
+    await expect(error).rejects.toBeInstanceOf(MissionPrerequisitesUnstableError)
+    await expect(error).rejects.toMatchObject({ rereads: 5 })
   })
 
   it('422 → DraftRejectedError avec les findings du serveur', async () => {

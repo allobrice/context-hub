@@ -5,7 +5,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { MissionRuleError, MissionTransitionError } from '@context-hub/domain/missions/errors.ts'
+import {
+  MissionPrerequisitesUnstableError,
+  MissionRuleError,
+  MissionTransitionError,
+} from '@context-hub/domain/missions/errors.ts'
 
 import { ManualClock } from '../../test/manualClock.ts'
 import { MISSION_NOW, PROMPT } from '../../test/missionFixtures.ts'
@@ -153,16 +157,17 @@ describe('MissionService : rattachement à un workspace', () => {
 
 /**
  * Prérequis changés entre la revue et l'écriture : `before` agit juste avant le premier
- * `store.create` (le store relit alors sous verrou et répond `prerequisites-changed`).
+ * `store.create` (le store relit alors sous verrou et répond `prerequisites-changed`) ; `always` :
+ * avant chaque `store.create`.
  */
-function serviceWithRace(before: () => Promise<void>): MissionService {
+function serviceWithRace(before: () => Promise<void>, always = false): MissionService {
   const store = api.database.missions
   let raced = false
   const racing: MissionStore = new Proxy(store, {
     get(target, property, receiver): unknown {
       if (property !== 'create') return Reflect.get(target, property, receiver)
       const create: MissionStore['create'] = async (mission, event, prerequisites) => {
-        if (!raced) {
+        if (always || !raced) {
           raced = true
           await before()
         }
@@ -211,6 +216,35 @@ describe('MissionService : prérequis changés pendant la création', () => {
     expect(await api.missions.get(BRICE, contract)).toMatchObject({
       mission: { status: 'dropped' },
     })
+    const list = await api.missions.list(BRICE, {
+      filter: 'all',
+      tags: [],
+      repo: null,
+      batchId: null,
+    })
+    expect(list.items.map((mission) => mission.title)).toEqual(['Contrat API'])
+  })
+})
+
+describe('MissionService : prérequis instables', () => {
+  it('changés à chaque relecture : MissionPrerequisitesUnstableError (à rejouer), rien de créé', async () => {
+    const contract = await create('Contrat API')
+    const session = { session: 'api-1', repo: FRONT }
+    let held = false
+    // Le prérequis est pris puis libéré en boucle : chaque relecture le trouve changé.
+    const service = serviceWithRace(async () => {
+      if (held) await api.missions.release(BRICE, contract)
+      else await api.missions.take(BRICE, { slug: contract }, session)
+      held = !held
+    }, true)
+    const error: unknown = await service
+      .createByHuman(BRICE, input('Écran iOS', { dependsOn: [contract] }))
+      .then(
+        () => null,
+        (reason: unknown) => reason,
+      )
+    expect(error).toBeInstanceOf(MissionPrerequisitesUnstableError)
+    expect(error).toMatchObject({ code: 'MISSION_PREREQUISITES_UNSTABLE', rereads: 5 })
     const list = await api.missions.list(BRICE, {
       filter: 'all',
       tags: [],

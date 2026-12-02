@@ -14,6 +14,7 @@ import {
   MissionBatchNotFoundError,
   MissionConflictError,
   MissionNotFoundError,
+  MissionPrerequisitesUnstableError,
   MissionReservationError,
   MissionRuleError,
   MissionTransitionError,
@@ -534,9 +535,10 @@ export class MissionService {
         case 'prerequisites-changed':
           // Un prérequis a changé depuis la revue : revu à nouveau sur les faits relus sous verrou
           // (fermé ou disparu → MissionRuleError), puis nouvel essai.
+          if (rereads === PREREQUISITE_REREADS) {
+            throw new MissionPrerequisitesUnstableError(rereads)
+          }
           rereads += 1
-          if (rereads > PREREQUISITE_REREADS)
-            throw new Error('Prérequis instables : création abandonnée')
           prerequisites = reviewedPrerequisites(dependencies, result.found)
       }
     }

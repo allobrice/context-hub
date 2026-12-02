@@ -9,6 +9,7 @@ import { z } from 'zod'
 import {
   ForbiddenOriginErrorSchema,
   MissionConflictErrorSchema,
+  MissionPrerequisitesUnstableErrorSchema,
   MissionReservationErrorSchema,
   MissionRuleErrorSchema,
   MissionTransitionErrorSchema,
@@ -58,6 +59,10 @@ const rejected = json(
 const createForbidden = json(
   z.union([WorkspaceForbiddenErrorSchema, ForbiddenOriginErrorSchema]),
   'Créateur non membre du workspace de rattachement, ou mutation depuis une origine étrangère',
+)
+const prerequisitesUnstable = json(
+  MissionPrerequisitesUnstableErrorSchema,
+  'Prérequis changés à chaque relecture pendant la création : rejouer la demande',
 )
 const workspaceClosed = json(WorkspaceClosedErrorSchema, 'Workspace de rattachement fermé')
 
@@ -120,6 +125,7 @@ const createMissionRoute = createRoute({
     ...readResponses,
     201: json(MissionDetailSchema, 'Mission créée'),
     403: createForbidden,
+    409: prerequisitesUnstable,
     410: workspaceClosed,
     422: rejected,
   },

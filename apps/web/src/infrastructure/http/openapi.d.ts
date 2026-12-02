@@ -2924,6 +2924,15 @@ export interface paths {
                         "application/json": components["schemas"]["NotFoundError"];
                     };
                 };
+                /** @description Prérequis changés à chaque relecture pendant la création : rejouer la demande */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MissionPrerequisitesUnstableError"];
+                    };
+                };
                 /** @description Workspace de rattachement fermé */
                 410: {
                     headers: {
@@ -4570,6 +4579,15 @@ export interface components {
         } | {
             /** @enum {string} */
             system: "job";
+        };
+        /** @description Prérequis changés à chaque relecture pendant la création : rejouer la demande. */
+        MissionPrerequisitesUnstableError: {
+            /** @enum {string} */
+            code: "MISSION_PREREQUISITES_UNSTABLE";
+            message: string;
+            details: {
+                rereads: number;
+            };
         };
         /** @description Mission refusée : gabarit incomplet, secret, instruction suspecte, champ invalide. */
         MissionRuleError: {
