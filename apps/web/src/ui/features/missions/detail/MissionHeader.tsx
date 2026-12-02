@@ -113,17 +113,18 @@ function HeaderActions({
     case 'draft':
       return (
         <div className={styles.actions}>
-          {reject.kind === 'available' ? (
-            <Button onClick={request('reject')}>Rejeter…</Button>
-          ) : (
-            <Tooltip content={rejectUnavailableReason(reject)}>
-              {(trigger) => (
-                <Button aria-disabled="true" {...trigger}>
-                  Rejeter…
-                </Button>
-              )}
-            </Tooltip>
-          )}
+          {/* Même élément dans tous les états : le focus survit au passage checking → available. */}
+          <Tooltip content={rejectUnavailableReason(reject)}>
+            {(trigger) => (
+              <Button
+                aria-disabled={reject.kind === 'available' ? undefined : 'true'}
+                onClick={reject.kind === 'available' ? request('reject') : undefined}
+                {...trigger}
+              >
+                Rejeter…
+              </Button>
+            )}
+          </Tooltip>
           <Button onClick={request('edit')}>Modifier</Button>
           <Button
             variant="primary"
@@ -165,8 +166,11 @@ function HeaderActions({
   }
 }
 
-function rejectUnavailableReason(reject: Exclude<RejectAvailability, { kind: 'available' }>) {
+/** Info-bulle de « Rejeter… » : pourquoi il est indisponible, ou rien. */
+function rejectUnavailableReason(reject: RejectAvailability): string | null {
   switch (reject.kind) {
+    case 'available':
+      return null
     case 'checking':
       return 'Vérification des missions qui en dépendent…'
     case 'blocked': {

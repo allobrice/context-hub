@@ -4,7 +4,8 @@ import styles from './Tooltip.module.scss'
 
 /** Props à étaler sur l'élément déclencheur, qui doit rester focusable. */
 export interface TooltipTriggerProps {
-  'aria-describedby': string
+  /** Absent quand il n'y a rien à dire (`content` null). */
+  'aria-describedby'?: string
   onMouseEnter: () => void
   onMouseLeave: () => void
   onFocus: () => void
@@ -14,7 +15,11 @@ export interface TooltipTriggerProps {
 }
 
 export interface TooltipProps {
-  content: string
+  /**
+   * `null` : pas d'info-bulle, mais le déclencheur reste rendu au même endroit. Un bouton qui
+   * devient disponible (ou indisponible) garde ainsi son nœud DOM, et le focus clavier.
+   */
+  content: string | null
   children: (trigger: TooltipTriggerProps) => ReactNode
 }
 
@@ -36,7 +41,7 @@ export function Tooltip({ content, children }: TooltipProps) {
   return (
     <span className={styles.tooltip}>
       {children({
-        'aria-describedby': id,
+        ...(content === null ? {} : { 'aria-describedby': id }),
         onMouseEnter: show,
         onMouseLeave: hide,
         onFocus: show,
@@ -45,9 +50,11 @@ export function Tooltip({ content, children }: TooltipProps) {
           if (event.key === 'Escape') hide()
         },
       })}
-      <span id={id} role="tooltip" className={styles.bubble} hidden={!visible}>
-        {content}
-      </span>
+      {content !== null && (
+        <span id={id} role="tooltip" className={styles.bubble} hidden={!visible}>
+          {content}
+        </span>
+      )}
     </span>
   )
 }

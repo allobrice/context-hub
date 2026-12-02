@@ -26,4 +26,22 @@ describe('Tooltip', () => {
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
+
+  it('sans contenu : ni info-bulle ni description, le déclencheur reste le même nœud', () => {
+    const trigger = (content: string | null) => (
+      <Tooltip content={content}>
+        {(props) => (
+          <button type="button" {...props}>
+            Rejeter…
+          </button>
+        )}
+      </Tooltip>
+    )
+    const { rerender } = render(trigger('Vérification…'))
+    const button = screen.getByRole('button', { name: 'Rejeter…' })
+    rerender(trigger(null))
+    expect(screen.getByRole('button', { name: 'Rejeter…' })).toBe(button)
+    expect(button).not.toHaveAttribute('aria-describedby')
+    expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument()
+  })
 })

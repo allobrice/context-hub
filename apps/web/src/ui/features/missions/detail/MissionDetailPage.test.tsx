@@ -231,6 +231,34 @@ describe('Mission : à valider (maquette 34)', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
+  it('« Rejeter… » garde le focus clavier quand la vérification se termine', async () => {
+    const services = createTestServices()
+    const list = services.missions.list.bind(services.missions)
+    let release: () => void = () => undefined
+    const checked = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    vi.spyOn(services.missions, 'list').mockImplementation(async (query) => {
+      await checked
+      return list(query)
+    })
+    renderApp(DRAFT, { services })
+    await title('Hydratation différée du footer')
+    const reject = screen.getByRole('button', { name: 'Rejeter…' })
+    expect(reject).toHaveAttribute('aria-disabled', 'true')
+    act(() => {
+      reject.focus()
+    })
+    release()
+    await waitFor(() => {
+      expect(reject).not.toHaveAttribute('aria-disabled')
+    })
+    expect(screen.getByRole('button', { name: 'Rejeter…' })).toBe(reject)
+    expect(reject).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('alertdialog', { name: 'Rejeter la mission ?' })).toBeInTheDocument()
+  })
+
   it('lecture des dépendantes en échec : « Rejeter… » reste disponible (le serveur tranche)', async () => {
     const services = createTestServices()
     const list = vi

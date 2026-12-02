@@ -208,6 +208,7 @@ export function validationWithdrawal({
 /**
  * Pied du panneau « Prérequis » : ce qui reste à terminer. Une mission encore ouverte (à valider ou
  * prête) dont un prérequis a expiré ne pourra jamais être prise ; abandonné, il faut le rouvrir.
+ * Sinon, l'écarter : la rejeter si elle est à valider, l'abandonner si elle est prête.
  */
 export function prerequisitesFoot(mission: Pick<MissionView, 'status' | 'waiting' | 'dependsOn'>): {
   readonly tone: 'warn' | null
@@ -216,14 +217,16 @@ export function prerequisitesFoot(mission: Pick<MissionView, 'status' | 'waiting
   const pending = pendingPrerequisites(mission.dependsOn).length
   const closed = closedPrerequisites(mission.dependsOn)
   if ((mission.status === 'draft' || mission.status === 'ready') && closed.length > 0) {
+    // Le domaine refuse d'abandonner une mission à valider : elle se rejette.
+    const discard = mission.status === 'draft' ? 'rejetez-la' : 'abandonnez-la'
     return closed.some((prereq) => prereq.status === 'expired')
       ? {
           tone: 'warn',
-          text: 'Un prérequis a expiré : cette mission ne pourra jamais être prise. Abandonnez-la.',
+          text: `Un prérequis a expiré : cette mission ne pourra jamais être prise, ${discard}.`,
         }
       : {
           tone: 'warn',
-          text: 'Un prérequis a été abandonné : rouvrez-le pour que cette mission puisse être prise, ou abandonnez-la.',
+          text: `Un prérequis a été abandonné : rouvrez-le pour que cette mission puisse être prise, ou ${discard}.`,
         }
   }
   const remaining = plural(pending, 'prérequis non terminé', 'prérequis non terminés')

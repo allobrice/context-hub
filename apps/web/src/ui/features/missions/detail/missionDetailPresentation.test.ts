@@ -218,12 +218,20 @@ describe('prerequisitesFoot', () => {
       prerequisitesFoot({ status: 'ready', waiting: true, dependsOn: [dropped, expired] }),
     ).toEqual({
       tone: 'warn',
-      text: 'Un prérequis a expiré : cette mission ne pourra jamais être prise. Abandonnez-la.',
+      text: 'Un prérequis a expiré : cette mission ne pourra jamais être prise, abandonnez-la.',
     })
-    expect(prerequisitesFoot({ status: 'draft', waiting: false, dependsOn: [dropped] })).toEqual({
+    expect(prerequisitesFoot({ status: 'ready', waiting: true, dependsOn: [dropped] })).toEqual({
       tone: 'warn',
       text: 'Un prérequis a été abandonné : rouvrez-le pour que cette mission puisse être prise, ou abandonnez-la.',
     })
+    // À valider : le domaine refuse `drop`, la mission se rejette.
+    expect(prerequisitesFoot({ status: 'draft', waiting: false, dependsOn: [dropped] })).toEqual({
+      tone: 'warn',
+      text: 'Un prérequis a été abandonné : rouvrez-le pour que cette mission puisse être prise, ou rejetez-la.',
+    })
+    expect(prerequisitesFoot({ status: 'draft', waiting: false, dependsOn: [expired] }).text).toBe(
+      'Un prérequis a expiré : cette mission ne pourra jamais être prise, rejetez-la.',
+    )
     // Déjà prise ou terminée : plus rien à débloquer.
     expect(prerequisitesFoot({ status: 'done', waiting: false, dependsOn: [dropped] }).tone).toBe(
       null,
