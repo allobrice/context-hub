@@ -368,7 +368,18 @@ describe('prérequis, lot et workspace', () => {
     const client = await connect()
     // Session + portée personnelle : prête, mais sans accord humain.
     await create(client, { title: 'Sans accord', priority: 'P1' })
-    await create(client, { title: 'Autre lot', priority: 'P1', batchId: 'autre-lot' })
+    // Approuvée (créée par un humain) et prioritaire : seul le filtre `batch` l'écarte.
+    await api.missions.createByHuman(BRICE, {
+      title: 'Autre lot',
+      summary: 'Créée par un humain, hors du lot',
+      prompt: PROMPT,
+      priority: 'P1',
+      tags: [],
+      scope: { kind: 'team', team: 'allovoisins' },
+      origin: { label: 'Autre', batchId: 'autre-lot' },
+      codeRef: { repo: FRONT, commit: 'a41c9e2', files: [] },
+      linkedContextIds: [],
+    })
     const { mission } = await api.missions.createByHuman(BRICE, {
       title: 'Approuvée',
       summary: 'Créée par un humain',
