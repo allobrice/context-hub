@@ -37,6 +37,7 @@ import {
 import { DEMO_USERS } from '@context-hub/domain/fixtures/workspaces.ts'
 import {
   appendEntry,
+  isReaderMember,
   visibleState,
   type InMemoryState,
   type WorkspaceRecord,
@@ -54,10 +55,6 @@ const CURRENT_USER = DEMO_USERS.brice
 
 function nameOf(userId: string): string {
   return Object.values(DEMO_USERS).find((user) => user.id === userId)?.name ?? userId
-}
-
-function isMember(record: WorkspaceRecord): boolean {
-  return record.members.some((member) => member.userId === CURRENT_USER.id)
 }
 
 function emptyCounts(): Record<EntryKind, number> {
@@ -81,7 +78,7 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
       const now = this.clock.now()
       // Comme le serveur (`listForMember`) : seulement les workspaces dont le lecteur est membre.
       const items = this.records()
-        .filter((record) => isMember(record))
+        .filter((record) => isReaderMember(record))
         .map((record) => this.view(record))
         .sort((a, b) => b.workspace.lastActivityAt.localeCompare(a.workspace.lastActivityAt))
         .map((record) => ({
@@ -262,7 +259,7 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
   private access(slug: string): WorkspaceRecord {
     const record = this.records().find((candidate) => candidate.workspace.slug === slug)
     if (!record) throw new WorkspaceNotFoundError(slug)
-    if (this.mode() === 'ws-forbidden' || !isMember(record)) {
+    if (this.mode() === 'ws-forbidden' || !isReaderMember(record)) {
       throw new WorkspaceForbiddenError(slug)
     }
     return this.view(record)

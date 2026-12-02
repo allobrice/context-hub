@@ -7,6 +7,7 @@ import { MISSION_FIXTURES } from '@context-hub/domain/fixtures/missions.ts'
 import { TAG_FIXTURES, type TagRecord } from '@context-hub/domain/fixtures/tags.ts'
 import type { Mission, MissionEvent } from '@context-hub/domain/missions/types.ts'
 import {
+  DEMO_USERS,
   WORKSPACE_FIXTURES,
   type WorkspaceMemberFixture,
 } from '@context-hub/domain/fixtures/workspaces.ts'
@@ -43,6 +44,14 @@ export interface WorkspaceRecord {
   participants: Participant[]
   claims: Claim[]
   entries: WorkspaceEntry[]
+}
+
+/**
+ * Le lecteur de la démo (Brice, celui du jeton de dev côté serveur) est membre du workspace : comme
+ * le serveur, la liste des workspaces et le compteur de la sidebar ne comptent que ceux-là.
+ */
+export function isReaderMember(record: WorkspaceRecord): boolean {
+  return record.members.some((member) => member.userId === DEMO_USERS.brice.id)
 }
 
 export function createDemoState(): InMemoryState {
