@@ -1043,6 +1043,43 @@ describe('mode ouvrier (/context-hub:worker)', () => {
       expect(readWorkerState(dataDir, SESSION_A)).not.toBeNull()
     })
 
+    it('seules restent des missions prêtes sans validation humaine : lot épuisé, missions citées à part', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok({ taken: null }))
+      routes.set(`GET ${LIST_PATH}`, () =>
+        ok({
+          items: [{ slug: 'perso-web', status: 'ready', waiting: false, humanApproved: false }],
+        }),
+      )
+      const text =
+        contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ?? ''
+      expect(text).toContain(`Lot « ${BATCH} » épuisé pour le tag « web »`)
+      expect(text).toContain('1 mission(s) non servie(s) au mode ouvrier')
+      expect(text).toContain('/context-hub:take perso-web')
+      expect(text).not.toContain('à valider par un humain')
+      expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
+    })
+
+    it('mission sans validation humaine et mission en attente : mode ouvert, libellés distincts', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok({ taken: null }))
+      routes.set(`GET ${LIST_PATH}`, () =>
+        ok({
+          items: [
+            { slug: 'perso-web', status: 'ready', waiting: false, humanApproved: false },
+            { slug: 'badge-web-liste', status: 'ready', waiting: true, humanApproved: true },
+          ],
+        }),
+      )
+      const text =
+        contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ?? ''
+      expect(text).toContain('1 mission(s) en attente de leurs prérequis')
+      expect(text).toContain('1 mission(s) non servie(s) au mode ouvrier')
+      expect(text).not.toContain('à valider par un humain')
+      expect(text).not.toContain('prête(s) mais non servie(s)')
+      expect(readWorkerState(dataDir, SESSION_A)).not.toBeNull()
+    })
+
     it('état du lot illisible (serveur injoignable) : le mode reste ouvert', async () => {
       openWorker()
       routes.set('POST /api/missions/take', () => ok({ taken: null }))

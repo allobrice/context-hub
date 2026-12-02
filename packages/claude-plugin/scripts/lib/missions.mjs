@@ -618,27 +618,41 @@ async function emptyQueue(input, deps, worker) {
       closed: false,
     }
   }
-  if (items.length === 0) {
+  // Prête sans validation humaine (personnelle créée par une session) : jamais servie au mode
+  // ouvrier (`approvedOnly`) ni validable (`validate` part de `draft`) ; elle ne retient pas le lot.
+  const unapproved = items.filter((item) => item.status === 'ready' && item.humanApproved !== true)
+  const pending = items.filter((item) => !unapproved.includes(item))
+  const unapprovedLine =
+    unapproved.length === 0
+      ? null
+      : `${String(unapproved.length)} mission(s) non servie(s) au mode ouvrier : créée(s) par une session sans validation humaine, à prendre une à une, avec l’accord de l’utilisateur pour chacune : ${unapproved
+          .slice(0, MAX_LISTED)
+          .map(
+            (item) =>
+              `/context-hub:take ${typeof item.slug === 'string' ? oneLine(item.slug) : '?'}`,
+          )
+          .join(', ')}`
+  if (pending.length === 0) {
     deleteWorkerState(deps.config.dataDir, input.session_id)
     return {
-      text: `Lot « ${worker.batch} » épuisé pour le tag « ${worker.tag} » : aucune mission prête ni en attente (ou lot inconnu). Mode ouvrier fermé ; dis-le à l’utilisateur.`,
+      text: [
+        `Lot « ${worker.batch} » épuisé pour le tag « ${worker.tag} » : aucune mission prête ni en attente (ou lot inconnu). Mode ouvrier fermé ; dis-le à l’utilisateur.`,
+        ...(unapprovedLine === null ? [] : [unapprovedLine]),
+      ].join('\n'),
       closed: true,
     }
   }
-  const waiting = items.filter((item) => item.status === 'ready' && item.waiting === true).length
-  const toValidate = items.filter(
-    (item) =>
-      item.status === 'draft' ||
-      (item.status === 'ready' && item.waiting !== true && item.humanApproved !== true),
-  ).length
-  const inProgress = items.filter((item) => item.status === 'in_progress').length
+  const waiting = pending.filter((item) => item.status === 'ready' && item.waiting === true).length
+  const toValidate = pending.filter((item) => item.status === 'draft').length
+  const inProgress = pending.filter((item) => item.status === 'in_progress').length
   // Prêtes, approuvées, hors attente, mais pas servies (prise concurrente, verrou) : réessai au prochain prompt.
-  const unserved = items.length - waiting - toValidate - inProgress
+  const unserved = pending.length - waiting - toValidate - inProgress
   const parts = [
     ...(waiting > 0 ? [`${String(waiting)} mission(s) en attente de leurs prérequis`] : []),
     ...(toValidate > 0 ? [`${String(toValidate)} mission(s) à valider par un humain`] : []),
     ...(inProgress > 0 ? [`${String(inProgress)} mission(s) en cours dans une autre session`] : []),
     ...(unserved > 0 ? [`${String(unserved)} mission(s) prête(s) mais non servie(s)`] : []),
+    ...(unapprovedLine === null ? [] : [unapprovedLine]),
   ]
   return {
     text: `Aucune mission prenable maintenant dans ${where} : ${parts.join(', ')}. ${STILL_OPEN}`,
