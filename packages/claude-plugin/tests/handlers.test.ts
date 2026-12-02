@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -450,6 +450,58 @@ describe('PreToolUse', () => {
     expect(await onPreToolUse(write(file), deps({ failMode: 'closed' }))).toMatchObject({
       hookSpecificOutput: { permissionDecision: 'deny' },
     })
+  })
+})
+
+describe('PreToolUse : fichiers d’état du plugin', () => {
+  const write = (file: string, tool = 'Write', cwd = ROOT) =>
+    input(SESSION_A, { cwd, tool_name: tool, tool_input: { file_path: file, content: '{}' } })
+
+  it.each(['Write', 'Edit', 'MultiEdit'])(
+    '%s sous le dossier de données : refusé, même sans workspace rejoint, sans appel',
+    async (tool) => {
+      for (const file of [
+        join(dataDir, 'workers', `${SESSION_A}.json`),
+        join(dataDir, 'missions', `${SESSION_A}.json`),
+        join(dataDir, 'sessions', 'x.json'),
+      ]) {
+        const output = await onPreToolUse(write(file, tool), deps())
+        expect(output).toMatchObject({
+          hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny' },
+        })
+        expect(JSON.stringify(output)).toContain('état du plugin context-hub')
+      }
+      expect(calls).toEqual([])
+    },
+  )
+
+  it('NotebookEdit, chemin relatif, et lien symbolique vers le dossier de données : refusés', async () => {
+    const elsewhere = mkdtempSync(join(tmpdir(), 'context-hub-link-'))
+    try {
+      const link = join(elsewhere, 'donnees')
+      symlinkSync(dataDir, link)
+      const viaLink = await onPreToolUse(write(join(link, 'workers', 'a.json')), deps())
+      expect(viaLink).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } })
+      const relativePath = await onPreToolUse(
+        write('../donnees/workers/a.json', 'Write', join(elsewhere, 'sous')),
+        deps(),
+      )
+      expect(relativePath).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } })
+      const notebook = await onPreToolUse(
+        input(SESSION_A, {
+          tool_name: 'NotebookEdit',
+          tool_input: { notebook_path: join(dataDir, 'n.ipynb') },
+        }),
+        deps(),
+      )
+      expect(notebook).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } })
+    } finally {
+      rmSync(elsewhere, { recursive: true, force: true })
+    }
+  })
+
+  it('un dossier voisin dont le nom prolonge celui des données n’est pas concerné', async () => {
+    expect(await onPreToolUse(write(`${dataDir}-voisin/a.json`), deps())).toBeNull()
   })
 })
 

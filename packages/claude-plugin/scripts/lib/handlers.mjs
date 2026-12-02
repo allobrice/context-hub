@@ -10,6 +10,7 @@ import { isAbsolute, relative, resolve } from 'node:path'
 import { apiFailure, isRecord, workspacePath } from './api.mjs'
 import { defaultLabel, parseCommand, parseWorker, slugify } from './commands.mjs'
 import { localRepoName, parseRemote } from './git.mjs'
+import { pathInside, realPath } from './paths.mjs'
 import {
   listMissions,
   missionCreateIdentity,
@@ -477,7 +478,6 @@ function targetPath(toolInput) {
   return typeof path === 'string' && path !== '' ? path : null
 }
 
-/** @param {string} iso */
 /**
  * @param {string} reason
  * @returns {HookOutput}
@@ -493,17 +493,35 @@ function deny(reason) {
 }
 
 /**
- * Écriture d'un fichier du repo : refusée si un claim d'une AUTRE session le couvre. Serveur
- * injoignable : avertir sans bloquer (`CONTEXT_HUB_FAIL_MODE=open`, défaut) ou bloquer (`closed`).
+ * Fichier d'état du plugin (dossier de données) : l'état du mode ouvrier y vaut accord du lot, et
+ * celui d'une mission dit si cet accord la couvre. Le modèle ne l'écrit jamais par ses outils
+ * d'édition, avec ou sans workspace rejoint (une écriture par Bash n'est pas interceptée).
+ * @param {string} resolved chemin absolu résolu
+ * @param {Deps} deps
+ */
+function isPluginState(resolved, deps) {
+  const dataDir = realPath(resolve(deps.config.dataDir))
+  return resolved === dataDir || pathInside(dataDir, resolved) !== null
+}
+
+/**
+ * Écriture d'un fichier : refusée dans le dossier d'état du plugin ; dans le repo de la session,
+ * refusée si un claim d'une AUTRE session le couvre. Serveur injoignable : avertir sans bloquer
+ * (`CONTEXT_HUB_FAIL_MODE=open`, défaut) ou bloquer (`closed`).
  * @param {HookInput} input
  * @param {Deps} deps
  * @returns {Promise<HookOutput | null>}
  */
 export async function onPreToolUse(input, deps) {
-  const state = readState(deps.config.dataDir, input.session_id)
-  if (state === null) return null
   const file = targetPath(input.tool_input)
   if (file === null) return null
+  if (isPluginState(realPath(resolve(input.cwd, file)), deps)) {
+    return deny(
+      'Écriture refusée : ce fichier appartient à l’état du plugin context-hub (mode ouvrier, mission, workspace), que seul le hook écrit. Ne le modifie jamais, ni par un autre outil, ni par Bash.',
+    )
+  }
+  const state = readState(deps.config.dataDir, input.session_id)
+  if (state === null) return null
   const path = relative(state.repoRoot, resolve(input.cwd, file))
   // Hors du repo de la session : pas de claim possible.
   if (path === '' || path.startsWith('..') || isAbsolute(path)) return null
