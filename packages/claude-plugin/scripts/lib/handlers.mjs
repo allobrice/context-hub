@@ -304,7 +304,7 @@ async function workspaceSync(input, deps) {
  * @param {import('./commands.mjs').PluginCommand} command
  * @param {HookInput} input
  * @param {Deps} deps
- * @returns {Promise<HookOutput>}
+ * @returns {Promise<HookOutput | null>}
  */
 async function runCommand(command, input, deps) {
   const report = (/** @type {string} */ text) => commandReport('UserPromptSubmit', text)
@@ -362,6 +362,7 @@ async function runCommand(command, input, deps) {
       // Le texte de la commande arrive aussi d'un tir de /loop ou d'une tâche planifiée, que rien ne
       // distingue ici d'un prompt tapé : l'ouverture est laissée à UserPromptExpansion.
       const seen = await workerCommandSeen(input, deps)
+      if (seen === null) return null
       return {
         ...report(seen.text),
         ...(seen.systemMessage === undefined ? {} : { systemMessage: seen.systemMessage }),

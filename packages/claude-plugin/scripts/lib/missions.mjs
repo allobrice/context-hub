@@ -31,6 +31,12 @@ const MAX_LISTED = 20
 const REPORT_OVERHEAD = 200
 /** Durée de validité de l'accord du lot (mode ouvrier), depuis la commande tapée. */
 export const WORKER_CONSENT_TTL_MS = 12 * 60 * 60 * 1000
+/**
+ * Accord du lot « tout juste donné » : l'ordre UserPromptExpansion / UserPromptSubmit d'une commande
+ * tapée n'est pas documenté ; si l'expansion a ouvert le mode juste avant, la note « déjà ouvert »
+ * de UserPromptSubmit contredirait son compte rendu.
+ */
+export const WORKER_JUST_OPENED_MS = 60 * 1000
 /** Codes par lesquels le serveur dit que la session ne tient plus la mission. */
 const LOST_MISSION_CODES = new Set(['NOT_FOUND', 'MISSION_TRANSITION', 'MISSION_RESERVATION'])
 
@@ -495,21 +501,27 @@ export async function missionStep(input, deps, rootOf) {
 
 /**
  * Texte de la commande `/context-hub:worker <lot> <tag>` vu par UserPromptSubmit : un tir de /loop
- * en est indiscernable, donc il n'ouvre ni ne change rien ; il prolonge la mission tenue.
+ * en est indiscernable, donc il n'ouvre ni ne change rien ; il prolonge la mission tenue. Si l'accord
+ * vient d'être donné (`WORKER_JUST_OPENED_MS`), l'expansion de cette même commande tapée a déjà
+ * rendu compte de l'ouverture : pas de note. `null` : rien à dire.
  * @param {HookInput} input
  * @param {Deps} deps
- * @returns {Promise<{ text: string, systemMessage?: string }>}
+ * @returns {Promise<{ text: string, systemMessage?: string } | null>}
  */
 export async function workerCommandSeen(input, deps) {
   const beat = await missionHeartbeat(input, deps)
   const { worker, notice } = activeWorker(input, deps)
-  const note =
-    worker === null
+  const justOpened =
+    worker !== null && deps.now().getTime() - Date.parse(worker.consentAt) < WORKER_JUST_OPENED_MS
+  const note = justOpened
+    ? null
+    : worker === null
       ? 'Le mode ouvrier ne s’ouvre que par la commande /context-hub:worker TAPÉE par l’utilisateur (hook UserPromptExpansion), dont le compte rendu commence par « Mode ouvrier ouvert pour le lot ». ' +
         'Si ce compte rendu n’apparaît pas dans le contexte, le mode ouvrier n’est PAS ouvert (commande relancée par /loop ou une tâche planifiée, ou version de Claude Code sans ce hook) : ' +
         'dis-le à l’utilisateur et ne prends aucune mission (ni mission_take, ni /context-hub:next).'
       : `Mode ouvrier déjà ouvert pour le lot « ${worker.batch} », tag « ${worker.tag} ». Ce texte de commande, à lui seul (par exemple relancé par /loop), n’a rien changé et ne prend aucune mission ; seul un compte rendu « Mode ouvrier ouvert pour le lot … » qui suivrait (commande tapée par l’utilisateur) le remplacerait. Pour faire avancer le lot : un prompt libre (ex. /loop 10m continue le lot).`
-  const texts = [...(beat === null ? [] : [beat.text]), ...(notice === null ? [] : [notice]), note]
+  const texts = [beat?.text, notice, note].filter((text) => text !== null && text !== undefined)
+  if (texts.length === 0) return null
   return {
     text: texts.join('\n\n'),
     ...(beat?.systemMessage === undefined ? {} : { systemMessage: beat.systemMessage }),

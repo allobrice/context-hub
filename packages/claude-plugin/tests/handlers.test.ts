@@ -1254,4 +1254,33 @@ describe('mode ouvrier (/context-hub:worker)', () => {
       expect(readWorkerState(dataDir, SESSION_A)).not.toBeNull()
     })
   })
+
+  describe('commande tapée : UserPromptSubmit après l’ouverture (ordre non documenté)', () => {
+    const typed = `/context-hub:worker ${BATCH} web`
+
+    it('accord donné il y a moins d’une minute : heartbeat seul, aucune note « déjà ouvert »', async () => {
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      await onUserPromptExpansion(expansion(`${BATCH} web`), deps())
+      calls = []
+      routes.set(HEARTBEAT, () => ok({ expiresAt: '2026-11-23T10:45:00.000Z' }))
+      const text = contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: typed }), deps()))
+      expect(calls.map((call) => call.path)).toEqual(['/api/missions/badge-web-ecran/heartbeat'])
+      expect(text).toContain('Mission en cours : « badge-web-ecran »')
+      expect(text).not.toContain('déjà ouvert')
+      expect(text).not.toContain('n’est PAS ouvert')
+    })
+
+    it('accord donné il y a moins d’une minute, aucune mission tenue : rien à dire', async () => {
+      openWorker({ consentAt: '2026-11-23T10:11:30.000Z' })
+      expect(await onUserPromptSubmit(input(SESSION_A, { prompt: typed }), deps())).toBeNull()
+      expect(calls).toEqual([])
+      expect(readWorkerState(dataDir, SESSION_A)?.consentAt).toBe('2026-11-23T10:11:30.000Z')
+    })
+
+    it('accord donné il y a plus d’une minute : la note « déjà ouvert » revient', async () => {
+      openWorker({ consentAt: '2026-11-23T10:10:59.000Z' })
+      const text = contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: typed }), deps()))
+      expect(text).toContain(`Mode ouvrier déjà ouvert pour le lot « ${BATCH} »`)
+    })
+  })
 })
