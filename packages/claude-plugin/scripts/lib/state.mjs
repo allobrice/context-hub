@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path'
 
 import { isRecord } from './api.mjs'
+import { MISSION_SLUG_PATTERN } from './commands.mjs'
 
 /** Un `session_id` sûr dans un nom de fichier (pas de « / » ni de « .. »). */
 const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
@@ -47,6 +48,29 @@ function isSessionState(value) {
   )
 }
 
+/** Jeton de réservation remis par le serveur (`chmr_` puis base64url, `reservationToken.ts`). */
+const RESERVATION_TOKEN_PATTERN = /^chmr_[A-Za-z0-9_-]{1,200}$/
+/** Comme `MissionSlugSchema` du domaine : 80 caractères au plus. */
+const MAX_MISSION_SLUG_LENGTH = 80
+
+/**
+ * Slug et jeton d'une mission, venus du serveur puis réinjectés tels quels au modèle (en-tête du
+ * compte rendu, heartbeat, rappels) : de forme stricte, ils ne peuvent ni sauter de ligne ni imiter
+ * une balise ou une consigne du hook.
+ * @param {unknown} slug
+ * @param {unknown} token
+ * @returns {boolean}
+ */
+export function isMissionRef(slug, token) {
+  return (
+    typeof slug === 'string' &&
+    slug.length <= MAX_MISSION_SLUG_LENGTH &&
+    MISSION_SLUG_PATTERN.test(slug) &&
+    typeof token === 'string' &&
+    RESERVATION_TOKEN_PATTERN.test(token)
+  )
+}
+
 /**
  * @typedef {object} MissionState
  * @property {1} version
@@ -69,8 +93,7 @@ function isMissionState(value) {
   return (
     isRecord(value) &&
     value.version === 1 &&
-    typeof value.slug === 'string' &&
-    typeof value.token === 'string' &&
+    isMissionRef(value.slug, value.token) &&
     typeof value.label === 'string' &&
     typeof value.repo === 'string' &&
     typeof value.takenAt === 'string' &&

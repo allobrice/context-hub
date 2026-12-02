@@ -16,6 +16,7 @@ import { defaultLabel } from './commands.mjs'
 import {
   deleteMissionState,
   deleteWorkerState,
+  isMissionRef,
   readMissionState,
   readState,
   readWorkerState,
@@ -188,9 +189,13 @@ function consentLine(author, worker, reasons, stale) {
  */
 function takenReport(taken, session, deps, root, worker, reserved = 0) {
   const { mission, token } = taken
-  if (!isRecord(mission) || typeof token !== 'string') return null
+  if (!isRecord(mission)) return null
   const { slug, title, prompt, codeRef, origin, claim, suspicious } = mission
-  if (typeof slug !== 'string' || typeof prompt !== 'string' || !isRecord(codeRef)) return null
+  // Slug et jeton sont injectés tels quels (en-tête, paramètres des outils) : forme stricte exigée.
+  if (!isMissionRef(slug, token) || typeof slug !== 'string' || typeof token !== 'string') {
+    return null
+  }
+  if (typeof prompt !== 'string' || !isRecord(codeRef)) return null
   const commit = typeof codeRef.commit === 'string' ? codeRef.commit : '?'
   const files = strings(codeRef.files)
   const author =
