@@ -536,6 +536,20 @@ describe('PreToolUse : fichiers d’état du plugin', () => {
     }
   })
 
+  it.each(['darwin', 'win32'] as const)(
+    '%s (système de fichiers insensible à la casse) : chemin en majuscules refusé',
+    async (platform) => {
+      const shouted = join(dataDir, 'workers', `${SESSION_A}.json`).toUpperCase()
+      const output = await onPreToolUse(write(shouted), { ...deps(), platform })
+      expect(output).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } })
+    },
+  )
+
+  it('linux (sensible à la casse) : un autre dossier, en majuscules, n’est pas l’état du plugin', async () => {
+    const shouted = join(dataDir, 'workers', 'a.json').toUpperCase()
+    expect(await onPreToolUse(write(shouted), { ...deps(), platform: 'linux' })).toBeNull()
+  })
+
   it('un dossier voisin dont le nom prolonge celui des données n’est pas concerné', async () => {
     expect(await onPreToolUse(write(`${dataDir}-voisin/a.json`), deps())).toBeNull()
   })

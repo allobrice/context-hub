@@ -64,6 +64,7 @@ const WORKER_COMMAND = 'context-hub:worker'
  * @property {import('./api.mjs').Api} api
  * @property {import('./git.mjs').Git} git
  * @property {() => Date} now
+ * @property {NodeJS.Platform} [platform] plateforme (casse des chemins) ; défaut : `process.platform`
  */
 
 /** @typedef {import('./state.mjs').SessionState} SessionState */
@@ -497,6 +498,10 @@ function deny(reason) {
   }
 }
 
+/** Plateformes dont le système de fichiers est insensible à la casse par défaut. */
+/** @type {ReadonlySet<NodeJS.Platform>} */
+const CASE_INSENSITIVE_PLATFORMS = new Set(['darwin', 'win32'])
+
 /**
  * Fichier d'état du plugin (dossier de données) : l'état du mode ouvrier y vaut accord du lot, et
  * celui d'une mission dit si cet accord la couvre. Le modèle ne l'écrit jamais par ses outils
@@ -505,8 +510,14 @@ function deny(reason) {
  * @param {Deps} deps
  */
 function isPluginState(resolved, deps) {
-  const dataDir = realPath(resolve(deps.config.dataDir))
-  return resolved === dataDir || pathInside(dataDir, resolved) !== null
+  // macOS et Windows : système de fichiers insensible à la casse par défaut, « /Users/X/.Claude »
+  // désigne le même dossier que « /Users/x/.claude ».
+  const platform = deps.platform ?? process.platform
+  const fold = (/** @type {string} */ path) =>
+    CASE_INSENSITIVE_PLATFORMS.has(platform) ? path.toLowerCase() : path
+  const dataDir = fold(realPath(resolve(deps.config.dataDir)))
+  const target = fold(resolved)
+  return target === dataDir || pathInside(dataDir, target) !== null
 }
 
 /**
