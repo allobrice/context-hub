@@ -81,7 +81,16 @@ function insertionOrder(specs: readonly TableSpec[]): TableSpec[] {
   return ordered
 }
 
-/** Les tables du schéma, dans un ordre d'insertion sûr. */
+/**
+ * Tables nées après la bascule vers Postgres : absentes de toute base SQLite, donc vides après un
+ * import (et vidées avec les missions par `TRUNCATE … CASCADE`).
+ */
+const POSTGRES_ONLY_TABLES: ReadonlySet<string> = new Set(['mission_dependencies'])
+
+/** Les tables du schéma présentes dans une base SQLite, dans un ordre d'insertion sûr. */
 export const APP_TABLES: readonly TableSpec[] = insertionOrder(
-  Object.values(schema).filter(isPgTable).map(specOf),
+  Object.values(schema)
+    .filter(isPgTable)
+    .map(specOf)
+    .filter((spec) => !POSTGRES_ONLY_TABLES.has(spec.name)),
 )
