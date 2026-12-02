@@ -413,7 +413,7 @@ export function applyEdit(
   const mission: DraftMission | ReadyMission = unvalidated
     ? { ...before, ...edited, status: 'draft', validation: null }
     : { ...before, ...edited }
-  const detail = changed.join(', ') + (unvalidated ? ' (validation retirée)' : '')
+  const detail = changed.join(', ') + (unvalidated ? MISSION_EVENT_DETAILS.validationWithdrawn : '')
   return { mission, event: editedEvent(before, changes.title, detail, userId, now) }
 }
 
