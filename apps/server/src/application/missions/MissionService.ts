@@ -56,10 +56,13 @@ import type { SessionRef } from '@context-hub/domain/sessions/session.ts'
 
 import type { Clock } from '../ports/Clock.ts'
 import type { ContextStore } from '../ports/ContextStore.ts'
+import type { Logger } from '../ports/Logger.ts'
+import type { MissionJournal } from '../ports/MissionJournal.ts'
 import type {
   ApplyCommand,
   ApplyResult,
   FoundPrerequisite,
+  JobTransition,
   MissionStore,
   RenewResult,
   TakeResult,
@@ -68,6 +71,7 @@ import type {
 } from '../ports/MissionStore.ts'
 import type { SessionInput } from '../sessionKey.ts'
 import type { Viewer } from '../viewer.ts'
+import { MissionJournalWriter, type JournalTransition } from './missionJournalWriter.ts'
 import { generateReservationToken, hashReservationToken } from './reservationToken.ts'
 
 export type MissionScopeInput =
@@ -91,6 +95,8 @@ export interface CreateMissionInput {
   readonly linkedContextIds: readonly string[]
   /** Slugs des prérequis : missions existantes du même lot (`reviewDependencies`). Défaut : aucun. */
   readonly dependsOn?: readonly string[]
+  /** Slug du workspace où journaliser la mission (créateur membre, workspace ouvert). Défaut : aucun. */
+  readonly workspace?: string | null
 }
 
 /** Compteurs du balayage, journalisés par la maintenance. */
@@ -135,6 +141,10 @@ export interface MissionServiceDependencies {
   readonly store: MissionStore
   readonly contextStore: ContextStore
   readonly clock: Clock
+  /** Journal du workspace des missions rattachées. */
+  readonly journal: MissionJournal
+  /** Avertit d'une entrée de journal non écrite (identifiants seulement). */
+  readonly logger: Logger
   readonly newId: () => string
   /** Jeton de réservation (tests : prévisible). */
   readonly newToken?: () => string
@@ -162,6 +172,8 @@ export class MissionService {
   private readonly store: MissionStore
   private readonly contextStore: ContextStore
   private readonly clock: Clock
+  private readonly journal: MissionJournal
+  private readonly journalWriter: MissionJournalWriter
   private readonly newId: () => string
   private readonly newToken: () => string
 
@@ -169,6 +181,8 @@ export class MissionService {
     this.store = dependencies.store
     this.contextStore = dependencies.contextStore
     this.clock = dependencies.clock
+    this.journal = dependencies.journal
+    this.journalWriter = new MissionJournalWriter(dependencies.journal, dependencies.logger)
     this.newId = dependencies.newId
     this.newToken = dependencies.newToken ?? generateReservationToken
   }
@@ -281,12 +295,19 @@ export class MissionService {
 
   /** Rejet d'une mission à valider : elle est supprimée ; renvoie l'événement. */
   async reject(viewer: Viewer, slug: string, reason: string | null): Promise<MissionEvent> {
+    // Lue avant : une mission rejetée est supprimée, son rattachement avec elle.
+    const current = await this.find(viewer, slug)
     const transition = await this.applyAs(
       viewer,
       slug,
       { type: 'reject', reason: reason === null ? null : redactReason(reason) },
       human(viewer),
     )
+    if (transition.kind === 'deleted') {
+      await this.journalWriter.write([
+        { workspaceId: current.workspaceId, event: transition.event, mission: current },
+      ])
+    }
     return transition.event
   }
 
@@ -321,6 +342,7 @@ export class MissionService {
    */
   async expireDue(): Promise<SweepCounts> {
     const { applied } = await this.store.expireDue(this.clock.now())
+    await this.journalWriter.write(applied.map(journalEntry))
     const count = (type: MissionEvent['type']) =>
       applied.filter(({ event }) => event.type === type).length
     return { expired: count('expired'), released: count('released') }
@@ -345,6 +367,10 @@ export class MissionService {
       tokenHash: hashReservationToken(token),
       at: this.clock.now(),
     })
+    await this.journalWriter.write([
+      ...result.swept.map(journalEntry),
+      ...(result.kind === 'taken' ? [journalEntry(result)] : []),
+    ])
     switch (result.kind) {
       case 'empty':
         return null
@@ -458,6 +484,7 @@ export class MissionService {
       await this.store.dependencies(viewer, dependencies.dependsOn),
     )
     const linkedContextIds = await this.checkLinkedContexts(viewer, input.linkedContextIds)
+    const workspaceId = await this.workspaceIdOf(viewer, input.workspace ?? null)
     const base = slugify(input.title).slice(0, SLUG_MAX_LENGTH).replace(/-+$/, '') || 'mission'
     let attempt = 1
     let rereads = 0
@@ -481,7 +508,7 @@ export class MissionService {
           codeRef: { ...input.codeRef, files: review.files },
           freshness: null,
           linkedContextIds,
-          workspaceId: null,
+          workspaceId,
           suspicious: review.suspicious,
         },
         creator,
@@ -490,6 +517,7 @@ export class MissionService {
       const result = await this.store.create(mission, event, prerequisites)
       switch (result.kind) {
         case 'created':
+          await this.journalWriter.write([journalEntry({ mission, event })])
           return this.detail(viewer, mission)
         case 'slug-taken':
           attempt += 1
@@ -504,6 +532,12 @@ export class MissionService {
       }
     }
     throw new MissionRuleError(['slug-taken'])
+  }
+
+  /** @throws WorkspaceNotFoundError, WorkspaceForbiddenError, WorkspaceClosedError */
+  private async workspaceIdOf(viewer: Viewer, slug: string | null): Promise<string | null> {
+    if (slug === null) return null
+    return (await this.journal.resolve(viewer, slug)).id
   }
 
   private async find(viewer: Viewer, slug: string): Promise<Mission> {
@@ -579,6 +613,10 @@ export class MissionService {
     })
     switch (result.kind) {
       case 'applied':
+        await this.journalWriter.write([
+          ...(result.transition.kind === 'updated' ? [journalEntry(result.transition)] : []),
+          ...result.unblocked.map(journalEntry),
+        ])
         return result.transition
       case 'not-found':
         throw new MissionNotFoundError(slug)
@@ -612,6 +650,15 @@ export class MissionService {
     mission: Pick<Mission, 'linkedContextIds'>,
   ): Promise<MissionLinkedContext[]> {
     return resolveLinkedContexts(this.contextStore, viewer, mission.linkedContextIds)
+  }
+}
+
+/** Transition appliquée, à journaliser dans le workspace de sa mission (s'il y en a un). */
+function journalEntry(transition: Pick<JobTransition, 'mission' | 'event'>): JournalTransition {
+  return {
+    workspaceId: transition.mission.workspaceId,
+    event: transition.event,
+    mission: transition.mission,
   }
 }
 
