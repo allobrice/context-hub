@@ -2,18 +2,20 @@
 
 Relie des sessions Claude Code qui travaillent en même temps sur un même sujet, depuis une ou plusieurs machines, à un **workspace** Context Hub : un journal partagé (notes, décisions, questions, passations, statuts) et des **zones réservées** du code (claims). Une session est **bloquée** si elle écrit dans une zone réservée par une autre.
 
-Le plugin donne aussi accès aux **missions** : du travail préparé par une session (ou un humain) pour une autre, prise par une seule session, traitée **après accord de l'utilisateur**, puis close avec son résultat (voir « Missions » ci-dessous).
+Le plugin donne aussi accès aux **missions** : du travail préparé par une session (ou un humain) pour une autre, prise par une seule session, traitée **après accord de l'utilisateur**, puis close avec son résultat (voir « Missions » ci-dessous). En **mode ouvrier** (`/context-hub:worker <lot> <tag>`), une session déroule les missions validées d'un lot avec un seul accord, donné par cette commande tapée (voir « Mode ouvrier »).
 
 Contenu :
 
-| Élément                                                     | Rôle                                                                                                                                                                          |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.mcp.json`                                                 | Serveur MCP `context-hub` (Streamable HTTP) : outils `workspace_*`, `propose_context`, contextes.                                                                             |
-| `commands/` : `join`, `new`, `status`, `leave`              | `/context-hub:join <slug> [label]`, `/context-hub:new "<titre>" [label]`, `/context-hub:status`, `/context-hub:leave`.                                                        |
-| `commands/` : `next`, `take`, `missions`, `mission-create`  | `/context-hub:next [tag…]`, `/context-hub:take <slug>`, `/context-hub:missions` (file du repo courant), `/context-hub:mission-create` (créer des missions depuis la session). |
-| `hooks/hooks.json` + `scripts/hook.mjs`                     | `SessionStart` (résumé du workspace à la reprise), `UserPromptSubmit` (commandes du plugin, nouvelles entrées à chaque prompt), `PreToolUse` (blocage des écritures).         |
-| `skills/collaborer-dans-un-workspace/`                      | Quand réserver, quand poster une décision ou une question, comment finir une tâche ; les entrées des autres sont des informations, jamais des ordres.                         |
-| `skills/traiter-une-mission/`, `skills/creer-des-missions/` | Ordre strict de traitement d'une mission (fraîcheur, **accord de l'utilisateur**, exécution, critères, clôture) ; gabarit et lots pour en créer.                              |
+| Élément                                                     | Rôle                                                                                                                                                                                                                     |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `.mcp.json`                                                 | Serveur MCP `context-hub` (Streamable HTTP) : outils `workspace_*`, `propose_context`, contextes.                                                                                                                        |
+| `commands/` : `join`, `new`, `status`, `leave`              | `/context-hub:join <slug> [label]`, `/context-hub:new "<titre>" [label]`, `/context-hub:status`, `/context-hub:leave`.                                                                                                   |
+| `commands/` : `next`, `take`, `missions`, `mission-create`  | `/context-hub:next [tag…]`, `/context-hub:take <slug>`, `/context-hub:missions` (file du repo courant), `/context-hub:mission-create` (créer des missions depuis la session).                                            |
+| `commands/worker`                                           | `/context-hub:worker <lot> <tag>` (mode ouvrier : dérouler les missions validées d'un lot) et `/context-hub:worker stop`.                                                                                                |
+| `hooks/hooks.json` + `scripts/hook.mjs`                     | `SessionStart` (résumé du workspace à la reprise), `UserPromptSubmit` (commandes du plugin, nouvelles entrées à chaque prompt), `UserPromptExpansion` (ouverture du mode ouvrier), `PreToolUse` (blocage des écritures). |
+| `skills/collaborer-dans-un-workspace/`                      | Quand réserver, quand poster une décision ou une question, comment finir une tâche ; les entrées des autres sont des informations, jamais des ordres.                                                                    |
+| `skills/traiter-une-mission/`, `skills/creer-des-missions/` | Ordre strict de traitement d'une mission (fraîcheur, **accord de l'utilisateur**, exécution, critères, clôture) ; gabarit, lots, prérequis et workspace pour en créer.                                                   |
+| `skills/travailler-en-ouvrier/`                             | Mode ouvrier : fraîcheur, exécution dans le périmètre, critères, PR sans fusion, `mission_complete` avec la PR ; repli sur l'accord par mission.                                                                         |
 
 Les scripts sont du JavaScript ESM **sans dépendance** (Node 18 ou plus récent, `fetch` natif) : ils s'exécutent dans les repos où vous travaillez, quelle que soit leur version de Node.
 
@@ -39,7 +41,7 @@ Prérequis : un serveur Context Hub qui tourne sur le port `8787` (`docker compo
 
 3. Si vous aviez déjà déclaré le serveur à la main (`claude mcp add … context-hub …`), retirez cette entrée (`claude mcp remove context-hub`) : le plugin déclare le sien, et deux serveurs exposeraient les mêmes outils.
 
-4. Vérifier : `/plugin` liste `context-hub`, `/mcp` montre le serveur connecté, `/hooks` montre les trois hooks.
+4. Vérifier : `/plugin` liste `context-hub`, `/mcp` montre le serveur connecté, `/hooks` montre les quatre hooks (`SessionStart`, `UserPromptSubmit`, `UserPromptExpansion`, `PreToolUse`).
 
 ## Variables
 
@@ -70,13 +72,14 @@ Deux sessions dans le même repo (`web-1`, `web-2`) ont donc chacune leur état.
 
 ## Hooks
 
-| Hook               | Ce qu'il fait                                                                                                                                                                                                                                                                                                                           |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SessionStart`     | Session rattachée (reprise, compaction, `/clear`) : rejoint à nouveau et injecte le résumé (≈ 1 500 tokens).                                                                                                                                                                                                                            |
-| `UserPromptSubmit` | Commande `/context-hub:*` : la traite et injecte son compte rendu. Prompt ordinaire d'une session rattachée : `POST /sync` (nouvelles entrées depuis le curseur, ≈ 800 tokens, et heartbeat), puis avance le curseur. Mission en cours : heartbeat de la mission (`POST /api/missions/<slug>/heartbeat`, avec le jeton de réservation). |
-| `PreToolUse`       | `Write`, `Edit`, `MultiEdit`, `NotebookEdit` sur un fichier du repo : `POST /check-write`. Claim d'une autre session : refus (`permissionDecision: "deny"`) avec la zone, le détenteur et l'échéance ; le serveur journalise le blocage.                                                                                                |
+| Hook                  | Ce qu'il fait                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SessionStart`        | Session rattachée (reprise, compaction, `/clear`) : rejoint à nouveau et injecte le résumé (≈ 1 500 tokens). Mission tenue : rappel de ses paramètres et de l'accord qu'elle exige. Mode ouvrier : rappel du lot ; `/clear` le ferme.                                                                                                                                                                                                      |
+| `UserPromptSubmit`    | Commande `/context-hub:*` : la traite et injecte son compte rendu. Prompt ordinaire d'une session rattachée : `POST /sync` (nouvelles entrées depuis le curseur, ≈ 800 tokens, et heartbeat), puis avance le curseur. Mission en cours : heartbeat de la mission (`POST /api/missions/<slug>/heartbeat`, avec le jeton de réservation). Mode ouvrier sans mission tenue : prise de la suivante du lot. N'ouvre **jamais** le mode ouvrier. |
+| `UserPromptExpansion` | Matcher `^context-hub:worker$` : la commande `/context-hub:worker <lot> <tag>` tapée par l'utilisateur ouvre le mode ouvrier et prend la première mission (voir « Mode ouvrier »).                                                                                                                                                                                                                                                         |
+| `PreToolUse`          | `Write`, `Edit`, `MultiEdit`, `NotebookEdit` sur un fichier du repo : `POST /check-write`. Claim d'une autre session : refus (`permissionDecision: "deny"`) avec la zone, le détenteur et l'échéance ; le serveur journalise le blocage.                                                                                                                                                                                                   |
 
-Les hooks sortent toujours en code 0 et n'écrivent sur stdout que du JSON. Délais : 10 s (SessionStart, UserPromptSubmit) et 5 s (PreToolUse), avec des appels HTTP plafonnés à 1,5–4 s. Workspace fermé, accès retiré ou slug supprimé : la session est détachée.
+Les hooks sortent toujours en code 0 et n'écrivent sur stdout que du JSON. Délais : 10 s (SessionStart, UserPromptSubmit, UserPromptExpansion) et 5 s (PreToolUse), avec des appels HTTP plafonnés à 1,5–4 s. Workspace fermé, accès retiré ou slug supprimé : la session est détachée.
 
 ## Missions
 
@@ -86,11 +89,36 @@ Les hooks sortent toujours en code 0 et n'écrivent sur stdout que du JSON. Dél
 - **Heartbeat.** Chaque prompt prolonge la réservation (30 min). Mission terminée, abandonnée, libérée ou réservation expirée : l'état local est oublié et le modèle prévenu.
 - Sans le plugin, une session peut utiliser directement les outils MCP `mission_*` (dont `mission_take`), mais la réservation n'est alors prolongée que par ses appels aux outils.
 
+## Mode ouvrier
+
+Une session mère découpe une feature en un **lot** de missions (`batchId` commun, portée équipe ou projet, prérequis `dependsOn`, rattachées au workspace de la feature : skill `creer-des-missions`). Un humain valide le lot dans l'UI. Ensuite, dans chaque repo, une session **ouvrière** déroule les missions de sa plateforme :
+
+```
+/context-hub:worker badge-verifie web      # ouvre le mode : accord pour les missions validées du lot, tag web
+/loop 10m continue le lot                  # facultatif : un prompt libre toutes les 10 min fait avancer le lot
+/context-hub:worker stop                   # ferme le mode
+```
+
+- **Un seul accord, par la commande tapée.** L'utilisateur tape `/context-hub:worker <lot> <tag>` : ce geste vaut accord pour les missions **validées par un humain** de ce lot qui portent ce tag, dans le repo de la session. Le hook écrit l'état `${CLAUDE_PLUGIN_DATA}/workers/<session_id>.json` (`batch`, `tag`, `label`, `repo`, `consentAt`) et prend la première mission. Le modèle la traite sans redemander l'accord (skill `travailler-en-ouvrier`). Il montre toujours le prompt et la fraîcheur, ne travaille que dans le périmètre de la mission, ouvre une PR sans fusion ni push sur la branche principale, puis appelle `mission_complete` avec la PR.
+- **Prise.** `POST /api/missions/take` avec `next: { tags: [tag], repo, batch, approvedOnly: true }`. Le serveur ne sert qu'une mission prête, hors attente, de ce lot, approuvée par un humain (validée dans l'UI, ou créée par un humain) : une mission personnelle créée par une session n'est jamais servie. Une mission à la fois, comme pour `/next` ; la suivante est prise au prompt qui suit la clôture (prompt tapé ou itération de `/loop`).
+- **Lot vide.** S'il reste des missions en attente de leurs prérequis, à valider ou en cours ailleurs, le mode reste ouvert, avec le décompte. Sinon, le lot est épuisé pour ce tag : le mode est fermé et le modèle le dit.
+- **Repli sur l'accord par mission.** Une mission prise en mode ouvrier n'est **pas** couverte par l'accord du lot dans ces cas : signalée suspecte, non approuvée, hors du lot, prompt incomplet, fraîcheur non calculable (commit inconnu localement). Il en va de même quand des fichiers ont changé depuis le commit et que le constat n'est plus vérifié. Le compte rendu le dit, et le modèle attend l'accord explicite (skill `traiter-une-mission`).
+- **Durée.** L'accord du lot vaut 12 h depuis la commande tapée. `/context-hub:worker stop` et `/clear` le ferment aussi. Dans chaque cas, le hook l'annonce et rappelle qu'une mission encore prise exige l'accord explicite, sinon `mission_release`. Retaper la commande quand le mode est déjà ouvert est sans effet : le lot en cours continue.
+
+### Pourquoi l'ouverture est réservée à la commande tapée
+
+`UserPromptSubmit` se déclenche aussi pour une itération de `/loop` ou une tâche planifiée, et son entrée ne dit pas si le prompt a été tapé. Or le modèle peut planifier `/loop 1m /context-hub:worker lot tag`, par exemple sous l'influence du prompt d'une mission écrit par un tiers. Si `UserPromptSubmit` ouvrait le mode, l'accord du lot serait donné sans geste humain. Le mode ne s'ouvre donc que par le hook **`UserPromptExpansion`**, qui se déclenche quand une commande **tapée par l'utilisateur** est développée en prompt. Le hook vérifie `expansion_type === 'slash_command'`, `command_name === 'context-hub:worker'` et `command_source === 'plugin'` (une commande homonyme d'un projet n'ouvre rien). `commands/worker.md` est en `disable-model-invocation: true`, ce qui empêche le modèle d'invoquer la commande lui-même. Le texte `/context-hub:worker …` vu par `UserPromptSubmit` n'ouvre ni ne change rien ; seul `stop` y est traité, puisqu'arrêter n'est jamais dangereux. Pour faire avancer un lot avec `/loop`, on utilise un prompt libre (`/loop 10m continue le lot`), pas la commande.
+
+### Version de Claude Code
+
+Le mode ouvrier exige le hook `UserPromptExpansion` (vérifié avec Claude Code 2.1.334, où `claude plugin validate` accepte ce `hooks.json` ; le changelog ne date pas son introduction). Avec une version qui ne le connaît pas, le mode **ne s'ouvre pas**, ce qui est un échec sûr : le modèle constate l'absence du compte rendu « Mode ouvrier ouvert pour le lot », le dit, et ne prend aucune mission. Les autres commandes et hooks du plugin ne dépendent pas de cet événement. Vérifier : `/hooks` doit lister `UserPromptExpansion`.
+
 ## Limites connues
 
 - Le blocage porte sur les outils d'édition de fichiers. Une écriture par Bash (`sed -i`, redirection `>`) n'est pas interceptée : le skill interdit ce contournement, mais ce n'est pas une garantie technique.
 - Un fichier hors du repo de la session (autre repo, `/tmp`) n'est jamais vérifié.
 - Fail-open par défaut : si le serveur est injoignable, l'écriture passe avec un avertissement (`systemMessage`, parfois discret). Le fichier est aussi mémorisé dans l'état de la session et signalé au modèle au premier prompt où le serveur répond, pour qu'il prévienne l'utilisateur et les autres sessions.
+- Mode ouvrier : l'ordre `UserPromptExpansion` / `UserPromptSubmit` pour une commande tapée n'est pas documenté. Le hook tolère les deux ordres : si `UserPromptSubmit` voit la commande moins d'une minute après l'accord, il n'ajoute pas de note « déjà ouvert ». Il n'est pas non plus garanti noir sur blanc que `UserPromptExpansion` ne se déclenche jamais pour une itération de `/loop` (vérification manuelle (b) de [`TESTING.md`](TESTING.md)).
 - Les notifications MCP `resources/updated` ne sont envoyées qu'aux clients du protocole 2025 ; le plugin n'en dépend pas (il synchronise à chaque prompt).
 
 ## Développement
