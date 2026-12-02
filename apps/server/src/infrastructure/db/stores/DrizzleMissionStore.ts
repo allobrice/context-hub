@@ -61,8 +61,10 @@ import { MissionResultSchema } from '@context-hub/domain/schemas/missions.ts'
 import { isSameSession, type SessionRef } from '@context-hub/domain/sessions/session.ts'
 
 import type {
+  ApplyCommand,
   ApplyResult,
   ApplyWrite,
+  CreateResult,
   FoundPrerequisite,
   JobTransition,
   MissionBatchOrigin,
@@ -85,11 +87,14 @@ import { isoDate } from '../dates.ts'
 import { missionEvents, missions, missionTags, users } from '../schema.ts'
 import {
   dependenciesIn,
+  dependentCountOf,
   humanApproved,
   insertDependencies,
+  lockFound,
   lockPrerequisitesOf,
   lockPrerequisitesOfSlug,
   lockReadyDependents,
+  noLivePrerequisite,
   noPendingPrerequisite,
   prerequisiteFactsOf,
   prerequisiteIdsIn,
@@ -575,10 +580,17 @@ async function sweepIn(tx: Db, now: Date): Promise<JobTransition[]> {
   for (const mission of await loadAll(tx, claimed)) {
     record(await applyJob(tx, mission, { type: 'expireClaim' }, now))
   }
+  // Une mission prête qui attend un prérequis vivant n'est pas verrouillée : un `complete` en cours
+  // sur ce prérequis pourra la débloquer sans attendre le balayage (ordre des verrous).
   const dueRows = await tx
     .select()
     .from(missions)
-    .where(and(inArray(missions.status, ['draft', 'ready']), lte(missions.expiresAt, at)))
+    .where(
+      and(
+        lte(missions.expiresAt, at),
+        or(eq(missions.status, 'draft'), and(eq(missions.status, 'ready'), noLivePrerequisite(tx))),
+      ),
+    )
     .orderBy(asc(missions.id))
     .for('update', { skipLocked: true })
   const due = await loadAll(tx, dueRows)
@@ -634,16 +646,21 @@ async function unblockDependentsIn(
 }
 
 /**
- * Prise dans la transaction en cours. Par slug : prérequis verrouillés AVANT la mission (ordre des
- * verrous). `next` : la requête exclut déjà les missions en attente ; les prérequis sont relus sous
- * verrou pour que le domaine décide sur des faits verrouillés.
+ * Prise dans la transaction en cours. Par slug : les prérequis ont été verrouillés (`FOR SHARE`) en
+ * tout premier, avant le balayage et la mission (ordre des verrous). `next` : la requête exclut déjà
+ * les missions en attente ; les prérequis sont relus sous verrou pour que le domaine décide sur des
+ * faits verrouillés.
  */
-async function takeIn(tx: Db, write: TakeWrite): Promise<TakeOutcome> {
+async function takeIn(
+  tx: Db,
+  write: TakeWrite,
+  slugFacts: readonly PrerequisiteFact[],
+): Promise<TakeOutcome> {
   const { viewer, target, session, tokenHash, at } = write
   let row: MissionRow | undefined
   let facts: readonly PrerequisiteFact[]
   if ('slug' in target) {
-    facts = await lockPrerequisitesOfSlug(tx, target.slug)
+    facts = slugFacts
     row = await lockVisibleIn(tx, viewer, target.slug)
     if (row === undefined) return { kind: 'not-found' }
   } else {
@@ -666,6 +683,25 @@ async function takeIn(tx: Db, write: TakeWrite): Promise<TakeOutcome> {
   return { kind: 'taken', mission: value.mission, event: value.event }
 }
 
+/** Un prérequis revu a disparu ou changé de statut depuis la revue. */
+function prerequisitesChanged(
+  reviewed: readonly FoundPrerequisite[],
+  locked: readonly FoundPrerequisite[],
+): boolean {
+  const statusById = new Map(locked.map((found) => [found.id, found.status]))
+  return reviewed.some((found) => statusById.get(found.id) !== found.status)
+}
+
+/** Commande complète : le fait du rejet (dépendantes) est compté sous le verrou de la mission. */
+async function withFacts(
+  tx: Db,
+  missionId: string,
+  command: ApplyCommand,
+): Promise<MissionCommand> {
+  if (command.type !== 'reject') return command
+  return { ...command, dependents: await dependentCountOf(tx, missionId) }
+}
+
 /** La session détentrice d'une mission en cours doit présenter le jeton remis à la prise. */
 function holdsToken(row: MissionRow, mission: Mission, actor: MissionActor, hash: string | null) {
   if (actor.kind !== 'session' || mission.status !== 'in_progress') return true
@@ -685,20 +721,33 @@ export class DrizzleMissionStore implements MissionStore {
   create(
     mission: DraftMission | ReadyMission,
     event: MissionEvent,
-    prerequisiteIds: readonly string[] = [],
-  ): Promise<boolean> {
-    return this.db.transaction(async (tx) => {
-      // Slug déjà pris, y compris par une création concurrente : pas d'erreur, `false`.
+    prerequisites: readonly FoundPrerequisite[] = [],
+  ): Promise<CreateResult> {
+    return this.db.transaction(async (tx): Promise<CreateResult> => {
+      // Prérequis relus sous verrou AVANT l'insertion (ordre des verrous) : changés depuis la
+      // revue, rien n'est écrit et le cas d'usage les revoit (jamais d'erreur de clé étrangère).
+      const locked = await lockFound(
+        tx,
+        prerequisites.map((prerequisite) => prerequisite.id),
+      )
+      if (prerequisitesChanged(prerequisites, locked)) {
+        return { kind: 'prerequisites-changed', found: locked }
+      }
+      // Slug déjà pris, y compris par une création concurrente : pas d'erreur.
       const inserted = await tx
         .insert(missions)
         .values(missionRow(mission))
         .onConflictDoNothing({ target: missions.slug })
         .returning({ id: missions.id })
-      if (inserted.length === 0) return false
+      if (inserted.length === 0) return { kind: 'slug-taken' }
       await insertTags(tx, mission.id, mission.tags)
-      await insertDependencies(tx, mission.id, prerequisiteIds)
+      await insertDependencies(
+        tx,
+        mission.id,
+        prerequisites.map((prerequisite) => prerequisite.id),
+      )
       await appendEvent(tx, event)
-      return true
+      return { kind: 'created' }
     })
   }
 
@@ -840,9 +889,12 @@ export class DrizzleMissionStore implements MissionStore {
   }
 
   take(write: TakeWrite): Promise<TakeResult> {
+    const { target } = write
     return this.db.transaction(async (tx): Promise<TakeResult> => {
+      // Par slug : prérequis verrouillés en premier, avant que le balayage ne tienne quoi que ce soit.
+      const slugFacts = 'slug' in target ? await lockPrerequisitesOfSlug(tx, target.slug) : []
       const swept = await sweepIn(tx, write.at)
-      return { ...(await takeIn(tx, write)), swept }
+      return { ...(await takeIn(tx, write, slugFacts)), swept }
     })
   }
 
@@ -858,7 +910,7 @@ export class DrizzleMissionStore implements MissionStore {
       const mission = await load(tx, row)
       // Le jeton d'abord : sans lui, la session n'apprend rien des règles appliquées.
       if (!holdsToken(row, mission, actor, tokenHash)) return { kind: 'token-mismatch' }
-      const result = transition(mission, command, actor, at)
+      const result = transition(mission, await withFacts(tx, row.id, command), actor, at)
       if (!result.ok) return { kind: 'refused', error: result.error }
       const { value } = result
       await persist(tx, value)

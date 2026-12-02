@@ -2932,7 +2932,8 @@
                     "duplicate-dependency",
                     "unknown-dependency",
                     "dependency-outside-batch",
-                    "dependency-closed"
+                    "dependency-closed",
+                    "dependency-outside-scope"
                   ]
                 }
               },
@@ -3249,6 +3250,7 @@
                   "claim-expired",
                   "not-due",
                   "prerequisites-pending",
+                  "has-dependents",
                   "reason-required",
                   "summary-required"
                 ]

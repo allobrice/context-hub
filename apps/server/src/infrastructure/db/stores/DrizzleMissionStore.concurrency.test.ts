@@ -3,8 +3,9 @@
  * tourne dans un worker avec sa propre connexion à une même base Postgres, et tous partent ensemble
  * (voir `test/concurrency/runConcurrently.ts`).
  */
-import { and, eq } from 'drizzle-orm'
+import { asc, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import {
   createPostgresDatabase,
@@ -18,8 +19,8 @@ import {
   type MissionTaskResult,
 } from '../../../test/missionWorker.ts'
 import { toUserId } from '../../../application/viewer.ts'
-import { openDatabase } from '../connection.ts'
-import { missionEvents, users } from '../schema.ts'
+import { openDatabase, type Db } from '../connection.ts'
+import { missionEvents, missions, users } from '../schema.ts'
 import { DrizzleMissionStore } from './DrizzleMissionStore.ts'
 
 const WORKER = new URL('../../../test/missionWorker.ts', import.meta.url)
@@ -41,22 +42,33 @@ async function seedMissions(slugs: readonly string[]): Promise<void> {
   }
 }
 
+const VIEWER = { userId: toUserId('brice') }
+const PREP = { userId: 'brice', userName: 'Brice', sessionLabel: 'prep', repo: null }
+const DAY_MS = 24 * 60 * 60 * 1000
+
 /**
- * Un prérequis pris par la session `prep`, et une dépendante prête qui l'attend.
+ * Un prérequis pris par la session `prep`, et une dépendante prête qui l'attend ; `due` : la
+ * dépendante est déjà échue (le balayage du `take` la croise).
  */
-async function seedPrerequisiteInProgress(): Promise<void> {
+async function seedPrerequisiteInProgress(due: boolean): Promise<void> {
   const { db, close } = await openDatabase(database.url)
   try {
     await db.insert(users).values({ id: 'brice', name: 'Brice' })
     const store = new DrizzleMissionStore(db)
     const prerequisite = readyMission('contrat-api')
-    await store.create(prerequisite.mission, prerequisite.event)
-    const dependent = readyMission('ios')
-    await store.create(dependent.mission, dependent.event, [prerequisite.mission.id])
+    expect(await store.create(prerequisite.mission, prerequisite.event)).toEqual({
+      kind: 'created',
+    })
+    const createdAt = due ? new Date(MISSION_NOW.getTime() - 15 * DAY_MS) : MISSION_NOW
+    const dependent = readyMission('ios', {}, createdAt)
+    const found = await store.dependencies(VIEWER, ['contrat-api'])
+    expect(await store.create(dependent.mission, dependent.event, found)).toEqual({
+      kind: 'created',
+    })
     const taken = await store.take({
-      viewer: { userId: toUserId('brice') },
+      viewer: VIEWER,
       target: { slug: 'contrat-api' },
-      session: { userId: 'brice', userName: 'Brice', sessionLabel: 'prep', repo: null },
+      session: PREP,
       tokenHash: 'hash-prep',
       at: MISSION_NOW,
     })
@@ -66,15 +78,33 @@ async function seedPrerequisiteInProgress(): Promise<void> {
   }
 }
 
-/** Identifiant (ordre d'écriture) du premier événement `type` de la mission `slug`, ou null. */
-async function eventId(slug: string, type: 'completed' | 'taken'): Promise<number | null> {
+const WaitersSchema = z.object({ rows: z.array(z.object({ waiting: z.number() })) })
+
+/** Attend que `count` connexions de la base soient bloquées sur un verrou. */
+async function waitForLockWaiters(db: Db, count: number): Promise<void> {
+  const deadline = Date.now() + 60_000
+  for (;;) {
+    const { rows } = WaitersSchema.parse(
+      await db.execute(
+        sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      ),
+    )
+    if ((rows[0]?.waiting ?? 0) >= count) return
+    if (Date.now() > deadline) throw new Error('les prises ne se sont pas bloquées sur le verrou')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+
+/** Types et identifiants (ordre d'écriture) des événements d'une mission. */
+async function eventsOf(slug: string): Promise<{ id: number; type: string }[]> {
   const { db, close } = await openDatabase(database.url)
   try {
-    const [row] = await db
-      .select({ id: missionEvents.id })
+    return await db
+      .select({ id: missionEvents.id, type: missionEvents.type })
       .from(missionEvents)
-      .where(and(eq(missionEvents.missionSlug, slug), eq(missionEvents.type, type)))
-    return row?.id ?? null
+      .where(eq(missionEvents.missionSlug, slug))
+      .orderBy(asc(missionEvents.id))
   } finally {
     await close()
   }
@@ -128,36 +158,74 @@ describe('DrizzleMissionStore en concurrence (workers, une connexion chacun)', (
     expect(outcomes(results).filter((result) => result.outcome === 'empty')).toHaveLength(7)
   }, 120_000)
 
-  it('take d’une dépendante pendant le complete de son prérequis : jamais prise avant la fin', async () => {
-    await seedPrerequisiteInProgress()
-    const at = new Date(MISSION_NOW.getTime() + 60_000).toISOString()
-    const tasks: MissionTask[] = [
-      { action: 'complete', session: 'prep', slug: 'contrat-api', at },
-      ...SESSIONS.slice(0, 5).map((session) => ({ session, slug: 'ios', at })),
-      ...SESSIONS.slice(5).map((session) => ({ session, slug: null, at })),
-    ]
-    const results = await runConcurrently({
-      worker: WORKER,
-      databaseUrl: database.url,
-      tasks,
-      isResult: isMissionTaskResult,
-    })
-    // Aucun interblocage, aucune erreur : l'ordre des verrous est le même partout.
-    expect(failuresOf(results)).toEqual([])
-    const all = outcomes(results)
-    expect(all.find((result) => result.kind === 'complete')?.outcome).toBe('applied')
-    const takes = all.filter((result) => result.kind === 'take')
-    const taken = takes.filter((result) => result.outcome === 'taken')
-    expect(taken.length).toBeLessThanOrEqual(1)
-    for (const result of takes.filter((each) => each.outcome === 'refused')) {
-      expect(['prerequisites-pending', 'invalid-status']).toContain(result.rejection)
-    }
-    if (taken.length === 1) {
-      const completed = await eventId('contrat-api', 'completed')
-      const takenAt = await eventId('ios', 'taken')
-      expect(completed).not.toBeNull()
-      // Écrit après la validation du complete : jamais prise pendant que le prérequis est ouvert.
-      expect(takenAt ?? 0).toBeGreaterThan(completed ?? Infinity)
-    }
-  }, 120_000)
+  it.each([
+    ['à l’heure', false],
+    ['échue (croisée par le balayage du take)', true],
+  ])(
+    'take d’une dépendante %s pendant le complete de son prérequis : prise seulement après le commit',
+    async (_label, due) => {
+      await seedPrerequisiteInProgress(due)
+      const at = new Date(MISSION_NOW.getTime() + 60_000)
+      const takes: MissionTask[] = SESSIONS.slice(0, 5).map((session) => ({
+        session,
+        slug: 'ios',
+        at: at.toISOString(),
+      }))
+      const { db, close } = await openDatabase(database.url)
+      const { db: observer, close: closeObserver } = await openDatabase(database.url)
+      let running: Promise<unknown[]> = Promise.resolve([])
+      try {
+        // Le test tient le prérequis (comme un `complete` en cours) : les prises doivent l'attendre.
+        await db.transaction(async (tx) => {
+          await tx.select().from(missions).where(eq(missions.slug, 'contrat-api')).for('update')
+          running = runConcurrently({
+            worker: WORKER,
+            databaseUrl: database.url,
+            tasks: takes,
+            isResult: isMissionTaskResult,
+          })
+          await waitForLockWaiters(observer, takes.length)
+          // Le `complete` dans la même transaction (point de sauvegarde) : il verrouille la
+          // dépendante pendant que les prises sont bloquées. Un interblocage ferait échouer l'un.
+          const completed = await new DrizzleMissionStore(tx).apply({
+            viewer: VIEWER,
+            slug: 'contrat-api',
+            command: {
+              type: 'complete',
+              result: { summary: 'Fait.', deliverables: [], metrics: [], acceptanceMet: true },
+            },
+            actor: { kind: 'session', session: PREP },
+            tokenHash: 'hash-prep',
+            at,
+          })
+          expect(completed).toMatchObject({
+            kind: 'applied',
+            unblocked: [{ mission: { slug: 'ios' } }],
+          })
+        })
+        const results = await running
+        expect(failuresOf(results)).toEqual([])
+        expect(
+          outcomes(results)
+            .map((result) => (result.outcome === 'taken' ? 'taken' : result.rejection))
+            .sort(),
+        ).toEqual(['invalid-status', 'invalid-status', 'invalid-status', 'invalid-status', 'taken'])
+        // Débloquée par le complete, puis prise : jamais avant la fin du complete.
+        expect((await eventsOf('ios')).map((event) => event.type)).toEqual([
+          'created',
+          'unblocked',
+          'taken',
+        ])
+        const [completedEvent] = (await eventsOf('contrat-api')).filter(
+          (event) => event.type === 'completed',
+        )
+        const [takenEvent] = (await eventsOf('ios')).filter((event) => event.type === 'taken')
+        expect(takenEvent?.id).toBeGreaterThan(completedEvent?.id ?? Infinity)
+      } finally {
+        await closeObserver()
+        await close()
+      }
+    },
+    120_000,
+  )
 })

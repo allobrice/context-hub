@@ -6,6 +6,7 @@
  * Une mission ne dépend que de missions existantes de son lot : le graphe est acyclique par
  * construction (une mission ne peut pas citer une mission créée après elle).
  */
+import type { Scope } from '../context/types.ts'
 import type { MissionRuleViolation } from './review.ts'
 import { MISSION_MAX_DEPENDENCIES, type Mission, type MissionStatus } from './types.ts'
 
@@ -21,6 +22,18 @@ export interface FoundDependency {
   readonly slug: string
   readonly batchId: string | null
   readonly status: MissionStatus
+  readonly scope: Scope
+}
+
+function sameScope(a: Scope, b: Scope): boolean {
+  switch (a.kind) {
+    case 'personal':
+      return b.kind === 'personal' && b.owner === a.owner
+    case 'project':
+      return b.kind === 'project' && b.repo === a.repo
+    case 'team':
+      return b.kind === 'team' && b.team === a.team
+  }
 }
 
 /** Prérequis non terminés (statut autre que `done`), dans l'ordre reçu. */
@@ -33,8 +46,13 @@ export function pendingPrerequisites(
 /** Statuts d'un prérequis qui ne passera jamais à `done` (aucune commande ne rouvre `expired`). */
 const CLOSED_STATUSES: ReadonlySet<MissionStatus> = new Set(['expired', 'dropped'])
 
-/** Statuts d'un prérequis qui peut encore aboutir. */
-const LIVE_STATUSES: ReadonlySet<MissionStatus> = new Set(['draft', 'ready', 'in_progress'])
+/** Statuts d'un prérequis qui peut encore aboutir (exportés pour les requêtes du store). */
+export const LIVE_PREREQUISITE_STATUSES = [
+  'draft',
+  'ready',
+  'in_progress',
+] as const satisfies readonly MissionStatus[]
+const LIVE_STATUSES: ReadonlySet<MissionStatus> = new Set(LIVE_PREREQUISITE_STATUSES)
 
 /**
  * Prérequis encore vivants (à valider, prêts ou en cours), dans l'ordre reçu. Un prérequis abandonné
@@ -54,13 +72,16 @@ export function isWaiting(
 
 /**
  * Dépendances demandées à la création : au plus `MISSION_MAX_DEPENDENCIES`, sans doublon, toutes
- * trouvées (`found` : missions existantes et visibles), toutes du lot `batchId`, aucune expirée ni
- * abandonnée (la nouvelle mission attendrait un prérequis qui n'aboutira jamais). Un prérequis `done`
- * reste accepté. Une mission hors lot (`batchId` null) ne peut dépendre de rien.
+ * trouvées (`found` : missions existantes et visibles), toutes du lot `batchId` et de la portée
+ * `scope` de la nouvelle mission (sinon le titre d'un prérequis serait servi à des lecteurs qui ne le
+ * voient pas), aucune expirée ni abandonnée (la nouvelle mission attendrait un prérequis qui
+ * n'aboutira jamais). Un prérequis `done` reste accepté. Une mission hors lot (`batchId` null) ne peut
+ * dépendre de rien.
  */
 export function reviewDependencies(
   dependsOn: readonly string[],
   batchId: string | null,
+  scope: Scope,
   found: readonly FoundDependency[],
 ): MissionRuleViolation[] {
   const violations = new Set<MissionRuleViolation>()
@@ -72,7 +93,8 @@ export function reviewDependencies(
     if (mission === undefined) violations.add('unknown-dependency')
     else if (batchId === null || mission.batchId !== batchId) {
       violations.add('dependency-outside-batch')
-    } else if (CLOSED_STATUSES.has(mission.status)) violations.add('dependency-closed')
+    } else if (!sameScope(mission.scope, scope)) violations.add('dependency-outside-scope')
+    else if (CLOSED_STATUSES.has(mission.status)) violations.add('dependency-closed')
   }
   return [...violations]
 }

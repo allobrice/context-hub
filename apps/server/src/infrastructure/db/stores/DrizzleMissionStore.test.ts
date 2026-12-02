@@ -43,7 +43,7 @@ async function seed(
   now = MISSION_NOW,
 ) {
   const { mission, event } = readyMission(slug, overrides, now)
-  expect(await store.create(mission, event)).toBe(true)
+  expect(await store.create(mission, event)).toEqual({ kind: 'created' })
   return mission
 }
 
@@ -85,7 +85,7 @@ describe('DrizzleMissionStore : création et lecture', () => {
   it('refuse un slug déjà pris', async () => {
     await seed('lcp-home')
     const { mission, event } = readyMission('lcp-home', { id: 'other-id' })
-    expect(await store.create(mission, event)).toBe(false)
+    expect(await store.create(mission, event)).toEqual({ kind: 'slug-taken' })
   })
 
   it('applique la portée : une mission personnelle n’est visible que de son propriétaire', async () => {

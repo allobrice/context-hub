@@ -52,7 +52,9 @@ async function seed(
   now = MISSION_NOW,
 ) {
   const { mission, event } = readyMission(slug, overrides, now)
-  expect(await store.create(mission, event, prerequisites.map(idOf))).toBe(true)
+  expect(await store.create(mission, event, await found(prerequisites))).toEqual({
+    kind: 'created',
+  })
   return mission
 }
 
@@ -67,8 +69,16 @@ async function seedBySession(
     { kind: 'session', session: WEB_1 },
     MISSION_NOW,
   )
-  expect(await store.create(mission, event, prerequisites.map(idOf))).toBe(true)
+  expect(await store.create(mission, event, await found(prerequisites))).toEqual({
+    kind: 'created',
+  })
   return mission
+}
+
+/** Prérequis tels que le service les a relus (visibles de Brice), dans l'ordre demandé. */
+async function found(slugs: readonly string[]) {
+  const rows = await store.dependencies(BRICE, slugs)
+  return slugs.flatMap((slug) => rows.filter((row) => row.slug === slug))
 }
 
 function idOf(slug: string): string {
@@ -123,6 +133,17 @@ function drop(slug: string, at = later(1)) {
   })
 }
 
+function reject(slug: string) {
+  return store.apply({
+    viewer: BRICE,
+    slug,
+    command: { type: 'reject', reason: 'Hors sujet' },
+    actor: HUMAN,
+    tokenHash: null,
+    at: later(1),
+  })
+}
+
 function takenSlug(result: TakeResult): string {
   if (result.kind !== 'taken') throw new Error(`prise attendue, obtenu ${result.kind}`)
   return result.mission.slug
@@ -153,7 +174,9 @@ describe('DrizzleMissionStore : création avec prérequis', () => {
     await seed('contrat-api')
     await seed('ios')
     const { mission, event } = readyMission('ios', { id: 'autre-id' })
-    expect(await store.create(mission, event, [idOf('contrat-api')])).toBe(false)
+    expect(await store.create(mission, event, await found(['contrat-api']))).toEqual({
+      kind: 'slug-taken',
+    })
     expect(await store.prerequisites('autre-id')).toEqual([])
   })
 
@@ -161,18 +184,78 @@ describe('DrizzleMissionStore : création avec prérequis', () => {
     await seed('contrat-api')
     await seed('perso-camille', [], { scope: { kind: 'personal', owner: 'camille' } })
     await seed('autre-lot', [], { origin: { ...newMission('x').origin, batchId: 'batch-seo' } })
-    const found = await store.dependencies(BRICE, [
+    const rows = await store.dependencies(BRICE, [
       'contrat-api',
       'perso-camille',
       'autre-lot',
       'inconnue',
     ])
-    expect([...found].sort((a, b) => a.slug.localeCompare(b.slug))).toEqual([
-      { id: idOf('autre-lot'), slug: 'autre-lot', batchId: 'batch-seo', status: 'ready' },
-      { id: idOf('contrat-api'), slug: 'contrat-api', batchId: 'batch-perf', status: 'ready' },
+    const TEAM = { kind: 'team', team: 'allovoisins' }
+    expect([...rows].sort((a, b) => a.slug.localeCompare(b.slug))).toEqual([
+      {
+        id: idOf('autre-lot'),
+        slug: 'autre-lot',
+        batchId: 'batch-seo',
+        status: 'ready',
+        scope: TEAM,
+      },
+      {
+        id: idOf('contrat-api'),
+        slug: 'contrat-api',
+        batchId: 'batch-perf',
+        status: 'ready',
+        scope: TEAM,
+      },
     ])
     expect(await store.dependencies(CAMILLE, ['perso-camille'])).toHaveLength(1)
     expect(await store.dependencies(BRICE, [])).toEqual([])
+  })
+})
+
+describe('DrizzleMissionStore : prérequis changés pendant la création', () => {
+  it('un prérequis fermé depuis la revue : rien n’est créé, les faits relus sont renvoyés', async () => {
+    await seed('contrat-api')
+    const reviewed = await found(['contrat-api'])
+    await drop('contrat-api')
+    const { mission, event } = readyMission('ios')
+    const result = await store.create(mission, event, reviewed)
+    expect(result).toMatchObject({
+      kind: 'prerequisites-changed',
+      found: [{ slug: 'contrat-api', status: 'dropped' }],
+    })
+    expect(await store.findBySlug(BRICE, 'ios')).toBeNull()
+  })
+
+  it('un prérequis disparu depuis la revue (rejeté) : faits relus sans lui, aucune erreur de clé', async () => {
+    await seedBySession('contrat-api')
+    const reviewed = await found(['contrat-api'])
+    await reject('contrat-api')
+    const { mission, event } = readyMission('ios')
+    expect(await store.create(mission, event, reviewed)).toEqual({
+      kind: 'prerequisites-changed',
+      found: [],
+    })
+    expect(await store.findBySlug(BRICE, 'ios')).toBeNull()
+  })
+})
+
+describe('DrizzleMissionStore : rejet d’un prérequis', () => {
+  it('une mission à valider dont d’autres dépendent ne se rejette pas (has-dependents)', async () => {
+    await seedBySession('contrat-api')
+    await seedBySession('ios', ['contrat-api'])
+    expect(await reject('contrat-api')).toMatchObject({
+      kind: 'refused',
+      error: { rejection: 'has-dependents', command: 'reject' },
+    })
+    expect((await store.findBySlug(BRICE, 'contrat-api'))?.status).toBe('draft')
+  })
+
+  it('la dépendante se rejette ; son prérequis peut ensuite l’être aussi', async () => {
+    await seedBySession('contrat-api')
+    await seedBySession('ios', ['contrat-api'])
+    expect((await reject('ios')).kind).toBe('applied')
+    expect(await store.prerequisites(idOf('ios'))).toEqual([])
+    expect((await reject('contrat-api')).kind).toBe('applied')
   })
 })
 

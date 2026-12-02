@@ -4577,7 +4577,7 @@ export interface components {
             code: "MISSION_RULE";
             message: string;
             details: {
-                violations: ("title-empty" | "control-character" | "title-too-long" | "summary-empty" | "summary-too-long" | "prompt-too-long" | "template-incomplete" | "secret-detected" | "suspicious-instruction" | "tag-invalid" | "too-many-tags" | "repo-invalid" | "commit-invalid" | "path-invalid" | "too-many-files" | "slug-taken" | "unknown-context" | "team-required" | "too-many-dependencies" | "duplicate-dependency" | "unknown-dependency" | "dependency-outside-batch" | "dependency-closed")[];
+                violations: ("title-empty" | "control-character" | "title-too-long" | "summary-empty" | "summary-too-long" | "prompt-too-long" | "template-incomplete" | "secret-detected" | "suspicious-instruction" | "tag-invalid" | "too-many-tags" | "repo-invalid" | "commit-invalid" | "path-invalid" | "too-many-files" | "slug-taken" | "unknown-context" | "team-required" | "too-many-dependencies" | "duplicate-dependency" | "unknown-dependency" | "dependency-outside-batch" | "dependency-closed" | "dependency-outside-scope")[];
                 missingSections: ("objective" | "finding" | "files" | "todo" | "acceptance")[];
             };
         };
@@ -4656,7 +4656,7 @@ export interface components {
             message: string;
             details: {
                 /** @enum {string} */
-                rejection: "invalid-status" | "actor-not-allowed" | "not-holder" | "claim-expired" | "not-due" | "prerequisites-pending" | "reason-required" | "summary-required";
+                rejection: "invalid-status" | "actor-not-allowed" | "not-holder" | "claim-expired" | "not-due" | "prerequisites-pending" | "has-dependents" | "reason-required" | "summary-required";
                 status: components["schemas"]["MissionStatus"];
                 /** @enum {string} */
                 command: "validate" | "reject" | "take" | "release" | "expireClaim" | "freshness" | "complete" | "drop" | "expire" | "reopen" | "unblock" | "renew" | "edit";

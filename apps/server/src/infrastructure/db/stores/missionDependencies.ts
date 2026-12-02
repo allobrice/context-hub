@@ -3,12 +3,19 @@
  * FAITS lus pour le cycle de vie (prérequis non terminés, vivants). Aucune règle ici : le domaine
  * décide (`transition`) à partir de ces faits.
  *
- * Ordre des verrous, pour qu'aucun interblocage ne soit possible :
- * - `complete` verrouille le prérequis, puis ses dépendantes (déblocage) ;
- * - `take` par slug verrouille donc les prérequis (`FOR SHARE`) AVANT la mission prise ;
- * - `next` et le balayage choisissent la mission en `SKIP LOCKED` : `next` exclut déjà toute mission
- *   dont un prérequis n'est pas terminé, et le balayage verrouille les prérequis en `SKIP LOCKED`
- *   (un prérequis tenu ailleurs : la mission est laissée au prochain balayage).
+ * Ordre des verrous : toujours le prérequis AVANT sa dépendante, pour éviter les interblocages.
+ * - `complete` verrouille le prérequis (`FOR UPDATE`), puis ses dépendantes prêtes (déblocage) ;
+ * - `create` verrouille les prérequis (`FOR SHARE`) avant d'insérer la dépendante, et `reject`
+ *   compte les dépendantes sous le verrou de la mission rejetée : les deux sont sérialisés ;
+ * - `take` par slug verrouille les prérequis (`FOR SHARE`) AVANT tout le reste, balayage compris ;
+ * - le balayage ne verrouille pas (même en `SKIP LOCKED`) une mission prête qui a un prérequis
+ *   vivant (`noLivePrerequisite`) : il ne tient donc jamais une dépendante qu'un `complete` en cours
+ *   voudrait débloquer. Ses prérequis sont relus en `SKIP LOCKED` (un prérequis tenu ailleurs : la
+ *   mission est laissée au prochain balayage) ;
+ * - `next` exclut les missions dont un prérequis n'est pas terminé (`noPendingPrerequisite`).
+ * Ces exclusions sont évaluées sur l'instantané de la requête : un prérequis qui change d'état dans
+ * l'intervalle peut encore, en théorie, provoquer un interblocage, que Postgres détecte et annule
+ * (erreur, jamais d'état incohérent).
  */
 import {
   and,
@@ -25,13 +32,17 @@ import {
 } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
-import type { MissionPrerequisite } from '@context-hub/domain/missions/dependencies.ts'
+import type { ScopeKind } from '@context-hub/domain/context/types.ts'
+import {
+  LIVE_PREREQUISITE_STATUSES,
+  type MissionPrerequisite,
+} from '@context-hub/domain/missions/dependencies.ts'
 
 import type { FoundPrerequisite } from '../../../application/ports/MissionStore.ts'
 import type { Viewer } from '../../../application/viewer.ts'
 import type { Db } from '../connection.ts'
 import { missionDependencies, missionEvents, missions } from '../schema.ts'
-import { visibleIn } from './scopeRecords.ts'
+import { scopeOf, visibleIn } from './scopeRecords.ts'
 
 /** Prérequis tel qu'il compte pour le cycle de vie : de quoi appliquer les règles du domaine. */
 export interface PrerequisiteFact extends MissionPrerequisite {
@@ -46,6 +57,27 @@ const FACT_COLUMNS = {
 }
 
 const prerequisite = alias(missions, 'prerequisite')
+
+const FOUND_COLUMNS = {
+  id: missions.id,
+  slug: missions.slug,
+  batchId: missions.originBatchId,
+  status: missions.status,
+  scopeKind: missions.scopeKind,
+  scopeValue: missions.scopeValue,
+}
+
+function toFound(row: {
+  readonly id: string
+  readonly slug: string
+  readonly batchId: string | null
+  readonly status: FoundPrerequisite['status']
+  readonly scopeKind: ScopeKind
+  readonly scopeValue: string
+}): FoundPrerequisite {
+  const { scopeKind, scopeValue, ...found } = row
+  return { ...found, scope: scopeOf(scopeKind, scopeValue) }
+}
 
 export async function insertDependencies(
   db: Db,
@@ -65,13 +97,8 @@ export async function dependenciesIn(
   slugs: readonly string[],
 ): Promise<FoundPrerequisite[]> {
   if (slugs.length === 0) return []
-  return db
-    .select({
-      id: missions.id,
-      slug: missions.slug,
-      batchId: missions.originBatchId,
-      status: missions.status,
-    })
+  const rows = await db
+    .select(FOUND_COLUMNS)
     .from(missions)
     .where(
       and(
@@ -79,6 +106,35 @@ export async function dependenciesIn(
         visibleIn({ kind: missions.scopeKind, value: missions.scopeValue }, viewer),
       ),
     )
+  return rows.map(toFound)
+}
+
+/**
+ * Prérequis revus, relus sous verrou (`FOR SHARE`) dans la transaction de la création : un
+ * `complete`, un abandon ou un rejet concurrent se termine avant, et aucun ne peut plus les changer
+ * avant la fin de la création. Ceux qui ont disparu sont absents.
+ */
+export async function lockFound(
+  tx: Db,
+  prerequisiteIds: readonly string[],
+): Promise<FoundPrerequisite[]> {
+  if (prerequisiteIds.length === 0) return []
+  const rows = await tx
+    .select(FOUND_COLUMNS)
+    .from(missions)
+    .where(inArray(missions.id, [...prerequisiteIds]))
+    .orderBy(asc(missions.id))
+    .for('share')
+  return rows.map(toFound)
+}
+
+/** Nombre de missions qui dépendent de celle-ci (fait du rejet, lu sous le verrou de la mission). */
+export async function dependentCountOf(db: Db, missionId: string): Promise<number> {
+  const rows = await db
+    .select({ missionId: missionDependencies.missionId })
+    .from(missionDependencies)
+    .where(eq(missionDependencies.prerequisiteId, missionId))
+  return rows.length
 }
 
 /**
@@ -119,6 +175,25 @@ export function noPendingPrerequisite(db: Db): SQL {
       .from(missionDependencies)
       .innerJoin(prerequisite, eq(prerequisite.id, missionDependencies.prerequisiteId))
       .where(and(eq(missionDependencies.missionId, missions.id), ne(prerequisite.status, 'done'))),
+  )
+}
+
+/**
+ * Condition du balayage : aucun prérequis vivant (à valider, prêt, en cours). Une mission prête qui
+ * attend n'est ni expirée ni même verrouillée (voir l'ordre des verrous dans l'en-tête).
+ */
+export function noLivePrerequisite(db: Db): SQL {
+  return notExists(
+    db
+      .select({ id: prerequisite.id })
+      .from(missionDependencies)
+      .innerJoin(prerequisite, eq(prerequisite.id, missionDependencies.prerequisiteId))
+      .where(
+        and(
+          eq(missionDependencies.missionId, missions.id),
+          inArray(prerequisite.status, [...LIVE_PREREQUISITE_STATUSES]),
+        ),
+      ),
   )
 }
 

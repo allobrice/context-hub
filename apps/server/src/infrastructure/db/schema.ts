@@ -387,9 +387,11 @@ export const missions = pgTable(
 )
 
 /**
- * Prérequis d'une mission : missions existantes de son lot, écrites à la création et jamais modifiées
- * ensuite. Une mission supprimée (rejet d'une mission à valider) emporte ses lignes, dans les deux
- * sens. `mission_dependencies_prerequisite_idx` retrouve les dépendantes d'un prérequis (déblocage).
+ * Prérequis d'une mission : missions existantes de son lot et de sa portée, écrites à la création et
+ * jamais modifiées ensuite. Une dépendante supprimée (rejet d'une mission à valider) emporte ses
+ * lignes ; un prérequis, lui, ne se supprime pas tant qu'une mission en dépend (`RESTRICT`, et le
+ * rejet est refusé avant par le domaine : `has-dependents`). `mission_dependencies_prerequisite_idx`
+ * retrouve les dépendantes d'un prérequis (déblocage, rejet).
  */
 export const missionDependencies = pgTable(
   'mission_dependencies',
@@ -399,7 +401,7 @@ export const missionDependencies = pgTable(
       .references(() => missions.id, { onDelete: 'cascade' }),
     prerequisiteId: text('prerequisite_id')
       .notNull()
-      .references(() => missions.id, { onDelete: 'cascade' }),
+      .references(() => missions.id, { onDelete: 'restrict' }),
   },
   (table) => [
     primaryKey({ columns: [table.missionId, table.prerequisiteId] }),

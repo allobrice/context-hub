@@ -268,6 +268,8 @@ export class InMemoryMissionRepository implements MissionRepository {
       this.apply(this.find(slug), {
         type: 'reject',
         reason: reason === null ? null : redactReason(reason),
+        // Le dépôt en mémoire ne modélise pas les prérequis : aucune mission n'en dépend.
+        dependents: 0,
       })
     })
   }

@@ -144,6 +144,8 @@ const SLUG_MAX_LENGTH = 60
 const SLUG_ATTEMPTS = 10
 /** Suffixes lisibles (`-2`, `-3`), puis aléatoires : un titre récurrent ne bloque jamais la création. */
 const READABLE_SLUG_ATTEMPTS = 3
+/** Relectures des prérequis changés pendant la création (chacune suit une transition réelle). */
+const PREREQUISITE_REREADS = 5
 
 /** Acteur d'une commande `apply` (le job n'en passe pas : il balaye dans le store). */
 type HumanOrSession = Exclude<MissionActor, { readonly kind: 'job' }>
@@ -445,14 +447,21 @@ export class MissionService {
     if (review.violations.length > 0) {
       throw new MissionRuleError(review.violations, review.missingSections)
     }
-    const prerequisites = await this.checkDependencies(
-      viewer,
-      input.dependsOn ?? [],
-      input.origin.batchId,
+    const scope = scopeOf(viewer, input.scope)
+    const dependencies = {
+      dependsOn: input.dependsOn ?? [],
+      batchId: input.origin.batchId,
+      scope,
+    }
+    let prerequisites = reviewedPrerequisites(
+      dependencies,
+      await this.store.dependencies(viewer, dependencies.dependsOn),
     )
     const linkedContextIds = await this.checkLinkedContexts(viewer, input.linkedContextIds)
     const base = slugify(input.title).slice(0, SLUG_MAX_LENGTH).replace(/-+$/, '') || 'mission'
-    for (let attempt = 1; attempt <= SLUG_ATTEMPTS; attempt += 1) {
+    let attempt = 1
+    let rereads = 0
+    while (attempt <= SLUG_ATTEMPTS) {
       const { mission, event } = createMission(
         {
           id: this.newId(),
@@ -462,7 +471,7 @@ export class MissionService {
           prompt: input.prompt,
           priority: input.priority,
           tags: input.tags,
-          scope: scopeOf(viewer, input.scope),
+          scope,
           origin: {
             label: input.origin.label.trim(),
             batchId: input.origin.batchId,
@@ -478,9 +487,20 @@ export class MissionService {
         creator,
         this.clock.now(),
       )
-      const prerequisiteIds = prerequisites.map((prerequisite) => prerequisite.id)
-      if (await this.store.create(mission, event, prerequisiteIds)) {
-        return this.detail(viewer, mission)
+      const result = await this.store.create(mission, event, prerequisites)
+      switch (result.kind) {
+        case 'created':
+          return this.detail(viewer, mission)
+        case 'slug-taken':
+          attempt += 1
+          break
+        case 'prerequisites-changed':
+          // Un prérequis a changé depuis la revue : revu à nouveau sur les faits relus sous verrou
+          // (fermé ou disparu → MissionRuleError), puis nouvel essai.
+          rereads += 1
+          if (rereads > PREREQUISITE_REREADS)
+            throw new Error('Prérequis instables : création abandonnée')
+          prerequisites = reviewedPrerequisites(dependencies, result.found)
       }
     }
     throw new MissionRuleError(['slug-taken'])
@@ -580,23 +600,6 @@ export class MissionService {
     }
   }
 
-  /**
-   * Prérequis demandés, relus en base (lot, statut) et revus par le domaine, dans l'ordre demandé.
-   * @throws MissionRuleError
-   */
-  private async checkDependencies(
-    viewer: Viewer,
-    dependsOn: readonly string[],
-    batchId: string | null,
-  ): Promise<FoundPrerequisite[]> {
-    if (dependsOn.length === 0) return []
-    const found = await this.store.dependencies(viewer, dependsOn)
-    const violations = reviewDependencies(dependsOn, batchId, found)
-    if (violations.length > 0) throw new MissionRuleError(violations)
-    const bySlug = new Map(found.map((prerequisite) => [prerequisite.slug, prerequisite]))
-    return dependsOn.flatMap((slug) => bySlug.get(slug) ?? [])
-  }
-
   /** Contextes liés publiés et visibles, sans doublon. @throws MissionRuleError */
   private async checkLinkedContexts(viewer: Viewer, ids: readonly string[]): Promise<ContextId[]> {
     const checked = await checkLinkedContexts(this.contextStore, viewer, ids)
@@ -626,6 +629,27 @@ function scopeOf(viewer: Viewer, input: MissionScopeInput): Scope {
     case 'project':
       return { kind: 'project', repo: input.repo }
   }
+}
+
+/** Dépendances demandées à la création, et ce que le domaine doit savoir de la mission créée. */
+interface DependencyRequest {
+  readonly dependsOn: readonly string[]
+  readonly batchId: string | null
+  readonly scope: Scope
+}
+
+/**
+ * Prérequis trouvés, revus par le domaine (`reviewDependencies`), dans l'ordre demandé.
+ * @throws MissionRuleError
+ */
+function reviewedPrerequisites(
+  request: DependencyRequest,
+  found: readonly FoundPrerequisite[],
+): FoundPrerequisite[] {
+  const violations = reviewDependencies(request.dependsOn, request.batchId, request.scope, found)
+  if (violations.length > 0) throw new MissionRuleError(violations)
+  const bySlug = new Map(found.map((prerequisite) => [prerequisite.slug, prerequisite]))
+  return request.dependsOn.flatMap((slug) => bySlug.get(slug) ?? [])
 }
 
 function updatedOrThrow(slug: string, result: UpdateResult): Mission {

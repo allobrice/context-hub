@@ -79,12 +79,15 @@ export type TakeResult = TakeOutcome & { readonly swept: readonly JobTransition[
 
 /**
  * Commandes de `apply`. `take` passe par `take` (qui remet le jeton de réservation) ; `expire`,
- * `expireClaim` et `unblock` sont réservées au job.
+ * `expireClaim` et `unblock` sont réservées au job. `reject` est demandé sans son fait
+ * (`dependents`) : le store le compte sous verrou.
  */
-export type ApplyCommand = Exclude<
-  MissionCommand,
-  { readonly type: 'take' | 'expire' | 'expireClaim' | 'unblock' }
->
+export type ApplyCommand =
+  | Exclude<
+      MissionCommand,
+      { readonly type: 'take' | 'expire' | 'expireClaim' | 'unblock' | 'reject' }
+    >
+  | { readonly type: 'reject'; readonly reason: string | null }
 
 export interface ApplyWrite {
   readonly viewer: Viewer
@@ -136,6 +139,15 @@ export interface FoundPrerequisite extends FoundDependency {
   readonly id: string
 }
 
+export type CreateResult =
+  | { readonly kind: 'created' }
+  | { readonly kind: 'slug-taken' }
+  /**
+   * Un prérequis a changé (statut) ou disparu depuis la revue : rien n'est créé. `found` = les
+   * prérequis relus sous verrou, à revoir par le domaine avant de réessayer.
+   */
+  | { readonly kind: 'prerequisites-changed'; readonly found: readonly FoundPrerequisite[] }
+
 /** Filtres de la file : statuts voulus, et filtres communs aux compteurs (tags, repo, lot). */
 export interface MissionQuery {
   readonly statuses: readonly MissionStatus[]
@@ -185,14 +197,15 @@ export type UpdateResult =
 
 export interface MissionStore {
   /**
-   * Crée la mission et ses prérequis (identifiants déjà revus par `reviewDependencies`), dans une
-   * transaction. @returns false si le slug est déjà pris.
+   * Crée la mission et ses prérequis (déjà revus par `reviewDependencies`), dans une transaction qui
+   * les relit d'abord sous verrou (`FOR SHARE`) : un prérequis changé ou disparu depuis la revue
+   * n'est jamais écrit.
    */
   create(
     mission: DraftMission | ReadyMission,
     event: MissionEvent,
-    prerequisiteIds?: readonly string[],
-  ): Promise<boolean>
+    prerequisites?: readonly FoundPrerequisite[],
+  ): Promise<CreateResult>
   /** Missions visibles du viewer parmi ces slugs (les inconnues sont absentes). */
   dependencies(viewer: Viewer, slugs: readonly string[]): Promise<readonly FoundPrerequisite[]>
   /** Prérequis d'une mission (slug, titre, statut), par ancienneté. */

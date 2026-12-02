@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { MissionRuleError } from '@context-hub/domain/missions/errors.ts'
+import { MissionRuleError, MissionTransitionError } from '@context-hub/domain/missions/errors.ts'
 
 import { ManualClock } from '../../test/manualClock.ts'
 import { MISSION_NOW, PROMPT } from '../../test/missionFixtures.ts'
@@ -105,6 +105,14 @@ describe('MissionService : création avec prérequis', () => {
         api.missions.createByHuman(BRICE, input('Écran iOS', { dependsOn: [dropped] })),
       ),
     ).toEqual(['dependency-closed'])
+    expect(
+      await violationsOf(
+        api.missions.createByHuman(
+          BRICE,
+          input('Écran iOS', { scope: { kind: 'personal' }, dependsOn: [dropped] }),
+        ),
+      ),
+    ).toEqual(['dependency-outside-scope'])
     const list = await api.missions.list(BRICE, {
       filter: 'all',
       tags: [],
@@ -124,6 +132,26 @@ describe('MissionService : création avec prérequis', () => {
       waiting: false,
       dependsOn: [{ slug: contract, status: 'done' }],
     })
+  })
+})
+
+describe('MissionService : rejet d’un prérequis', () => {
+  it('refusé tant qu’une mission en dépend (MissionTransitionError has-dependents)', async () => {
+    const session = { session: 'ios-1', repo: FRONT }
+    const contract = (await api.missions.createBySession(BRICE, input('Contrat API'), session))
+      .mission.slug
+    await api.missions.createBySession(
+      BRICE,
+      input('Écran iOS', { dependsOn: [contract] }),
+      session,
+    )
+    const refused: unknown = await api.missions.reject(BRICE, contract, null).then(
+      () => null,
+      (reason: unknown) => reason,
+    )
+    expect(refused).toBeInstanceOf(MissionTransitionError)
+    expect(refused).toMatchObject({ refusal: { rejection: 'has-dependents', command: 'reject' } })
+    expect((await api.missions.get(BRICE, contract)).mission.status).toBe('draft')
   })
 })
 

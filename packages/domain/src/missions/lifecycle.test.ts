@@ -214,7 +214,7 @@ function missionIn(status: MissionStatus): Mission {
 /** Une commande valide de chaque type : l'ajout d'une commande à la table ne compile plus ici. */
 const COMMANDS: Readonly<Record<MissionCommandType, MissionCommand>> = {
   validate: { type: 'validate' },
-  reject: { type: 'reject', reason: 'Doublon' },
+  reject: { type: 'reject', reason: 'Doublon', dependents: 0 },
   take: { type: 'take', pendingPrerequisites: 0 },
   release: { type: 'release' },
   expireClaim: { type: 'expireClaim' },
@@ -462,11 +462,25 @@ describe('reject', () => {
     ['', null],
     [null, null],
   ])('raison %j → mission supprimée, événement rejected (détail %j)', (reason, detail) => {
-    const result = expectOk(transition(draftMission(), { type: 'reject', reason }, HUMAN, NOW))
+    const result = expectOk(
+      transition(draftMission(), { type: 'reject', reason, dependents: 0 }, HUMAN, NOW),
+    )
     expect(result).toEqual({
       kind: 'deleted',
       event: eventOf('rejected', { userId: 'u-lead' }, detail),
     })
+  })
+})
+
+describe('reject d’un prérequis', () => {
+  it('une mission dont d’autres dépendent ne se rejette pas : has-dependents', () => {
+    const result = transition(
+      draftMission(),
+      { type: 'reject', reason: 'Doublon', dependents: 2 },
+      HUMAN,
+      NOW,
+    )
+    expect(rejectionOf(result)).toBe('has-dependents')
   })
 })
 

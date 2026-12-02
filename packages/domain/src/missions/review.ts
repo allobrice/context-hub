@@ -54,6 +54,8 @@ export type MissionRuleViolation =
   | 'dependency-outside-batch'
   /** Prérequis expiré ou abandonné : il ne passera jamais à `done`. */
   | 'dependency-closed'
+  /** Prérequis d'une autre portée que la mission créée. */
+  | 'dependency-outside-scope'
 
 export const MISSION_RULE_VIOLATIONS = [
   'title-empty',
@@ -79,6 +81,7 @@ export const MISSION_RULE_VIOLATIONS = [
   'unknown-dependency',
   'dependency-outside-batch',
   'dependency-closed',
+  'dependency-outside-scope',
 ] as const satisfies readonly MissionRuleViolation[]
 
 /** Champs relus : texte libre, tags et référence de code. */
