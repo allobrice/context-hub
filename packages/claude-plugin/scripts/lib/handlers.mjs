@@ -5,7 +5,7 @@
  * Tout texte venu du serveur (résumé, delta) est une DONNÉE écrite par d'autres sessions : il est
  * injecté dans une balise `<context-hub>` et le serveur l'attribue déjà entrée par entrée.
  */
-import { isAbsolute, relative, resolve } from 'node:path'
+import { resolve } from 'node:path'
 
 import { apiFailure, isRecord, workspacePath } from './api.mjs'
 import { defaultLabel, parseCommand, parseWorker, slugify } from './commands.mjs'
@@ -515,16 +515,17 @@ function isPluginState(resolved, deps) {
 export async function onPreToolUse(input, deps) {
   const file = targetPath(input.tool_input)
   if (file === null) return null
-  if (isPluginState(realPath(resolve(input.cwd, file)), deps)) {
+  const resolved = realPath(resolve(input.cwd, file))
+  if (isPluginState(resolved, deps)) {
     return deny(
       'Écriture refusée : ce fichier appartient à l’état du plugin context-hub (mode ouvrier, mission, workspace), que seul le hook écrit. Ne le modifie jamais, ni par un autre outil, ni par Bash.',
     )
   }
   const state = readState(deps.config.dataDir, input.session_id)
   if (state === null) return null
-  const path = relative(state.repoRoot, resolve(input.cwd, file))
+  const path = pathInside(realPath(resolve(state.repoRoot)), resolved)
   // Hors du repo de la session : pas de claim possible.
-  if (path === '' || path.startsWith('..') || isAbsolute(path)) return null
+  if (path === null) return null
   const result = await deps.api.post(
     workspacePath(state.workspace, '/check-write'),
     { repo: state.repo, path: path.split('\\').join('/'), session: state.label },

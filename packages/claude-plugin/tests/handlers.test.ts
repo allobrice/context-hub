@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -422,6 +422,42 @@ describe('PreToolUse', () => {
       ),
     ).toBeNull()
     expect(calls).toEqual([])
+  })
+
+  it('un dossier du repo dont le nom commence par deux points (..cache) est vérifié', async () => {
+    routes.set('POST /api/workspaces/migration-auth/check-write', () => ok({ allowed: true }))
+    await onPreToolUse(write(`${ROOT}/..cache/x.ts`), deps())
+    await onPreToolUse(write('..github/y.yml'), deps())
+    expect(calls.map((call) => call.body)).toEqual([
+      { repo: 'allovoisins/front', path: '..cache/x.ts', session: 'web-2' },
+      { repo: 'allovoisins/front', path: '..github/y.yml', session: 'web-2' },
+    ])
+  })
+
+  it('repo ouvert par un lien symbolique : chemins résolus des deux côtés, l’écriture est vérifiée', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'context-hub-repo-'))
+    try {
+      const real = join(base, 'front')
+      mkdirSync(join(real, 'src'), { recursive: true })
+      const link = join(base, 'lien')
+      symlinkSync(real, link)
+      routes.set('POST /api/workspaces/migration-auth/check-write', () => ok({ allowed: true }))
+      // Racine mémorisée réelle (git rev-parse), session ouverte par le lien.
+      writeState(dataDir, SESSION_B, joinedState({ repoRoot: real }))
+      await onPreToolUse(
+        input(SESSION_B, { cwd: link, tool_name: 'Write', tool_input: { file_path: 'src/a.ts' } }),
+        deps(),
+      )
+      // Racine mémorisée par le lien, fichier donné par son chemin réel (pas encore créé).
+      writeState(dataDir, SESSION_B, joinedState({ repoRoot: link }))
+      await onPreToolUse(write(join(real, 'src', 'neuf', 'b.ts')), deps())
+      expect(calls.map((call) => call.body)).toEqual([
+        { repo: 'allovoisins/front', path: 'src/a.ts', session: 'web-2' },
+        { repo: 'allovoisins/front', path: 'src/neuf/b.ts', session: 'web-2' },
+      ])
+    } finally {
+      rmSync(base, { recursive: true, force: true })
+    }
   })
 
   it('fail-open : l’écriture non vérifiée est signalée au modèle au prochain prompt synchronisé', async () => {
