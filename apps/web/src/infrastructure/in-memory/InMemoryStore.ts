@@ -31,6 +31,8 @@ export interface InMemoryState {
 export interface MissionRecord {
   mission: Mission
   events: MissionEvent[]
+  /** Identifiants des prérequis (missions du même lot), fixés à la création. */
+  readonly dependsOn: readonly string[]
 }
 
 /** Un workspace et tout ce qui en dépend, mutable par le repository in-memory. */
@@ -59,6 +61,9 @@ export function createDemoState(): InMemoryState {
     missions: MISSION_FIXTURES.map((fixture) => ({
       mission: fixture.mission,
       events: [...fixture.events],
+      dependsOn: fixture.dependsOn.flatMap(
+        (slug) => MISSION_FIXTURES.find(({ mission }) => mission.slug === slug)?.mission.id ?? [],
+      ),
     })),
   }
 }
@@ -68,4 +73,25 @@ export function visibleState(state: InMemoryState, mode: MockMode): InMemoryStat
   return mode === 'empty'
     ? { contexts: [], collections: [], tags: [], workspaces: [], missions: [] }
     : state
+}
+
+/**
+ * Ajoute une entrée au journal d'un workspace : `seq` suivant, sans trou, et activité du workspace
+ * mise à jour (comme le serveur). Partagé par les repositories des workspaces et des missions.
+ */
+export function appendEntry(
+  record: WorkspaceRecord,
+  entry: Omit<WorkspaceEntry, 'workspaceId' | 'seq' | 'createdAt'>,
+  at: Date,
+): WorkspaceEntry {
+  const createdAt = at.toISOString()
+  const created: WorkspaceEntry = {
+    ...entry,
+    workspaceId: record.workspace.id,
+    seq: record.entries.length + 1,
+    createdAt,
+  }
+  record.entries.push(created)
+  record.workspace = { ...record.workspace, lastActivityAt: createdAt }
+  return created
 }

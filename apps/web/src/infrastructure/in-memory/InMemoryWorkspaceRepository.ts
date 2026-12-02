@@ -35,7 +35,12 @@ import {
   type WorkspaceList,
 } from '@context-hub/domain/workspaces/types.ts'
 import { DEMO_USERS } from '@context-hub/domain/fixtures/workspaces.ts'
-import { visibleState, type InMemoryState, type WorkspaceRecord } from './InMemoryStore.ts'
+import {
+  appendEntry,
+  visibleState,
+  type InMemoryState,
+  type WorkspaceRecord,
+} from './InMemoryStore.ts'
 import type { MockMode } from './mockMode.ts'
 import {
   simulateMutation,
@@ -277,16 +282,7 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
     record: WorkspaceRecord,
     entry: Omit<WorkspaceEntry, 'workspaceId' | 'seq' | 'createdAt'>,
   ): WorkspaceEntry {
-    const createdAt = this.clock.now().toISOString()
-    const created: WorkspaceEntry = {
-      ...entry,
-      workspaceId: record.workspace.id,
-      seq: record.entries.length + 1,
-      createdAt,
-    }
-    record.entries.push(created)
-    record.workspace = { ...record.workspace, lastActivityAt: createdAt }
-    return created
+    return appendEntry(record, entry, this.clock.now())
   }
 
   private appendSystem(record: WorkspaceRecord, system: SystemSource, body: string): void {

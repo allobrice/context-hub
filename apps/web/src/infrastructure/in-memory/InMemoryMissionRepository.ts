@@ -5,17 +5,26 @@ import {
   MissionBatchNotFoundError,
   MissionConflictError,
   MissionNotFoundError,
+  MissionReservationError,
   MissionRuleError,
   MissionTransitionError,
 } from '@context-hub/domain/missions/errors.ts'
 import { countStatuses, toFilterCounts } from '@context-hub/domain/missions/counts.ts'
+import {
+  pendingPrerequisites,
+  reviewDependencies,
+} from '@context-hub/domain/missions/dependencies.ts'
 import {
   applyEdit,
   createMission,
   transition,
   type MissionCommand,
 } from '@context-hub/domain/missions/lifecycle.ts'
-import { redactReason, reviewMission } from '@context-hub/domain/missions/review.ts'
+import {
+  redactReason,
+  reviewMission,
+  reviewWorkspaceLink,
+} from '@context-hub/domain/missions/review.ts'
 import {
   MISSION_FILTER_STATUSES,
   toMissionSummary,
@@ -27,12 +36,18 @@ import {
   missionUserIds,
   promptTokens,
   toMissionFacets,
+  type MissionActor,
   type MissionEvent,
   type MissionEventActor,
   type MissionView,
 } from '@context-hub/domain/missions/types.ts'
 import { toMissionView } from '@context-hub/domain/missions/view.ts'
 import type { SessionRef } from '@context-hub/domain/sessions/session.ts'
+import {
+  WorkspaceClosedError,
+  WorkspaceForbiddenError,
+  WorkspaceNotFoundError,
+} from '@context-hub/domain/shared/errors.ts'
 
 import type { Clock } from '../../application/ports/Clock.ts'
 import type {
@@ -43,6 +58,8 @@ import type {
   UpdateMissionCommand,
 } from '../../application/ports/MissionRepository.ts'
 import { visibleState, type InMemoryState, type MissionRecord } from './InMemoryStore.ts'
+import { dependentsOf, foundDependencies, prerequisitesOf } from './missionGraph.ts'
+import { recordInJournal } from './missionJournal.ts'
 import {
   simulateMutation,
   simulatePrimary,
@@ -82,6 +99,8 @@ function userNamesOf(mission: Mission, events: readonly MissionEvent[]): Record<
 /** Utilisateur de la démo (les actions humaines de l'UI lui sont attribuées). */
 const CURRENT_USER_ID = 'brice'
 const HUMAN = { kind: 'human', userId: CURRENT_USER_ID } as const
+/** Le job de maintenance : auteur du déblocage d'une mission en attente. */
+const JOB = { kind: 'job' } as const
 
 /** File par priorité, puis ancienneté (comme le serveur). */
 function byQueueOrder(a: MissionRecord, b: MissionRecord): number {
@@ -103,14 +122,15 @@ function scopeOf(input: MissionScopeInput): Scope {
   }
 }
 
-/** Mission servie : les fixtures de démo n'ont pas de prérequis (dépendances lues plus tard). */
-function view(mission: Mission): MissionView {
-  return toMissionView(mission, [])
-}
-
-/** Joue le rôle du serveur : mêmes règles du domaine (relecture, cycle de vie, garde de version). */
+/**
+ * Joue le rôle du serveur : mêmes règles du domaine (relecture, prérequis, cycle de vie, garde de
+ * version, journal du workspace rattaché). `takeAsSession` et `completeAsSession`, hors du port de
+ * l'UI, jouent une session Claude Code (plugin) pour la suite de contrat.
+ */
 export class InMemoryMissionRepository implements MissionRepository {
   private sequence = 0
+  /** Jeton de réservation remis à la session qui tient chaque mission (par identifiant). */
+  private readonly claimTokens = new Map<string, string>()
 
   constructor(
     private readonly state: InMemoryState,
@@ -132,7 +152,7 @@ export class InMemoryMissionRepository implements MissionRepository {
         items: matching
           .filter(({ mission }) => MISSION_FILTER_STATUSES[query.filter].includes(mission.status))
           .sort(byQueueOrder)
-          .map(({ mission }) => toMissionSummary(view(mission))),
+          .map((record) => toMissionSummary(this.view(record))),
         counts: toFilterCounts(countStatuses(matching.map(({ mission }) => mission))),
         facets: toMissionFacets(
           inBatch.flatMap(({ mission }) => mission.tags),
@@ -184,9 +204,22 @@ export class InMemoryMissionRepository implements MissionRepository {
       if (review.violations.length > 0) {
         throw new MissionRuleError(review.violations, review.missingSections)
       }
+      const scope = scopeOf(command.scope)
+      // Comme le serveur : avant toute résolution, une mission personnelle ne se rattache pas.
+      const linkViolations = reviewWorkspaceLink(scope.kind, command.workspace)
+      if (linkViolations.length > 0) throw new MissionRuleError(linkViolations)
+      const found = foundDependencies(this.visible(), command.dependsOn)
+      const dependencyViolations = reviewDependencies(
+        command.dependsOn,
+        command.origin.batchId,
+        scope,
+        found,
+      )
+      if (dependencyViolations.length > 0) throw new MissionRuleError(dependencyViolations)
       if (!command.linkedContextIds.every((id) => this.isLinkable(id))) {
         throw new MissionRuleError(['unknown-context'])
       }
+      const workspaceId = this.attachableWorkspace(command.workspace)
       this.sequence += 1
       const { mission, event } = createMission(
         {
@@ -197,19 +230,27 @@ export class InMemoryMissionRepository implements MissionRepository {
           prompt: command.prompt,
           priority: command.priority,
           tags: command.tags,
-          scope: scopeOf(command.scope),
+          scope,
           origin: { ...command.origin, session: null, createdBy: CURRENT_USER_ID },
           codeRef: { ...command.codeRef, files: review.files },
           freshness: null,
           linkedContextIds: command.linkedContextIds.map(toContextId),
-          workspaceId: null,
+          workspaceId,
           suspicious: review.suspicious,
         },
         HUMAN,
         this.clock.now(),
       )
-      const record = { mission, events: [event] }
+      const record = {
+        mission,
+        events: [event],
+        dependsOn: command.dependsOn.flatMap(
+          (slug) =>
+            this.state.missions.find((item) => item.mission.slug === slug)?.mission.id ?? [],
+        ),
+      }
       this.state.missions.push(record)
+      recordInJournal(this.state, mission, event, this.clock.now())
       return this.detail(record)
     })
   }
@@ -255,6 +296,7 @@ export class InMemoryMissionRepository implements MissionRepository {
       if (edited === null) return this.detail(record)
       record.mission = { ...edited.mission, suspicious: review.suspicious }
       record.events = [...record.events, edited.event]
+      recordInJournal(this.state, record.mission, edited.event, this.clock.now())
       return this.detail(record)
     })
   }
@@ -265,11 +307,11 @@ export class InMemoryMissionRepository implements MissionRepository {
 
   async reject(slug: string, reason: string | null): Promise<void> {
     await simulateMutation(this.simulation, () => {
-      this.apply(this.find(slug), {
+      const record = this.find(slug)
+      this.apply(record, {
         type: 'reject',
         reason: reason === null ? null : redactReason(reason),
-        // Le dépôt en mémoire ne modélise pas les prérequis : aucune mission n'en dépend.
-        dependents: 0,
+        dependents: dependentsOf(this.state, record.mission.id).length,
       })
     })
   }
@@ -284,6 +326,59 @@ export class InMemoryMissionRepository implements MissionRepository {
 
   reopen(slug: string): Promise<MissionDetail> {
     return this.act(slug, { type: 'reopen' })
+  }
+
+  /**
+   * Prise par une session (plugin, `POST /api/missions/take` par slug) : refusée tant qu'un prérequis
+   * n'est pas terminé. Renvoie le jeton de réservation.
+   */
+  takeAsSession(slug: string, sessionLabel: string): Promise<string> {
+    return simulateMutation(this.simulation, () => {
+      const record = this.find(slug)
+      const pending = pendingPrerequisites(prerequisitesOf(this.state, record)).length
+      const session: SessionRef = {
+        userId: CURRENT_USER_ID,
+        userName: DEMO_USERS.brice.name,
+        sessionLabel,
+        repo: record.mission.codeRef.repo,
+      }
+      this.apply(
+        record,
+        { type: 'take', pendingPrerequisites: pending },
+        { kind: 'session', session },
+      )
+      this.sequence += 1
+      const token = `chmr_memoire_${String(this.sequence)}`
+      this.claimTokens.set(record.mission.id, token)
+      return token
+    })
+  }
+
+  /**
+   * Fin d'une mission par la session qui la tient (`mission_complete`) ; le dernier prérequis
+   * terminé débloque ses dépendantes en attente, dans la même opération (comme le serveur).
+   */
+  completeAsSession(slug: string, token: string, summary: string): Promise<void> {
+    return simulateMutation(this.simulation, () => {
+      const record = this.find(slug)
+      const { mission } = record
+      if (mission.status !== 'in_progress' || this.claimTokens.get(mission.id) !== token) {
+        throw new MissionReservationError(slug)
+      }
+      const result = { summary, deliverables: [], metrics: [], acceptanceMet: true }
+      this.apply(
+        record,
+        { type: 'complete', result },
+        { kind: 'session', session: mission.claim.session },
+      )
+      this.claimTokens.delete(mission.id)
+      for (const dependent of dependentsOf(this.state, mission.id)) {
+        const pending = pendingPrerequisites(prerequisitesOf(this.state, dependent)).length
+        if (dependent.mission.status === 'ready' && pending === 0) {
+          this.apply(dependent, { type: 'unblock', pendingPrerequisites: 0 }, JOB)
+        }
+      }
+    })
   }
 
   private act(
@@ -302,17 +397,40 @@ export class InMemoryMissionRepository implements MissionRepository {
     })
   }
 
-  /** Transition du domaine, au nom de l'utilisateur de la démo ; un rejet supprime la mission. */
-  private apply(record: MissionRecord, command: MissionCommand): void {
-    const result = transition(record.mission, command, HUMAN, this.clock.now())
+  /**
+   * Transition du domaine (par défaut au nom de l'utilisateur de la démo), journalisée dans le
+   * workspace rattaché ; un rejet supprime la mission.
+   */
+  private apply(record: MissionRecord, command: MissionCommand, actor: MissionActor = HUMAN): void {
+    const now = this.clock.now()
+    const result = transition(record.mission, command, actor, now)
     if (!result.ok) throw new MissionTransitionError(result.error)
     const { value } = result
     if (value.kind === 'deleted') {
       this.state.missions = this.state.missions.filter((item) => item !== record)
+      recordInJournal(this.state, record.mission, value.event, now)
       return
     }
     record.mission = value.mission
     record.events = [...record.events, value.event]
+    recordInJournal(this.state, value.mission, value.event, now)
+  }
+
+  /** Comme le serveur (`resolveForMission`) : workspace existant, dont Brice est membre, ouvert. */
+  private attachableWorkspace(slug: string | null): string | null {
+    if (slug === null) return null
+    const record = this.state.workspaces.find(({ workspace }) => workspace.slug === slug)
+    if (record === undefined) throw new WorkspaceNotFoundError(slug)
+    if (!record.members.some((member) => member.userId === CURRENT_USER_ID)) {
+      throw new WorkspaceForbiddenError(slug)
+    }
+    if (record.workspace.status === 'closed') throw new WorkspaceClosedError(slug)
+    return record.workspace.id
+  }
+
+  /** Mission servie avec ses faits dérivés (prérequis, attente, approbation). */
+  private view(record: MissionRecord): MissionView {
+    return toMissionView(record.mission, prerequisitesOf(this.state, record))
   }
 
   /** Missions visibles : `empty` et `missions-empty` présentent une file vide (maquette 32). */
@@ -352,7 +470,7 @@ export class InMemoryMissionRepository implements MissionRepository {
   private detail(record: MissionRecord): MissionDetail {
     const { mission } = record
     return {
-      mission: view(mission),
+      mission: this.view(record),
       promptTokens: promptTokens(mission.prompt),
       linkedContexts: this.linkedContexts(mission),
       events: record.events,
