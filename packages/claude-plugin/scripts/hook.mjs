@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * Point d'entrée des hooks du plugin context-hub : `node hook.mjs <SessionStart|UserPromptSubmit|PreToolUse>`.
+ * Point d'entrée des hooks du plugin context-hub : `node hook.mjs <SessionStart|UserPromptSubmit|UserPromptExpansion|PreToolUse>`.
  * Lit l'entrée JSON sur stdin, écrit au plus un objet JSON sur stdout, et sort TOUJOURS en code 0 :
  * une panne du plugin ne doit jamais bloquer la session (sauf refus explicite en PreToolUse).
  */
@@ -10,11 +10,18 @@ import { readFileSync } from 'node:fs'
 import { createApi } from './lib/api.mjs'
 import { readConfig } from './lib/config.mjs'
 import { systemGit } from './lib/git.mjs'
-import { isHookInput, onPreToolUse, onSessionStart, onUserPromptSubmit } from './lib/handlers.mjs'
+import {
+  isHookInput,
+  onPreToolUse,
+  onSessionStart,
+  onUserPromptExpansion,
+  onUserPromptSubmit,
+} from './lib/handlers.mjs'
 
 const HANDLERS = {
   SessionStart: onSessionStart,
   UserPromptSubmit: onUserPromptSubmit,
+  UserPromptExpansion: onUserPromptExpansion,
   PreToolUse: onPreToolUse,
 }
 

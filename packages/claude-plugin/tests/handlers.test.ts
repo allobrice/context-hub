@@ -10,11 +10,21 @@ import type { Git } from '../scripts/lib/git.mjs'
 import {
   onPreToolUse,
   onSessionStart,
+  onUserPromptExpansion,
   onUserPromptSubmit,
   type Deps,
   type HookInput,
 } from '../scripts/lib/handlers.mjs'
-import { readState, writeState, type SessionState } from '../scripts/lib/state.mjs'
+import {
+  readMissionState,
+  readState,
+  readWorkerState,
+  writeMissionState,
+  writeState,
+  writeWorkerState,
+  type SessionState,
+  type WorkerState,
+} from '../scripts/lib/state.mjs'
 
 const ROOT = '/home/dev/front'
 const SESSION_A = 'aaaa1111-0000-4000-8000-000000000001'
@@ -770,6 +780,354 @@ describe('missions', () => {
       )
       expect(text).toContain('Session context-hub : tu es « web-2 »')
       expect(text).toContain('Mission en cours')
+    })
+  })
+})
+
+describe('mode ouvrier (/context-hub:worker)', () => {
+  const BATCH = 'badge-verifie'
+  const TAKE_BODY = {
+    session: 'front-aaaa',
+    repo: 'allovoisins/front',
+    next: { tags: ['web'], repo: 'allovoisins/front', batch: BATCH, approvedOnly: true },
+  }
+  const LIST_PATH = `/api/missions?filter=todo&tags=web&repo=allovoisins%2Ffront&batch=${BATCH}`
+  const HEARTBEAT = 'POST /api/missions/badge-web-ecran/heartbeat'
+
+  function workerTaken(overrides: Record<string, unknown> = {}) {
+    return {
+      taken: {
+        mission: {
+          slug: 'badge-web-ecran',
+          title: 'Badge vérifié : écran web',
+          prompt: '## Objectif\nAfficher le badge.',
+          codeRef: { repo: 'allovoisins/front', commit: 'b52d0f1', files: ['app/badge.vue'] },
+          origin: { label: 'Badge vérifié', batchId: BATCH, session: { sessionLabel: 'mere-1' } },
+          claim: { expiresAt: '2026-11-23T10:42:00.000Z' },
+          suspicious: false,
+          humanApproved: true,
+          ...overrides,
+        },
+        token: 'chmr_worker-token',
+        promptTokens: 12,
+        linkedContexts: [],
+      },
+    }
+  }
+
+  function expansion(args: string, command = 'context-hub:worker'): HookInput {
+    return input(SESSION_A, {
+      hook_event_name: 'UserPromptExpansion',
+      expansion_type: 'slash_command',
+      command_name: command,
+      command_args: args,
+      command_source: 'plugin',
+      prompt: `/${command} ${args}`,
+    })
+  }
+
+  function openWorker(overrides: Partial<WorkerState> = {}): void {
+    writeWorkerState(dataDir, SESSION_A, {
+      version: 1,
+      batch: BATCH,
+      tag: 'web',
+      label: 'front-aaaa',
+      repo: 'allovoisins/front',
+      consentAt: '2026-11-23T10:00:00.000Z',
+      ...overrides,
+    })
+  }
+
+  describe('ouverture : seulement par la commande tapée (UserPromptExpansion)', () => {
+    it('ouvre le mode, mémorise l’accord du lot et prend la première mission avec le filtre', async () => {
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      const output = await onUserPromptExpansion(expansion(`${BATCH} web`), deps())
+      expect(calls).toEqual([{ method: 'POST', path: '/api/missions/take', body: TAKE_BODY }])
+      expect(readWorkerState(dataDir, SESSION_A)).toEqual({
+        version: 1,
+        batch: BATCH,
+        tag: 'web',
+        label: 'front-aaaa',
+        repo: 'allovoisins/front',
+        consentAt: '2026-11-23T10:12:00.000Z',
+      })
+      expect(output).toMatchObject({
+        hookSpecificOutput: { hookEventName: 'UserPromptExpansion' },
+      })
+      const text = contextOf(output) ?? ''
+      expect(text).toContain(`Mode ouvrier ouvert pour le lot « ${BATCH} », tag « web »`)
+      expect(text).toContain(`accord donné par l’utilisateur pour le lot « ${BATCH} »`)
+      expect(text).toContain('exécute sans redemander')
+      expect(text).toContain('PAS par l’utilisateur')
+      expect(text).not.toContain('ATTENDS son accord explicite')
+      expect(text).toContain('│ ## Objectif')
+      expect(readMissionState(dataDir, SESSION_A)).toMatchObject({
+        slug: 'badge-web-ecran',
+        token: 'chmr_worker-token',
+        batch: BATCH,
+      })
+    })
+
+    it('le texte de la commande reçu par UserPromptSubmit (ex. tir de /loop) n’ouvre rien', async () => {
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      const output = await onUserPromptSubmit(
+        input(SESSION_A, { prompt: `/context-hub:worker ${BATCH} web` }),
+        deps(),
+      )
+      expect(calls).toEqual([])
+      expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
+      const text = contextOf(output) ?? ''
+      expect(text).toContain('mode ouvrier n’est PAS ouvert')
+      expect(text).toContain('ne prends aucune mission')
+    })
+
+    it('autre commande, ou arguments invalides : l’expansion ne fait rien', async () => {
+      expect(await onUserPromptExpansion(expansion('x y', 'context-hub:next'), deps())).toBeNull()
+      expect(
+        await onUserPromptExpansion(expansion(`${BATCH} web`, 'context-hub:worker-x'), deps()),
+      ).toBeNull()
+      expect(await onUserPromptExpansion(expansion('lot;rm web'), deps())).toBeNull()
+      expect(
+        await onUserPromptExpansion(
+          { ...expansion(`${BATCH} web`), expansion_type: 'mcp_prompt' },
+          deps(),
+        ),
+      ).toBeNull()
+      expect(calls).toEqual([])
+      expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
+    })
+
+    it('mission déjà tenue : refus, le mode n’est pas ouvert (une mission à la fois)', async () => {
+      writeMissionState(dataDir, SESSION_A, {
+        version: 1,
+        slug: 'autre-mission',
+        token: 'chmr_autre',
+        label: 'front-aaaa',
+        repo: 'allovoisins/front',
+        takenAt: '2026-11-23T10:00:00.000Z',
+      })
+      routes.set('POST /api/missions/autre-mission/heartbeat', () =>
+        ok({ expiresAt: '2026-11-23T10:45:00.000Z' }),
+      )
+      const text = contextOf(await onUserPromptExpansion(expansion(`${BATCH} web`), deps())) ?? ''
+      expect(text).toContain('tient déjà la mission « autre-mission »')
+      expect(calls.map((call) => call.path)).toEqual(['/api/missions/autre-mission/heartbeat'])
+      expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
+    })
+  })
+
+  describe('déroulé à chaque prompt', () => {
+    it('mode ouvert, aucune mission tenue : un prompt ordinaire prend la suivante', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      const text =
+        contextOf(
+          await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue le lot' }), deps()),
+        ) ?? ''
+      expect(calls).toEqual([{ method: 'POST', path: '/api/missions/take', body: TAKE_BODY }])
+      expect(text).toContain('Mission « badge-web-ecran » prise')
+      expect(text).toContain('accord donné par l’utilisateur pour le lot')
+    })
+
+    it('mission tenue : heartbeat seulement, pas de nouvelle prise', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())
+      calls = []
+      routes.set(HEARTBEAT, () => ok({ expiresAt: '2026-11-23T10:45:00.000Z' }))
+      await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())
+      expect(calls.map((call) => call.path)).toEqual(['/api/missions/badge-web-ecran/heartbeat'])
+    })
+
+    it('mission close (complete) : la suivante est prise au même prompt', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())
+      calls = []
+      routes.set(HEARTBEAT, () => httpError(409, 'MISSION_TRANSITION'))
+      routes.set('POST /api/missions/take', () =>
+        ok(workerTaken({ slug: 'badge-web-profil', title: 'Badge : profil' })),
+      )
+      const text =
+        contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ?? ''
+      expect(calls.map((call) => call.path)).toEqual([
+        '/api/missions/badge-web-ecran/heartbeat',
+        '/api/missions/take',
+      ])
+      expect(text).toContain('n’est plus tenue')
+      expect(text).toContain('Mission « badge-web-profil » prise')
+    })
+
+    it('sans mode ouvrier : un prompt ordinaire ne prend rien', async () => {
+      expect(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())).toBeNull()
+      expect(calls).toEqual([])
+    })
+  })
+
+  describe('repli sur l’accord par mission', () => {
+    it.each([
+      ['signalée suspecte', { suspicious: true }, 'INSTRUCTION SUSPECTE DÉTECTÉE'],
+      ['non approuvée par un humain', { humanApproved: false }, 'pas validée par un humain'],
+      [
+        'hors du lot',
+        { origin: { label: 'x', batchId: 'autre-lot', session: null } },
+        'hors du lot',
+      ],
+    ])('mission %s : accord explicite exigé, accord du lot non mémorisé', async (_, extra, why) => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok(workerTaken(extra)))
+      const text =
+        contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ?? ''
+      expect(text).toContain(why)
+      expect(text).toContain('l’accord du lot NE couvre PAS cette mission')
+      expect(text).toContain('ATTENDS son accord explicite')
+      expect(text).not.toContain('exécute sans redemander')
+      expect(readMissionState(dataDir, SESSION_A)?.batch).toBeUndefined()
+    })
+
+    it('fichiers modifiés depuis le commit : accord du lot seulement si le constat est revérifié', async () => {
+      openWorker()
+      changed = ['app/badge.vue']
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      const text =
+        contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ?? ''
+      expect(text).toContain('1 fichier(s) modifié(s) depuis le commit')
+      expect(text).toContain(
+        'si le constat n’est plus vérifié (ou en cas de doute), l’accord du lot ne suffit plus',
+      )
+      expect(readMissionState(dataDir, SESSION_A)).toMatchObject({ batch: BATCH, stale: true })
+    })
+  })
+
+  it('prompt trop long : jamais couvert par l’accord du lot (prompt incomplet)', async () => {
+    openWorker()
+    const long = Array.from({ length: 800 }, (_, index) => `ligne ${String(index)}`).join('\n')
+    routes.set('POST /api/missions/take', () => ok(workerTaken({ prompt: long })))
+    const text =
+      contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ?? ''
+    expect(text).toContain('PROMPT INCOMPLET')
+    expect(text).toContain('l’accord du lot NE couvre PAS cette mission (prompt incomplet)')
+    expect(text).not.toContain('exécute sans redemander')
+    expect(text.length).toBeLessThanOrEqual(10_000)
+    expect(readMissionState(dataDir, SESSION_A)?.batch).toBeUndefined()
+  })
+
+  describe('file vide pour ce lot et ce tag', () => {
+    it('lot épuisé (ni prête, ni en attente) : l’état ouvrier est supprimé et le dit', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok({ taken: null }))
+      routes.set(`GET ${LIST_PATH}`, () => ok({ items: [] }))
+      const text =
+        contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ?? ''
+      expect(calls.map((call) => call.path)).toEqual(['/api/missions/take', LIST_PATH])
+      expect(text).toContain(`Lot « ${BATCH} » épuisé pour le tag « web »`)
+      expect(text).toContain('Mode ouvrier fermé')
+      expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
+    })
+
+    it('en attente seulement : le mode reste ouvert', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok({ taken: null }))
+      routes.set(`GET ${LIST_PATH}`, () =>
+        ok({
+          items: [
+            { slug: 'badge-web-liste', status: 'ready', waiting: true, humanApproved: true },
+            { slug: 'badge-web-admin', status: 'draft', waiting: false, humanApproved: false },
+          ],
+        }),
+      )
+      const text =
+        contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ?? ''
+      expect(text).toContain('1 mission(s) en attente de leurs prérequis')
+      expect(text).toContain('1 mission(s) à valider par un humain')
+      expect(readWorkerState(dataDir, SESSION_A)).not.toBeNull()
+    })
+
+    it('état du lot illisible (serveur injoignable) : le mode reste ouvert', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok({ taken: null }))
+      const text =
+        contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ?? ''
+      expect(text).toContain('Aucune mission prenable')
+      expect(readWorkerState(dataDir, SESSION_A)).not.toBeNull()
+    })
+
+    it('à l’ouverture, lot inconnu ou épuisé : le mode est refermé aussitôt', async () => {
+      routes.set('POST /api/missions/take', () => ok({ taken: null }))
+      routes.set(`GET ${LIST_PATH}`, () => ok({ items: [] }))
+      const text = contextOf(await onUserPromptExpansion(expansion(`${BATCH} web`), deps())) ?? ''
+      expect(text).toContain('épuisé')
+      expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
+    })
+  })
+
+  describe('/context-hub:worker stop', () => {
+    it('ferme le mode ; la mission tenue redemande l’accord de l’utilisateur', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())
+      calls = []
+      const text =
+        contextOf(
+          await onUserPromptSubmit(
+            input(SESSION_A, { prompt: '/context-hub:worker stop' }),
+            deps(),
+          ),
+        ) ?? ''
+      expect(calls).toEqual([])
+      expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
+      expect(text).toContain(`Mode ouvrier fermé (lot « ${BATCH} », tag « web »)`)
+      expect(text).toContain('« badge-web-ecran » reste prise')
+      expect(text).toContain('accord explicite')
+    })
+
+    it('sans mode ouvert : le dit', async () => {
+      const text =
+        contextOf(
+          await onUserPromptSubmit(
+            input(SESSION_A, { prompt: '/context-hub:worker stop' }),
+            deps(),
+          ),
+        ) ?? ''
+      expect(text).toContain('Aucun mode ouvrier ouvert')
+    })
+
+    it('l’expansion de « stop » ne fait rien (UserPromptSubmit l’a traité)', async () => {
+      openWorker()
+      expect(await onUserPromptExpansion(expansion('stop'), deps())).toBeNull()
+      expect(readWorkerState(dataDir, SESSION_A)).not.toBeNull()
+    })
+  })
+
+  describe('SessionStart (reprise, compaction)', () => {
+    it('mode ouvert : rappelle le lot et l’accord, sans exiger de reconsentement', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())
+      const text = contextOf(await onSessionStart(input(SESSION_A, { source: 'compact' }), deps()))
+      expect(text).toContain(`Mode ouvrier ouvert pour le lot « ${BATCH} », tag « web »`)
+      expect(text).toContain('Mission en cours : « badge-web-ecran »')
+      expect(text).toContain('pas besoin de redemander l’accord')
+      expect(text).not.toContain('redemande-le avant toute action')
+    })
+
+    it('mode fermé entre-temps : la mission du lot redemande l’accord', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())
+      await onUserPromptSubmit(input(SESSION_A, { prompt: '/context-hub:worker stop' }), deps())
+      const text = contextOf(await onSessionStart(input(SESSION_A, { source: 'compact' }), deps()))
+      expect(text).toContain('redemande-le avant toute action')
+      expect(text).not.toContain('Mode ouvrier')
+    })
+
+    it('mission suspecte du lot : le rappel exige l’accord', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok(workerTaken({ suspicious: true })))
+      await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())
+      const text = contextOf(await onSessionStart(input(SESSION_A, { source: 'resume' }), deps()))
+      expect(text).toContain('Mode ouvrier ouvert')
+      expect(text).toContain('redemande-le avant toute action')
     })
   })
 })

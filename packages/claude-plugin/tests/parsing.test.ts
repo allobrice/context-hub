@@ -122,3 +122,31 @@ describe('parseCommand : missions', () => {
     })
   })
 })
+
+describe('parseCommand : worker', () => {
+  it.each([
+    [
+      '/context-hub:worker badge-verifie web',
+      { kind: 'worker', batch: 'badge-verifie', tag: 'web' },
+    ],
+    [
+      '  /context-hub:worker audit_perf.2026-11-25 Web ',
+      { kind: 'worker', batch: 'audit_perf.2026-11-25', tag: 'web' },
+    ],
+    ['/context-hub:worker stop', { kind: 'worker-stop' }],
+    ['/context-hub:worker stop web', { kind: 'worker', batch: 'stop', tag: 'web' }],
+  ])('%s', (prompt, expected) => {
+    expect(parseCommand(prompt)).toEqual(expected)
+  })
+
+  it.each([
+    '/context-hub:worker',
+    '/context-hub:worker badge-verifie',
+    '/context-hub:worker badge-verifie web ios',
+    '/context-hub:worker badge;rm web',
+    '/context-hub:worker badge-verifie $(whoami)',
+    `/context-hub:worker ${'a'.repeat(81)} web`,
+  ])('refuse %s', (prompt) => {
+    expect(parseCommand(prompt)).toMatchObject({ kind: 'invalid', command: 'worker' })
+  })
+})

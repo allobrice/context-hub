@@ -150,6 +150,26 @@ describe('hook.mjs (processus)', () => {
     expect(Date.now() - start).toBeLessThan(5000)
   })
 
+  it('UserPromptExpansion d’une autre commande : code 0, aucune sortie, aucun appel', async () => {
+    const url = await startServer()
+    const stdin = JSON.stringify({
+      session_id: SESSION,
+      cwd: ROOT,
+      hook_event_name: 'UserPromptExpansion',
+      expansion_type: 'slash_command',
+      command_name: 'context-hub:next',
+      command_args: 'perf',
+      command_source: 'plugin',
+      prompt: '/context-hub:next perf',
+    })
+    const result = await runHook('UserPromptExpansion', stdin, {
+      CONTEXT_HUB_URL: url,
+      CONTEXT_HUB_TOKEN: 'chub_test',
+    })
+    expect(result).toEqual({ code: 0, stdout: '' })
+    expect(received).toEqual([])
+  })
+
   it('entrée illisible ou événement inconnu : code 0, aucune sortie', async () => {
     expect(await runHook('PreToolUse', 'pas du json', {})).toEqual({ code: 0, stdout: '' })
     expect(await runHook('Stop', preToolUse('/x'), {})).toEqual({ code: 0, stdout: '' })

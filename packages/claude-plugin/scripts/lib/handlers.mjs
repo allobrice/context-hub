@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Logique des trois hooks, sans E/S directe (api, git, horloge et dossier de données injectés).
+ * Logique des hooks, sans E/S directe (api, git, horloge et dossier de données injectés).
  *
  * Tout texte venu du serveur (résumé, delta) est une DONNÉE écrite par d'autres sessions : il est
  * injecté dans une balise `<context-hub>` et le serveur l'attribue déjà entrée par entrée.
@@ -8,13 +8,15 @@
 import { isAbsolute, relative, resolve } from 'node:path'
 
 import { apiFailure, isRecord, workspacePath } from './api.mjs'
-import { defaultLabel, parseCommand, slugify } from './commands.mjs'
+import { defaultLabel, parseCommand, parseWorker, slugify } from './commands.mjs'
 import { localRepoName, parseRemote } from './git.mjs'
 import {
   listMissions,
   missionCreateIdentity,
-  missionHeartbeat,
   missionReminder,
+  missionStep,
+  openWorker,
+  stopWorker,
   takeMission,
 } from './missions.mjs'
 import { deleteState, readState, writeState } from './state.mjs'
@@ -33,13 +35,22 @@ const MAX_UNVERIFIED = 20
  * @property {string} [prompt]
  * @property {string} [tool_name]
  * @property {Record<string, unknown>} [tool_input]
+ * @property {string} [expansion_type] UserPromptExpansion : `slash_command` ou `mcp_prompt`
+ * @property {string} [command_name] UserPromptExpansion : ex. `context-hub:worker`
+ * @property {string} [command_args] UserPromptExpansion : arguments tapés
+ * @property {string} [command_source] UserPromptExpansion : ex. `plugin`
  */
 
+/** Seule commande traitée par UserPromptExpansion : elle ouvre le mode ouvrier. */
+const WORKER_COMMAND = 'context-hub:worker'
+
 /**
- * @typedef {{ hookSpecificOutput: { hookEventName: 'SessionStart' | 'UserPromptSubmit', additionalContext: string }, systemMessage?: string }
+ * @typedef {{ hookSpecificOutput: { hookEventName: ContextEvent, additionalContext: string }, systemMessage?: string }
  *   | { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: string } }
  *   | { systemMessage: string }} HookOutput
  */
+
+/** @typedef {'SessionStart' | 'UserPromptSubmit' | 'UserPromptExpansion'} ContextEvent */
 
 /**
  * @typedef {object} Deps
@@ -68,7 +79,7 @@ function wrap(text) {
 }
 
 /**
- * @param {'SessionStart' | 'UserPromptSubmit'} event
+ * @param {ContextEvent} event
  * @param {string} text
  * @param {string} [systemMessage]
  * @returns {HookOutput}
@@ -232,7 +243,10 @@ export async function onUserPromptSubmit(input, deps) {
   const command = parseCommand(input.prompt ?? '')
   if (command !== null) return runCommand(command, input, deps)
   const parts = (
-    await Promise.all([missionHeartbeat(input, deps), workspaceSync(input, deps)])
+    await Promise.all([
+      missionStep(input, deps, () => locateRepo(input.cwd, deps).root),
+      workspaceSync(input, deps),
+    ])
   ).filter((part) => part !== null)
   if (parts.length === 0) return null
   const warnings = parts.flatMap((part) =>
@@ -292,8 +306,7 @@ async function workspaceSync(input, deps) {
  * @returns {Promise<HookOutput>}
  */
 async function runCommand(command, input, deps) {
-  const report = (/** @type {string} */ text) =>
-    context('UserPromptSubmit', `Compte rendu du hook context-hub pour cette commande :\n${text}`)
+  const report = (/** @type {string} */ text) => commandReport('UserPromptSubmit', text)
   switch (command.kind) {
     case 'invalid':
       return report(command.message)
@@ -344,7 +357,46 @@ async function runCommand(command, input, deps) {
       return report(await listMissions(deps, locateRepo(input.cwd, deps).repo))
     case 'mission-create':
       return report(missionCreateIdentity(input, deps, locateRepo(input.cwd, deps).repo))
+    case 'worker':
+      // Le texte de la commande arrive aussi d'un tir de /loop ou d'une tâche planifiée, que rien ne
+      // distingue ici d'un prompt tapé : l'ouverture est laissée à UserPromptExpansion.
+      return report(
+        'Le mode ouvrier ne s’ouvre que par la commande /context-hub:worker TAPÉE par l’utilisateur (hook UserPromptExpansion), dont le compte rendu commence par « Mode ouvrier ouvert pour le lot ». ' +
+          'Si ce compte rendu n’apparaît pas dans le contexte, le mode ouvrier n’est PAS ouvert (commande relancée par /loop ou une tâche planifiée, ou version de Claude Code sans ce hook) : ' +
+          'dis-le à l’utilisateur et ne prends aucune mission (ni mission_take, ni /context-hub:next).',
+      )
+    case 'worker-stop':
+      return report(stopWorker(input, deps))
   }
+}
+
+/**
+ * @param {ContextEvent} event
+ * @param {string} text
+ */
+function commandReport(event, text) {
+  return context(event, `Compte rendu du hook context-hub pour cette commande :\n${text}`)
+}
+
+// ── UserPromptExpansion ─────────────────────────────────────────────────────
+
+/**
+ * `/context-hub:worker <lot> <tag>` TAPÉE par l'utilisateur : seul geste qui ouvre le mode ouvrier
+ * (accord pour le lot). Les autres commandes, `stop` et les arguments invalides sont laissés à
+ * UserPromptSubmit, qui a déjà vu le texte.
+ * @param {HookInput} input
+ * @param {Deps} deps
+ * @returns {Promise<HookOutput | null>}
+ */
+export async function onUserPromptExpansion(input, deps) {
+  if (input.expansion_type !== 'slash_command') return null
+  if ((input.command_name ?? '').replace(/^\//, '') !== WORKER_COMMAND) return null
+  const command = parseWorker(input.command_args ?? '')
+  if (command.kind !== 'worker') return null
+  return commandReport(
+    'UserPromptExpansion',
+    await openWorker(input, deps, command, locateRepo(input.cwd, deps)),
+  )
 }
 
 /**

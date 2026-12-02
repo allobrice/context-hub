@@ -57,3 +57,14 @@ export function clockTime(iso, { zone = false } = {}) {
         ...(zone ? { timeZoneName: 'short' } : {}),
       })
 }
+
+/**
+ * Date et heure locales d'une date ISO (ex. « 23/11/2026 11:12 »).
+ * @param {string} iso
+ */
+export function dateTime(iso) {
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime())
+    ? iso
+    : date.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
+}

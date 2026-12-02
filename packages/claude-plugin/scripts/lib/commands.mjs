@@ -9,6 +9,10 @@ export const SESSION_LABEL_PATTERN = /^[a-z0-9][a-z0-9._-]{0,31}$/
 export const MISSION_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 /** Comme `isValidTagName` du domaine : minuscules, chiffres, accents et tirets. */
 export const TAG_PATTERN = /^[\p{Ll}\p{N}][\p{Ll}\p{N}-]*$/u
+/** Comme `BatchIdSchema` du domaine (`packages/domain/src/schemas/missions.ts`) : 1 à 80 caractères. */
+export const BATCH_ID_PATTERN = /^[\w.-]{1,80}$/
+/** Comme le schéma des tags de `TakeMissionInput` (60 caractères au plus). */
+const MAX_TAG_LENGTH = 60
 const MAX_NEXT_TAGS = 10
 
 /**
@@ -22,6 +26,8 @@ const MAX_NEXT_TAGS = 10
  *   | { kind: 'take', slug: string }
  *   | { kind: 'missions' }
  *   | { kind: 'mission-create' }
+ *   | { kind: 'worker', batch: string, tag: string }
+ *   | { kind: 'worker-stop' }
  *   | { kind: 'invalid', command: string, message: string }} PluginCommand
  */
 
@@ -102,9 +108,37 @@ export function parseCommand(prompt) {
       return { kind: 'missions' }
     case 'mission-create':
       return { kind: 'mission-create' }
+    case 'worker':
+      return parseWorker(args)
     default:
       return null
   }
+}
+
+/**
+ * `/context-hub:worker <lot> <tag>` (ouvre le mode ouvrier) ou `/context-hub:worker stop`.
+ * @param {string} args
+ * @returns {PluginCommand}
+ */
+export function parseWorker(args) {
+  const words = args.trim() === '' ? [] : args.trim().split(/\s+/)
+  if (words.length === 1 && words[0] === 'stop') return { kind: 'worker-stop' }
+  const [batch = '', rawTag = '', ...extra] = words
+  const tag = rawTag.toLowerCase()
+  if (
+    !BATCH_ID_PATTERN.test(batch) ||
+    !TAG_PATTERN.test(tag) ||
+    tag.length > MAX_TAG_LENGTH ||
+    extra.length > 0
+  ) {
+    return {
+      kind: 'invalid',
+      command: 'worker',
+      message:
+        'Usage : /context-hub:worker <lot> <tag> (ex. badge-verifie web), ou /context-hub:worker stop.',
+    }
+  }
+  return { kind: 'worker', batch, tag }
 }
 
 /**
