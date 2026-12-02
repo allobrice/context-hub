@@ -12,7 +12,9 @@ import {
   type PostgresDatabase,
 } from '../../../test/concurrency/postgresDatabase.ts'
 import { failuresOf, runConcurrently } from '../../../test/concurrency/runConcurrently.ts'
-import { MISSION_NOW, readyMission } from '../../../test/missionFixtures.ts'
+import { createMission } from '@context-hub/domain/missions/lifecycle.ts'
+
+import { MISSION_NOW, newMission, readyMission, sessionRef } from '../../../test/missionFixtures.ts'
 import {
   isMissionTaskResult,
   type MissionTask,
@@ -20,7 +22,7 @@ import {
 } from '../../../test/missionWorker.ts'
 import { toUserId } from '../../../application/viewer.ts'
 import { openDatabase, type Db } from '../connection.ts'
-import { missionEvents, missions, users } from '../schema.ts'
+import { missionDependencies, missionEvents, missions, users } from '../schema.ts'
 import { DrizzleMissionStore } from './DrizzleMissionStore.ts'
 
 const WORKER = new URL('../../../test/missionWorker.ts', import.meta.url)
@@ -76,6 +78,47 @@ async function seedPrerequisiteInProgress(due: boolean): Promise<void> {
   } finally {
     await close()
   }
+}
+
+const ROUNDS = [1, 2, 3, 4, 5] as const
+
+/** Ouvre une connexion, crée l'utilisateur des fixtures, puis exécute `seed` avec le store. */
+async function withSeedStore(seed: (store: DrizzleMissionStore) => Promise<void>): Promise<void> {
+  const { db, close } = await openDatabase(database.url)
+  try {
+    await db.insert(users).values({ id: 'brice', name: 'Brice' })
+    await seed(new DrizzleMissionStore(db))
+  } finally {
+    await close()
+  }
+}
+
+async function createReady(store: DrizzleMissionStore, slug: string, dependsOn: string[] = []) {
+  const { mission, event } = readyMission(slug)
+  const found = await store.dependencies(VIEWER, dependsOn)
+  expect(await store.create(mission, event, found)).toEqual({ kind: 'created' })
+}
+
+/** Mission à valider (créée par une session, portée équipe). */
+async function createDraft(store: DrizzleMissionStore, slug: string) {
+  const { mission, event } = createMission(
+    newMission(slug),
+    { kind: 'session', session: sessionRef('audit-1') },
+    MISSION_NOW,
+  )
+  expect(mission.status).toBe('draft')
+  expect(await store.create(mission, event)).toEqual({ kind: 'created' })
+}
+
+async function takeAs(store: DrizzleMissionStore, slug: string, session: string) {
+  const taken = await store.take({
+    viewer: VIEWER,
+    target: { slug },
+    session: { ...PREP, sessionLabel: session },
+    tokenHash: `hash-${session}`,
+    at: MISSION_NOW,
+  })
+  expect(taken.kind).toBe('taken')
 }
 
 const WaitersSchema = z.object({ rows: z.array(z.object({ waiting: z.number() })) })
@@ -223,6 +266,107 @@ describe('DrizzleMissionStore en concurrence (workers, une connexion chacun)', (
         expect(takenEvent?.id).toBeGreaterThan(completedEvent?.id ?? Infinity)
       } finally {
         await closeObserver()
+        await close()
+      }
+    },
+    120_000,
+  )
+
+  it('deux complete simultanés des deux prérequis d’une dépendante : exactement un unblocked', async () => {
+    await withSeedStore(async (store) => {
+      for (const round of ROUNDS) {
+        await createReady(store, `a-${String(round)}`)
+        await createReady(store, `b-${String(round)}`)
+        await createReady(store, `d-${String(round)}`, [`a-${String(round)}`, `b-${String(round)}`])
+        await takeAs(store, `a-${String(round)}`, `pa-${String(round)}`)
+        await takeAs(store, `b-${String(round)}`, `pb-${String(round)}`)
+      }
+    })
+    const at = new Date(MISSION_NOW.getTime() + 60_000).toISOString()
+    const tasks: MissionTask[] = ROUNDS.flatMap((round) =>
+      ['a', 'b'].map((prefix) => ({
+        action: 'complete' as const,
+        session: `p${prefix}-${String(round)}`,
+        slug: `${prefix}-${String(round)}`,
+        at,
+      })),
+    )
+    const results = await runConcurrently({
+      worker: WORKER,
+      databaseUrl: database.url,
+      tasks,
+      isResult: isMissionTaskResult,
+    })
+    expect(failuresOf(results)).toEqual([])
+    expect(outcomes(results).map((result) => result.outcome)).toEqual(tasks.map(() => 'applied'))
+    for (const round of ROUNDS) {
+      const types = (await eventsOf(`d-${String(round)}`)).map((event) => event.type)
+      expect(types).toEqual(['created', 'unblocked'])
+    }
+  }, 120_000)
+
+  it.each([
+    ['drop', 'ready'],
+    ['reject', 'draft'],
+  ] as const)(
+    'create avec dependsOn concurrent d’un %s du prérequis : jamais d’erreur de clé étrangère',
+    async (action, status) => {
+      await withSeedStore(async (store) => {
+        for (const round of ROUNDS) {
+          const slug = `p-${String(round)}`
+          await (status === 'ready' ? createReady(store, slug) : createDraft(store, slug))
+        }
+      })
+      const at = MISSION_NOW.toISOString()
+      const tasks: MissionTask[] = ROUNDS.flatMap((round) => [
+        { action, session: 'ui', slug: `p-${String(round)}`, at },
+        {
+          action: 'create' as const,
+          session: 'mere',
+          slug: `d-${String(round)}`,
+          dependsOn: [`p-${String(round)}`],
+          at,
+        },
+      ])
+      const results = await runConcurrently({
+        worker: WORKER,
+        databaseUrl: database.url,
+        tasks,
+        isResult: isMissionTaskResult,
+      })
+      expect(failuresOf(results)).toEqual([])
+      const { db, close } = await openDatabase(database.url)
+      try {
+        for (const round of ROUNDS) {
+          const of = (kind: string, slug: string) =>
+            outcomes(results).find((result) => result.kind === kind && result.slug === slug)
+          const created = of('create', `d-${String(round)}`)
+          const changed = of(action, `p-${String(round)}`)
+          const links = await db
+            .select()
+            .from(missionDependencies)
+            .where(eq(missionDependencies.missionId, `mission-d-${String(round)}`))
+          if (created?.outcome === 'created') {
+            // Créée d'abord : le rejet est refusé (une mission en dépend), l'abandon passe après.
+            expect(links).toHaveLength(1)
+            if (action === 'reject') {
+              expect(changed).toMatchObject({ outcome: 'refused', rejection: 'has-dependents' })
+            } else {
+              expect(changed?.outcome).toBe('applied')
+              const [createdEvent] = await eventsOf(`d-${String(round)}`)
+              const dropped = (await eventsOf(`p-${String(round)}`)).find(
+                (event) => event.type === 'dropped',
+              )
+              expect(dropped?.id).toBeGreaterThan(createdEvent?.id ?? Infinity)
+            }
+          } else {
+            // Abandon ou rejet d'abord : la création est refusée par une règle, jamais par la base.
+            expect(changed?.outcome).toBe('applied')
+            expect(links).toEqual([])
+            expect(['dependency-closed', 'unknown-dependency']).toContain(created?.rejection)
+          }
+        }
+      } finally {
         await close()
       }
     },
