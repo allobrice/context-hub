@@ -30,6 +30,9 @@ import {
   MissionInputFields,
   MissionResultInputSchema,
   MissionSlugSchema,
+  SLUG_OR_NEXT_MESSAGE,
+  TakeMissionInputSchema,
+  slugOrNext,
 } from '@context-hub/domain/schemas/missions.ts'
 import { RepoSchema, SessionLabelSchema } from '@context-hub/domain/schemas/sessions.ts'
 import { isDomainError } from '@context-hub/domain/shared/errors.ts'
@@ -131,27 +134,20 @@ const ListInput = z.object({
   batch: BatchIdSchema.optional(),
 })
 
-const TakeInput = z.object({
-  session: SessionParam,
-  repo: RepoSchema.optional().describe('Repo de la session (`owner/name`).'),
-  slug: SlugParam.optional().describe('Mission précise ; à omettre pour prendre la prochaine.'),
-  next: z
-    .object({
-      tags: z.array(z.string().min(1).max(60)).max(10).default([]),
-      repo: RepoSchema.optional(),
-      batch: BatchIdSchema.optional().describe('Seulement les missions de ce lot.'),
-      approvedOnly: z
-        .boolean()
-        .default(false)
-        .describe(
-          'Seulement les missions approuvées par un humain (créées ou validées dans l’UI).',
-        ),
-    })
-    .optional()
-    .describe(
-      'Prochaine mission prête et non en attente (priorité puis ancienneté) portant tous ces tags.',
+/** Dérivé du schéma du transport (`TakeMissionInputSchema`) : mêmes bornes, même refus. */
+const TakeShape = TakeMissionInputSchema.shape
+const TakeInput = z
+  .object({
+    session: SessionParam,
+    repo: TakeShape.repo.describe('Repo de la session (`owner/name`).'),
+    slug: TakeShape.slug.describe('Mission précise ; à omettre pour prendre la prochaine.'),
+    next: TakeShape.next.describe(
+      'Prochaine mission prête et non en attente (priorité puis ancienneté) portant tous ces ' +
+        'tags ; `batch` : seulement ce lot ; `approvedOnly` : seulement une mission validée ou ' +
+        'créée dans l’UI. Jamais avec `slug`.',
     ),
-})
+  })
+  .refine(slugOrNext, { message: SLUG_OR_NEXT_MESSAGE, path: ['next'] })
 
 const FreshnessInput = z.object({
   ...HolderShape,
@@ -411,7 +407,7 @@ export function registerMissionSurface(
             : { slug: input.slug }
         const taken = await missions.take(viewer, target, {
           session: input.session,
-          repo: input.repo ?? null,
+          repo: input.repo,
         })
         if (taken === null) {
           return json({ empty: true, message: 'Aucune mission prête ne correspond.' })

@@ -788,6 +788,17 @@ describe('POST /api/missions/take (plugin)', () => {
     expect(taken?.mission.prompt).toBe(PROMPT)
   })
 
+  it('400 : slug et next ensemble (les filtres de next seraient ignorés)', async () => {
+    const slug = await createReady()
+    const response = await post('/api/missions/take', {
+      ...WEB_1,
+      slug,
+      next: { approvedOnly: true },
+    })
+    expect(response.status).toBe(400)
+    expect((await getMission(slug)).mission.status).toBe('ready')
+  })
+
   it('200 { taken: null } : next sans mission prête correspondante', async () => {
     await createReady({ tags: ['a11y'] })
     const response = await post('/api/missions/take', { ...WEB_1, next: { tags: ['perf'] } })

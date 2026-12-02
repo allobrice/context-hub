@@ -391,6 +391,14 @@ describe('prérequis, lot et workspace', () => {
     expect(jsonBlock(empty)).toMatchObject({ empty: true })
   })
 
+  it('mission_take : `slug` et `next` ensemble refusés (filtres jamais ignorés)', async () => {
+    const client = await connect()
+    const slug = stringField(await create(client, { title: 'Contrat API' }), 'slug')
+    const both = await take(client, 'web-1', { slug, next: { approvedOnly: true } })
+    expect(both.isError).toBe(true)
+    expect((await api.missions.get(BRICE, slug)).mission.status).toBe('ready')
+  })
+
   it('mission_take d’une mission en attente : refusée (prerequisites-pending)', async () => {
     const client = await connect()
     const contract = stringField(await create(client, { title: 'Contrat API' }), 'slug')
