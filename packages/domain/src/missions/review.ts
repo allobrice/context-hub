@@ -12,6 +12,7 @@ import {
   REDACTED_SECRET,
   redactSecrets,
 } from '../context/scan.ts'
+import type { Scope } from '../context/types.ts'
 import { hasControlCharacter, normalizeRepoPath, REPO_PATTERN } from '../shared/repo.ts'
 import { isValidTagName } from '../taxonomy/tags.ts'
 import { validatePromptTemplate, type RequiredPromptSection } from './template.ts'
@@ -56,6 +57,8 @@ export type MissionRuleViolation =
   | 'dependency-closed'
   /** Prérequis d'une autre portée que la mission créée. */
   | 'dependency-outside-scope'
+  /** Mission personnelle rattachée à un workspace : son titre serait visible de tous les membres. */
+  | 'personal-in-workspace'
 
 export const MISSION_RULE_VIOLATIONS = [
   'title-empty',
@@ -82,6 +85,7 @@ export const MISSION_RULE_VIOLATIONS = [
   'dependency-outside-batch',
   'dependency-closed',
   'dependency-outside-scope',
+  'personal-in-workspace',
 ] as const satisfies readonly MissionRuleViolation[]
 
 /** Champs relus : texte libre, tags et référence de code. */
@@ -218,4 +222,15 @@ export function cleanChangedFiles(files: readonly string[]): string[] {
 /** Raison d’abandon ou de rejet : masquée de la même façon. */
 export function redactReason(reason: string): string {
   return redact(reason)
+}
+
+/**
+ * Rattachement à un workspace (slug, ou null : aucun) : une mission personnelle n'est visible que de
+ * son auteur, alors que le journal du workspace (titre, statut) l'est de tous ses membres.
+ */
+export function reviewWorkspaceLink(
+  scope: Scope['kind'],
+  workspace: string | null,
+): MissionRuleViolation[] {
+  return scope === 'personal' && workspace !== null ? ['personal-in-workspace'] : []
 }

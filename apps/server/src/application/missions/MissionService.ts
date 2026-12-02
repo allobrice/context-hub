@@ -29,6 +29,7 @@ import {
   redactMissionResult,
   redactReason,
   reviewMission,
+  reviewWorkspaceLink,
   type MissionContent,
 } from '@context-hub/domain/missions/review.ts'
 import { toFilterCounts } from '@context-hub/domain/missions/counts.ts'
@@ -474,6 +475,10 @@ export class MissionService {
       throw new MissionRuleError(review.violations, review.missingSections)
     }
     const scope = scopeOf(viewer, input.scope)
+    const workspace = input.workspace ?? null
+    // Avant toute résolution : une mission personnelle ne se montre pas aux membres d'un workspace.
+    const linkViolations = reviewWorkspaceLink(scope.kind, workspace)
+    if (linkViolations.length > 0) throw new MissionRuleError(linkViolations)
     const dependencies = {
       dependsOn: input.dependsOn ?? [],
       batchId: input.origin.batchId,
@@ -484,7 +489,7 @@ export class MissionService {
       await this.store.dependencies(viewer, dependencies.dependsOn),
     )
     const linkedContextIds = await this.checkLinkedContexts(viewer, input.linkedContextIds)
-    const workspaceId = await this.workspaceIdOf(viewer, input.workspace ?? null)
+    const workspaceId = await this.workspaceIdOf(viewer, workspace)
     const base = slugify(input.title).slice(0, SLUG_MAX_LENGTH).replace(/-+$/, '') || 'mission'
     let attempt = 1
     let rereads = 0

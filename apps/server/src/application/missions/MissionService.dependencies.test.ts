@@ -9,8 +9,10 @@ import { MissionRuleError, MissionTransitionError } from '@context-hub/domain/mi
 
 import { ManualClock } from '../../test/manualClock.ts'
 import { MISSION_NOW, PROMPT } from '../../test/missionFixtures.ts'
-import { createTestApp, type TestApp } from '../../test/testApp.ts'
+import { captureLogger, createTestApp, type TestApp } from '../../test/testApp.ts'
 import { BRICE } from '../../test/testDatabase.ts'
+import type { MissionStore } from '../ports/MissionStore.ts'
+import { MissionService } from './MissionService.ts'
 
 type MissionInput = Parameters<TestApp['missions']['createByHuman']>[1]
 
@@ -132,6 +134,89 @@ describe('MissionService : création avec prérequis', () => {
       waiting: false,
       dependsOn: [{ slug: contract, status: 'done' }],
     })
+  })
+})
+
+describe('MissionService : rattachement à un workspace', () => {
+  it('portée personnelle : personal-in-workspace, vérifié avant de résoudre le workspace', async () => {
+    // Workspace inconnu : la règle de portée tombe d'abord (pas de WorkspaceNotFoundError).
+    expect(
+      await violationsOf(
+        api.missions.createByHuman(
+          BRICE,
+          input('Écran iOS', { scope: { kind: 'personal' }, workspace: 'inconnu' }),
+        ),
+      ),
+    ).toEqual(['personal-in-workspace'])
+  })
+})
+
+/**
+ * Prérequis changés entre la revue et l'écriture : `before` agit juste avant le premier
+ * `store.create` (le store relit alors sous verrou et répond `prerequisites-changed`).
+ */
+function serviceWithRace(before: () => Promise<void>): MissionService {
+  const store = api.database.missions
+  let raced = false
+  const racing: MissionStore = new Proxy(store, {
+    get(target, property, receiver): unknown {
+      if (property !== 'create') return Reflect.get(target, property, receiver)
+      const create: MissionStore['create'] = async (mission, event, prerequisites) => {
+        if (!raced) {
+          raced = true
+          await before()
+        }
+        return target.create(mission, event, prerequisites)
+      }
+      return create
+    },
+  })
+  return new MissionService({
+    store: racing,
+    contextStore: api.database.contexts,
+    clock,
+    journal: {
+      resolve: (viewer, slug) => api.workspaces.resolveForMission(viewer, slug),
+      record: (workspaceId, line) => api.workspaces.recordMission(workspaceId, line),
+    },
+    logger: captureLogger().logger,
+    newId: () => 'mission-course',
+  })
+}
+
+describe('MissionService : prérequis changés pendant la création', () => {
+  it('prérequis pris entre-temps : revu à nouveau, puis créée (relance réussie)', async () => {
+    const contract = await create('Contrat API')
+    const service = serviceWithRace(async () => {
+      await api.missions.take(BRICE, { slug: contract }, { session: 'api-1', repo: FRONT })
+    })
+    const detail = await service.createByHuman(BRICE, input('Écran iOS', { dependsOn: [contract] }))
+    expect(detail.mission).toMatchObject({
+      waiting: true,
+      dependsOn: [{ slug: contract, status: 'in_progress' }],
+    })
+  })
+
+  it('prérequis abandonné entre-temps : MissionRuleError dependency-closed, rien de créé', async () => {
+    const contract = await create('Contrat API')
+    const service = serviceWithRace(async () => {
+      await api.missions.drop(BRICE, contract, 'Obsolète')
+    })
+    expect(
+      await violationsOf(
+        service.createByHuman(BRICE, input('Écran iOS', { dependsOn: [contract] })),
+      ),
+    ).toEqual(['dependency-closed'])
+    expect(await api.missions.get(BRICE, contract)).toMatchObject({
+      mission: { status: 'dropped' },
+    })
+    const list = await api.missions.list(BRICE, {
+      filter: 'all',
+      tags: [],
+      repo: null,
+      batchId: null,
+    })
+    expect(list.items.map((mission) => mission.title)).toEqual(['Contrat API'])
   })
 })
 

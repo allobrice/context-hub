@@ -77,6 +77,8 @@ const MISSION_RULE_MESSAGES: Readonly<Record<MissionRuleViolation, string>> = {
   'dependency-outside-batch': 'Un prérequis doit être une mission du même lot.',
   'dependency-closed': 'Un prérequis a expiré ou a été abandonné : il n’aboutira jamais.',
   'dependency-outside-scope': 'Un prérequis doit avoir la même portée que la mission.',
+  'personal-in-workspace':
+    'Une mission personnelle ne peut pas être rattachée à un workspace (ses membres la verraient).',
 }
 
 const TRANSITION_MESSAGES: Readonly<Record<TransitionRejection, string>> = {

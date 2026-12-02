@@ -6,6 +6,7 @@ import {
   redactReason,
   redactMissionResult,
   reviewMission,
+  reviewWorkspaceLink,
   type MissionContent,
 } from './review.ts'
 import { MISSION_PROMPT_MAX_LENGTH } from './types.ts'
@@ -139,5 +140,17 @@ describe('cleanChangedFiles', () => {
         'config/password=hunter22.txt',
       ]),
     ).toEqual(['app/pages/index.vue', `config/${REDACTED_SECRET}`])
+  })
+})
+
+describe('reviewWorkspaceLink', () => {
+  it('portée personnelle rattachée à un workspace : personal-in-workspace (titre visible des membres)', () => {
+    expect(reviewWorkspaceLink('personal', 'orchestration-ios')).toEqual(['personal-in-workspace'])
+  })
+
+  it('portée équipe ou projet rattachée, ou aucune rattache : accepté', () => {
+    expect(reviewWorkspaceLink('team', 'orchestration-ios')).toEqual([])
+    expect(reviewWorkspaceLink('project', 'orchestration-ios')).toEqual([])
+    expect(reviewWorkspaceLink('personal', null)).toEqual([])
   })
 })
