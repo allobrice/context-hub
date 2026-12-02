@@ -18,6 +18,7 @@ import {
   openWorker,
   stopWorker,
   takeMission,
+  workerCommandSeen,
 } from './missions.mjs'
 import { deleteState, readState, writeState } from './state.mjs'
 import { clockTime, MAX_CONTEXT_CHARS } from './text.mjs'
@@ -357,14 +358,15 @@ async function runCommand(command, input, deps) {
       return report(await listMissions(deps, locateRepo(input.cwd, deps).repo))
     case 'mission-create':
       return report(missionCreateIdentity(input, deps, locateRepo(input.cwd, deps).repo))
-    case 'worker':
+    case 'worker': {
       // Le texte de la commande arrive aussi d'un tir de /loop ou d'une tâche planifiée, que rien ne
       // distingue ici d'un prompt tapé : l'ouverture est laissée à UserPromptExpansion.
-      return report(
-        'Le mode ouvrier ne s’ouvre que par la commande /context-hub:worker TAPÉE par l’utilisateur (hook UserPromptExpansion), dont le compte rendu commence par « Mode ouvrier ouvert pour le lot ». ' +
-          'Si ce compte rendu n’apparaît pas dans le contexte, le mode ouvrier n’est PAS ouvert (commande relancée par /loop ou une tâche planifiée, ou version de Claude Code sans ce hook) : ' +
-          'dis-le à l’utilisateur et ne prends aucune mission (ni mission_take, ni /context-hub:next).',
-      )
+      const seen = await workerCommandSeen(input, deps)
+      return {
+        ...report(seen.text),
+        ...(seen.systemMessage === undefined ? {} : { systemMessage: seen.systemMessage }),
+      }
+    }
     case 'worker-stop':
       return report(stopWorker(input, deps))
   }
@@ -389,7 +391,7 @@ function commandReport(event, text) {
  * @returns {Promise<HookOutput | null>}
  */
 export async function onUserPromptExpansion(input, deps) {
-  if (input.expansion_type !== 'slash_command') return null
+  if (input.expansion_type !== 'slash_command' || input.command_source !== 'plugin') return null
   if ((input.command_name ?? '').replace(/^\//, '') !== WORKER_COMMAND) return null
   const command = parseWorker(input.command_args ?? '')
   if (command.kind !== 'worker') return null

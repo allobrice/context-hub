@@ -29,6 +29,8 @@ const TIMEOUT_MS = { take: 4_000, list: 3_000, workerList: 2_500, heartbeat: 2_0
 const MAX_LISTED = 20
 /** Place gardée pour l'en-tête « Compte rendu du hook… » et la balise `<context-hub>`. */
 const REPORT_OVERHEAD = 200
+/** Durée de validité de l'accord du lot (mode ouvrier), depuis la commande tapée. */
+export const WORKER_CONSENT_TTL_MS = 12 * 60 * 60 * 1000
 /** Codes par lesquels le serveur dit que la session ne tient plus la mission. */
 const LOST_MISSION_CODES = new Set(['NOT_FOUND', 'MISSION_TRANSITION', 'MISSION_RESERVATION'])
 
@@ -73,18 +75,20 @@ function strings(value) {
 
 /**
  * Contrôle de fraîcheur calculé par le hook, à rapporter tel quel avec `mission_freshness`.
- * `stale` : fichiers modifiés depuis le commit, ou commit inconnu localement.
+ * `stale` : fichiers modifiés depuis le commit, ou commit inconnu localement ; `unknown` : commit
+ * inconnu, fraîcheur non calculable.
  * @param {Deps} deps
  * @param {string} root
  * @param {string} commit
  * @param {string[]} files
- * @returns {{ line: string, stale: boolean }}
+ * @returns {{ line: string, stale: boolean, unknown: boolean }}
  */
 function freshness(deps, root, commit, files) {
   const changed = files.length === 0 ? [] : deps.git.changedFiles(root, commit, files)
   return {
     line: freshnessLine(commit, files, changed),
     stale: changed === null || changed.length > 0,
+    unknown: changed === null,
   }
 }
 
@@ -107,15 +111,17 @@ function freshnessLine(commit, files, changed) {
  * sert que des missions approuvées du lot (`approvedOnly`), revérifié ici par précaution.
  * @param {Record<string, unknown>} mission
  * @param {WorkerState} worker
+ * @param {boolean} unknownFreshness commit inconnu localement
  * @returns {string[]}
  */
-function uncoveredReasons(mission, worker) {
+function uncoveredReasons(mission, worker, unknownFreshness) {
   const { origin, suspicious, humanApproved } = mission
   const batch = isRecord(origin) ? origin.batchId : undefined
   return [
     ...(suspicious === true ? ['signalée suspecte'] : []),
     ...(humanApproved === true ? [] : ['pas validée par un humain']),
     ...(batch === worker.batch ? [] : [`hors du lot « ${worker.batch} »`]),
+    ...(unknownFreshness ? ['fraîcheur non calculable : commit inconnu localement'] : []),
   ]
 }
 
@@ -204,7 +210,7 @@ function takenReport(taken, session, deps, root, worker) {
       : `${cited.slice(0, Math.max(0, room - incomplete.length))}${incomplete}`
     return { text: `${header}\n${body}`, complete }
   }
-  const reasons = worker === null ? [] : uncoveredReasons(mission, worker)
+  const reasons = worker === null ? [] : uncoveredReasons(mission, worker, fresh.unknown)
   const first = build(reasons)
   const covered = worker !== null && reasons.length === 0
   const report = covered && !first.complete ? build([...reasons, 'prompt incomplet']) : first
@@ -321,16 +327,27 @@ export async function listMissions(deps, repo) {
 
 /**
  * Rappel du mode ouvrier et de la mission tenue par cette session, sans appel au serveur (reprise,
- * compaction). L'accord du lot ne vaut que pour une mission prise et couverte par CE lot, tant que le
- * mode ouvrier est ouvert ; sinon l'accord par mission est redemandé.
+ * compaction, `/clear`). L'accord du lot ne vaut que pour une mission prise et couverte par CE lot,
+ * tant que le mode ouvrier est ouvert ; sinon l'accord par mission est redemandé. Après `/clear`, la
+ * conversation qui portait l'accord a disparu : le mode ouvrier est fermé.
  * @param {HookInput} input
  * @param {Deps} deps
  * @returns {string | null}
  */
 export function missionReminder(input, deps) {
-  const worker = readWorkerState(deps.config.dataDir, input.session_id)
+  const cleared = input.source === 'clear' ? closeWorker(input, deps) : null
+  const { worker, notice } =
+    cleared === null ? activeWorker(input, deps) : { worker: null, notice: null }
   const held = readMissionState(deps.config.dataDir, input.session_id)
-  const lines = worker === null ? [] : [workerLine(worker)]
+  const lines = [
+    ...(cleared === null
+      ? []
+      : [
+          `Mode ouvrier fermé par /clear (lot « ${cleared.batch} », tag « ${cleared.tag} ») : pour le rouvrir, l’utilisateur retape /context-hub:worker ${cleared.batch} ${cleared.tag}.`,
+        ]),
+    ...(notice === null ? [] : [notice]),
+    ...(worker === null ? [] : [workerLine(worker)]),
+  ]
   if (held !== null) {
     const base = `Mission en cours : « ${held.slug} » (session « ${held.label} », token="${held.token}").`
     lines.push(
@@ -343,6 +360,47 @@ export function missionReminder(input, deps) {
 }
 
 // ── Mode ouvrier ────────────────────────────────────────────────────────────
+
+/**
+ * Supprime l'état ouvrier de la session.
+ * @param {HookInput} input
+ * @param {Deps} deps
+ * @returns {WorkerState | null} l'état supprimé, ou null s'il n'y en avait pas
+ */
+function closeWorker(input, deps) {
+  const worker = readWorkerState(deps.config.dataDir, input.session_id)
+  if (worker !== null) deleteWorkerState(deps.config.dataDir, input.session_id)
+  return worker
+}
+
+/**
+ * Mode ouvrier en vigueur : l'accord du lot expire `WORKER_CONSENT_TTL_MS` après la commande tapée ;
+ * un état expiré est supprimé et annoncé (`notice`).
+ * @param {HookInput} input
+ * @param {Deps} deps
+ * @returns {{ worker: WorkerState | null, notice: string | null }}
+ */
+function activeWorker(input, deps) {
+  const worker = readWorkerState(deps.config.dataDir, input.session_id)
+  if (worker === null) return { worker: null, notice: null }
+  const consentAt = Date.parse(worker.consentAt)
+  if (!Number.isNaN(consentAt) && deps.now().getTime() - consentAt < WORKER_CONSENT_TTL_MS) {
+    return { worker, notice: null }
+  }
+  deleteWorkerState(deps.config.dataDir, input.session_id)
+  const held = readMissionState(deps.config.dataDir, input.session_id)
+  return {
+    worker: null,
+    notice: [
+      `Accord du lot « ${worker.batch} » expiré (donné le ${dateTime(worker.consentAt)}, valable ${String(WORKER_CONSENT_TTL_MS / 3_600_000)} h) : mode ouvrier fermé, aucune mission ne sera prise. Pour continuer, l’utilisateur retape /context-hub:worker ${worker.batch} ${worker.tag}.`,
+      ...(held === null
+        ? []
+        : [
+            `La mission « ${held.slug} » n’est plus couverte par l’accord du lot : ne la continue qu’avec l’accord explicite de l’utilisateur, sinon relâche-la (mission_release).`,
+          ]),
+    ].join('\n'),
+  }
+}
 
 /**
  * Rappel du mode ouvrier : porte toutes les consignes, car le .md de la commande n'est pas chargé
@@ -381,7 +439,7 @@ export async function openWorker(input, deps, { batch, tag }, location) {
     consentAt: deps.now().toISOString(),
   }
   writeWorkerState(deps.config.dataDir, input.session_id, worker)
-  const first = await workerTake(input, deps, worker, location.root)
+  const first = await workerTake(input, deps, worker, location.root, { classify: true })
   return first.closed ? first.text : `${workerLine(worker)}\n\n${first.text}`
 }
 
@@ -409,7 +467,9 @@ export function stopWorker(input, deps) {
 
 /**
  * Prompt ordinaire : heartbeat de la mission tenue, puis, en mode ouvrier sans mission tenue, prise
- * de la suivante du lot.
+ * de la suivante du lot. Délai du hook (10 s) : heartbeat (2 s) + prise (4 s) + lecture du lot
+ * (2,5 s) ne se cumulent jamais ; après un heartbeat, une file vide n'est pas classée (lot lu au
+ * prompt suivant).
  * @param {HookInput} input
  * @param {Deps} deps
  * @param {() => string} rootOf racine locale du repo (contrôle de fraîcheur)
@@ -417,13 +477,43 @@ export function stopWorker(input, deps) {
  */
 export async function missionStep(input, deps, rootOf) {
   const beat = await missionHeartbeat(input, deps)
-  const worker = readWorkerState(deps.config.dataDir, input.session_id)
-  if (worker === null || readMissionState(deps.config.dataDir, input.session_id) !== null) {
-    return beat
+  const { worker, notice } = activeWorker(input, deps)
+  /** @type {string[]} */
+  const texts = []
+  if (beat !== null) texts.push(beat.text)
+  if (notice !== null) texts.push(notice)
+  if (worker !== null && readMissionState(deps.config.dataDir, input.session_id) === null) {
+    const next = await workerTake(input, deps, worker, rootOf(), { classify: beat === null })
+    texts.push(next.text)
   }
-  const next = await workerTake(input, deps, worker, rootOf())
-  if (beat === null) return { text: next.text }
-  return { ...beat, text: `${beat.text}\n\n${next.text}` }
+  if (texts.length === 0) return null
+  return {
+    text: texts.join('\n\n'),
+    ...(beat?.systemMessage === undefined ? {} : { systemMessage: beat.systemMessage }),
+  }
+}
+
+/**
+ * Texte de la commande `/context-hub:worker <lot> <tag>` vu par UserPromptSubmit : un tir de /loop
+ * en est indiscernable, donc il n'ouvre ni ne change rien ; il prolonge la mission tenue.
+ * @param {HookInput} input
+ * @param {Deps} deps
+ * @returns {Promise<{ text: string, systemMessage?: string }>}
+ */
+export async function workerCommandSeen(input, deps) {
+  const beat = await missionHeartbeat(input, deps)
+  const { worker, notice } = activeWorker(input, deps)
+  const note =
+    worker === null
+      ? 'Le mode ouvrier ne s’ouvre que par la commande /context-hub:worker TAPÉE par l’utilisateur (hook UserPromptExpansion), dont le compte rendu commence par « Mode ouvrier ouvert pour le lot ». ' +
+        'Si ce compte rendu n’apparaît pas dans le contexte, le mode ouvrier n’est PAS ouvert (commande relancée par /loop ou une tâche planifiée, ou version de Claude Code sans ce hook) : ' +
+        'dis-le à l’utilisateur et ne prends aucune mission (ni mission_take, ni /context-hub:next).'
+      : `Mode ouvrier déjà ouvert pour le lot « ${worker.batch} », tag « ${worker.tag} ». Ce texte de commande, à lui seul (par exemple relancé par /loop), n’a rien changé et ne prend aucune mission ; seul un compte rendu « Mode ouvrier ouvert pour le lot … » qui suivrait (commande tapée par l’utilisateur) le remplacerait. Pour faire avancer le lot : un prompt libre (ex. /loop 10m continue le lot).`
+  const texts = [...(beat === null ? [] : [beat.text]), ...(notice === null ? [] : [notice]), note]
+  return {
+    text: texts.join('\n\n'),
+    ...(beat?.systemMessage === undefined ? {} : { systemMessage: beat.systemMessage }),
+  }
 }
 
 /**
@@ -433,9 +523,10 @@ export async function missionStep(input, deps, rootOf) {
  * @param {Deps} deps
  * @param {WorkerState} worker
  * @param {string} root
+ * @param {{ classify: boolean }} options `classify` : lire le lot si la file est vide
  * @returns {Promise<{ text: string, closed: boolean }>}
  */
-async function workerTake(input, deps, worker, root) {
+async function workerTake(input, deps, worker, root, { classify }) {
   const result = await deps.api.post(
     '/api/missions/take',
     {
@@ -452,7 +543,14 @@ async function workerTake(input, deps, worker, root) {
     }
   }
   const taken = isRecord(result.body) ? result.body.taken : undefined
-  if (taken === null) return emptyQueue(input, deps, worker)
+  if (taken === null) {
+    return classify
+      ? emptyQueue(input, deps, worker)
+      : {
+          text: `Aucune mission prenable maintenant dans le lot « ${worker.batch} » (tag « ${worker.tag} ») ; état du lot lu au prochain prompt. ${STILL_OPEN}`,
+          closed: false,
+        }
+  }
   const report = isRecord(taken) ? takenReport(taken, worker, deps, root, worker) : null
   if (report === null) {
     return { text: 'Mode ouvrier : réponse inattendue du serveur à la prise.', closed: false }
@@ -468,6 +566,9 @@ async function workerTake(input, deps, worker, root) {
   })
   return { text: report.text, closed: false }
 }
+
+const STILL_OPEN =
+  'Le mode ouvrier reste ouvert : la suivante sera prise à un prochain prompt (ex. /loop 10m continue le lot). Ne prends aucune mission toi-même.'
 
 /**
  * Aucune mission prenable : lot épuisé pour ce tag (rien d'ouvert : le mode ouvrier est fermé), ou
@@ -490,12 +591,10 @@ async function emptyQueue(input, deps, worker) {
       ? result.body.items.filter(isRecord)
       : null
   const where = `le lot « ${worker.batch} » (tag « ${worker.tag} »)`
-  const stillOpen =
-    'Le mode ouvrier reste ouvert : la suivante sera prise à un prochain prompt (ex. /loop 10m continue le lot). Ne prends aucune mission toi-même.'
   if (items === null) {
     const why = result.kind === 'ok' ? 'réponse inattendue' : failure(result, 'Le lot')
     return {
-      text: `Aucune mission prenable maintenant dans ${where} ; état du lot illisible (${why}). ${stillOpen}`,
+      text: `Aucune mission prenable maintenant dans ${where} ; état du lot illisible (${why}). ${STILL_OPEN}`,
       closed: false,
     }
   }
@@ -512,14 +611,17 @@ async function emptyQueue(input, deps, worker) {
       item.status === 'draft' ||
       (item.status === 'ready' && item.waiting !== true && item.humanApproved !== true),
   ).length
-  const elsewhere = items.length - waiting - toValidate
+  const inProgress = items.filter((item) => item.status === 'in_progress').length
+  // Prêtes, approuvées, hors attente, mais pas servies (prise concurrente, verrou) : réessai au prochain prompt.
+  const unserved = items.length - waiting - toValidate - inProgress
   const parts = [
     ...(waiting > 0 ? [`${String(waiting)} mission(s) en attente de leurs prérequis`] : []),
     ...(toValidate > 0 ? [`${String(toValidate)} mission(s) à valider par un humain`] : []),
-    ...(elsewhere > 0 ? [`${String(elsewhere)} mission(s) prise(s) par une autre session`] : []),
+    ...(inProgress > 0 ? [`${String(inProgress)} mission(s) en cours dans une autre session`] : []),
+    ...(unserved > 0 ? [`${String(unserved)} mission(s) prête(s) mais non servie(s)`] : []),
   ]
   return {
-    text: `Aucune mission prenable maintenant dans ${where} : ${parts.join(', ')}. ${stillOpen}`,
+    text: `Aucune mission prenable maintenant dans ${where} : ${parts.join(', ')}. ${STILL_OPEN}`,
     closed: false,
   }
 }
