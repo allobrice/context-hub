@@ -86,3 +86,16 @@ describe('TakeMissionInputSchema.next : lot et approbation', () => {
     expect(TakeMissionInputSchema.safeParse({ session: 'ios-1', next }).success).toBe(false)
   })
 })
+
+describe('TakeMissionInputSchema : slug ou next, pas les deux', () => {
+  it('refuse slug et next ensemble (les filtres de next seraient ignorés)', () => {
+    const both = { session: 'ios-1', slug: 'contrat-api', next: { approvedOnly: true } }
+    expect(TakeMissionInputSchema.safeParse(both).success).toBe(false)
+  })
+
+  it('accepte slug seul, next seul, ou aucun des deux', () => {
+    for (const input of [{ slug: 'contrat-api' }, { next: {} }, {}]) {
+      expect(TakeMissionInputSchema.safeParse({ session: 'ios-1', ...input }).success).toBe(true)
+    }
+  })
+})

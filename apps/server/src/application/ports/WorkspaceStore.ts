@@ -113,6 +113,7 @@ export interface TouchResult {
 
 export interface WorkspaceStore {
   findBySlug(slug: string): Promise<WorkspaceRecord | null>
+  findById(workspaceId: string): Promise<WorkspaceRecord | null>
   isMember(workspaceId: string, userId: UserId): Promise<boolean>
   /** Identifiants des membres (pour les notifications). */
   memberIds(workspaceId: string): Promise<readonly UserId[]>

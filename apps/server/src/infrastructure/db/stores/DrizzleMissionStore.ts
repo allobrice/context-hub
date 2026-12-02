@@ -4,6 +4,7 @@
  * prendre chacune ; la seconde attend, puis relit la mission déjà `in_progress` et la `transition` du
  * domaine la refuse. `next` et le balayage des échéances sautent les lignes déjà verrouillées
  * (`SKIP LOCKED`) : une mission prise ou expirée par une transaction concurrente n'est pas retraitée.
+ * Prérequis (faits lus sous verrou, ordre des verrous) : `missionDependencies.ts`.
  */
 import {
   and,
@@ -24,7 +25,12 @@ import { z } from 'zod'
 import { toContextId } from '@context-hub/domain/context/types.ts'
 import { emptyStatusCounts } from '@context-hub/domain/missions/counts.ts'
 import {
-  editEvent,
+  livePrerequisites,
+  pendingPrerequisites,
+  type MissionPrerequisite,
+} from '@context-hub/domain/missions/dependencies.ts'
+import {
+  applyEdit,
   renewClaim,
   transition,
   type MissionCommand,
@@ -55,15 +61,21 @@ import { MissionResultSchema } from '@context-hub/domain/schemas/missions.ts'
 import { isSameSession, type SessionRef } from '@context-hub/domain/sessions/session.ts'
 
 import type {
+  ApplyCommand,
   ApplyResult,
   ApplyWrite,
+  CreateResult,
+  FoundPrerequisite,
+  JobTransition,
   MissionBatchOrigin,
   MissionQuery,
   MissionRows,
   MissionStore,
   RenewResult,
   RenewWrite,
+  NextFilters,
   SweepResult,
+  TakeOutcome,
   TakeResult,
   TakeWrite,
   UpdateResult,
@@ -73,6 +85,24 @@ import type { Viewer } from '../../../application/viewer.ts'
 import type { Db } from '../connection.ts'
 import { isoDate } from '../dates.ts'
 import { missionEvents, missions, missionTags, users } from '../schema.ts'
+import {
+  dependenciesIn,
+  dependentCountOf,
+  humanApproved,
+  insertDependencies,
+  lockFound,
+  lockPrerequisitesOf,
+  lockPrerequisitesOfSlug,
+  lockReadyDependents,
+  noLivePrerequisite,
+  noPendingPrerequisite,
+  prerequisiteFactsOf,
+  prerequisiteIdsIn,
+  prerequisitesIn,
+  tryLockPrerequisites,
+  unblockedSince,
+  type PrerequisiteFact,
+} from './missionDependencies.ts'
 import { appendEvent, insertTags, lifecycleColumns, missionRow } from './missionRecords.ts'
 import { scopeOf, visibleIn } from './scopeRecords.ts'
 import { userNameIn, userNamesIn } from './userRecords.ts'
@@ -248,13 +278,17 @@ function toMission(row: MissionRow, tags: readonly string[], names: Names): Miss
  * Résumé de la file : même reconstruction par statut (incohérence détectée de la même façon), sans le
  * prompt, qui n'est pas lu ; la chaîne vide ne sort pas d'ici (`toMissionSummary` l'écarte).
  */
-function toSummary(row: SummaryRow, tags: readonly string[], names: Names): MissionSummary {
+function toSummary(
+  row: SummaryRow,
+  tags: readonly string[],
+  names: Names,
+  prerequisites: readonly MissionPrerequisite[],
+): MissionSummary {
   const mission = missionFromFields(
     { ...summaryCoreOf(row, tags, names), prompt: '' },
     statusFieldsOf(row, names),
   )
-  // Prérequis et attente calculés en phase 2 (lecture des dépendances) ; l'approbation l'est déjà.
-  return toMissionSummary(toMissionView(mission, []))
+  return toMissionSummary(toMissionView(mission, prerequisites))
 }
 
 function toEvent(row: EventRow, names: Names): MissionEvent {
@@ -320,7 +354,13 @@ async function loadAll(db: Db, rows: readonly MissionRow[]): Promise<Mission[]> 
 
 async function loadSummaries(db: Db, rows: readonly SummaryRow[]): Promise<MissionSummary[]> {
   const { tags, names } = await relationsIn(db, rows)
-  return rows.map((row) => toSummary(row, tags.get(row.id) ?? [], names))
+  const prerequisites = await prerequisitesIn(
+    db,
+    rows.map((row) => row.id),
+  )
+  return rows.map((row) =>
+    toSummary(row, tags.get(row.id) ?? [], names, prerequisites.get(row.id) ?? []),
+  )
 }
 
 async function load(db: Db, row: MissionRow): Promise<Mission> {
@@ -419,17 +459,32 @@ function queueConditions(
   return conditions
 }
 
-/** La prochaine mission prête : la plus prioritaire, puis la plus ancienne, qui correspond. */
+/**
+ * La prochaine mission prête et hors attente (aucun prérequis non terminé) : la plus prioritaire,
+ * puis la plus ancienne, qui correspond aux filtres (lot, approbation humaine compris).
+ */
 async function nextReadyIn(
   tx: Db,
   viewer: Viewer,
-  filters: { readonly tags: readonly string[]; readonly repo: string | null },
+  filters: NextFilters,
+  skipped: readonly string[],
 ): Promise<MissionRow | undefined> {
+  const conditions = [
+    eq(missions.status, 'ready'),
+    ...queueConditions(tx, viewer, {
+      tags: filters.tags,
+      repo: filters.repo,
+      batchId: filters.batchId ?? null,
+    }),
+    noPendingPrerequisite(tx),
+  ]
+  if (filters.approvedOnly === true) conditions.push(humanApproved())
+  if (skipped.length > 0) conditions.push(notInArray(missions.id, [...skipped]))
   // SKIP LOCKED : une mission en train d'être prise par une autre transaction est sautée.
   const [row] = await tx
     .select()
     .from(missions)
-    .where(and(eq(missions.status, 'ready'), ...queueConditions(tx, viewer, filters)))
+    .where(and(...conditions))
     .orderBy(...QUEUE_ORDER)
     .limit(1)
     .for('update', { skipLocked: true })
@@ -466,46 +521,209 @@ async function statusCountsIn(db: Db, conditions: readonly SQL[]): Promise<Missi
   return counts
 }
 
+/** Applique une commande du job et l'écrit ; null si le domaine la refuse. */
+async function applyJob(
+  tx: Db,
+  mission: Mission,
+  command: MissionCommand,
+  now: Date,
+): Promise<JobTransition | null> {
+  const result = transition(mission, command, JOB, now)
+  if (!result.ok) return null
+  const { value } = result
+  if (value.kind !== 'updated') throw new Error(`${command.type} ne supprime pas de mission`)
+  await persist(tx, value)
+  return value
+}
+
+/**
+ * Une mission prête dont tous les prérequis sont terminés, mais qui n'a pas été débloquée depuis le
+ * dernier d'entre eux (validée après coup, ou croisement avec un `complete`). Un prérequis déjà
+ * terminé à sa création ne compte pas : elle n'a jamais attendu.
+ */
+async function missedUnblock(
+  tx: Db,
+  mission: Mission,
+  facts: readonly PrerequisiteFact[],
+): Promise<boolean> {
+  if (mission.status !== 'ready' || facts.length === 0) return false
+  if (pendingPrerequisites(facts).length > 0) return false
+  const lastDone = facts.reduce((last, fact) => {
+    const closedAt = fact.closedAt ?? ''
+    return closedAt > last ? closedAt : last
+  }, '')
+  if (lastDone <= mission.createdAt) return false
+  return !(await unblockedSince(tx, mission.id, lastDone))
+}
+
 /**
  * Balaye l'échu, dans la transaction en cours : réservations expirées libérées, puis missions non
- * prises arrivées à échéance expirées. Chaque changement passe par `transition` (acteur : le job).
+ * prises arrivées à échéance expirées (une mission prête qui attend un prérequis vivant reste ; un
+ * déblocage manqué est appliqué AVANT l'expiration). Chaque changement passe par `transition`
+ * (acteur : le job) ; les transitions appliquées sont renvoyées, dans l'ordre.
  */
-async function sweepIn(tx: Db, now: Date): Promise<SweepResult> {
+async function sweepIn(tx: Db, now: Date): Promise<JobTransition[]> {
   const at = isoDate(now)
-  // Lignes verrouillées puis chargées en lot (tags et noms : une requête chacun). SKIP LOCKED : une
-  // mission tenue par une transaction concurrente est laissée au prochain balayage.
-  const apply = async (rows: readonly MissionRow[], command: MissionCommand): Promise<number> => {
-    let applied = 0
-    for (const mission of await loadAll(tx, rows)) {
-      const result = transition(mission, command, JOB, now)
-      // La requête et `transition` comparent l'échéance de la même façon (`<=`) : un refus ici
-      // signalerait une divergence entre les deux, sans raison de bloquer la prise en cours.
-      if (!result.ok) continue
-      await persist(tx, result.value)
-      applied += 1
-    }
-    return applied
+  const applied: JobTransition[] = []
+  const record = (result: JobTransition | null): JobTransition | null => {
+    if (result !== null) applied.push(result)
+    return result
   }
-  const released = await apply(
-    await tx
-      .select()
-      .from(missions)
-      .where(and(eq(missions.status, 'in_progress'), lte(missions.claimExpiresAt, at)))
-      .orderBy(asc(missions.id))
-      .for('update', { skipLocked: true }),
-    { type: 'expireClaim' },
+  // Lignes verrouillées puis chargées en lot (tags et noms : une requête chacun). SKIP LOCKED : une
+  // mission tenue par une transaction concurrente est laissée au prochain balayage. Un refus du
+  // domaine (échéance comparée de la même façon, `<=`) signalerait une divergence entre la requête
+  // et `transition`, sans raison de bloquer la prise en cours : la mission est laissée.
+  const claimed = await tx
+    .select()
+    .from(missions)
+    .where(and(eq(missions.status, 'in_progress'), lte(missions.claimExpiresAt, at)))
+    .orderBy(asc(missions.id))
+    .for('update', { skipLocked: true })
+  for (const mission of await loadAll(tx, claimed)) {
+    record(await applyJob(tx, mission, { type: 'expireClaim' }, now))
+  }
+  // Une mission prête qui attend un prérequis vivant n'est pas verrouillée : un `complete` en cours
+  // sur ce prérequis pourra la débloquer sans attendre le balayage (ordre des verrous).
+  const dueRows = await tx
+    .select()
+    .from(missions)
+    .where(
+      and(
+        lte(missions.expiresAt, at),
+        or(eq(missions.status, 'draft'), and(eq(missions.status, 'ready'), noLivePrerequisite(tx))),
+      ),
+    )
+    .orderBy(asc(missions.id))
+    .for('update', { skipLocked: true })
+  const due = await loadAll(tx, dueRows)
+  const prerequisiteIds = await prerequisiteIdsIn(
+    tx,
+    due.map((mission) => mission.id),
   )
-  const expired = await apply(
-    await tx
-      .select()
-      .from(missions)
-      .where(and(inArray(missions.status, ['draft', 'ready']), lte(missions.expiresAt, at)))
-      .orderBy(asc(missions.id))
-      .for('update', { skipLocked: true }),
-    // Prérequis vivants : calculés en phase 2 (dépendances pas encore persistées).
-    { type: 'expire', livePrerequisites: 0 },
+  for (const mission of due) {
+    // Seule une mission prête attend ses prérequis : un brouillon expire sans eux.
+    const facts =
+      mission.status === 'ready'
+        ? await tryLockPrerequisites(tx, prerequisiteIds.get(mission.id) ?? [])
+        : []
+    if (facts === null) continue
+    const pending = pendingPrerequisites(facts).length
+    const unblocked = (await missedUnblock(tx, mission, facts))
+      ? record(await applyJob(tx, mission, { type: 'unblock', pendingPrerequisites: pending }, now))
+      : null
+    record(
+      await applyJob(
+        tx,
+        unblocked?.mission ?? mission,
+        { type: 'expire', livePrerequisites: livePrerequisites(facts).length },
+        now,
+      ),
+    )
+  }
+  return applied
+}
+
+/**
+ * Déblocage des dépendantes prêtes d'une mission qui vient de passer à `done`, dans la transaction de
+ * son `complete` : le domaine refuse (`prerequisites-pending`) celles qui attendent encore un autre
+ * prérequis ; seules celles dont c'était le dernier sont débloquées.
+ */
+async function unblockDependentsIn(
+  tx: Db,
+  prerequisiteId: string,
+  now: Date,
+): Promise<JobTransition[]> {
+  const unblocked: JobTransition[] = []
+  for (const mission of await loadAll(tx, await lockReadyDependents(tx, prerequisiteId))) {
+    const pending = pendingPrerequisites(await prerequisiteFactsOf(tx, mission.id)).length
+    const result = await applyJob(
+      tx,
+      mission,
+      { type: 'unblock', pendingPrerequisites: pending },
+      now,
+    )
+    if (result !== null) unblocked.push(result)
+  }
+  return unblocked
+}
+
+/**
+ * `next` : missions sautées au plus parce qu'un prérequis a changé entre la sélection et son verrou,
+ * avant de répondre « file vide » (chaque saut suit une transition concurrente réelle).
+ */
+const NEXT_SKIPS = 5
+
+/**
+ * Prise dans la transaction en cours. Par slug : les prérequis puis la mission ont été verrouillés
+ * en tout premier, avant le balayage (ordre des verrous). `next` : la requête exclut déjà les
+ * missions en attente ; les prérequis sont relus sous verrou pour que le domaine décide sur des faits
+ * verrouillés. Un prérequis rouvert entre-temps (`prerequisites-pending`) fait sauter la mission,
+ * jamais refuser la prise : `next` passe à la suivante.
+ */
+async function takeIn(
+  tx: Db,
+  write: TakeWrite,
+  slugFacts: readonly PrerequisiteFact[],
+): Promise<TakeOutcome> {
+  const { viewer, target } = write
+  if ('slug' in target) {
+    const row = await lockVisibleIn(tx, viewer, target.slug)
+    if (row === undefined) return { kind: 'not-found' }
+    return takeRow(tx, write, row, slugFacts)
+  }
+  const skipped: string[] = []
+  while (skipped.length < NEXT_SKIPS) {
+    const row = await nextReadyIn(tx, viewer, target.next, skipped)
+    if (row === undefined) return { kind: 'empty' }
+    const outcome = await takeRow(tx, write, row, await lockPrerequisitesOf(tx, row.id))
+    if (outcome.kind !== 'refused' || outcome.error.rejection !== 'prerequisites-pending') {
+      return outcome
+    }
+    skipped.push(row.id)
+  }
+  return { kind: 'empty' }
+}
+
+/** `take` du domaine sur une mission verrouillée, avec ses prérequis lus sous verrou. */
+async function takeRow(
+  tx: Db,
+  write: TakeWrite,
+  row: MissionRow,
+  facts: readonly PrerequisiteFact[],
+): Promise<TakeOutcome> {
+  const { session, tokenHash, at } = write
+  const result = transition(
+    await load(tx, row),
+    { type: 'take', pendingPrerequisites: pendingPrerequisites(facts).length },
+    { kind: 'session', session },
+    at,
   )
-  return { expired, released }
+  if (!result.ok) return { kind: 'refused', error: result.error }
+  const { value } = result
+  if (value.kind !== 'updated' || value.mission.status !== 'in_progress') {
+    throw new Error('take doit produire une mission en cours')
+  }
+  await persist(tx, value, tokenHash)
+  return { kind: 'taken', mission: value.mission, event: value.event }
+}
+
+/** Un prérequis revu a disparu ou changé de statut depuis la revue. */
+function prerequisitesChanged(
+  reviewed: readonly FoundPrerequisite[],
+  locked: readonly FoundPrerequisite[],
+): boolean {
+  const statusById = new Map(locked.map((found) => [found.id, found.status]))
+  return reviewed.some((found) => statusById.get(found.id) !== found.status)
+}
+
+/** Commande complète : le fait du rejet (dépendantes) est compté sous le verrou de la mission. */
+async function withFacts(
+  tx: Db,
+  missionId: string,
+  command: ApplyCommand,
+): Promise<MissionCommand> {
+  if (command.type !== 'reject') return command
+  return { ...command, dependents: await dependentCountOf(tx, missionId) }
 }
 
 /** La session détentrice d'une mission en cours doit présenter le jeton remis à la prise. */
@@ -524,19 +742,45 @@ export class DrizzleMissionStore implements MissionStore {
     this.db = db
   }
 
-  create(mission: DraftMission | ReadyMission, event: MissionEvent): Promise<boolean> {
-    return this.db.transaction(async (tx) => {
-      // Slug déjà pris, y compris par une création concurrente : pas d'erreur, `false`.
+  create(
+    mission: DraftMission | ReadyMission,
+    event: MissionEvent,
+    prerequisites: readonly FoundPrerequisite[] = [],
+  ): Promise<CreateResult> {
+    return this.db.transaction(async (tx): Promise<CreateResult> => {
+      // Prérequis relus sous verrou AVANT l'insertion (ordre des verrous) : changés depuis la
+      // revue, rien n'est écrit et le cas d'usage les revoit (jamais d'erreur de clé étrangère).
+      const locked = await lockFound(
+        tx,
+        prerequisites.map((prerequisite) => prerequisite.id),
+      )
+      if (prerequisitesChanged(prerequisites, locked)) {
+        return { kind: 'prerequisites-changed', found: locked }
+      }
+      // Slug déjà pris, y compris par une création concurrente : pas d'erreur.
       const inserted = await tx
         .insert(missions)
         .values(missionRow(mission))
         .onConflictDoNothing({ target: missions.slug })
         .returning({ id: missions.id })
-      if (inserted.length === 0) return false
+      if (inserted.length === 0) return { kind: 'slug-taken' }
       await insertTags(tx, mission.id, mission.tags)
+      await insertDependencies(
+        tx,
+        mission.id,
+        prerequisites.map((prerequisite) => prerequisite.id),
+      )
       await appendEvent(tx, event)
-      return true
+      return { kind: 'created' }
     })
+  }
+
+  dependencies(viewer: Viewer, slugs: readonly string[]): Promise<readonly FoundPrerequisite[]> {
+    return dependenciesIn(this.db, viewer, slugs)
+  }
+
+  async prerequisites(missionId: string): Promise<readonly MissionPrerequisite[]> {
+    return (await prerequisitesIn(this.db, [missionId])).get(missionId) ?? []
   }
 
   async facets(viewer: Viewer, batchId: string | null): Promise<MissionFacets> {
@@ -620,23 +864,25 @@ export class DrizzleMissionStore implements MissionStore {
       if (mission.status !== 'draft' && mission.status !== 'ready') {
         return { kind: 'not-editable', status: mission.status }
       }
-      const updatedAt = isoDate(at)
+      // Règle du domaine : une mission prête validée repasse à valider. Rien de changé : rien d'écrit.
+      const edited = applyEdit(mission, changes, viewer.userId, at)
+      if (edited === null) return { kind: 'updated', mission, event: null }
+      const updated = { ...edited.mission, suspicious: changes.suspicious }
       await tx
         .update(missions)
         .set({
-          title: changes.title,
-          summary: changes.summary,
-          prompt: changes.prompt,
-          priority: changes.priority,
-          suspicious: changes.suspicious,
-          updatedAt,
+          ...lifecycleColumns(updated),
+          title: updated.title,
+          summary: updated.summary,
+          prompt: updated.prompt,
+          priority: updated.priority,
+          suspicious: updated.suspicious,
         })
         .where(eq(missions.id, row.id))
       await tx.delete(missionTags).where(eq(missionTags.missionId, row.id))
-      await insertTags(tx, row.id, changes.tags)
-      const edited = editEvent(mission, changes, viewer.userId, at)
-      if (edited !== null) await appendEvent(tx, edited)
-      return { kind: 'updated', mission: { ...mission, ...changes, updatedAt } }
+      await insertTags(tx, row.id, updated.tags)
+      await appendEvent(tx, edited.event)
+      return { kind: 'updated', mission: updated, event: edited.event }
     })
   }
 
@@ -667,28 +913,16 @@ export class DrizzleMissionStore implements MissionStore {
   }
 
   take(write: TakeWrite): Promise<TakeResult> {
-    const { viewer, target, session, tokenHash, at } = write
+    const { target } = write
     return this.db.transaction(async (tx): Promise<TakeResult> => {
-      await sweepIn(tx, at)
-      const row =
-        'slug' in target
-          ? await lockVisibleIn(tx, viewer, target.slug)
-          : await nextReadyIn(tx, viewer, target.next)
-      if (row === undefined) return { kind: 'slug' in target ? 'not-found' : 'empty' }
-      const result = transition(
-        await load(tx, row),
-        // Prérequis non terminés : calculés en phase 2 (dépendances pas encore persistées).
-        { type: 'take', pendingPrerequisites: 0 },
-        { kind: 'session', session },
-        at,
-      )
-      if (!result.ok) return { kind: 'refused', error: result.error }
-      const { value } = result
-      if (value.kind !== 'updated' || value.mission.status !== 'in_progress') {
-        throw new Error('take doit produire une mission en cours')
-      }
-      await persist(tx, value, tokenHash)
-      return { kind: 'taken', mission: value.mission, event: value.event }
+      // Par slug : prérequis verrouillés en premier, puis la cible, avant que le balayage ne tienne
+      // quoi que ce soit. Sinon deux prises par slug s'interbloquent : le balayage de l'une
+      // (SKIP LOCKED) tient la cible de l'autre, et chacune attend la sienne. Le balayage ne fait
+      // ensuite que sauter ce qu'il ne peut pas verrouiller : il n'attend jamais.
+      const slugFacts = 'slug' in target ? await lockPrerequisitesOfSlug(tx, target.slug) : []
+      if ('slug' in target) await lockVisibleIn(tx, write.viewer, target.slug)
+      const swept = await sweepIn(tx, write.at)
+      return { ...(await takeIn(tx, write, slugFacts)), swept }
     })
   }
 
@@ -704,10 +938,15 @@ export class DrizzleMissionStore implements MissionStore {
       const mission = await load(tx, row)
       // Le jeton d'abord : sans lui, la session n'apprend rien des règles appliquées.
       if (!holdsToken(row, mission, actor, tokenHash)) return { kind: 'token-mismatch' }
-      const result = transition(mission, command, actor, at)
+      const result = transition(mission, await withFacts(tx, row.id, command), actor, at)
       if (!result.ok) return { kind: 'refused', error: result.error }
-      await persist(tx, result.value)
-      return { kind: 'applied', transition: result.value }
+      const { value } = result
+      await persist(tx, value)
+      const unblocked =
+        value.kind === 'updated' && value.mission.status === 'done'
+          ? await unblockDependentsIn(tx, value.mission.id, at)
+          : []
+      return { kind: 'applied', transition: value, unblocked }
     })
   }
 
@@ -733,6 +972,6 @@ export class DrizzleMissionStore implements MissionStore {
   }
 
   expireDue(now: Date): Promise<SweepResult> {
-    return this.db.transaction((tx) => sweepIn(tx, now))
+    return this.db.transaction(async (tx) => ({ applied: await sweepIn(tx, now) }))
   }
 }

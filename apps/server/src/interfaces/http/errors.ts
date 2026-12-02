@@ -26,6 +26,7 @@ import {
   MissionBatchNotFoundError,
   MissionConflictError,
   MissionNotFoundError,
+  MissionPrerequisitesUnstableError,
   MissionReservationError,
   MissionRuleError,
   MissionTransitionError,
@@ -164,7 +165,7 @@ function workspaceErrorResponse(error: unknown, requestId: string): ErrorRespons
 
 /**
  * Erreurs des Missions : 404, 403 (jeton de réservation), 409 (transition refusée, modification
- * concurrente), 422 (règle : gabarit, scan, champ).
+ * concurrente, prérequis instables pendant la création), 422 (règle : gabarit, scan, champ).
  */
 function missionErrorResponse(error: unknown, requestId: string): ErrorResponse | null {
   if (error instanceof MissionNotFoundError) {
@@ -206,6 +207,16 @@ function missionErrorResponse(error: unknown, requestId: string): ErrorResponse 
         code: 'MISSION_CONFLICT',
         message: error.message,
         details: { slug: error.slug, updatedAt: error.updatedAt },
+      },
+    }
+  }
+  if (error instanceof MissionPrerequisitesUnstableError) {
+    return {
+      status: 409,
+      body: {
+        code: 'MISSION_PREREQUISITES_UNSTABLE',
+        message: error.message,
+        details: { rereads: error.rereads },
       },
     }
   }

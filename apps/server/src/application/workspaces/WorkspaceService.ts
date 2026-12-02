@@ -317,6 +317,41 @@ export class WorkspaceService {
     return { closed, purgedClaims }
   }
 
+  // ── Journal des missions (port MissionJournal) ─────────────────────────────
+
+  /**
+   * Workspace auquel rattacher une mission : membre, et ouvert.
+   * @throws WorkspaceNotFoundError, WorkspaceForbiddenError, WorkspaceClosedError
+   */
+  async resolveForMission(viewer: Viewer, slug: string): Promise<{ readonly id: string }> {
+    const { workspace } = await this.writable(viewer, slug)
+    return { id: workspace.id }
+  }
+
+  /** L'utilisateur est-il membre du workspace (journal des missions : texte libre ou non) ? */
+  isMissionJournalMember(workspaceId: string, userId: string): Promise<boolean> {
+    return this.store.isMember(workspaceId, toUserId(userId))
+  }
+
+  /**
+   * Entrée `system/mission` d'une mission rattachée, scannée comme toute entrée (le titre est une
+   * donnée libre). @throws WorkspaceNotFoundError, WorkspaceClosedError
+   */
+  async recordMission(workspaceId: string, line: string): Promise<void> {
+    const record = await this.store.findById(workspaceId)
+    if (record === null) throw new WorkspaceNotFoundError(workspaceId)
+    const scanned = redactEntry(line)
+    await this.append(
+      record,
+      {
+        ...systemEntry('mission', scanned.body),
+        redactions: scanned.redactions,
+        suspicious: scanned.suspicious,
+      },
+      null,
+    )
+  }
+
   // ── Sessions ───────────────────────────────────────────────────────────────
 
   /** Crée ou rafraîchit le participant et renvoie le résumé plafonné. @throws WorkspaceClosedError */

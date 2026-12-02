@@ -48,6 +48,21 @@ export class MissionConflictError extends DomainError {
   }
 }
 
+/**
+ * Création abandonnée : les prérequis cités ont changé à chaque relecture sous verrou (lot très
+ * actif). Rien n'est créé ; la même demande peut être rejouée.
+ */
+export class MissionPrerequisitesUnstableError extends DomainError {
+  readonly code = 'MISSION_PREREQUISITES_UNSTABLE'
+  constructor(
+    /** Relectures faites avant d'abandonner. */
+    readonly rereads: number,
+  ) {
+    super(`Prérequis changés à chaque relecture (${String(rereads)}) : création à rejouer`)
+    this.name = 'MissionPrerequisitesUnstableError'
+  }
+}
+
 /** La session détentrice n'a pas présenté le jeton de réservation remis par `take`. */
 export class MissionReservationError extends DomainError {
   readonly code = 'MISSION_RESERVATION'

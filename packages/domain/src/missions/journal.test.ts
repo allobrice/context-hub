@@ -216,3 +216,36 @@ describe('missionJournalLine', () => {
     expect(line.endsWith(`${'x'.repeat(MISSION_JOURNAL_REASON_MAX_LENGTH - 1)}…`)).toBe(true)
   })
 })
+
+describe('missionJournalLine sans texte libre (acteur hors du workspace)', () => {
+  const STATE_ONLY = { freeText: false } as const
+
+  it('abandon et rejet : la raison n’est pas recopiée', () => {
+    expect(
+      missionJournalLine(eventOf('dropped', SESSION, PROMPT), mission('dropped'), STATE_ONLY),
+    ).toBe('Mission « Contrat API » abandonnée par ios-1')
+    expect(
+      missionJournalLine(eventOf('rejected', HUMAN, PROMPT), mission('draft'), STATE_ONLY),
+    ).toBe('Mission « Contrat API » rejetée')
+  })
+
+  it('terminée : ni livrables ni critères, seulement la ligne d’état', () => {
+    const done = mission('done', { ...RESULT, acceptanceMet: false })
+    expect(missionJournalLine(eventOf('completed'), done, STATE_ONLY)).toBe(
+      'Mission « Contrat API » terminée par ios-1',
+    )
+  })
+
+  it('les détails produits par le serveur restent (libération, modification)', () => {
+    const released = eventOf('released', JOB, MISSION_EVENT_DETAILS.claimExpired)
+    expect(missionJournalLine(released, mission(), STATE_ONLY)).toBe(
+      'Mission « Contrat API » libérée : réservation expirée',
+    )
+  })
+
+  it('par défaut, le texte libre est recopié', () => {
+    expect(missionJournalLine(eventOf('dropped', SESSION, 'Obsolète'), mission('dropped'))).toBe(
+      'Mission « Contrat API » abandonnée par ios-1 : Obsolète',
+    )
+  })
+})

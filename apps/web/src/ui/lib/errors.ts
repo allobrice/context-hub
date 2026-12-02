@@ -76,6 +76,9 @@ const MISSION_RULE_MESSAGES: Readonly<Record<MissionRuleViolation, string>> = {
   'unknown-dependency': 'Un prérequis n’existe pas ou n’est pas visible.',
   'dependency-outside-batch': 'Un prérequis doit être une mission du même lot.',
   'dependency-closed': 'Un prérequis a expiré ou a été abandonné : il n’aboutira jamais.',
+  'dependency-outside-scope': 'Un prérequis doit avoir la même portée que la mission.',
+  'personal-in-workspace':
+    'Une mission personnelle ne peut pas être rattachée à un workspace (ses membres la verraient).',
 }
 
 const TRANSITION_MESSAGES: Readonly<Record<TransitionRejection, string>> = {
@@ -85,6 +88,7 @@ const TRANSITION_MESSAGES: Readonly<Record<TransitionRejection, string>> = {
   'claim-expired': 'La réservation de la session a expiré.',
   'not-due': 'L’échéance n’est pas atteinte.',
   'prerequisites-pending': 'La mission attend qu’un prérequis soit terminé.',
+  'has-dependents': 'D’autres missions dépendent de celle-ci : elle ne peut pas être rejetée.',
   'reason-required': 'Une raison est obligatoire.',
   'summary-required': 'Un résumé du résultat est obligatoire.',
 }

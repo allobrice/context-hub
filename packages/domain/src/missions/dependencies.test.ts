@@ -8,6 +8,7 @@ import {
   type FoundDependency,
   type MissionPrerequisite,
 } from './dependencies.ts'
+import type { Scope } from '../context/types.ts'
 import { transition } from './lifecycle.ts'
 import {
   MISSION_EXPIRY_MS,
@@ -149,40 +150,45 @@ describe('isWaiting', () => {
 
 describe('reviewDependencies', () => {
   const BATCH = 'b-1'
+  const TEAM: Scope = { kind: 'team', team: 'mobile' }
   const found = (
     slug: string,
     batchId: string | null = BATCH,
     status: MissionStatus = 'ready',
-  ): FoundDependency => ({ slug, batchId, status })
+    scope: Scope = TEAM,
+  ): FoundDependency => ({ slug, batchId, status, scope })
 
   it('aucune dépendance : rien à redire, même sans lot', () => {
-    expect(reviewDependencies([], null, [])).toEqual([])
-    expect(reviewDependencies([], BATCH, [])).toEqual([])
+    expect(reviewDependencies([], null, TEAM, [])).toEqual([])
+    expect(reviewDependencies([], BATCH, TEAM, [])).toEqual([])
   })
 
   it('missions existantes du même lot : acceptées', () => {
     expect(
-      reviewDependencies(['contrat-api', 'schema'], BATCH, [found('contrat-api'), found('schema')]),
+      reviewDependencies(['contrat-api', 'schema'], BATCH, TEAM, [
+        found('contrat-api'),
+        found('schema'),
+      ]),
     ).toEqual([])
   })
 
   it('slug introuvable : unknown-dependency', () => {
-    expect(reviewDependencies(['contrat-api', 'fantome'], BATCH, [found('contrat-api')])).toEqual([
-      'unknown-dependency',
-    ])
+    expect(
+      reviewDependencies(['contrat-api', 'fantome'], BATCH, TEAM, [found('contrat-api')]),
+    ).toEqual(['unknown-dependency'])
   })
 
   it('mission d’un autre lot ou sans lot : dependency-outside-batch', () => {
-    expect(reviewDependencies(['a'], BATCH, [found('a', 'b-2')])).toEqual([
+    expect(reviewDependencies(['a'], BATCH, TEAM, [found('a', 'b-2')])).toEqual([
       'dependency-outside-batch',
     ])
-    expect(reviewDependencies(['a'], BATCH, [found('a', null)])).toEqual([
+    expect(reviewDependencies(['a'], BATCH, TEAM, [found('a', null)])).toEqual([
       'dependency-outside-batch',
     ])
   })
 
   it('mission créée hors lot : aucune dépendance possible (dependency-outside-batch)', () => {
-    expect(reviewDependencies(['a'], null, [found('a', null)])).toEqual([
+    expect(reviewDependencies(['a'], null, TEAM, [found('a', null)])).toEqual([
       'dependency-outside-batch',
     ])
   })
@@ -190,27 +196,49 @@ describe('reviewDependencies', () => {
   it.each(['draft', 'ready', 'in_progress', 'done'] as const)(
     'prérequis %s : accepté (il peut encore aboutir, ou a abouti)',
     (status) => {
-      expect(reviewDependencies(['a'], BATCH, [found('a', BATCH, status)])).toEqual([])
+      expect(reviewDependencies(['a'], BATCH, TEAM, [found('a', BATCH, status)])).toEqual([])
     },
   )
 
   it.each(['expired', 'dropped'] as const)(
     'prérequis %s : dependency-closed (la mission ne pourrait jamais être prise)',
     (status) => {
-      expect(reviewDependencies(['a'], BATCH, [found('a', BATCH, status)])).toEqual([
+      expect(reviewDependencies(['a'], BATCH, TEAM, [found('a', BATCH, status)])).toEqual([
         'dependency-closed',
       ])
     },
   )
 
   it('prérequis clos d’un autre lot : seule la violation de lot est relevée', () => {
-    expect(reviewDependencies(['a'], BATCH, [found('a', 'b-2', 'expired')])).toEqual([
+    expect(reviewDependencies(['a'], BATCH, TEAM, [found('a', 'b-2', 'expired')])).toEqual([
       'dependency-outside-batch',
     ])
   })
 
+  it('mission d’une autre portée : dependency-outside-scope (son titre fuirait vers le lecteur)', () => {
+    const personal: Scope = { kind: 'personal', owner: 'u-lead' }
+    expect(reviewDependencies(['a'], BATCH, TEAM, [found('a', BATCH, 'ready', personal)])).toEqual([
+      'dependency-outside-scope',
+    ])
+    expect(
+      reviewDependencies(['a'], BATCH, TEAM, [
+        found('a', BATCH, 'ready', { kind: 'team', team: 'web' }),
+      ]),
+    ).toEqual(['dependency-outside-scope'])
+    expect(
+      reviewDependencies(['a'], BATCH, personal, [
+        found('a', BATCH, 'ready', { kind: 'personal', owner: 'u-autre' }),
+      ]),
+    ).toEqual(['dependency-outside-scope'])
+    expect(
+      reviewDependencies(['a'], BATCH, personal, [found('a', BATCH, 'ready', personal)]),
+    ).toEqual([])
+  })
+
   it('doublon : duplicate-dependency', () => {
-    expect(reviewDependencies(['a', 'a'], BATCH, [found('a')])).toEqual(['duplicate-dependency'])
+    expect(reviewDependencies(['a', 'a'], BATCH, TEAM, [found('a')])).toEqual([
+      'duplicate-dependency',
+    ])
   })
 
   it(`plus de ${String(MISSION_MAX_DEPENDENCIES)} dépendances : too-many-dependencies`, () => {
@@ -219,6 +247,7 @@ describe('reviewDependencies', () => {
       reviewDependencies(
         slugs,
         BATCH,
+        TEAM,
         slugs.map((slug) => found(slug)),
       ),
     ).toEqual(['too-many-dependencies'])
@@ -227,6 +256,7 @@ describe('reviewDependencies', () => {
       reviewDependencies(
         max,
         BATCH,
+        TEAM,
         max.map((slug) => found(slug)),
       ),
     ).toEqual([])
@@ -234,7 +264,7 @@ describe('reviewDependencies', () => {
 
   it('cumule les violations, chacune une seule fois', () => {
     expect(
-      reviewDependencies(['a', 'a', 'x', 'y', 'z'], BATCH, [found('a'), found('z', 'b-2')]),
+      reviewDependencies(['a', 'a', 'x', 'y', 'z'], BATCH, TEAM, [found('a'), found('z', 'b-2')]),
     ).toEqual(['duplicate-dependency', 'unknown-dependency', 'dependency-outside-batch'])
   })
 })

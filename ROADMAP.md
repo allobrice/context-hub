@@ -38,11 +38,11 @@ Volontairement exclus de la v1 (mission « serveur + MCP + branchement de l'UI �
 
 ## Missions : hors périmètre (phase 10)
 
-- **Dépendances entre missions** (une mission débloquée par la fin d'une autre).
 - **Assignation à une personne** : une mission est prise par la première session qui la demande.
 - **Pont vers Jira** (création ou synchronisation de tickets).
 - **Notifications externes** (Slack…) à la création, à la validation ou à la fin d'une mission.
-- **Rattachement à un workspace** : `workspaceId` existe dans le modèle (SPEC §8.1) mais reste `null` en v1 (ni l'API ni le MCP ne le renseignent).
+- **Rattacher ou détacher une mission existante** : le rattachement à un workspace se choisit à la création seulement (`workspace`) ; ni « Modifier » ni une action dédiée ne le changent ensuite.
+- **Portée des jetons** : l'UI (par son proxy) et les sessions Claude Code présentent le même type de jeton Bearer, donc une session peut appeler `POST /api/missions` (mission « créée par un humain ») ou `/validate`. Le filtre `next.approvedOnly` n'est donc qu'un filtre de pertinence, pas une frontière de sécurité. Correction : une portée par jeton (`api_tokens` : UI ou session), création humaine et validation réservées aux jetons d'UI. Même cause : le titre d'une mission rattachée, modifiable par tout lecteur de sa portée (et donc par une session, via le jeton partagé), est recopié dans le journal du workspace (entrées `system/mission`), y compris par un utilisateur qui n'en est pas membre.
 - **Plusieurs instances** : le balayage de l'échu est fait dans la transaction de chaque `take` et par la maintenance horaire du processus (`FOR UPDATE SKIP LOCKED` : deux instances ne traiteraient pas la même mission, mais les bus d'évènements restent en mémoire).
 
 ## Risques résiduels acceptés en v1 (audit phase 6, P3)

@@ -162,7 +162,8 @@ describe('Mission : détail prête (maquette 35)', () => {
         'La mission a été modifiée entre-temps : rechargez-la avant de réessayer.',
       ),
     ).toBeInTheDocument()
-    expect((await services.missions.get('perf-lcp-carrousel')).mission.status).toBe('ready')
+    // Non abandonnée ; validée puis modifiée par l'autre, elle est repassée à valider.
+    expect((await services.missions.get('perf-lcp-carrousel')).mission.status).toBe('draft')
   })
 
   it('Modifier ouvre le formulaire d’édition', async () => {

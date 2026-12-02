@@ -86,6 +86,12 @@ export function composeServer(db: Db, options: CompositionOptions) {
     store: missionStore,
     contextStore,
     clock: options.clock,
+    journal: {
+      resolve: (viewer, slug) => workspaces.resolveForMission(viewer, slug),
+      isMember: (workspaceId, userId) => workspaces.isMissionJournalMember(workspaceId, userId),
+      record: (workspaceId, line) => workspaces.recordMission(workspaceId, line),
+    },
+    logger: options.logger,
     newId: options.newMissionId ?? newMissionId,
     ...(options.newReservationToken ? { newToken: options.newReservationToken } : {}),
   })

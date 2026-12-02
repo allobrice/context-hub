@@ -10,8 +10,8 @@ import {
 } from '@context-hub/domain/missions/errors.ts'
 import { countStatuses, toFilterCounts } from '@context-hub/domain/missions/counts.ts'
 import {
+  applyEdit,
   createMission,
-  editEvent,
   transition,
   type MissionCommand,
 } from '@context-hub/domain/missions/lifecycle.ts'
@@ -250,15 +250,11 @@ export class InMemoryMissionRepository implements MissionRepository {
         priority: command.priority,
         tags: command.tags,
       }
-      const now = this.clock.now()
-      const edited = editEvent(mission, changes, CURRENT_USER_ID, now)
-      record.mission = {
-        ...mission,
-        ...changes,
-        suspicious: review.suspicious,
-        updatedAt: now.toISOString(),
-      }
-      if (edited !== null) record.events = [...record.events, edited]
+      // Comme le serveur : une mission prête validée repasse à valider ; rien de changé, rien d'écrit.
+      const edited = applyEdit(mission, changes, CURRENT_USER_ID, this.clock.now())
+      if (edited === null) return this.detail(record)
+      record.mission = { ...edited.mission, suspicious: review.suspicious }
+      record.events = [...record.events, edited.event]
       return this.detail(record)
     })
   }
@@ -272,6 +268,8 @@ export class InMemoryMissionRepository implements MissionRepository {
       this.apply(this.find(slug), {
         type: 'reject',
         reason: reason === null ? null : redactReason(reason),
+        // Le dépôt en mémoire ne modélise pas les prérequis : aucune mission n'en dépend.
+        dependents: 0,
       })
     })
   }

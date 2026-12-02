@@ -343,6 +343,19 @@ export const MissionResultInputSchema = z
   })
   .meta({ id: 'MissionResultInput' })
 
+/**
+ * Tags d'un filtre de file ou de `next` : la mission doit les porter tous. Borné comme une mission
+ * (`MISSION_MAX_TAGS`, 60 caractères) : chaque tag ajoute une sous-requête au filtre.
+ */
+export const MissionTagFilterSchema = z.array(z.string().min(1).max(60)).max(MISSION_MAX_TAGS)
+
+export const SLUG_OR_NEXT_MESSAGE = '`slug` ou `next`, pas les deux : les filtres seraient ignorés'
+
+/** Prise : une mission précise OU la prochaine filtrée ; les deux ensemble ignoreraient les filtres. */
+export function slugOrNext(input: { readonly slug?: unknown; readonly next?: unknown }): boolean {
+  return input.slug === undefined || input.next === undefined
+}
+
 export const TakeMissionInputSchema = z
   .object({
     session: SessionLabelSchema,
@@ -350,7 +363,7 @@ export const TakeMissionInputSchema = z
     slug: MissionSlugSchema.optional().meta({ description: 'Mission précise ; absente : `next`.' }),
     next: z
       .object({
-        tags: z.array(z.string().min(1).max(60)).max(MISSION_MAX_TAGS).default([]),
+        tags: MissionTagFilterSchema.default([]),
         repo: RepoSchema.nullable().default(null),
         batch: BatchIdSchema.nullable().default(null).meta({ description: 'Seulement ce lot.' }),
         approvedOnly: z.boolean().default(false).meta({
@@ -362,6 +375,7 @@ export const TakeMissionInputSchema = z
         description: 'Prochaine mission prête portant tous ces tags (et ce repo, ce lot).',
       }),
   })
+  .refine(slugOrNext, { message: SLUG_OR_NEXT_MESSAGE, path: ['next'] })
   .meta({ id: 'TakeMissionInput' })
 
 /** Mission prise : jeton de réservation (à présenter pour agir), estimation et contextes liés. */

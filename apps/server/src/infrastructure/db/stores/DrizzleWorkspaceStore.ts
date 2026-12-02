@@ -4,7 +4,7 @@
  * connexions (processus, workers) ne peuvent donc pas lire le même `next_seq` ni le même état des
  * claims ; la seconde attend puis lit l'état écrit par la première.
  */
-import { and, asc, count, desc, eq, gt, inArray, lt, lte, gte, ne, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, lt, lte, gte, ne, or, type SQL } from 'drizzle-orm'
 
 import { leaseUntil } from '@context-hub/domain/sessions/lease.ts'
 import { isSameSession, type SessionRef } from '@context-hub/domain/sessions/session.ts'
@@ -327,12 +327,20 @@ export class DrizzleWorkspaceStore implements WorkspaceStore {
     this.db = db
   }
 
-  async findBySlug(slug: string): Promise<WorkspaceRecord | null> {
+  findBySlug(slug: string): Promise<WorkspaceRecord | null> {
+    return this.findWhere(eq(workspaces.slug, slug))
+  }
+
+  findById(workspaceId: string): Promise<WorkspaceRecord | null> {
+    return this.findWhere(eq(workspaces.id, workspaceId))
+  }
+
+  private async findWhere(condition: SQL): Promise<WorkspaceRecord | null> {
     const [row] = await this.db
       .select({ workspace: workspaces, createdByName: users.name })
       .from(workspaces)
       .innerJoin(users, eq(users.id, workspaces.createdBy))
-      .where(eq(workspaces.slug, slug))
+      .where(condition)
     if (!row) return null
     return {
       workspace: toWorkspace(row.workspace, await linkedContextIdsIn(this.db, row.workspace.id)),

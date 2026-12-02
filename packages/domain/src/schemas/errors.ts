@@ -32,6 +32,7 @@ export const API_ERROR_CODES = [
   'MISSION_TRANSITION',
   'MISSION_CONFLICT',
   'MISSION_RESERVATION',
+  'MISSION_PREREQUISITES_UNSTABLE',
   'VALIDATION_FAILED',
   'INTERNAL',
 ] as const
@@ -182,6 +183,17 @@ export const MissionReservationErrorSchema = z
     description: 'Jeton de réservation absent ou invalide pour la session détentrice.',
   })
 
+export const MissionPrerequisitesUnstableErrorSchema = z
+  .object({
+    code: z.literal('MISSION_PREREQUISITES_UNSTABLE'),
+    message,
+    details: z.object({ rereads: z.number().int() }),
+  })
+  .meta({
+    id: 'MissionPrerequisitesUnstableError',
+    description: 'Prérequis changés à chaque relecture pendant la création : rejouer la demande.',
+  })
+
 export const ValidationErrorSchema = z
   .object({
     code: z.literal('VALIDATION_FAILED'),
@@ -213,6 +225,7 @@ export const ApiErrorSchema = z
     MissionTransitionErrorSchema,
     MissionConflictErrorSchema,
     MissionReservationErrorSchema,
+    MissionPrerequisitesUnstableErrorSchema,
     ValidationErrorSchema,
     InternalErrorSchema,
   ])

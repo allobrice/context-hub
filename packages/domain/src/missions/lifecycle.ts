@@ -30,13 +30,14 @@ import {
 
 export type MissionCommand =
   | { readonly type: 'validate' }
-  | { readonly type: 'reject'; readonly reason: string | null }
   /**
    * Faits comptés par le store sous verrou (le cycle de vie n'a pas accès aux autres missions) :
+   * `dependents` (`reject`) = missions qui dépendent de celle-ci ;
    * `pendingPrerequisites` (`take`, `unblock`) = prérequis non terminés (`pendingPrerequisites` de
    * `dependencies.ts`) ; `livePrerequisites` (`expire`) = prérequis encore vivants
    * (`livePrerequisites`), un prérequis abandonné ou expiré ne retenant pas l'expiration.
    */
+  | { readonly type: 'reject'; readonly reason: string | null; readonly dependents: number }
   | { readonly type: 'take'; readonly pendingPrerequisites: number }
   | { readonly type: 'release' }
   | { readonly type: 'expireClaim' }
@@ -102,6 +103,8 @@ export type TransitionRejection =
   | 'not-due'
   /** Un prérequis n'est pas terminé : la mission attend (`take`, `unblock`). */
   | 'prerequisites-pending'
+  /** D'autres missions dépendent de celle-ci : la rejeter les priverait d'un prérequis (`reject`). */
+  | 'has-dependents'
   | 'reason-required'
   | 'summary-required'
 
@@ -112,6 +115,7 @@ export const TRANSITION_REJECTIONS = [
   'claim-expired',
   'not-due',
   'prerequisites-pending',
+  'has-dependents',
   'reason-required',
   'summary-required',
 ] as const satisfies readonly TransitionRejection[]
@@ -199,6 +203,7 @@ export function transition(
         'validated',
       )
     case 'reject':
+      if (command.dependents > 0) return refuse('has-dependents')
       return ok({
         kind: 'deleted',
         event: eventOf(mission, actor, now, 'rejected', blankToNull(command.reason)),
@@ -381,21 +386,6 @@ function pickEdit(changes: MissionEdit): MissionEdit {
     priority: changes.priority,
     tags: changes.tags,
   }
-}
-
-/**
- * Événement « Modifiée par … » : trace de ce qu'un humain a changé avant de valider. Détail = champs
- * réellement changés (« prompt, priorité ») ; null si rien ne change.
- */
-export function editEvent(
-  before: Mission,
-  after: MissionEdit,
-  userId: string,
-  now: Date,
-): MissionEvent | null {
-  const changed = changedFields(before, after)
-  if (changed.length === 0) return null
-  return editedEvent(before, after.title, changed.join(', '), userId, now)
 }
 
 /** Résultat d'une modification : la mission réécrite et l'événement « Modifiée par … » à tracer. */

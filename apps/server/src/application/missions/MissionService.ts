@@ -14,10 +14,12 @@ import {
   MissionBatchNotFoundError,
   MissionConflictError,
   MissionNotFoundError,
+  MissionPrerequisitesUnstableError,
   MissionReservationError,
   MissionRuleError,
   MissionTransitionError,
 } from '@context-hub/domain/missions/errors.ts'
+import { reviewDependencies } from '@context-hub/domain/missions/dependencies.ts'
 import {
   createMission,
   type CreatorActor,
@@ -28,6 +30,7 @@ import {
   redactMissionResult,
   redactReason,
   reviewMission,
+  reviewWorkspaceLink,
   type MissionContent,
 } from '@context-hub/domain/missions/review.ts'
 import { toFilterCounts } from '@context-hub/domain/missions/counts.ts'
@@ -55,18 +58,22 @@ import type { SessionRef } from '@context-hub/domain/sessions/session.ts'
 
 import type { Clock } from '../ports/Clock.ts'
 import type { ContextStore } from '../ports/ContextStore.ts'
+import type { Logger } from '../ports/Logger.ts'
+import type { MissionJournal } from '../ports/MissionJournal.ts'
 import type {
   ApplyCommand,
   ApplyResult,
+  FoundPrerequisite,
+  JobTransition,
   MissionStore,
   RenewResult,
-  SweepResult,
   TakeResult,
   TakeTarget,
   UpdateResult,
 } from '../ports/MissionStore.ts'
 import type { SessionInput } from '../sessionKey.ts'
 import type { Viewer } from '../viewer.ts'
+import { MissionJournalWriter, type JournalTransition } from './missionJournalWriter.ts'
 import { generateReservationToken, hashReservationToken } from './reservationToken.ts'
 
 export type MissionScopeInput =
@@ -88,6 +95,18 @@ export interface CreateMissionInput {
     readonly files: readonly string[]
   }
   readonly linkedContextIds: readonly string[]
+  /** Slugs des prérequis : missions existantes du même lot (`reviewDependencies`). Défaut : aucun. */
+  readonly dependsOn?: readonly string[]
+  /** Slug du workspace où journaliser la mission (créateur membre, workspace ouvert). Défaut : aucun. */
+  readonly workspace?: string | null
+}
+
+/** Compteurs du balayage, journalisés par la maintenance. */
+export interface SweepCounts {
+  /** Missions non prises arrivées à échéance. */
+  readonly expired: number
+  /** Réservations échues libérées. */
+  readonly released: number
 }
 
 export interface UpdateMissionInput {
@@ -124,6 +143,10 @@ export interface MissionServiceDependencies {
   readonly store: MissionStore
   readonly contextStore: ContextStore
   readonly clock: Clock
+  /** Journal du workspace des missions rattachées. */
+  readonly journal: MissionJournal
+  /** Avertit d'une entrée de journal non écrite (identifiants seulement). */
+  readonly logger: Logger
   readonly newId: () => string
   /** Jeton de réservation (tests : prévisible). */
   readonly newToken?: () => string
@@ -133,6 +156,8 @@ const SLUG_MAX_LENGTH = 60
 const SLUG_ATTEMPTS = 10
 /** Suffixes lisibles (`-2`, `-3`), puis aléatoires : un titre récurrent ne bloque jamais la création. */
 const READABLE_SLUG_ATTEMPTS = 3
+/** Relectures des prérequis changés pendant la création (chacune suit une transition réelle). */
+const PREREQUISITE_REREADS = 5
 
 /** Acteur d'une commande `apply` (le job n'en passe pas : il balaye dans le store). */
 type HumanOrSession = Exclude<MissionActor, { readonly kind: 'job' }>
@@ -149,6 +174,8 @@ export class MissionService {
   private readonly store: MissionStore
   private readonly contextStore: ContextStore
   private readonly clock: Clock
+  private readonly journal: MissionJournal
+  private readonly journalWriter: MissionJournalWriter
   private readonly newId: () => string
   private readonly newToken: () => string
 
@@ -156,6 +183,8 @@ export class MissionService {
     this.store = dependencies.store
     this.contextStore = dependencies.contextStore
     this.clock = dependencies.clock
+    this.journal = dependencies.journal
+    this.journalWriter = new MissionJournalWriter(dependencies.journal, dependencies.logger)
     this.newId = dependencies.newId
     this.newToken = dependencies.newToken ?? generateReservationToken
   }
@@ -256,7 +285,11 @@ export class MissionService {
         suspicious: review.suspicious,
       },
     })
-    return this.detail(viewer, updatedOrThrow(slug, result))
+    const mission = updatedOrThrow(slug, result)
+    if (result.kind === 'updated' && result.event !== null) {
+      await this.journalWriter.write([journalEntry({ mission, event: result.event })])
+    }
+    return this.detail(viewer, mission)
   }
 
   // ── Actions humaines (UI) ──────────────────────────────────────────────────
@@ -268,12 +301,19 @@ export class MissionService {
 
   /** Rejet d'une mission à valider : elle est supprimée ; renvoie l'événement. */
   async reject(viewer: Viewer, slug: string, reason: string | null): Promise<MissionEvent> {
+    // Lue avant : une mission rejetée est supprimée, son rattachement avec elle.
+    const current = await this.find(viewer, slug)
     const transition = await this.applyAs(
       viewer,
       slug,
       { type: 'reject', reason: reason === null ? null : redactReason(reason) },
       human(viewer),
     )
+    if (transition.kind === 'deleted') {
+      await this.journalWriter.write([
+        { workspaceId: current.workspaceId, event: transition.event, mission: current },
+      ])
+    }
     return transition.event
   }
 
@@ -306,8 +346,12 @@ export class MissionService {
    * Tâche `missions` de la maintenance : libère les réservations échues et expire les missions non
    * prises arrivées à échéance, à l'heure de l'horloge du service.
    */
-  expireDue(): Promise<SweepResult> {
-    return this.store.expireDue(this.clock.now())
+  async expireDue(): Promise<SweepCounts> {
+    const { applied } = await this.store.expireDue(this.clock.now())
+    await this.journalWriter.write(applied.map(journalEntry))
+    const count = (type: MissionEvent['type']) =>
+      applied.filter(({ event }) => event.type === type).length
+    return { expired: count('expired'), released: count('released') }
   }
 
   // ── Sessions (MCP, plugin) ─────────────────────────────────────────────────
@@ -329,6 +373,10 @@ export class MissionService {
       tokenHash: hashReservationToken(token),
       at: this.clock.now(),
     })
+    await this.journalWriter.write([
+      ...result.swept.map(journalEntry),
+      ...(result.kind === 'taken' ? [journalEntry(result)] : []),
+    ])
     switch (result.kind) {
       case 'empty':
         return null
@@ -338,8 +386,7 @@ export class MissionService {
         throw new MissionTransitionError(result.error)
       case 'taken':
         return {
-          // Prérequis et attente calculés en phase 2 ; une mission prise n'attend plus rien.
-          mission: toMissionView(result.mission, []),
+          mission: toMissionView(result.mission, await this.store.prerequisites(result.mission.id)),
           token,
           promptTokens: promptTokens(result.mission.prompt),
           linkedContexts: await this.linkedContexts(viewer, result.mission),
@@ -432,9 +479,26 @@ export class MissionService {
     if (review.violations.length > 0) {
       throw new MissionRuleError(review.violations, review.missingSections)
     }
+    const scope = scopeOf(viewer, input.scope)
+    const workspace = input.workspace ?? null
+    // Avant toute résolution : une mission personnelle ne se montre pas aux membres d'un workspace.
+    const linkViolations = reviewWorkspaceLink(scope.kind, workspace)
+    if (linkViolations.length > 0) throw new MissionRuleError(linkViolations)
+    const dependencies = {
+      dependsOn: input.dependsOn ?? [],
+      batchId: input.origin.batchId,
+      scope,
+    }
+    let prerequisites = reviewedPrerequisites(
+      dependencies,
+      await this.store.dependencies(viewer, dependencies.dependsOn),
+    )
     const linkedContextIds = await this.checkLinkedContexts(viewer, input.linkedContextIds)
+    const workspaceId = await this.workspaceIdOf(viewer, workspace)
     const base = slugify(input.title).slice(0, SLUG_MAX_LENGTH).replace(/-+$/, '') || 'mission'
-    for (let attempt = 1; attempt <= SLUG_ATTEMPTS; attempt += 1) {
+    let attempt = 1
+    let rereads = 0
+    while (attempt <= SLUG_ATTEMPTS) {
       const { mission, event } = createMission(
         {
           id: this.newId(),
@@ -444,7 +508,7 @@ export class MissionService {
           prompt: input.prompt,
           priority: input.priority,
           tags: input.tags,
-          scope: scopeOf(viewer, input.scope),
+          scope,
           origin: {
             label: input.origin.label.trim(),
             batchId: input.origin.batchId,
@@ -454,15 +518,37 @@ export class MissionService {
           codeRef: { ...input.codeRef, files: review.files },
           freshness: null,
           linkedContextIds,
-          workspaceId: null,
+          workspaceId,
           suspicious: review.suspicious,
         },
         creator,
         this.clock.now(),
       )
-      if (await this.store.create(mission, event)) return this.detail(viewer, mission)
+      const result = await this.store.create(mission, event, prerequisites)
+      switch (result.kind) {
+        case 'created':
+          await this.journalWriter.write([journalEntry({ mission, event })])
+          return this.detail(viewer, mission)
+        case 'slug-taken':
+          attempt += 1
+          break
+        case 'prerequisites-changed':
+          // Un prérequis a changé depuis la revue : revu à nouveau sur les faits relus sous verrou
+          // (fermé ou disparu → MissionRuleError), puis nouvel essai.
+          if (rereads === PREREQUISITE_REREADS) {
+            throw new MissionPrerequisitesUnstableError(rereads)
+          }
+          rereads += 1
+          prerequisites = reviewedPrerequisites(dependencies, result.found)
+      }
     }
     throw new MissionRuleError(['slug-taken'])
+  }
+
+  /** @throws WorkspaceNotFoundError, WorkspaceForbiddenError, WorkspaceClosedError */
+  private async workspaceIdOf(viewer: Viewer, slug: string | null): Promise<string | null> {
+    if (slug === null) return null
+    return (await this.journal.resolve(viewer, slug)).id
   }
 
   private async find(viewer: Viewer, slug: string): Promise<Mission> {
@@ -472,14 +558,14 @@ export class MissionService {
   }
 
   private async detail(viewer: Viewer, mission: Mission): Promise<MissionDetail> {
-    const [linkedContexts, events] = await Promise.all([
+    const [linkedContexts, events, prerequisites] = await Promise.all([
       this.linkedContexts(viewer, mission),
       this.store.events(mission.id),
+      this.store.prerequisites(mission.id),
     ])
     const userNames = await this.store.userNames(missionUserIds(mission, events))
     return {
-      // Prérequis et attente calculés en phase 2 (lecture des dépendances) ; l'approbation l'est déjà.
-      mission: toMissionView(mission, []),
+      mission: toMissionView(mission, prerequisites),
       promptTokens: promptTokens(mission.prompt),
       linkedContexts,
       events,
@@ -538,6 +624,10 @@ export class MissionService {
     })
     switch (result.kind) {
       case 'applied':
+        await this.journalWriter.write([
+          ...(result.transition.kind === 'updated' ? [journalEntry(result.transition)] : []),
+          ...result.unblocked.map(journalEntry),
+        ])
         return result.transition
       case 'not-found':
         throw new MissionNotFoundError(slug)
@@ -574,6 +664,15 @@ export class MissionService {
   }
 }
 
+/** Transition appliquée, à journaliser dans le workspace de sa mission (s'il y en a un). */
+function journalEntry(transition: Pick<JobTransition, 'mission' | 'event'>): JournalTransition {
+  return {
+    workspaceId: transition.mission.workspaceId,
+    event: transition.event,
+    mission: transition.mission,
+  }
+}
+
 function human(viewer: Viewer): { readonly kind: 'human'; readonly userId: string } {
   return { kind: 'human', userId: viewer.userId }
 }
@@ -588,6 +687,27 @@ function scopeOf(viewer: Viewer, input: MissionScopeInput): Scope {
     case 'project':
       return { kind: 'project', repo: input.repo }
   }
+}
+
+/** Dépendances demandées à la création, et ce que le domaine doit savoir de la mission créée. */
+interface DependencyRequest {
+  readonly dependsOn: readonly string[]
+  readonly batchId: string | null
+  readonly scope: Scope
+}
+
+/**
+ * Prérequis trouvés, revus par le domaine (`reviewDependencies`), dans l'ordre demandé.
+ * @throws MissionRuleError
+ */
+function reviewedPrerequisites(
+  request: DependencyRequest,
+  found: readonly FoundPrerequisite[],
+): FoundPrerequisite[] {
+  const violations = reviewDependencies(request.dependsOn, request.batchId, request.scope, found)
+  if (violations.length > 0) throw new MissionRuleError(violations)
+  const bySlug = new Map(found.map((prerequisite) => [prerequisite.slug, prerequisite]))
+  return request.dependsOn.flatMap((slug) => bySlug.get(slug) ?? [])
 }
 
 function updatedOrThrow(slug: string, result: UpdateResult): Mission {

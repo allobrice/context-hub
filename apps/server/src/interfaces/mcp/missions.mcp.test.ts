@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { PROMPT } from '../../test/missionFixtures.ts'
 import { createTestApp, type TestApp } from '../../test/testApp.ts'
-import { BRICE, TEST_TOKEN } from '../../test/testDatabase.ts'
+import { BRICE, CAMILLE, TEST_TOKEN } from '../../test/testDatabase.ts'
 
 const MCP_URL = new URL('http://localhost/mcp')
 const MODERN = { versionNegotiation: { mode: { pin: '2026-07-28' } } } as const
@@ -285,6 +285,141 @@ describe('mission_list et mission_take', () => {
     expect(logged).toContain(slug)
     expect(logged).not.toContain('Réduire le LCP de la home')
     expect(logged).not.toContain(token)
+  })
+})
+
+describe('prérequis, lot et workspace', () => {
+  const BATCH = 'audit-perf-home'
+  const WORKSPACE = 'audit-perf'
+
+  async function createWorkspace(owner = BRICE, slug = WORKSPACE) {
+    await api.workspaces.create(owner, {
+      title: 'Audit perf',
+      slug,
+      goal: 'Réduire le LCP.',
+      repos: [FRONT],
+      linkedContextIds: [],
+    })
+  }
+
+  async function missionLines(): Promise<string[]> {
+    const { entries } = await api.workspaces.readEntries(BRICE, WORKSPACE, { limit: 100 })
+    return entries
+      .filter(({ author }) => 'system' in author && author.system === 'mission')
+      .map(({ body }) => body)
+  }
+
+  it('mission_create avec `dependsOn` : prérequis et attente dans la réponse et la file', async () => {
+    const client = await connect()
+    const contract = stringField(await create(client, { title: 'Contrat API' }), 'slug')
+    const created = await create(client, { title: 'Écran iOS', dependsOn: [contract] })
+    expect(created.isError).toBeFalsy()
+    expect(jsonBlock(created)).toMatchObject({
+      status: 'ready',
+      waiting: true,
+      dependsOn: [{ slug: contract, status: 'ready' }],
+    })
+    const list = await call(client, 'mission_list', {})
+    const missions = jsonBlock(list).missions
+    expect(missions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ title: 'Écran iOS', waiting: true, dependsOn: [contract] }),
+        expect.objectContaining({ title: 'Contrat API', waiting: false, dependsOn: [] }),
+      ]),
+    )
+  })
+
+  it('mission_create refuse un prérequis inconnu ou hors du lot (MISSION_RULE)', async () => {
+    const client = await connect()
+    const other = stringField(await create(client, { batchId: 'autre-lot' }), 'slug')
+    const unknown = await create(client, { dependsOn: ['inconnue'] })
+    expect(unknown.isError).toBe(true)
+    expect(texts(unknown).join(' ')).toContain('unknown-dependency')
+    const outside = await create(client, { dependsOn: [other] })
+    expect(outside.isError).toBe(true)
+    expect(texts(outside).join(' ')).toContain('dependency-outside-batch')
+  })
+
+  it('mission_create avec `workspace` : rattachée et journalisée ; non-membre et fermé refusés', async () => {
+    await createWorkspace()
+    await createWorkspace(CAMILLE, 'chez-camille')
+    const client = await connect()
+    const team = { scope: 'team', team: 'allovoisins' }
+    const created = await create(client, { ...team, title: 'Contrat API', workspace: WORKSPACE })
+    expect(jsonBlock(created)).toMatchObject({ status: 'draft', workspace: WORKSPACE })
+    expect(await missionLines()).toEqual(['Mission « Contrat API » créée par audit-1 (à valider)'])
+
+    const forbidden = await create(client, { ...team, workspace: 'chez-camille' })
+    expect(forbidden.isError).toBe(true)
+    expect(texts(forbidden).join(' ')).toContain('WORKSPACE_FORBIDDEN')
+
+    const personal = await create(client, { workspace: WORKSPACE })
+    expect(personal.isError).toBe(true)
+    expect(texts(personal).join(' ')).toContain('personal-in-workspace')
+
+    await api.workspaces.close(BRICE, WORKSPACE)
+    const closed = await create(client, { ...team, workspace: WORKSPACE })
+    expect(closed.isError).toBe(true)
+    expect(texts(closed).join(' ')).toContain('WORKSPACE_CLOSED')
+  })
+
+  it('mission_take `next` : filtres `batch` et `approvedOnly` ; prise journalisée', async () => {
+    await createWorkspace()
+    const client = await connect()
+    // Session + portée personnelle : prête, mais sans accord humain.
+    await create(client, { title: 'Sans accord', priority: 'P1' })
+    // Approuvée (créée par un humain) et prioritaire : seul le filtre `batch` l'écarte.
+    await api.missions.createByHuman(BRICE, {
+      title: 'Autre lot',
+      summary: 'Créée par un humain, hors du lot',
+      prompt: PROMPT,
+      priority: 'P1',
+      tags: [],
+      scope: { kind: 'team', team: 'allovoisins' },
+      origin: { label: 'Autre', batchId: 'autre-lot' },
+      codeRef: { repo: FRONT, commit: 'a41c9e2', files: [] },
+      linkedContextIds: [],
+    })
+    const { mission } = await api.missions.createByHuman(BRICE, {
+      title: 'Approuvée',
+      summary: 'Créée par un humain',
+      prompt: PROMPT,
+      priority: 'P3',
+      tags: [],
+      scope: { kind: 'team', team: 'allovoisins' },
+      origin: { label: 'Audit', batchId: BATCH },
+      codeRef: { repo: FRONT, commit: 'a41c9e2', files: [] },
+      linkedContextIds: [],
+      workspace: WORKSPACE,
+    })
+    const taken = await take(client, 'web-1', { next: { batch: BATCH, approvedOnly: true } })
+    expect(taken.isError).toBeFalsy()
+    expect(jsonBlock(taken)).toMatchObject({ slug: mission.slug, waiting: false, dependsOn: [] })
+    const lines = await missionLines()
+    expect(lines).toHaveLength(2)
+    expect(lines[1]).toContain('web-1')
+    const empty = await take(client, 'web-2', { next: { batch: BATCH, approvedOnly: true } })
+    expect(jsonBlock(empty)).toMatchObject({ empty: true })
+  })
+
+  it('mission_take : `slug` et `next` ensemble refusés (filtres jamais ignorés)', async () => {
+    const client = await connect()
+    const slug = stringField(await create(client, { title: 'Contrat API' }), 'slug')
+    const both = await take(client, 'web-1', { slug, next: { approvedOnly: true } })
+    expect(both.isError).toBe(true)
+    expect((await api.missions.get(BRICE, slug)).mission.status).toBe('ready')
+  })
+
+  it('mission_take d’une mission en attente : refusée (prerequisites-pending)', async () => {
+    const client = await connect()
+    const contract = stringField(await create(client, { title: 'Contrat API' }), 'slug')
+    const ios = stringField(
+      await create(client, { title: 'Écran iOS', dependsOn: [contract] }),
+      'slug',
+    )
+    const refused = await take(client, 'web-1', { slug: ios })
+    expect(refused.isError).toBe(true)
+    expect(texts(refused).join(' ')).toContain('MISSION_TRANSITION')
   })
 })
 

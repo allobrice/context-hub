@@ -381,6 +381,31 @@ export const missions = pgTable(
     index('missions_holder_idx').on(table.claimUserId, table.claimSessionLabel),
     index('missions_batch_idx').on(table.originBatchId),
     index('missions_repo_idx').on(table.codeRefRepo),
+    /** Missions d'un workspace (journal du workspace, lots rattachés). */
+    index('missions_workspace_idx').on(table.workspaceId),
+  ],
+)
+
+/**
+ * Prérequis d'une mission : missions existantes de son lot et de sa portée, écrites à la création et
+ * jamais modifiées ensuite. Une dépendante supprimée (rejet d'une mission à valider) emporte ses
+ * lignes ; un prérequis, lui, ne se supprime pas tant qu'une mission en dépend (`RESTRICT`, et le
+ * rejet est refusé avant par le domaine : `has-dependents`). `mission_dependencies_prerequisite_idx`
+ * retrouve les dépendantes d'un prérequis (déblocage, rejet).
+ */
+export const missionDependencies = pgTable(
+  'mission_dependencies',
+  {
+    missionId: text('mission_id')
+      .notNull()
+      .references(() => missions.id, { onDelete: 'cascade' }),
+    prerequisiteId: text('prerequisite_id')
+      .notNull()
+      .references(() => missions.id, { onDelete: 'restrict' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.missionId, table.prerequisiteId] }),
+    index('mission_dependencies_prerequisite_idx').on(table.prerequisiteId),
   ],
 )
 

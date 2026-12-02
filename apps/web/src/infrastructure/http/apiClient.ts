@@ -18,6 +18,7 @@ import {
 } from '@context-hub/domain/shared/errors.ts'
 import {
   MissionConflictError,
+  MissionPrerequisitesUnstableError,
   MissionReservationError,
   MissionRuleError,
   MissionTransitionError,
@@ -46,6 +47,7 @@ export type ApiErrorBody =
   | Schemas['MissionTransitionError']
   | Schemas['MissionConflictError']
   | Schemas['MissionReservationError']
+  | Schemas['MissionPrerequisitesUnstableError']
   | Schemas['ValidationError']
   | Schemas['InternalError']
 
@@ -69,6 +71,7 @@ const API_ERROR_CODES: ReadonlySet<string> = new Set<ApiErrorBody['code']>([
   'MISSION_TRANSITION',
   'MISSION_CONFLICT',
   'MISSION_RESERVATION',
+  'MISSION_PREREQUISITES_UNSTABLE',
   'VALIDATION_FAILED',
   'INTERNAL',
 ])
@@ -129,6 +132,8 @@ export function toError(body: ApiErrorBody, response: Response): Error {
       return new MissionConflictError(body.details.slug, body.details.updatedAt)
     case 'MISSION_RESERVATION':
       return new MissionReservationError(body.details.slug)
+    case 'MISSION_PREREQUISITES_UNSTABLE':
+      return new MissionPrerequisitesUnstableError(body.details.rereads)
     case 'FORBIDDEN_ORIGIN':
     case 'NO_DRAFT':
     case 'VALIDATION_FAILED':

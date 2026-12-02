@@ -2,6 +2,7 @@ import { OpenAPIHono } from '@hono/zod-openapi'
 import { requestId } from 'hono/request-id'
 import { describe, expect, it } from 'vitest'
 
+import { MissionPrerequisitesUnstableError } from '@context-hub/domain/missions/errors.ts'
 import { ApiErrorSchema } from '@context-hub/domain/schemas/errors.ts'
 
 import { captureLogger } from '../../test/testApp.ts'
@@ -30,5 +31,23 @@ describe('handleError', () => {
       fields: { error: 'TypeError', route: '/boom' },
     })
     expect(JSON.stringify(logs)).not.toContain('sensible')
+  })
+
+  it('prérequis instables à la création : 409 MISSION_PREREQUISITES_UNSTABLE, jamais un 500', async () => {
+    const { logger, logs } = captureLogger()
+    const app = new OpenAPIHono<AppEnv>()
+    app.use('*', requestId())
+    app.post('/missions', () => {
+      throw new MissionPrerequisitesUnstableError(5)
+    })
+    app.onError(handleError(logger))
+
+    const response = await app.request('/missions', { method: 'POST' })
+    expect(response.status).toBe(409)
+    expect(ApiErrorSchema.parse(await response.json())).toMatchObject({
+      code: 'MISSION_PREREQUISITES_UNSTABLE',
+      details: { rereads: 5 },
+    })
+    expect(logs).toEqual([])
   })
 })

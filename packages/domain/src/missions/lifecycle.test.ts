@@ -8,7 +8,6 @@ import {
   MISSION_TRANSITIONS,
   applyEdit,
   createMission,
-  editEvent,
   initialStatus,
   renewClaim,
   transition,
@@ -215,7 +214,7 @@ function missionIn(status: MissionStatus): Mission {
 /** Une commande valide de chaque type : l'ajout d'une commande à la table ne compile plus ici. */
 const COMMANDS: Readonly<Record<MissionCommandType, MissionCommand>> = {
   validate: { type: 'validate' },
-  reject: { type: 'reject', reason: 'Doublon' },
+  reject: { type: 'reject', reason: 'Doublon', dependents: 0 },
   take: { type: 'take', pendingPrerequisites: 0 },
   release: { type: 'release' },
   expireClaim: { type: 'expireClaim' },
@@ -463,11 +462,25 @@ describe('reject', () => {
     ['', null],
     [null, null],
   ])('raison %j → mission supprimée, événement rejected (détail %j)', (reason, detail) => {
-    const result = expectOk(transition(draftMission(), { type: 'reject', reason }, HUMAN, NOW))
+    const result = expectOk(
+      transition(draftMission(), { type: 'reject', reason, dependents: 0 }, HUMAN, NOW),
+    )
     expect(result).toEqual({
       kind: 'deleted',
       event: eventOf('rejected', { userId: 'u-lead' }, detail),
     })
+  })
+})
+
+describe('reject d’un prérequis', () => {
+  it('une mission dont d’autres dépendent ne se rejette pas : has-dependents', () => {
+    const result = transition(
+      draftMission(),
+      { type: 'reject', reason: 'Doublon', dependents: 2 },
+      HUMAN,
+      NOW,
+    )
+    expect(rejectionOf(result)).toBe('has-dependents')
   })
 })
 
@@ -802,48 +815,6 @@ describe('listes dérivées de la table', () => {
   })
 })
 
-describe('editEvent', () => {
-  const edit = (mission: ReadyMission) => ({
-    title: mission.title,
-    summary: mission.summary,
-    prompt: mission.prompt,
-    priority: mission.priority,
-    tags: mission.tags,
-  })
-
-  it('liste les champs réellement changés, attribués à l’humain, avec le nouveau titre', () => {
-    const mission = readyMission()
-    const event = editEvent(
-      mission,
-      {
-        ...edit(mission),
-        title: 'Nouveau titre',
-        prompt: `${mission.prompt}\nPlus.`,
-        priority: 'P3',
-      },
-      'u-lead',
-      NOW,
-    )
-    expect(event).toEqual({
-      missionId: mission.id,
-      missionSlug: mission.slug,
-      missionTitle: 'Nouveau titre',
-      at: NOW_ISO,
-      actor: { userId: 'u-lead' },
-      type: 'edited',
-      detail: 'titre, prompt, priorité',
-    })
-  })
-
-  it('tags : l’ordre compte ; rien de changé : pas d’événement', () => {
-    const mission = readyMission({ tags: ['perf', 'web'] })
-    expect(editEvent(mission, { ...edit(mission), tags: ['web', 'perf'] }, 'u', NOW)?.detail).toBe(
-      'tags',
-    )
-    expect(editEvent(mission, edit(mission), 'u', NOW)).toBeNull()
-  })
-})
-
 describe('applyEdit', () => {
   const edit = (mission: ReadyMission | DraftMission) => ({
     title: mission.title,
@@ -897,12 +868,34 @@ describe('applyEdit', () => {
     expect(kept?.mission).toMatchObject({ status: 'ready', title: 'Autre', workspaceId: null })
   })
 
-  it('l’événement reprend le détail d’editEvent hors mention de validation', () => {
-    const mission = readyMission()
-    const changes = { ...edit(mission), tags: ['a'] }
-    const result = applyEdit(mission, changes, 'u', NOW)
-    expect(result?.event.detail).toBe(
-      `${editEvent(mission, changes, 'u', NOW)?.detail} (validation retirée)`,
+  it('événement : champs réellement changés, attribués à l’humain, avec le nouveau titre', () => {
+    const mission = { ...readyMission(), validation: null }
+    const result = applyEdit(
+      mission,
+      {
+        ...edit(mission),
+        title: 'Nouveau titre',
+        prompt: `${mission.prompt}\nPlus.`,
+        priority: 'P3',
+      },
+      'u-lead',
+      NOW,
     )
+    expect(result?.event).toEqual({
+      missionId: mission.id,
+      missionSlug: mission.slug,
+      missionTitle: 'Nouveau titre',
+      at: NOW_ISO,
+      actor: { userId: 'u-lead' },
+      type: 'edited',
+      detail: 'titre, prompt, priorité',
+    })
+  })
+
+  it('tags : l’ordre compte', () => {
+    const mission = { ...readyMission({ tags: ['perf', 'web'] }), validation: null }
+    expect(
+      applyEdit(mission, { ...edit(mission), tags: ['web', 'perf'] }, 'u', NOW)?.event.detail,
+    ).toBe('tags')
   })
 })
