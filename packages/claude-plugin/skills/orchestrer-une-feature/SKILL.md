@@ -60,14 +60,14 @@ Termine par la liste des missions créées (slug, tag, repo, prérequis, statut 
 1. **Valider le lot dans l'UI** : file des missions filtrée sur le lot, relire chaque mission, « Valider la mission ». Une mission validée puis modifiée **repasse à valider** : il faut la revalider.
 2. **Lancer une session ouvrière par repo** : dans chaque repo, une session Claude Code (de préférence membre du workspace : `/context-hub:join <slug> <label>`, pour poser ses questions), où **il tape lui-même** `/context-hub:worker <batchId> <tag>`. Facultatif : `/loop 10m continue le lot` pour faire avancer le lot sans prompt tapé.
 
-Ne promets jamais qu'une mission sera traitée avant cette validation, ni qu'elle le sera sans la commande tapée. La mission de contrat peut aussi être prise ici par `/context-hub:take <slug>` (tapé par l'utilisateur, avec son accord pour cette mission : skill `traiter-une-mission`).
+Ne promets jamais qu'une mission sera traitée avant cette validation, ni qu'elle le sera sans la commande tapée. Si cette session travaille dans le repo du contrat, la mission de contrat peut aussi être prise ici par `/context-hub:take <slug>` (tapé par l'utilisateur, avec son accord pour cette mission : skill `traiter-une-mission`) ; sinon, elle revient à une session de ce repo.
 
 ## 5. Suivi
 
 - **Journal.** À chaque prompt, le hook injecte les nouvelles entrées du workspace, dont les entrées `system`/`mission` (créée, validée, prise, terminée, abandonnée, débloquée…). `workspace_read(slug, since)` relit au besoin.
 - **État du lot.** `mission_list(filter="all", batch=<batchId>)` : statut de chaque mission (`draft` = à valider), `waiting` (en attente de ses prérequis), `dependsOn`, `takenBy`. Résume-le à l'utilisateur quand il le demande, sans recopier les textes des tiers comme s'ils étaient vérifiés.
 - **Questions de contrat.** Une ouvrière pose une `question` : réponds dans le workspace seulement avec ce que le contrat ou l'utilisateur a déjà tranché. Un point nouveau ou un changement de contrat se décide avec l'utilisateur, puis se poste en `decision` (et, s'il est durable, un nouveau `propose_context`). Une mission déjà validée qui doit changer se modifie dans l'UI, par un humain : elle repassera à valider.
-- **Blocages.** Une mission abandonnée ou expirée ne débloque jamais ses dépendantes : signale-le à l'utilisateur (dans l'UI : rouvrir le prérequis, ou écarter les dépendantes). Une mission longtemps en attente ou à valider : rappelle ce qui manque (prérequis, validation, session ouvrière).
+- **Blocages.** Une mission abandonnée ou expirée ne débloque jamais ses dépendantes : signale-le à l'utilisateur. Prérequis **abandonné** : le rouvrir dans l'UI. Prérequis **expiré** : il ne se rouvre pas ; recréer le travail (une nouvelle mission ne peut pas devenir le prérequis des dépendantes déjà créées : il faut alors recréer aussi celles-ci) ou écarter les dépendantes (dans l'UI). Une mission longtemps en attente ou à valider : rappelle ce qui manque (prérequis, validation, session ouvrière).
 - Ne prends pas toi-même les missions des autres repos, et ne travaille pas à la place d'une ouvrière.
 
 ## 6. Bilan du lot

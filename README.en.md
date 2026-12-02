@@ -110,7 +110,7 @@ Apply @context-hub:context://nuxt/conventions-nuxt-4 to this component.
 - **Attached to a workspace**: the feature's log gets an entry at each step of a mission (created,
   validated, taken, done…), which the workspace's sessions see on every prompt.
 - **Atomic take**: a single session wins; the reservation lasts 30 min and is extended on every
-  prompt.
+  prompt with the plugin (without it, only on each `mission_*` tool call).
 
 ### Claude Code plugin `context-hub`
 
@@ -162,7 +162,7 @@ Details (in French): [`packages/claude-plugin/README.md`](packages/claude-plugin
 | `apps/server`            | Node server (Hono): REST API `/api`, MCP server `/mcp`, Postgres persistence (Drizzle), hourly workspace and mission maintenance.                         |
 | `packages/domain`        | `@context-hub/domain`: types, zod schemas and pure business rules (scan, versions, claims, digest…), demo fixtures. Only dependency: `zod`.               |
 | `packages/claude-plugin` | Claude Code plugin `context-hub`: dependency-free ESM JavaScript, run by `node` in users' repos.                                                          |
-| `design-kit/`            | Read-only design reference: `SPEC.md` (source of truth), 30 PNG and HTML mockups, tokens.                                                                 |
+| `design-kit/`            | Read-only design reference: `SPEC.md` (source of truth), 39 PNG and HTML mockups, tokens.                                                                 |
 
 Rules:
 
