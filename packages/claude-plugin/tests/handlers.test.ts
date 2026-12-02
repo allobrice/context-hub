@@ -1380,6 +1380,67 @@ describe('mode ouvrier (/context-hub:worker)', () => {
     })
   })
 
+  describe('ouverture : délai du hook et état écrit après la réponse du serveur', () => {
+    function staleMission(): void {
+      writeMissionState(dataDir, SESSION_A, {
+        version: 1,
+        slug: 'badge-web-ecran',
+        token: 'chmr_worker-token',
+        label: 'front-aaaa',
+        repo: 'allovoisins/front',
+        takenAt: '2026-11-23T10:00:00.000Z',
+      })
+    }
+
+    it('prise impossible (serveur injoignable) : le mode n’est PAS ouvert, aucun état écrit', async () => {
+      const text = contextOf(await onUserPromptExpansion(expansion(`${BATCH} web`), deps())) ?? ''
+      expect(text).toContain('Le mode ouvrier n’est PAS ouvert')
+      expect(text).not.toContain('Mode ouvrier ouvert pour le lot')
+      expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
+    })
+
+    it('réponse inattendue à la prise : le mode n’est PAS ouvert', async () => {
+      routes.set('POST /api/missions/take', () => ok({ taken: { mission: 'x' } }))
+      const text = contextOf(await onUserPromptExpansion(expansion(`${BATCH} web`), deps())) ?? ''
+      expect(text).toContain('Le mode ouvrier n’est PAS ouvert')
+      expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
+    })
+
+    it('après un heartbeat (mission close), file vide : pas de lecture du lot, le mode est ouvert', async () => {
+      staleMission()
+      routes.set(HEARTBEAT, () => httpError(409, 'MISSION_TRANSITION'))
+      routes.set('POST /api/missions/take', () => ok({ taken: null }))
+      routes.set(`GET ${LIST_PATH}`, () => ok({ items: [] }))
+      const text = contextOf(await onUserPromptExpansion(expansion(`${BATCH} web`), deps())) ?? ''
+      expect(calls.map((call) => call.path)).toEqual([
+        '/api/missions/badge-web-ecran/heartbeat',
+        '/api/missions/take',
+      ])
+      expect(text).toContain(`Mode ouvrier ouvert pour le lot « ${BATCH} »`)
+      expect(text).toContain('état du lot lu au prochain prompt')
+      expect(readWorkerState(dataDir, SESSION_A)?.batch).toBe(BATCH)
+    })
+
+    it('prompt ordinaire : seule la racine du repo est demandée à git (pas le remote)', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      let remoteCalls = 0
+      const counted: Deps = {
+        ...deps(),
+        git: {
+          ...fakeGit,
+          remoteUrl: (root) => {
+            remoteCalls += 1
+            return fakeGit.remoteUrl(root)
+          },
+        },
+      }
+      await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), counted)
+      expect(gitDiffs).toHaveLength(1)
+      expect(remoteCalls).toBe(0)
+    })
+  })
+
   describe('/worker sans espace de noms', () => {
     it('l’expansion de « worker » fournie par le plugin ouvre le mode', async () => {
       routes.set('POST /api/missions/take', () => ok(workerTaken()))

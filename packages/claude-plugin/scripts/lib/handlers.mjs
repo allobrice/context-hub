@@ -249,7 +249,8 @@ export async function onUserPromptSubmit(input, deps) {
   if (command !== null) return runCommand(command, input, deps)
   const parts = (
     await Promise.all([
-      missionStep(input, deps, () => locateRepo(input.cwd, deps).root),
+      // Racine seule (fraîcheur) : un appel git de moins dans le délai du hook.
+      missionStep(input, deps, () => deps.git.repoRoot(input.cwd) ?? input.cwd),
       workspaceSync(input, deps),
     ])
   ).filter((part) => part !== null)

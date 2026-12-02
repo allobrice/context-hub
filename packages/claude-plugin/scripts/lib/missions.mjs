@@ -24,7 +24,16 @@ import {
 } from './state.mjs'
 import { clockTime, dateTime, MAX_CONTEXT_CHARS, oneLine, quoted } from './text.mjs'
 
-/** Heartbeat, prise et lecture du lot tiennent ensemble dans le délai du hook (10 s). */
+/**
+ * Délais des appels HTTP. Le hook a 10 s en tout, appels git synchrones compris (1 s chacun au plus,
+ * git.mjs) ; pire cas, démarrage de node en sus :
+ * - ouverture du mode ouvrier : git ×2 (racine, remote) + heartbeat 2 + prise 4 + git 1 (fraîcheur)
+ *   = 9 s ; sans heartbeat : git ×2 + prise 4 + lecture du lot 2,5 = 8,5 s (fraîcheur et lecture du
+ *   lot s'excluent : l'une suit une prise, l'autre une file vide) ;
+ * - prompt ordinaire : heartbeat 2 + git 1 (racine) + prise 4 + git 1 = 8 s ; sans heartbeat :
+ *   git 1 + prise 4 + lecture du lot 2,5 = 7,5 s (le delta du workspace, 3 s, est parallèle).
+ * Après un heartbeat, une file vide n'est jamais classée (lecture du lot au prompt suivant).
+ */
 const TIMEOUT_MS = { take: 4_000, list: 3_000, workerList: 2_500, heartbeat: 2_000 }
 const MAX_LISTED = 20
 /**
@@ -431,7 +440,10 @@ function workerLine(worker) {
 
 /**
  * `/context-hub:worker <lot> <tag>` tapée par l'utilisateur (hook UserPromptExpansion SEULEMENT) :
- * mémorise l'accord du lot puis prend la première mission.
+ * prend la première mission, puis mémorise l'accord du lot, seulement si le serveur a répondu
+ * (mission prise, ou file lue sans épuiser le lot). Un mode ouvert auparavant est remplacé : en cas
+ * d'échec, aucun mode n'est ouvert. Un hook tué en cours de route n'a donc ouvert aucun mode sans
+ * compte rendu.
  * @param {HookInput} input
  * @param {Deps} deps
  * @param {{ batch: string, tag: string }} target
@@ -439,9 +451,10 @@ function workerLine(worker) {
  * @returns {Promise<string>}
  */
 export async function openWorker(input, deps, { batch, tag }, location) {
-  if (readMissionState(deps.config.dataDir, input.session_id) !== null) {
-    await missionHeartbeat(input, deps)
-  }
+  const beat =
+    readMissionState(deps.config.dataDir, input.session_id) === null
+      ? null
+      : await missionHeartbeat(input, deps)
   const held = readMissionState(deps.config.dataDir, input.session_id)
   if (held !== null) {
     const { worker: open, notice } = activeWorker(input, deps)
@@ -464,13 +477,14 @@ export async function openWorker(input, deps, { batch, tag }, location) {
     repo: session.repo,
     consentAt: deps.now().toISOString(),
   }
-  writeWorkerState(deps.config.dataDir, input.session_id, worker)
+  closeWorker(input, deps)
   const line = workerLine(worker)
   const first = await workerTake(input, deps, worker, location.root, {
-    classify: true,
+    classify: beat === null,
     reserved: line.length + PART_SEPARATOR.length,
+    opening: true,
   })
-  return first.closed ? first.text : `${line}${PART_SEPARATOR}${first.text}`
+  return first.open ? `${line}${PART_SEPARATOR}${first.text}` : first.text
 }
 
 /**
@@ -497,9 +511,7 @@ export function stopWorker(input, deps) {
 
 /**
  * Prompt ordinaire : heartbeat de la mission tenue, puis, en mode ouvrier sans mission tenue, prise
- * de la suivante du lot. Délai du hook (10 s) : heartbeat (2 s) + prise (4 s) + lecture du lot
- * (2,5 s) ne se cumulent jamais ; après un heartbeat, une file vide n'est pas classée (lot lu au
- * prompt suivant).
+ * de la suivante du lot. Délai du hook : voir `TIMEOUT_MS`.
  * @param {HookInput} input
  * @param {Deps} deps
  * @param {() => string} rootOf racine locale du repo (contrôle de fraîcheur)
@@ -519,6 +531,7 @@ export async function missionStep(input, deps, rootOf) {
     const next = await workerTake(input, deps, worker, rootOf(), {
       classify: beat === null,
       reserved: before === '' ? 0 : before.length + PART_SEPARATOR.length,
+      opening: false,
     })
     texts.push(next.text)
   }
@@ -561,15 +574,18 @@ export async function workerCommandSeen(input, deps) {
 /**
  * Prend la prochaine mission du lot : prête, hors attente, portant le tag, du repo de la session,
  * approuvée par un humain (filtre appliqué par le serveur). File vide : voir `emptyQueue`.
+ * À l'ouverture (`opening`), l'état ouvrier n'est écrit qu'une fois la réponse du serveur traitée,
+ * avant l'état de la mission prise ; un échec n'ouvre rien.
  * @param {HookInput} input
  * @param {Deps} deps
  * @param {WorkerState} worker
  * @param {string} root
- * @param {{ classify: boolean, reserved: number }} options `classify` : lire le lot si la file est
- *   vide ; `reserved` : caractères injectés avant le compte rendu (voir `takenReport`)
- * @returns {Promise<{ text: string, closed: boolean }>}
+ * @param {{ classify: boolean, reserved: number, opening: boolean }} options `classify` : lire le
+ *   lot si la file est vide ; `reserved` : caractères injectés avant le compte rendu (voir
+ *   `takenReport`) ; `opening` : ouverture du mode par la commande tapée
+ * @returns {Promise<{ text: string, open: boolean }>} `open` : mode ouvrier ouvert après cette étape
  */
-async function workerTake(input, deps, worker, root, { classify, reserved }) {
+async function workerTake(input, deps, worker, root, { classify, reserved, opening }) {
   const result = await deps.api.post(
     '/api/missions/take',
     {
@@ -580,24 +596,32 @@ async function workerTake(input, deps, worker, root, { classify, reserved }) {
     TIMEOUT_MS.take,
   )
   if (result.kind !== 'ok') {
-    return {
-      text: `Mode ouvrier : prise de la mission suivante impossible (${failure(result, `Le lot « ${worker.batch} »`)}). Nouvel essai au prochain prompt ; ne prends aucune mission toi-même.`,
-      closed: false,
-    }
+    const why = failure(result, `Le lot « ${worker.batch} »`)
+    return opening
+      ? { text: `${NOT_OPENED} : prise de la première mission impossible (${why}).`, open: false }
+      : {
+          text: `Mode ouvrier : prise de la mission suivante impossible (${why}). Nouvel essai au prochain prompt ; ne prends aucune mission toi-même.`,
+          open: true,
+        }
   }
   const taken = isRecord(result.body) ? result.body.taken : undefined
   if (taken === null) {
-    return classify
-      ? emptyQueue(input, deps, worker)
+    const empty = classify
+      ? await emptyQueue(input, deps, worker)
       : {
           text: `Aucune mission prenable maintenant dans le lot « ${worker.batch} » (tag « ${worker.tag} ») ; état du lot lu au prochain prompt. ${STILL_OPEN}`,
-          closed: false,
+          open: true,
         }
+    if (opening && empty.open) writeWorkerState(deps.config.dataDir, input.session_id, worker)
+    return empty
   }
   const report = isRecord(taken) ? takenReport(taken, worker, deps, root, worker, reserved) : null
   if (report === null) {
-    return { text: 'Mode ouvrier : réponse inattendue du serveur à la prise.', closed: false }
+    return opening
+      ? { text: `${NOT_OPENED} : réponse inattendue du serveur à la prise.`, open: false }
+      : { text: 'Mode ouvrier : réponse inattendue du serveur à la prise.', open: true }
   }
+  if (opening) writeWorkerState(deps.config.dataDir, input.session_id, worker)
   writeMissionState(deps.config.dataDir, input.session_id, {
     version: 1,
     slug: report.slug,
@@ -607,8 +631,11 @@ async function workerTake(input, deps, worker, root, { classify, reserved }) {
     takenAt: deps.now().toISOString(),
     ...(report.covered ? { batch: worker.batch, stale: report.stale } : {}),
   })
-  return { text: report.text, closed: false }
+  return { text: report.text, open: true }
 }
+
+const NOT_OPENED =
+  'Le mode ouvrier n’est PAS ouvert (aucun accord de lot enregistré, aucune mission ne sera prise) ; l’utilisateur peut retaper la commande'
 
 const STILL_OPEN =
   'Le mode ouvrier reste ouvert : la suivante sera prise à un prochain prompt (ex. /loop 10m continue le lot). Ne prends aucune mission toi-même.'
@@ -619,7 +646,7 @@ const STILL_OPEN =
  * @param {HookInput} input
  * @param {Deps} deps
  * @param {WorkerState} worker
- * @returns {Promise<{ text: string, closed: boolean }>}
+ * @returns {Promise<{ text: string, open: boolean }>}
  */
 async function emptyQueue(input, deps, worker) {
   const query = new URLSearchParams({
@@ -638,7 +665,7 @@ async function emptyQueue(input, deps, worker) {
     const why = result.kind === 'ok' ? 'réponse inattendue' : failure(result, 'Le lot')
     return {
       text: `Aucune mission prenable maintenant dans ${where} ; état du lot illisible (${why}). ${STILL_OPEN}`,
-      closed: false,
+      open: true,
     }
   }
   // Prête sans validation humaine (personnelle créée par une session) : jamais servie au mode
@@ -662,7 +689,7 @@ async function emptyQueue(input, deps, worker) {
         `Lot « ${worker.batch} » épuisé pour le tag « ${worker.tag} » : aucune mission prête ni en attente (ou lot inconnu). Mode ouvrier fermé ; dis-le à l’utilisateur.`,
         ...(unapprovedLine === null ? [] : [unapprovedLine]),
       ].join('\n'),
-      closed: true,
+      open: false,
     }
   }
   const waiting = pending.filter((item) => item.status === 'ready' && item.waiting === true).length
@@ -679,7 +706,7 @@ async function emptyQueue(input, deps, worker) {
   ]
   return {
     text: `Aucune mission prenable maintenant dans ${where} : ${parts.join(', ')}. ${STILL_OPEN}`,
-    closed: false,
+    open: true,
   }
 }
 
