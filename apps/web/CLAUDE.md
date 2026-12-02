@@ -61,7 +61,7 @@ Les fichiers `*.test.ts(x)` peuvent importer `src/test/` ; seul `src/test/` asse
 - Copie locale des brouillons (`DraftStorage`, `localStorage` validé par garde de type) : autosave 2 s, conservée sur conflit, effacée après enregistrement serveur.
 - `?mock=conflict` : à l'enregistrement d'un contexte publié, « Camille » publie la version suivante juste avant → `VersionConflictError` ; « Repartir de la vN » débloque.
 - `?mock=empty|loading|error|slow|conflict` : relu à chaque appel. Il ne touche que la requête **principale** de l'écran ; la navigation (sidebar) reste disponible (maquettes 05 et 06).
-- Workspaces : `?mock=ws-empty` (aucun workspace, maquette 24), `ws-closed` (tout workspace présenté fermé, maquette 28), `ws-forbidden` (accès refusé au détail, maquette 30) ; `loading` et `error` s'appliquent à la liste et au détail (maquettes 25, 29). Utilisateur de la démo : Brice (membre des 4 workspaces des fixtures).
+- Workspaces : `?mock=ws-empty` (aucun workspace, maquette 24), `ws-closed` (tout workspace présenté fermé, maquette 28), `ws-forbidden` (accès refusé au détail, maquette 30) ; `loading` et `error` s'appliquent à la liste et au détail (maquettes 25, 29). Utilisateur de la démo : Brice (membre des 4 workspaces des fixtures). Comme le serveur (`listForMember`), la liste ne contient que les workspaces dont il est membre ; le détail d'un autre lève `WorkspaceForbiddenError`.
 
 ## Données réelles (mode `http`)
 
