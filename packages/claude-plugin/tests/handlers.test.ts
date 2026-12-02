@@ -683,6 +683,41 @@ describe('missions', () => {
     expect(readMissionState(dataDir, SESSION_A)?.slug).toBe('perf-lcp')
   })
 
+  describe('état local impossible à écrire après la prise', () => {
+    beforeEach(() => {
+      // Un fichier à la place du dossier missions/ : l'écriture de l'état échoue.
+      writeFileSync(join(dataDir, 'missions'), '')
+    })
+
+    it('la mission est relâchée par l’API, le modèle prévenu de ne pas la traiter', async () => {
+      routes.set('POST /api/missions/take', () => ok(taken()))
+      routes.set('POST /api/missions/perf-lcp-carrousel/release', () => ok({}))
+      const text =
+        contextOf(
+          await onUserPromptSubmit(input(SESSION_A, { prompt: '/context-hub:next' }), deps()),
+        ) ?? ''
+      expect(calls.map((call) => call.path)).toEqual([
+        '/api/missions/take',
+        '/api/missions/perf-lcp-carrousel/release',
+      ])
+      expect(text).toContain('état local n’a pas pu être écrit')
+      expect(text).toContain('relâchée')
+      expect(text).not.toContain('│ ## Objectif')
+    })
+
+    it('relâchement impossible : slug et jeton donnés pour mission_release', async () => {
+      routes.set('POST /api/missions/take', () => ok(taken()))
+      const text =
+        contextOf(
+          await onUserPromptSubmit(input(SESSION_A, { prompt: '/context-hub:next' }), deps()),
+        ) ?? ''
+      expect(text).toContain(
+        'mission_release(slug="perf-lcp-carrousel", session="front-aaaa", token="chmr_secret-token")',
+      )
+      expect(text).not.toContain('│ ## Objectif')
+    })
+  })
+
   it('une seule mission à la fois : une deuxième prise est refusée (seul un heartbeat est envoyé)', async () => {
     routes.set('POST /api/missions/take', () => ok(taken()))
     await onUserPromptSubmit(input(SESSION_A, { prompt: '/context-hub:next' }), deps())
@@ -1479,6 +1514,21 @@ describe('mode ouvrier (/context-hub:worker)', () => {
       expect(gitDiffs).toHaveLength(1)
       expect(remoteCalls).toBe(0)
     })
+  })
+
+  it('ouverture, état de la mission impossible à écrire : mission relâchée, rien d’exécuté', async () => {
+    writeFileSync(join(dataDir, 'missions'), '')
+    routes.set('POST /api/missions/take', () => ok(workerTaken()))
+    routes.set('POST /api/missions/badge-web-ecran/release', () => ok({}))
+    const text = contextOf(await onUserPromptExpansion(expansion(`${BATCH} web`), deps())) ?? ''
+    expect(calls.map((call) => call.path)).toEqual([
+      '/api/missions/take',
+      '/api/missions/badge-web-ecran/release',
+    ])
+    expect(text).toContain('état local n’a pas pu être écrit')
+    expect(text).toContain('Le mode ouvrier n’est PAS ouvert')
+    expect(text).not.toContain('exécute sans redemander')
+    expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
   })
 
   describe('/worker sans espace de noms', () => {
