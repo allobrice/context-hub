@@ -2,6 +2,7 @@
  * Libellés du détail d'une mission (SPEC §8.4, maquettes 34–39) : historique, code d'origine,
  * fraîcheur, auteurs. Fonctions pures ; les textes d'une session (raisons, détails) restent du texte.
  */
+import { pendingPrerequisites } from '@context-hub/domain/missions/dependencies.ts'
 import {
   freshnessChangedCount,
   isClaimExpiry,
@@ -13,11 +14,12 @@ import type {
   MissionDetail,
   MissionEvent,
   MissionEventActor,
+  MissionView,
 } from '@context-hub/domain/missions/types.ts'
 import { isSameSession, type SessionRef } from '@context-hub/domain/sessions/session.ts'
 
 import { plural } from '../../../lib/format.ts'
-import { changedCodeFiles } from '../shared/missionPresentation.ts'
+import { changedCodeFiles, closedPrerequisites } from '../shared/missionPresentation.ts'
 
 const dayMonth = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' })
 const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' })
@@ -201,4 +203,59 @@ export function validationWithdrawal({
   )
   if (withdrawal === undefined || withdrawal.type === 'validated') return null
   return { by: actorName(withdrawal.actor, userNames), at: withdrawal.at }
+}
+
+/**
+ * Pied du panneau « Prérequis » : ce qui reste à terminer. Une mission encore ouverte (à valider ou
+ * prête) dont un prérequis a expiré ne pourra jamais être prise ; abandonné, il faut le rouvrir.
+ */
+export function prerequisitesFoot(mission: Pick<MissionView, 'status' | 'waiting' | 'dependsOn'>): {
+  readonly tone: 'warn' | null
+  readonly text: string
+} {
+  const pending = pendingPrerequisites(mission.dependsOn).length
+  const closed = closedPrerequisites(mission.dependsOn)
+  if ((mission.status === 'draft' || mission.status === 'ready') && closed.length > 0) {
+    return closed.some((prereq) => prereq.status === 'expired')
+      ? {
+          tone: 'warn',
+          text: 'Un prérequis a expiré : cette mission ne pourra jamais être prise. Abandonnez-la.',
+        }
+      : {
+          tone: 'warn',
+          text: 'Un prérequis a été abandonné : rouvrez-le pour que cette mission puisse être prise, ou abandonnez-la.',
+        }
+  }
+  const remaining = plural(pending, 'prérequis non terminé', 'prérequis non terminés')
+  if (mission.waiting) {
+    return {
+      tone: null,
+      text: `En attente : ${remaining}. La mission pourra être prise quand tous seront terminés.`,
+    }
+  }
+  if (pending > 0) return { tone: null, text: `${remaining}.` }
+  return { tone: null, text: 'Tous les prérequis sont terminés.' }
+}
+
+/**
+ * « Rejeter… » (mission à valider) : refusé tant qu'une mission en dépend (`has-dependents`).
+ * - `checking` : les missions visibles du lot ne sont pas encore lues : indisponible, pour ne pas
+ *   laisser saisir un motif que le serveur refusera ;
+ * - `blocked` : une mission visible en dépend ;
+ * - `available` : aucune dépendante visible, ou leur lecture a échoué. Dans ce dernier cas le bouton
+ *   reste actif : bloquer l'action sur une erreur de lecture serait pire, et le serveur refuse de
+ *   toute façon (409 `has-dependents`, message dans le dialog).
+ */
+export type RejectAvailability =
+  | { readonly kind: 'checking' }
+  | { readonly kind: 'blocked'; readonly dependents: readonly string[] }
+  | { readonly kind: 'available' }
+
+export function rejectAvailability(dependents: {
+  readonly isLoading: boolean
+  readonly slugs: readonly string[] | undefined
+}): RejectAvailability {
+  if (dependents.isLoading) return { kind: 'checking' }
+  const slugs = dependents.slugs ?? []
+  return slugs.length > 0 ? { kind: 'blocked', dependents: slugs } : { kind: 'available' }
 }

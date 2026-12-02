@@ -18,7 +18,7 @@ import {
   scopeLabel,
 } from '../shared/missionPresentation.ts'
 import type { MissionActionMutation, MissionDialog } from './MissionActionDialogs.tsx'
-import { userNameOf } from './missionDetailPresentation.ts'
+import { actorName, type RejectAvailability } from './missionDetailPresentation.ts'
 import { missionProposal } from './missionProposal.ts'
 import styles from './MissionDetail.module.scss'
 
@@ -27,8 +27,8 @@ export interface MissionHeaderProps {
   action: MissionActionMutation
   /** Un dialog est ouvert : l'échec d'une action s'y affiche, pas dans l'en-tête. */
   dialogOpen: boolean
-  /** Slugs des missions visibles qui dépendent de celle-ci : « Rejeter » est indisponible. */
-  dependents: readonly string[]
+  /** « Rejeter… » : indisponible pendant la vérification des dépendantes, ou si une en dépend. */
+  reject: RejectAvailability
   onRequest: (dialog: MissionDialog) => void
 }
 
@@ -37,7 +37,7 @@ export function MissionHeader({
   detail,
   action,
   dialogOpen,
-  dependents,
+  reject,
   onRequest,
 }: MissionHeaderProps) {
   const { clock } = useServices()
@@ -70,12 +70,7 @@ export function MissionHeader({
             <span>{deadlineLabel(mission, now)}</span>
           </div>
         </div>
-        <HeaderActions
-          mission={mission}
-          action={action}
-          dependents={dependents}
-          onRequest={onRequest}
-        />
+        <HeaderActions mission={mission} action={action} reject={reject} onRequest={onRequest} />
       </div>
       {failure !== null && (
         <p role="alert" className={styles.inlineError}>
@@ -83,9 +78,7 @@ export function MissionHeader({
         </p>
       )}
       <LifecycleTimeline
-        steps={lifecycleSteps(mission, events, now, (userId) =>
-          userNameOf(userId, detail.userNames),
-        )}
+        steps={lifecycleSteps(mission, events, now, (actor) => actorName(actor, detail.userNames))}
       />
     </header>
   )
@@ -94,12 +87,12 @@ export function MissionHeader({
 function HeaderActions({
   mission,
   action,
-  dependents,
+  reject,
   onRequest,
 }: {
   mission: Mission
   action: MissionActionMutation
-  dependents: readonly string[]
+  reject: RejectAvailability
   onRequest: (dialog: MissionDialog) => void
 }) {
   const request = (dialog: MissionDialog) => () => {
@@ -120,12 +113,10 @@ function HeaderActions({
     case 'draft':
       return (
         <div className={styles.actions}>
-          {dependents.length === 0 ? (
+          {reject.kind === 'available' ? (
             <Button onClick={request('reject')}>Rejeter…</Button>
           ) : (
-            <Tooltip
-              content={`Impossible de rejeter : ${dependents.join(', ')} en ${dependents.length > 1 ? 'dépendent' : 'dépend'}.`}
-            >
+            <Tooltip content={rejectUnavailableReason(reject)}>
               {(trigger) => (
                 <Button aria-disabled="true" {...trigger}>
                   Rejeter…
@@ -136,7 +127,6 @@ function HeaderActions({
           <Button onClick={request('edit')}>Modifier</Button>
           <Button
             variant="primary"
-
             disabled={action.isPending}
             onClick={() => {
               action.mutate({ kind: 'validate' })
@@ -172,5 +162,16 @@ function HeaderActions({
       return <div className={styles.actions}>{reopen}</div>
     case 'expired':
       return null
+  }
+}
+
+function rejectUnavailableReason(reject: Exclude<RejectAvailability, { kind: 'available' }>) {
+  switch (reject.kind) {
+    case 'checking':
+      return 'Vérification des missions qui en dépendent…'
+    case 'blocked': {
+      const { dependents } = reject
+      return `Impossible de rejeter : ${dependents.join(', ')} en ${dependents.length > 1 ? 'dépendent' : 'dépend'}.`
+    }
   }
 }

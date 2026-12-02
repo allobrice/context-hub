@@ -11,6 +11,7 @@ import { MissionAside } from './MissionAside.tsx'
 import { MissionBanners } from './MissionBanners.tsx'
 import { MissionHeader } from './MissionHeader.tsx'
 import { MissionMain } from './MissionMain.tsx'
+import { rejectAvailability } from './missionDetailPresentation.ts'
 import { MissionNotFound, MissionSkeleton } from './MissionStates.tsx'
 import styles from './MissionDetail.module.scss'
 
@@ -41,7 +42,8 @@ function MissionView({ detail }: { detail: MissionDetail }) {
   const { mission } = detail
   const action = useMissionAction(mission.slug, mission.updatedAt)
   // « Rejeter » (à valider) est refusé tant qu'une mission en dépend : celles que le lecteur voit
-  // désactivent le bouton ; les autres, le serveur les refuse (`has-dependents`).
+  // désactivent le bouton, comme leur lecture en cours ; les autres, le serveur les refuse
+  // (`has-dependents`).
   const dependents = useVisibleDependents(
     mission.slug,
     mission.origin.batchId,
@@ -59,7 +61,10 @@ function MissionView({ detail }: { detail: MissionDetail }) {
         detail={detail}
         action={action}
         dialogOpen={dialog !== null}
-        dependents={dependents.data?.map((dependent) => dependent.slug) ?? []}
+        reject={rejectAvailability({
+          isLoading: dependents.isLoading,
+          slugs: dependents.data?.map((dependent) => dependent.slug),
+        })}
         onRequest={setDialog}
       />
       <MissionBanners detail={detail} />

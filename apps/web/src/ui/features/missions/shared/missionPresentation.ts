@@ -6,6 +6,7 @@ import type { Scope } from '@context-hub/domain/context/types.ts'
 import type {
   Mission,
   MissionEvent,
+  MissionEventActor,
   MissionQueueFilter,
   MissionStatus,
   MissionStatusCounts,
@@ -13,7 +14,11 @@ import type {
   MissionView,
   Priority,
 } from '@context-hub/domain/missions/types.ts'
-import { pendingPrerequisites } from '@context-hub/domain/missions/dependencies.ts'
+import {
+  livePrerequisites,
+  pendingPrerequisites,
+  type MissionPrerequisite,
+} from '@context-hub/domain/missions/dependencies.ts'
 import { isLeaseExpired } from '@context-hub/domain/sessions/lease.ts'
 
 import type { BadgeTone } from '../../../components/Badge/Badge.tsx'
@@ -66,12 +71,30 @@ export const DISPLAY_STATUS_TONES: Readonly<Record<MissionDisplayStatus, BadgeTo
   waiting: 'neutral',
 }
 
-/** « attend : auth-endpoint-session (en cours) » : les prérequis non terminés, dans l'ordre. */
+/**
+ * Prérequis non terminés qui ne le seront pas d'eux-mêmes : expirés (définitivement, aucune commande
+ * ne rouvre une mission expirée) ou abandonnés (tant qu'un humain ne les rouvre pas). La mission qui
+ * en dépend reste en attente sans qu'aucune session puisse la débloquer.
+ */
+export function closedPrerequisites(
+  prereqs: readonly MissionPrerequisite[],
+): MissionPrerequisite[] {
+  const live = new Set(livePrerequisites(prereqs).map((prereq) => prereq.slug))
+  return pendingPrerequisites(prereqs).filter((prereq) => !live.has(prereq.slug))
+}
+
+function prerequisiteLabel(prereq: MissionPrerequisite): string {
+  return `${prereq.slug} (${MISSION_STATUS_LABELS[prereq.status].toLowerCase()})`
+}
+
+/**
+ * « attend : auth-endpoint-session (en cours) » : les prérequis non terminés, dans l'ordre. Un
+ * prérequis expiré ou abandonné l'emporte : « bloquée : auth-contrat-session (expirée) ».
+ */
 export function waitingSubline(mission: Pick<MissionView, 'dependsOn'>): string {
-  const pending = pendingPrerequisites(mission.dependsOn).map(
-    (prereq) => `${prereq.slug} (${MISSION_STATUS_LABELS[prereq.status].toLowerCase()})`,
-  )
-  return `attend : ${pending.join(', ')}`
+  const closed = closedPrerequisites(mission.dependsOn)
+  if (closed.length > 0) return `bloquée : ${closed.map(prerequisiteLabel).join(', ')}`
+  return `attend : ${pendingPrerequisites(mission.dependsOn).map(prerequisiteLabel).join(', ')}`
 }
 
 export const MISSION_FILTER_LABELS: Readonly<Record<MissionQueueFilter, string>> = {
@@ -171,9 +194,20 @@ export function statusSubline(mission: MissionSummary, now: Date): string {
   }
 }
 
-/** Échéance : « expire dans 13 j » tant qu'elle est ouverte, « archivée le 26 nov. » ensuite. */
-export function deadlineLabel(mission: MissionSummary, now: Date): string {
+/**
+ * Échéance : « expire dans 13 j » tant qu'elle est ouverte, « archivée le 26 nov. » ensuite. Une
+ * mission prête qui attend un prérequis vivant n'expire pas (le domaine refuse `expire`, puis rend
+ * un délai complet au déblocage) : « échéance suspendue ». Un prérequis expiré ou abandonné ne la
+ * retient plus : le décompte reprend.
+ */
+export function deadlineLabel(
+  mission: Pick<MissionSummary, 'status' | 'closedAt' | 'expiresAt' | 'dependsOn'>,
+  now: Date,
+): string {
   if (mission.closedAt !== null) return `archivée le ${dayMonth.format(new Date(mission.closedAt))}`
+  if (mission.status === 'ready' && livePrerequisites(mission.dependsOn).length > 0) {
+    return 'échéance suspendue'
+  }
   const left = Date.parse(mission.expiresAt) - now.getTime()
   if (left <= 0) return 'échéance dépassée'
   if (left < DAY) return `expire dans ${String(Math.max(1, Math.ceil(left / HOUR)))} h`
@@ -193,23 +227,16 @@ function lastEvent(events: readonly MissionEvent[], type: MissionEvent['type']) 
   return events.filter((event) => event.type === type).at(-1)
 }
 
-function actorLabel(event: MissionEvent | undefined): string | null {
-  if (event === undefined) return null
-  const { actor } = event
-  if ('sessionLabel' in actor) return actor.sessionLabel
-  if ('userId' in actor) return actor.userId
-  return null
-}
-
 /**
  * Frise du cycle de vie en 4 étapes (À valider → Prête → En cours → Terminée) : étapes passées
- * cochées, étape courante en accent (SPEC §8.4, maquettes 34–38).
+ * cochées, étape courante en accent (SPEC §8.4, maquettes 34–38). `nameOf` : nom affiché d'un
+ * acteur, le même que dans l'historique (`actorName` du détail, noms renvoyés avec le détail).
  */
 export function lifecycleSteps(
   mission: Mission,
   events: readonly MissionEvent[],
   now: Date,
-  validatorName: (userId: string) => string = (userId) => userId,
+  nameOf: (actor: MissionEventActor) => string,
 ): readonly LifecycleStep[] {
   const index = { draft: 0, ready: 1, in_progress: 2, done: 3, dropped: 3, expired: 3 }[
     mission.status
@@ -225,7 +252,7 @@ export function lifecycleSteps(
       ? `${mission.claim.session.sessionLabel} · ${elapsedLabel(mission.claim.acquiredAt, now)}`
       : taken === undefined
         ? 'prise par 1 session'
-        : `${actorLabel(taken) ?? 'session'} · ${elapsedLabel(
+        : `${nameOf(taken.actor)} · ${elapsedLabel(
             taken.at,
             finishedAt === null ? now : new Date(finishedAt),
           )}`
@@ -238,7 +265,7 @@ export function lifecycleSteps(
           ? mission.status === 'draft'
             ? 'après validation'
             : 'sans validation requise'
-          : `validée par ${validatorName(mission.validation.by)}`,
+          : `validée par ${nameOf({ userId: mission.validation.by })}`,
       state: state(1),
     },
     {

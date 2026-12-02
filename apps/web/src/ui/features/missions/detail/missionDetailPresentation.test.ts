@@ -10,6 +10,8 @@ import {
   freshnessWarning,
   historyItems,
   originPhrase,
+  prerequisitesFoot,
+  rejectAvailability,
   userNameOf,
 } from './missionDetailPresentation.ts'
 import { codeRefState } from '../shared/missionPresentation.ts'
@@ -189,5 +191,59 @@ describe('code d’origine', () => {
     expect(
       codeFileStates(fixture('perf-lcp-carrousel').mission).every((file) => !file.changed),
     ).toBe(true)
+  })
+})
+
+describe('prerequisitesFoot', () => {
+  const contract = { slug: 'auth-contrat-session', title: 'Contrat', status: 'done' } as const
+  const endpoint = { slug: 'auth-endpoint-session', title: 'API', status: 'in_progress' } as const
+
+  it('en attente, puis terminés', () => {
+    expect(
+      prerequisitesFoot({ status: 'ready', waiting: true, dependsOn: [contract, endpoint] }),
+    ).toEqual({
+      tone: null,
+      text: 'En attente : 1 prérequis non terminé. La mission pourra être prise quand tous seront terminés.',
+    })
+    expect(prerequisitesFoot({ status: 'ready', waiting: false, dependsOn: [contract] })).toEqual({
+      tone: null,
+      text: 'Tous les prérequis sont terminés.',
+    })
+  })
+
+  it('prérequis expiré : la mission ne sera jamais prise ; abandonné : à rouvrir', () => {
+    const expired = { ...endpoint, status: 'expired' } as const
+    const dropped = { ...endpoint, status: 'dropped' } as const
+    expect(
+      prerequisitesFoot({ status: 'ready', waiting: true, dependsOn: [dropped, expired] }),
+    ).toEqual({
+      tone: 'warn',
+      text: 'Un prérequis a expiré : cette mission ne pourra jamais être prise. Abandonnez-la.',
+    })
+    expect(prerequisitesFoot({ status: 'draft', waiting: false, dependsOn: [dropped] })).toEqual({
+      tone: 'warn',
+      text: 'Un prérequis a été abandonné : rouvrez-le pour que cette mission puisse être prise, ou abandonnez-la.',
+    })
+    // Déjà prise ou terminée : plus rien à débloquer.
+    expect(prerequisitesFoot({ status: 'done', waiting: false, dependsOn: [dropped] }).tone).toBe(
+      null,
+    )
+  })
+})
+
+describe('rejectAvailability', () => {
+  it('vérification en cours : indisponible ; dépendante visible : bloqué ; sinon disponible', () => {
+    expect(rejectAvailability({ isLoading: true, slugs: undefined })).toEqual({ kind: 'checking' })
+    expect(rejectAvailability({ isLoading: false, slugs: ['recette'] })).toEqual({
+      kind: 'blocked',
+      dependents: ['recette'],
+    })
+    expect(rejectAvailability({ isLoading: false, slugs: [] })).toEqual({ kind: 'available' })
+  })
+
+  it('lecture des dépendantes en échec : disponible, le serveur refuse (409 has-dependents)', () => {
+    expect(rejectAvailability({ isLoading: false, slugs: undefined })).toEqual({
+      kind: 'available',
+    })
   })
 })

@@ -220,6 +220,11 @@
   font-size: var(--text-xs);
 }
 
+// Prérequis expiré ou abandonné : la mission ne pourra pas être prise sans action humaine.
+.panelFootWarn {
+  color: var(--warn);
+}
+
 .list {
   margin: 0;
   padding: 0;

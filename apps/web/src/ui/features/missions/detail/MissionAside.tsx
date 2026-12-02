@@ -17,7 +17,7 @@ import { Button } from '../../../components/Button/Button.tsx'
 import { CopyField } from '../../../components/CopyField/CopyField.tsx'
 import { Icon } from '../../../components/Icon/Icon.tsx'
 import { cx } from '../../../lib/cx.ts'
-import { formatRelativeDate, formatShortDateTime, plural } from '../../../lib/format.ts'
+import { formatRelativeDate, formatShortDateTime } from '../../../lib/format.ts'
 import { useWorkspaceList } from '../../workspaces/useWorkspaces.ts'
 import { MissionStatusBadge } from '../shared/MissionBadges.tsx'
 import { elapsedLabel, scopeLabel, shortCommit } from '../shared/missionPresentation.ts'
@@ -25,6 +25,7 @@ import {
   codeFileStates,
   formatDayMonth,
   historyItems,
+  prerequisitesFoot,
   userNameOf,
 } from './missionDetailPresentation.ts'
 import styles from './MissionDetail.module.scss'
@@ -86,12 +87,12 @@ function TakePanel({ mission }: { mission: Mission }) {
   )
 }
 
-/** Prérequis (missions du même lot) : lien, statut, et ce qui reste à terminer. */
+/** Prérequis (missions du même lot) : lien, statut, et ce qui reste à terminer (ou ce qui bloque). */
 function PrerequisitesPanel({ mission }: { mission: MissionView }) {
   const headingId = useId()
   const { dependsOn } = mission
-  const pending = pendingPrerequisites(dependsOn).length
-  const done = dependsOn.length - pending
+  const done = dependsOn.length - pendingPrerequisites(dependsOn).length
+  const foot = prerequisitesFoot(mission)
   return (
     <section aria-labelledby={headingId} className={styles.panel}>
       <div className={styles.panelHead}>
@@ -115,12 +116,8 @@ function PrerequisitesPanel({ mission }: { mission: MissionView }) {
           </li>
         ))}
       </ul>
-      <span className={styles.panelFoot}>
-        {mission.waiting
-          ? `En attente : ${plural(pending, 'prérequis non terminé', 'prérequis non terminés')}. La mission pourra être prise quand tous seront terminés.`
-          : pending > 0
-            ? `${plural(pending, 'prérequis non terminé', 'prérequis non terminés')}.`
-            : 'Tous les prérequis sont terminés.'}
+      <span className={cx(styles.panelFoot, foot.tone === 'warn' && styles.panelFootWarn)}>
+        {foot.text}
       </span>
     </section>
   )

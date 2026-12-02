@@ -22,6 +22,7 @@ export const missionKeys = {
   all: ['missions'] as const,
   lists: ['missions', 'list'] as const,
   batches: ['missions', 'batch'] as const,
+  details: ['missions', 'detail'] as const,
   list: (query: MissionListQuery) => ['missions', 'list', normalizeListQuery(query)] as const,
   batch: (batchId: string) => ['missions', 'batch', batchId] as const,
   detail: (slug: string) => ['missions', 'detail', slug] as const,
@@ -86,17 +87,25 @@ export function useMission(slug: string) {
 
 /**
  * Après une écriture : file, lots et compteur de la sidebar sont rechargés. Le détail renvoyé par
- * l'écriture est mis en cache tel quel, sans être redemandé ; les autres détails ne changent pas.
+ * l'écriture est mis en cache tel quel, sans être redemandé. Les AUTRES détails sont invalidés : un
+ * détail porte l'état de ses prérequis (`dependsOn`, `waiting`), qu'une transition d'une autre
+ * mission change (rouvrir ou abandonner un prérequis remet sa dépendante en attente). Seuls les
+ * détails affichés sont relus tout de suite, les autres au prochain montage.
  */
 function useInvalidateMissions() {
   const queryClient = useQueryClient()
   return (detail?: MissionDetail) => {
+    const written = detail?.mission.slug
     if (detail !== undefined) {
       queryClient.setQueryData(missionKeys.detail(detail.mission.slug), detail)
     }
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: missionKeys.lists }),
       queryClient.invalidateQueries({ queryKey: missionKeys.batches }),
+      queryClient.invalidateQueries({
+        queryKey: missionKeys.details,
+        predicate: (query) => query.queryKey[2] !== written,
+      }),
       queryClient.invalidateQueries({ queryKey: queryKeys.overview }),
     ])
   }
