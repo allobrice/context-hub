@@ -88,6 +88,7 @@ export function composeServer(db: Db, options: CompositionOptions) {
     clock: options.clock,
     journal: {
       resolve: (viewer, slug) => workspaces.resolveForMission(viewer, slug),
+      isMember: (workspaceId, userId) => workspaces.isMissionJournalMember(workspaceId, userId),
       record: (workspaceId, line) => workspaces.recordMission(workspaceId, line),
     },
     logger: options.logger,

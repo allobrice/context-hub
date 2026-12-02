@@ -177,6 +177,7 @@ function serviceWithRace(before: () => Promise<void>): MissionService {
     clock,
     journal: {
       resolve: (viewer, slug) => api.workspaces.resolveForMission(viewer, slug),
+      isMember: (workspaceId, userId) => api.workspaces.isMissionJournalMember(workspaceId, userId),
       record: (workspaceId, line) => api.workspaces.recordMission(workspaceId, line),
     },
     logger: captureLogger().logger,

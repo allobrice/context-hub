@@ -13,6 +13,16 @@ export const MISSION_JOURNAL_REASON_MAX_LENGTH = 200
 /** Livrables cités au plus ; les suivants sont comptés (« +N »). */
 export const MISSION_JOURNAL_MAX_DELIVERABLES = 3
 
+/**
+ * `freeText: false` : la ligne d'état seule, sans le texte libre choisi par l'acteur (raison de rejet
+ * ou d'abandon, livrables d'une fin). Pour un acteur qui n'est pas membre du workspace : il ne doit
+ * pas pouvoir écrire de texte dans un journal injecté dans le contexte des autres sessions. Les
+ * détails produits par le serveur (libération, modification, déblocage) restent.
+ */
+export interface MissionJournalOptions {
+  readonly freeText: boolean
+}
+
 /** Ce que la ligne lit de la mission APRÈS l'événement (jamais le prompt). */
 export type MissionJournalSubject = Pick<Mission, 'status' | 'result'>
 
@@ -24,10 +34,13 @@ export type MissionJournalSubject = Pick<Mission, 'status' | 'result'>
 export function missionJournalLine(
   event: MissionEvent,
   mission: MissionJournalSubject,
+  options: MissionJournalOptions = { freeText: true },
 ): string | null {
   const subject = `Mission « ${oneLine(event.missionTitle)} »`
   const by = sessionSuffix(event.actor)
-  const reason = event.detail === null ? '' : ` : ${bounded(event.detail)}`
+  const detail = event.detail === null ? '' : ` : ${bounded(event.detail)}`
+  // Raison saisie par l'acteur (rejet, abandon) : texte libre.
+  const reason = options.freeText ? detail : ''
   switch (event.type) {
     case 'created':
       return `${subject} créée${by} (${mission.status === 'draft' ? 'à valider' : 'prête'})`
@@ -42,7 +55,7 @@ export function missionJournalLine(
     case 'freshness':
       return null
     case 'completed':
-      return `${subject} terminée${by}${completedSuffix(mission)}`
+      return `${subject} terminée${by}${options.freeText ? completedSuffix(mission) : ''}`
     case 'dropped':
       return `${subject} abandonnée${by}${reason}`
     case 'expired':
@@ -50,9 +63,9 @@ export function missionJournalLine(
     case 'reopened':
       return `${subject} rouverte`
     case 'edited':
-      return `${subject} modifiée${reason}`
+      return `${subject} modifiée${detail}`
     case 'unblocked':
-      return `${subject} débloquée${reason}`
+      return `${subject} débloquée${detail}`
   }
 }
 

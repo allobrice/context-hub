@@ -328,6 +328,11 @@ export class WorkspaceService {
     return { id: workspace.id }
   }
 
+  /** L'utilisateur est-il membre du workspace (journal des missions : texte libre ou non) ? */
+  isMissionJournalMember(workspaceId: string, userId: string): Promise<boolean> {
+    return this.store.isMember(workspaceId, toUserId(userId))
+  }
+
   /**
    * Entrée `system/mission` d'une mission rattachée, scannée comme toute entrée (le titre est une
    * donnée libre). @throws WorkspaceNotFoundError, WorkspaceClosedError
