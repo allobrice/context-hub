@@ -383,21 +383,6 @@ function pickEdit(changes: MissionEdit): MissionEdit {
   }
 }
 
-/**
- * Événement « Modifiée par … » : trace de ce qu'un humain a changé avant de valider. Détail = champs
- * réellement changés (« prompt, priorité ») ; null si rien ne change.
- */
-export function editEvent(
-  before: Mission,
-  after: MissionEdit,
-  userId: string,
-  now: Date,
-): MissionEvent | null {
-  const changed = changedFields(before, after)
-  if (changed.length === 0) return null
-  return editedEvent(before, after.title, changed.join(', '), userId, now)
-}
-
 /** Résultat d'une modification : la mission réécrite et l'événement « Modifiée par … » à tracer. */
 export interface AppliedEdit {
   readonly mission: DraftMission | ReadyMission

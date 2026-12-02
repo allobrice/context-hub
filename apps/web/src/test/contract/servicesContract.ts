@@ -436,11 +436,16 @@ export function describeServicesContract(
           slug: 'perf-lcp-carrousel',
           updatedAt: edited.mission.updatedAt,
         })
-        expect((await services.missions.get('perf-lcp-carrousel')).mission.status).toBe('ready')
+        // Prête et validée, modifiée : elle repasse à valider (validation retirée).
+        expect((await services.missions.get('perf-lcp-carrousel')).mission.status).toBe('draft')
+        const revalidated = await services.missions.validate(
+          'perf-lcp-carrousel',
+          edited.mission.updatedAt,
+        )
         const dropped = await services.missions.drop(
           'perf-lcp-carrousel',
           'Doublon',
-          edited.mission.updatedAt,
+          revalidated.mission.updatedAt,
         )
         expect(dropped.mission.status).toBe('dropped')
 
@@ -480,7 +485,11 @@ export function describeServicesContract(
         } as const
         const updated = await services.missions.update('perf-lcp-carrousel', command)
         expect(updated.mission.priority).toBe('P2')
-        expect(updated.events.at(-1)).toMatchObject({ type: 'edited', detail: 'priorité' })
+        expect(updated.mission).toMatchObject({ status: 'draft', validation: null })
+        expect(updated.events.at(-1)).toMatchObject({
+          type: 'edited',
+          detail: 'priorité (validation retirée)',
+        })
         const conflict = services.missions.update('perf-lcp-carrousel', command)
         await expect(conflict).rejects.toBeInstanceOf(MissionConflictError)
         await expect(conflict).rejects.toMatchObject({
