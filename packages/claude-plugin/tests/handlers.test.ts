@@ -1277,6 +1277,19 @@ describe('mode ouvrier (/context-hub:worker)', () => {
       expect(readWorkerState(dataDir, SESSION_A)?.consentAt).toBe('2026-11-23T10:11:30.000Z')
     })
 
+    it('mode ouvert et mission tenue, commande retapée : l’expansion dit que le mode reste ouvert, sans contradiction', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())
+      calls = []
+      routes.set(HEARTBEAT, () => ok({ expiresAt: '2026-11-23T10:45:00.000Z' }))
+      const text = contextOf(await onUserPromptExpansion(expansion(`${BATCH} web`), deps())) ?? ''
+      expect(text).toContain('tient déjà la mission « badge-web-ecran »')
+      expect(text).toContain(`reste ouvert pour le lot « ${BATCH} »`)
+      expect(text).not.toContain('n’est PAS ouvert')
+      expect(readWorkerState(dataDir, SESSION_A)?.consentAt).toBe('2026-11-23T10:00:00.000Z')
+    })
+
     it('accord donné il y a plus d’une minute : la note « déjà ouvert » revient', async () => {
       openWorker({ consentAt: '2026-11-23T10:10:59.000Z' })
       const text = contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: typed }), deps()))

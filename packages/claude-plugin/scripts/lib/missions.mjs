@@ -432,7 +432,15 @@ export async function openWorker(input, deps, { batch, tag }, location) {
   }
   const held = readMissionState(deps.config.dataDir, input.session_id)
   if (held !== null) {
-    return `Échec : cette session tient déjà la mission « ${held.slug} ». La terminer (mission_complete), l’abandonner (mission_drop) ou la relâcher (mission_release), puis retaper la commande. Le mode ouvrier n’est PAS ouvert.`
+    const { worker: open, notice } = activeWorker(input, deps)
+    const refused = `Échec : cette session tient déjà la mission « ${held.slug} ».`
+    if (open !== null) {
+      return `${refused} Cette commande n’a rien changé : le mode ouvrier reste ouvert pour le lot « ${open.batch} », tag « ${open.tag} » (accord du ${dateTime(open.consentAt)}) ; la mission suivante sera prise après la clôture de celle-ci.`
+    }
+    return [
+      ...(notice === null ? [] : [notice]),
+      `${refused} La terminer (mission_complete), l’abandonner (mission_drop) ou la relâcher (mission_release), puis retaper la commande. Le mode ouvrier n’est PAS ouvert.`,
+    ].join('\n')
   }
   const session = missionSession(input, deps, location.repo)
   /** @type {WorkerState} */
