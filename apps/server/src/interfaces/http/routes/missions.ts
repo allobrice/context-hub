@@ -27,6 +27,7 @@ import {
   MissionQueueFilterSchema,
   MissionSessionInputSchema,
   MissionSlugSchema,
+  MissionTagFilterSchema,
   RejectMissionInputSchema,
   TakeMissionInputSchema,
   TakeMissionResultSchema,
@@ -75,6 +76,7 @@ const ListQuery = z.object({
         .map((tag) => tag.trim())
         .filter((tag) => tag !== ''),
     )
+    .pipe(MissionTagFilterSchema)
     .meta({ description: 'Tags séparés par des virgules : la mission doit les porter tous.' }),
   repo: RepoSchema.optional(),
   batch: BatchIdSchema.optional(),

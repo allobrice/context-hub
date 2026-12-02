@@ -522,6 +522,14 @@ describe('GET /api/missions', () => {
     expect(raw).not.toContain('Objectif')
   })
 
+  it('400 sur trop de tags ou un tag trop long (même borne que le MCP)', async () => {
+    const many = Array.from({ length: 11 }, (_, index) => `t${String(index)}`).join(',')
+    expect((await api.request(`/api/missions?tags=${many}`)).status).toBe(400)
+    expect((await api.request(`/api/missions?tags=${'a'.repeat(61)}`)).status).toBe(400)
+    const ten = Array.from({ length: 10 }, (_, index) => `t${String(index)}`).join(',')
+    expect((await api.request(`/api/missions?tags=${ten}`)).status).toBe(200)
+  })
+
   it('400 sur un filtre inconnu, 401 sans jeton', async () => {
     expect((await api.request('/api/missions?filter=inconnu')).status).toBe(400)
     expect((await api.request('/api/missions', { token: null })).status).toBe(401)
