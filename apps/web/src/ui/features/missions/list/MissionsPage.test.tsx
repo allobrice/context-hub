@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { RepositoryUnavailableError } from '../../../../application/errors.ts'
 import { createTestServices, renderApp } from '../../../../test/renderApp.tsx'
 
 async function rows() {
@@ -213,6 +214,35 @@ describe('Missions : bloc Origine', () => {
     ).toBeInTheDocument()
     expect(origin).toHaveTextContent('1 terminée1 en cours1 prête1 en attente')
     expect(await rows()).toHaveLength(3)
+  })
+
+  it('lecture des missions en attente en échec : prêtes non séparées, et le bloc le dit', async () => {
+    const services = createTestServices()
+    const list = services.missions.list.bind(services.missions)
+    vi.spyOn(services.missions, 'list').mockImplementation((query) =>
+      query.filter === 'ready'
+        ? Promise.reject(new RepositoryUnavailableError('HTTP_503', 'indisponible', 'req-1'))
+        : list(query),
+    )
+    renderApp('/missions?batch=auth-sessions-2026-11', { services })
+    const origin = await screen.findByRole('region', { name: 'Origine des missions' })
+    expect(
+      within(origin).getByRole('img', {
+        name: '4 missions : 1 terminée, 1 en cours, 2 prêtes. Attente non vérifiée : des missions prêtes attendent peut-être un prérequis.',
+      }),
+    ).toBeInTheDocument()
+    expect(origin).toHaveTextContent(
+      'Attente non vérifiée : des missions prêtes attendent peut-être un prérequis.',
+    )
+  })
+
+  it('chargement du bloc : annoncé (role status)', async () => {
+    const services = createTestServices()
+    vi.spyOn(services.missions, 'batch').mockReturnValue(new Promise(() => undefined))
+    renderApp('/missions?batch=auth-sessions-2026-11', { services })
+    expect(await screen.findByRole('status', { busy: true })).toHaveTextContent(
+      'Chargement de l’origine des missions',
+    )
   })
 
   it('maquette 31 : filtrée sur le lot de l’audit, la file retrouve ses 4 missions à traiter', async () => {
