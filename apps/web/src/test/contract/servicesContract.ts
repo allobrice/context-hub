@@ -719,22 +719,60 @@ export function describeServicesContract(
         )
       })
 
+      /**
+       * Prochain `seq` du journal de migration-auth (numérotation sans trou), lu avant d'agir : le
+       * test ne dépend pas du nombre d'entrées des fixtures.
+       */
+      async function journalCursor(): Promise<number> {
+        return (await services.workspaces.get('migration-auth')).entryCount + 1
+      }
+
+      /** Entrées `system/mission` écrites depuis `since`, dans l'ordre. */
+      async function missionEntries(since: number): Promise<string[]> {
+        const page = await services.workspaces.readEntries('migration-auth', { since, limit: 20 })
+        return page.entries
+          .filter((entry) => entry.kind === 'system' && 'system' in entry.author)
+          .map((entry) => entry.body)
+      }
+
       it('create rattachée à un workspace : workspaceId et entrée système « mission » au journal', async () => {
+        const since = await journalCursor()
         const created = await services.missions.create(
           newMission('Rattachée au workspace', { workspace: 'migration-auth' }),
         )
         expect(created.mission.workspaceId).toBe(MIGRATION_AUTH_ID)
-        const page = await services.workspaces.readEntries('migration-auth', {
-          since: 49,
-          limit: 5,
-        })
+        const page = await services.workspaces.readEntries('migration-auth', { since, limit: 5 })
         expect(page.entries).toEqual([
           expect.objectContaining({
-            seq: 49,
+            seq: since,
             kind: 'system',
             author: { system: 'mission' },
             body: 'Mission « Rattachée au workspace » créée (prête)',
           }),
+        ])
+      })
+
+      it('missions rattachées : prise, fin, déblocage puis abandon écrits au journal', async () => {
+        const since = await journalCursor()
+        const contract = await services.missions.create(
+          newMission('Contrat suivi', { workspace: 'migration-auth' }),
+        )
+        const web = await services.missions.create(
+          newMission('Web suivi', {
+            workspace: 'migration-auth',
+            dependsOn: [contract.mission.slug],
+          }),
+        )
+        await sessions.complete(contract.mission.slug, await sessions.take(contract.mission.slug))
+        const unblocked = await services.missions.get(web.mission.slug)
+        await services.missions.drop(web.mission.slug, 'Plus utile', unblocked.mission.updatedAt)
+        expect(await missionEntries(since)).toEqual([
+          'Mission « Contrat suivi » créée (prête)',
+          'Mission « Web suivi » créée (prête)',
+          'Mission « Contrat suivi » prise par contrat-1',
+          'Mission « Contrat suivi » terminée par contrat-1',
+          'Mission « Web suivi » débloquée : prérequis terminés',
+          'Mission « Web suivi » abandonnée : Plus utile',
         ])
       })
 
