@@ -524,14 +524,17 @@ export async function openWorker(input, deps, { batch, tag }, location) {
     repo: session.repo,
     consentAt: deps.now().toISOString(),
   }
-  closeWorker(input, deps)
+  const previous = closeWorker(input, deps)
   const line = workerLine(worker)
   const first = await workerTake(input, deps, worker, location.root, {
     classify: beat === null,
     reserved: line.length + PART_SEPARATOR.length,
     opening: true,
   })
-  return first.open ? `${line}${PART_SEPARATOR}${first.text}` : first.text
+  if (first.open) return `${line}${PART_SEPARATOR}${first.text}`
+  return previous === null
+    ? first.text
+    : `${first.text}\nLe mode ouvrier ouvert auparavant (lot « ${previous.batch} », tag « ${previous.tag} ») est fermé : la commande tapée le remplaçait. Pour le reprendre, l’utilisateur retape /context-hub:worker ${previous.batch} ${previous.tag}.`
 }
 
 /**

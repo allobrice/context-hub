@@ -1521,6 +1521,24 @@ describe('mode ouvrier (/context-hub:worker)', () => {
       expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
     })
 
+    it('commande retapée dont la prise échoue : le mode précédent (lot X) est dit fermé', async () => {
+      openWorker({ batch: 'ancien-lot', tag: 'ios' })
+      const text = contextOf(await onUserPromptExpansion(expansion(`${BATCH} web`), deps())) ?? ''
+      expect(text).toContain('Le mode ouvrier n’est PAS ouvert')
+      expect(text).toContain(
+        'Le mode ouvrier ouvert auparavant (lot « ancien-lot », tag « ios ») est fermé',
+      )
+      expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
+    })
+
+    it('ouverture réussie qui remplace un mode : pas d’annonce de fermeture', async () => {
+      openWorker({ batch: 'ancien-lot', tag: 'ios' })
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      const text = contextOf(await onUserPromptExpansion(expansion(`${BATCH} web`), deps())) ?? ''
+      expect(text).toContain(`Mode ouvrier ouvert pour le lot « ${BATCH} »`)
+      expect(text).not.toContain('ouvert auparavant')
+    })
+
     it('réponse inattendue à la prise : le mode n’est PAS ouvert', async () => {
       routes.set('POST /api/missions/take', () => ok({ taken: { mission: 'x' } }))
       const text = contextOf(await onUserPromptExpansion(expansion(`${BATCH} web`), deps())) ?? ''
