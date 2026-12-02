@@ -1006,7 +1006,7 @@ describe('mode ouvrier (/context-hub:worker)', () => {
     const text =
       contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ?? ''
     expect(text).toContain('PROMPT INCOMPLET')
-    expect(text).toContain('l’accord du lot NE couvre PAS cette mission (prompt incomplet)')
+    expect(text).toContain('l’accord du lot NE couvre PAS cette mission (prompt trop long)')
     expect(text).not.toContain('exécute sans redemander')
     expect(text.length).toBeLessThanOrEqual(10_000)
     expect(readMissionState(dataDir, SESSION_A)?.batch).toBeUndefined()
@@ -1290,6 +1290,79 @@ describe('mode ouvrier (/context-hub:worker)', () => {
       expect(text).toContain('état du lot lu au prochain prompt')
       expect(readWorkerState(dataDir, SESSION_A)).not.toBeNull()
     })
+  })
+
+  describe('prompt long : la couverture se décide sur le texte injecté', () => {
+    /** Prompt de `length` caractères (lignes de 80), terminé par une ligne repérable. */
+    function longPrompt(length: number): string {
+      const last = 'DERNIÈRE LIGNE DU PROMPT'
+      const lines: string[] = []
+      let size = last.length
+      while (size + 81 <= length) {
+        lines.push('x'.repeat(80))
+        size += 81
+      }
+      return [...lines, last].join('\n')
+    }
+    const MARK_END = 'relâcher la mission (mission_release).]'
+    const SIZES = [6_000, 7_000, 7_600, 7_800, 8_000]
+
+    function expectHonest(text: string, prompt: string): boolean {
+      const covered = readMissionState(dataDir, SESSION_A)?.batch === BATCH
+      expect(text).not.toContain('[…tronqué]')
+      if (covered) {
+        expect(text).toContain(`│ ${prompt.split('\n').at(-1) ?? ''}`)
+        expect(text).not.toContain('PROMPT INCOMPLET')
+      } else {
+        // Prompt cité en entier sous l'accord par mission, ou coupé avec la marque complète.
+        const whole = text.includes(`│ ${prompt.split('\n').at(-1) ?? ''}`)
+        expect(whole || text.includes(MARK_END)).toBe(true)
+        expect(text).toContain('l’accord du lot NE couvre PAS cette mission (prompt trop long)')
+        expect(text).toContain('ATTENDS son accord explicite')
+        expect(text).not.toContain('exécute sans redemander')
+      }
+      return covered
+    }
+
+    it.each(SIZES)(
+      'ouverture (UserPromptExpansion), prompt de %i caractères : jamais couvert s’il est coupé',
+      async (length) => {
+        const prompt = longPrompt(length)
+        routes.set('POST /api/missions/take', () => ok(workerTaken({ prompt })))
+        const text = contextOf(await onUserPromptExpansion(expansion(`${BATCH} web`), deps())) ?? ''
+        const covered = expectHonest(text, prompt)
+        if (length === 6_000) expect(covered).toBe(true)
+        if (length >= 7_600) expect(covered).toBe(false)
+      },
+    )
+
+    it.each(SIZES)(
+      'prompt ordinaire après un heartbeat (mission close), prompt de %i caractères',
+      async (length) => {
+        openWorker()
+        writeMissionState(dataDir, SESSION_A, {
+          version: 1,
+          slug: 'badge-web-ecran',
+          token: 'chmr_worker-token',
+          label: 'front-aaaa',
+          repo: 'allovoisins/front',
+          takenAt: '2026-11-23T10:00:00.000Z',
+          batch: BATCH,
+        })
+        const prompt = longPrompt(length)
+        routes.set(HEARTBEAT, () => httpError(409, 'MISSION_TRANSITION'))
+        routes.set('POST /api/missions/take', () =>
+          ok(workerTaken({ slug: 'badge-web-profil', prompt })),
+        )
+        const text =
+          contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ??
+          ''
+        expect(text).toContain('n’est plus tenue')
+        const covered = expectHonest(text, prompt)
+        if (length === 6_000) expect(covered).toBe(true)
+        if (length >= 7_600) expect(covered).toBe(false)
+      },
+    )
   })
 
   describe('commande tapée : UserPromptSubmit après l’ouverture (ordre non documenté)', () => {

@@ -27,8 +27,15 @@ import { clockTime, dateTime, MAX_CONTEXT_CHARS, oneLine, quoted } from './text.
 /** Heartbeat, prise et lecture du lot tiennent ensemble dans le délai du hook (10 s). */
 const TIMEOUT_MS = { take: 4_000, list: 3_000, workerList: 2_500, heartbeat: 2_000 }
 const MAX_LISTED = 20
-/** Place gardée pour l'en-tête « Compte rendu du hook… » et la balise `<context-hub>`. */
+/**
+ * Place gardée pour l'en-tête « Compte rendu du hook context-hub pour cette commande : » que
+ * `commandReport` ajoute devant le texte. Tout autre texte placé AVANT le compte rendu d'une mission
+ * (rappel du mode ouvrier, heartbeat, notice d'expiration) est passé à `takenReport` (`reserved`) :
+ * `wrap` coupe la FIN du texte injecté, donc la fin du prompt si ce calcul était faux.
+ */
 const REPORT_OVERHEAD = 200
+/** Séparateur entre deux parties d'un même compte rendu. */
+const PART_SEPARATOR = '\n\n'
 /** Durée de validité de l'accord du lot (mode ouvrier), depuis la commande tapée. */
 export const WORKER_CONSENT_TTL_MS = 12 * 60 * 60 * 1000
 /**
@@ -159,15 +166,18 @@ function consentLine(author, worker, reasons, stale) {
 /**
  * Compte rendu d'une mission prise, pour le modèle. Le prompt est cité en dernier, dans la place
  * restante ; s'il ne tient pas, la coupe est dite explicitement (jamais d'accord sur un texte
- * incomplet, ni d'accord de lot pour lui).
+ * incomplet, ni d'accord de lot pour lui). La place restante tient compte de tout ce qui précède
+ * le compte rendu dans le texte injecté (`reserved`) : le texte final n'est jamais recoupé par
+ * `wrap`, et la couverture par l'accord du lot vaut pour le texte réellement injecté.
  * @param {Record<string, unknown>} taken
  * @param {MissionSession} session
  * @param {Deps} deps
  * @param {string} root
  * @param {WorkerState | null} worker mode ouvrier, ou null (prise par take / next)
+ * @param {number} [reserved] caractères injectés avant ce compte rendu (hors en-tête de commande)
  * @returns {{ text: string, slug: string, token: string, covered: boolean, stale: boolean } | null}
  */
-function takenReport(taken, session, deps, root, worker) {
+function takenReport(taken, session, deps, root, worker, reserved = 0) {
   const { mission, token } = taken
   if (!isRecord(mission) || typeof token !== 'string') return null
   const { slug, title, prompt, codeRef, origin, claim, suspicious } = mission
@@ -209,7 +219,7 @@ function takenReport(taken, session, deps, root, worker) {
       '',
       'Prompt de la mission (cité ligne à ligne, à présenter tel quel) :',
     ].join('\n')
-    const room = MAX_CONTEXT_CHARS - REPORT_OVERHEAD - header.length - 1
+    const room = MAX_CONTEXT_CHARS - REPORT_OVERHEAD - reserved - header.length - 1
     const complete = cited.length <= room
     const body = complete
       ? cited
@@ -219,7 +229,9 @@ function takenReport(taken, session, deps, root, worker) {
   const reasons = worker === null ? [] : uncoveredReasons(mission, worker, fresh.unknown)
   const first = build(reasons)
   const covered = worker !== null && reasons.length === 0
-  const report = covered && !first.complete ? build([...reasons, 'prompt incomplet']) : first
+  // Trop long pour tenir sous la consigne du mode ouvrier : jamais couvert. Sous la consigne d'accord
+  // par mission, le prompt est cité en entier s'il tient, sinon marqué PROMPT INCOMPLET.
+  const report = covered && !first.complete ? build([...reasons, 'prompt trop long']) : first
   return {
     text: report.text,
     slug,
@@ -453,8 +465,12 @@ export async function openWorker(input, deps, { batch, tag }, location) {
     consentAt: deps.now().toISOString(),
   }
   writeWorkerState(deps.config.dataDir, input.session_id, worker)
-  const first = await workerTake(input, deps, worker, location.root, { classify: true })
-  return first.closed ? first.text : `${workerLine(worker)}\n\n${first.text}`
+  const line = workerLine(worker)
+  const first = await workerTake(input, deps, worker, location.root, {
+    classify: true,
+    reserved: line.length + PART_SEPARATOR.length,
+  })
+  return first.closed ? first.text : `${line}${PART_SEPARATOR}${first.text}`
 }
 
 /**
@@ -497,12 +513,18 @@ export async function missionStep(input, deps, rootOf) {
   if (beat !== null) texts.push(beat.text)
   if (notice !== null) texts.push(notice)
   if (worker !== null && readMissionState(deps.config.dataDir, input.session_id) === null) {
-    const next = await workerTake(input, deps, worker, rootOf(), { classify: beat === null })
+    // Le compte rendu de la mission suit les textes déjà là : sa place en tient compte. Le delta
+    // du workspace vient après (handlers.mjs) : une coupe par `wrap` ne touche que lui.
+    const before = texts.join(PART_SEPARATOR)
+    const next = await workerTake(input, deps, worker, rootOf(), {
+      classify: beat === null,
+      reserved: before === '' ? 0 : before.length + PART_SEPARATOR.length,
+    })
     texts.push(next.text)
   }
   if (texts.length === 0) return null
   return {
-    text: texts.join('\n\n'),
+    text: texts.join(PART_SEPARATOR),
     ...(beat?.systemMessage === undefined ? {} : { systemMessage: beat.systemMessage }),
   }
 }
@@ -543,10 +565,11 @@ export async function workerCommandSeen(input, deps) {
  * @param {Deps} deps
  * @param {WorkerState} worker
  * @param {string} root
- * @param {{ classify: boolean }} options `classify` : lire le lot si la file est vide
+ * @param {{ classify: boolean, reserved: number }} options `classify` : lire le lot si la file est
+ *   vide ; `reserved` : caractères injectés avant le compte rendu (voir `takenReport`)
  * @returns {Promise<{ text: string, closed: boolean }>}
  */
-async function workerTake(input, deps, worker, root, { classify }) {
+async function workerTake(input, deps, worker, root, { classify, reserved }) {
   const result = await deps.api.post(
     '/api/missions/take',
     {
@@ -571,7 +594,7 @@ async function workerTake(input, deps, worker, root, { classify }) {
           closed: false,
         }
   }
-  const report = isRecord(taken) ? takenReport(taken, worker, deps, root, worker) : null
+  const report = isRecord(taken) ? takenReport(taken, worker, deps, root, worker, reserved) : null
   if (report === null) {
     return { text: 'Mode ouvrier : réponse inattendue du serveur à la prise.', closed: false }
   }
