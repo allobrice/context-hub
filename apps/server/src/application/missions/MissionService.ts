@@ -18,6 +18,7 @@ import {
   MissionRuleError,
   MissionTransitionError,
 } from '@context-hub/domain/missions/errors.ts'
+import { reviewDependencies } from '@context-hub/domain/missions/dependencies.ts'
 import {
   createMission,
   type CreatorActor,
@@ -58,9 +59,9 @@ import type { ContextStore } from '../ports/ContextStore.ts'
 import type {
   ApplyCommand,
   ApplyResult,
+  FoundPrerequisite,
   MissionStore,
   RenewResult,
-  SweepResult,
   TakeResult,
   TakeTarget,
   UpdateResult,
@@ -88,6 +89,16 @@ export interface CreateMissionInput {
     readonly files: readonly string[]
   }
   readonly linkedContextIds: readonly string[]
+  /** Slugs des prérequis : missions existantes du même lot (`reviewDependencies`). Défaut : aucun. */
+  readonly dependsOn?: readonly string[]
+}
+
+/** Compteurs du balayage, journalisés par la maintenance. */
+export interface SweepCounts {
+  /** Missions non prises arrivées à échéance. */
+  readonly expired: number
+  /** Réservations échues libérées. */
+  readonly released: number
 }
 
 export interface UpdateMissionInput {
@@ -306,8 +317,11 @@ export class MissionService {
    * Tâche `missions` de la maintenance : libère les réservations échues et expire les missions non
    * prises arrivées à échéance, à l'heure de l'horloge du service.
    */
-  expireDue(): Promise<SweepResult> {
-    return this.store.expireDue(this.clock.now())
+  async expireDue(): Promise<SweepCounts> {
+    const { applied } = await this.store.expireDue(this.clock.now())
+    const count = (type: MissionEvent['type']) =>
+      applied.filter(({ event }) => event.type === type).length
+    return { expired: count('expired'), released: count('released') }
   }
 
   // ── Sessions (MCP, plugin) ─────────────────────────────────────────────────
@@ -338,8 +352,7 @@ export class MissionService {
         throw new MissionTransitionError(result.error)
       case 'taken':
         return {
-          // Prérequis et attente calculés en phase 2 ; une mission prise n'attend plus rien.
-          mission: toMissionView(result.mission, []),
+          mission: toMissionView(result.mission, await this.store.prerequisites(result.mission.id)),
           token,
           promptTokens: promptTokens(result.mission.prompt),
           linkedContexts: await this.linkedContexts(viewer, result.mission),
@@ -432,6 +445,11 @@ export class MissionService {
     if (review.violations.length > 0) {
       throw new MissionRuleError(review.violations, review.missingSections)
     }
+    const prerequisites = await this.checkDependencies(
+      viewer,
+      input.dependsOn ?? [],
+      input.origin.batchId,
+    )
     const linkedContextIds = await this.checkLinkedContexts(viewer, input.linkedContextIds)
     const base = slugify(input.title).slice(0, SLUG_MAX_LENGTH).replace(/-+$/, '') || 'mission'
     for (let attempt = 1; attempt <= SLUG_ATTEMPTS; attempt += 1) {
@@ -460,7 +478,10 @@ export class MissionService {
         creator,
         this.clock.now(),
       )
-      if (await this.store.create(mission, event)) return this.detail(viewer, mission)
+      const prerequisiteIds = prerequisites.map((prerequisite) => prerequisite.id)
+      if (await this.store.create(mission, event, prerequisiteIds)) {
+        return this.detail(viewer, mission)
+      }
     }
     throw new MissionRuleError(['slug-taken'])
   }
@@ -472,14 +493,14 @@ export class MissionService {
   }
 
   private async detail(viewer: Viewer, mission: Mission): Promise<MissionDetail> {
-    const [linkedContexts, events] = await Promise.all([
+    const [linkedContexts, events, prerequisites] = await Promise.all([
       this.linkedContexts(viewer, mission),
       this.store.events(mission.id),
+      this.store.prerequisites(mission.id),
     ])
     const userNames = await this.store.userNames(missionUserIds(mission, events))
     return {
-      // Prérequis et attente calculés en phase 2 (lecture des dépendances) ; l'approbation l'est déjà.
-      mission: toMissionView(mission, []),
+      mission: toMissionView(mission, prerequisites),
       promptTokens: promptTokens(mission.prompt),
       linkedContexts,
       events,
@@ -557,6 +578,23 @@ export class MissionService {
       sessionLabel: input.session,
       repo: input.repo,
     }
+  }
+
+  /**
+   * Prérequis demandés, relus en base (lot, statut) et revus par le domaine, dans l'ordre demandé.
+   * @throws MissionRuleError
+   */
+  private async checkDependencies(
+    viewer: Viewer,
+    dependsOn: readonly string[],
+    batchId: string | null,
+  ): Promise<FoundPrerequisite[]> {
+    if (dependsOn.length === 0) return []
+    const found = await this.store.dependencies(viewer, dependsOn)
+    const violations = reviewDependencies(dependsOn, batchId, found)
+    if (violations.length > 0) throw new MissionRuleError(violations)
+    const bySlug = new Map(found.map((prerequisite) => [prerequisite.slug, prerequisite]))
+    return dependsOn.flatMap((slug) => bySlug.get(slug) ?? [])
   }
 
   /** Contextes liés publiés et visibles, sans doublon. @throws MissionRuleError */

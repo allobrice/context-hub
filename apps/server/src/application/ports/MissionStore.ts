@@ -7,12 +7,21 @@
  * `take` et `expireDue` commencent par balayer l'échu, dans la même transaction : réservations
  * expirées libérées (événement `released`), missions non prises expirées (événement `expired`). Une
  * mission ne reste jamais bloquée en attendant le job.
+ *
+ * Prérequis : le store lit les faits (prérequis non terminés, vivants) sous verrou et les passe à
+ * `transition` ; les règles (attente, déblocage, expiration) restent dans le domaine. Les transitions
+ * appliquées par le job (balayage, déblocage) sont renvoyées, mission et événement, pour être
+ * journalisées par l'appelant.
  */
 import type {
   MissionCommand,
   Transition,
   TransitionError,
 } from '@context-hub/domain/missions/lifecycle.ts'
+import type {
+  FoundDependency,
+  MissionPrerequisite,
+} from '@context-hub/domain/missions/dependencies.ts'
 import type {
   DraftMission,
   InProgressMission,
@@ -31,10 +40,21 @@ import type { SessionRef } from '@context-hub/domain/sessions/session.ts'
 
 import type { Viewer } from '../viewer.ts'
 
+/** Filtres de `next` : la mission prête, hors attente, qui porte TOUS les tags (et le repo). */
+export interface NextFilters {
+  readonly tags: readonly string[]
+  readonly repo: string | null
+  /** Seulement les missions de ce lot ; absent ou null : tous les lots. */
+  readonly batchId?: string | null
+  /** Seulement les missions approuvées par un humain (`isHumanApproved`) ; absent : false. */
+  readonly approvedOnly?: boolean
+}
+
 /** Une mission précise (par slug), ou la prochaine prête qui correspond aux filtres. */
-export type TakeTarget =
-  | { readonly slug: string }
-  | { readonly next: { readonly tags: readonly string[]; readonly repo: string | null } }
+export type TakeTarget = { readonly slug: string } | { readonly next: NextFilters }
+
+/** Transition appliquée par le job (balayage, déblocage) : jamais une suppression. */
+export type JobTransition = Extract<Transition, { readonly kind: 'updated' }>
 
 export interface TakeWrite {
   readonly viewer: Viewer
@@ -45,14 +65,17 @@ export interface TakeWrite {
   readonly at: Date
 }
 
-export type TakeResult =
+export type TakeOutcome =
   | { readonly kind: 'taken'; readonly mission: InProgressMission; readonly event: MissionEvent }
   /** `next` : aucune mission prête ne correspond. */
   | { readonly kind: 'empty' }
   /** Slug inconnu ou hors de la portée du viewer. */
   | { readonly kind: 'not-found' }
-  /** La mission existe mais ne peut pas être prise (déjà prise, à valider, terminée…). */
+  /** La mission existe mais ne peut pas être prise (déjà prise, à valider, en attente…). */
   | { readonly kind: 'refused'; readonly error: TransitionError }
+
+/** Issue de la prise, et transitions du balayage fait au début de la même transaction. */
+export type TakeResult = TakeOutcome & { readonly swept: readonly JobTransition[] }
 
 /**
  * Commandes de `apply`. `take` passe par `take` (qui remet le jeton de réservation) ; `expire`,
@@ -76,7 +99,12 @@ export interface ApplyWrite {
 }
 
 export type ApplyResult =
-  | { readonly kind: 'applied'; readonly transition: Transition }
+  | {
+      readonly kind: 'applied'
+      readonly transition: Transition
+      /** Dépendantes débloquées dans la même transaction (`complete` de leur dernier prérequis). */
+      readonly unblocked: readonly JobTransition[]
+    }
   | { readonly kind: 'not-found' }
   | { readonly kind: 'refused'; readonly error: TransitionError }
   /** La session détentrice n'a pas présenté le bon jeton de réservation. */
@@ -98,12 +126,14 @@ export type RenewResult =
   | { readonly kind: 'refused'; readonly error: TransitionError }
   | { readonly kind: 'token-mismatch' }
 
-/** Compteurs du balayage (journalisés par la maintenance). */
+/** Transitions du balayage, dans l'ordre : réservations libérées, puis déblocages et expirations. */
 export interface SweepResult {
-  /** Missions non prises arrivées à échéance. */
-  readonly expired: number
-  /** Réservations échues libérées. */
-  readonly released: number
+  readonly applied: readonly JobTransition[]
+}
+
+/** Mission citée en prérequis, trouvée et visible, avec son identifiant (écrit à la création). */
+export interface FoundPrerequisite extends FoundDependency {
+  readonly id: string
 }
 
 /** Filtres de la file : statuts voulus, et filtres communs aux compteurs (tags, repo, lot). */
@@ -154,8 +184,19 @@ export type UpdateResult =
   | { readonly kind: 'not-editable'; readonly status: MissionStatus }
 
 export interface MissionStore {
-  /** @returns false si le slug est déjà pris. */
-  create(mission: DraftMission | ReadyMission, event: MissionEvent): Promise<boolean>
+  /**
+   * Crée la mission et ses prérequis (identifiants déjà revus par `reviewDependencies`), dans une
+   * transaction. @returns false si le slug est déjà pris.
+   */
+  create(
+    mission: DraftMission | ReadyMission,
+    event: MissionEvent,
+    prerequisiteIds?: readonly string[],
+  ): Promise<boolean>
+  /** Missions visibles du viewer parmi ces slugs (les inconnues sont absentes). */
+  dependencies(viewer: Viewer, slugs: readonly string[]): Promise<readonly FoundPrerequisite[]>
+  /** Prérequis d'une mission (slug, titre, statut), par ancienneté. */
+  prerequisites(missionId: string): Promise<readonly MissionPrerequisite[]>
   /** Mission visible du viewer (portée), ou null. */
   findBySlug(viewer: Viewer, slug: string): Promise<Mission | null>
   /** File filtrée, avec les compteurs par statut. */
@@ -177,6 +218,9 @@ export interface MissionStore {
   apply(write: ApplyWrite): Promise<ApplyResult>
   /** Prolonge la réservation de la session détentrice (heartbeat), sans événement. */
   renew(write: RenewWrite): Promise<RenewResult>
-  /** Job : libère les réservations échues et expire les missions non prises arrivées à échéance. */
+  /**
+   * Job : libère les réservations échues, débloque les missions dont les prérequis sont terminés
+   * sans déblocage, et expire les missions non prises arrivées à échéance.
+   */
   expireDue(now: Date): Promise<SweepResult>
 }
