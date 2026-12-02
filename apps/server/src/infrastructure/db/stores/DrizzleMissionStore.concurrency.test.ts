@@ -81,6 +81,7 @@ async function seedPrerequisiteInProgress(due: boolean): Promise<void> {
 }
 
 const ROUNDS = [1, 2, 3, 4, 5] as const
+const IOS = ['perf', 'ios']
 
 /** Ouvre une connexion, crée l'utilisateur des fixtures, puis exécute `seed` avec le store. */
 async function withSeedStore(seed: (store: DrizzleMissionStore) => Promise<void>): Promise<void> {
@@ -93,8 +94,13 @@ async function withSeedStore(seed: (store: DrizzleMissionStore) => Promise<void>
   }
 }
 
-async function createReady(store: DrizzleMissionStore, slug: string, dependsOn: string[] = []) {
-  const { mission, event } = readyMission(slug)
+async function createReady(
+  store: DrizzleMissionStore,
+  slug: string,
+  dependsOn: string[] = [],
+  tags: readonly string[] = ['perf'],
+) {
+  const { mission, event } = readyMission(slug, { tags })
   const found = await store.dependencies(VIEWER, dependsOn)
   expect(await store.create(mission, event, found)).toEqual({ kind: 'created' })
 }
@@ -413,4 +419,67 @@ describe('DrizzleMissionStore en concurrence (workers, une connexion chacun)', (
       await close()
     }
   }, 120_000)
+
+  it.each([
+    ['passe à la suivante', true, { outcome: 'taken', slug: 'suivante' }],
+    ['file vide sans autre mission', false, { outcome: 'empty' }],
+  ] as const)(
+    'next : prérequis rouvert entre la sélection et son verrou → %s, jamais un refus',
+    async (_label, withNext, expected) => {
+      await withSeedStore(async (store) => {
+        await createReady(store, 'contrat-api')
+        await takeAs(store, 'contrat-api', 'prep')
+        const done = await store.apply({
+          viewer: VIEWER,
+          slug: 'contrat-api',
+          command: {
+            type: 'complete',
+            result: { summary: 'Fait.', deliverables: [], metrics: [], acceptanceMet: true },
+          },
+          actor: { kind: 'session', session: PREP },
+          tokenHash: 'hash-prep',
+          at: MISSION_NOW,
+        })
+        expect(done.kind).toBe('applied')
+        // Prérequis déjà terminé : la dépendante est prête, hors attente, et passe la première. Le
+        // tag `ios` écarte le prérequis rouvert (prêt à nouveau) de la prise.
+        await createReady(store, 'dependante', ['contrat-api'], IOS)
+        if (withNext) await createReady(store, 'suivante', [], IOS)
+      })
+      const at = new Date(MISSION_NOW.getTime() + 60_000)
+      const { db, close } = await openDatabase(database.url)
+      const { db: observer, close: closeObserver } = await openDatabase(database.url)
+      let running: Promise<unknown[]> = Promise.resolve([])
+      try {
+        await db.transaction(async (tx) => {
+          await tx.select().from(missions).where(eq(missions.slug, 'contrat-api')).for('update')
+          running = runConcurrently({
+            worker: WORKER,
+            databaseUrl: database.url,
+            tasks: [{ session: 'web-1', slug: null, tags: IOS, at: at.toISOString() }],
+            isResult: isMissionTaskResult,
+          })
+          // `next` a choisi la dépendante et attend le verrou de son prérequis : on le rouvre.
+          await waitForLockWaiters(observer, 1)
+          const reopened = await new DrizzleMissionStore(tx).apply({
+            viewer: VIEWER,
+            slug: 'contrat-api',
+            command: { type: 'reopen' },
+            actor: { kind: 'human', userId: 'brice' },
+            tokenHash: null,
+            at,
+          })
+          expect(reopened.kind).toBe('applied')
+        })
+        const results = await running
+        expect(failuresOf(results)).toEqual([])
+        expect(outcomes(results)).toMatchObject([expected])
+        expect((await eventsOf('dependante')).map((event) => event.type)).toEqual(['created'])
+      } finally {
+        await closeObserver()
+        await close()
+      }
+    },
+    120_000,
+  )
 })

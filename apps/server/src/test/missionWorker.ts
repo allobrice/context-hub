@@ -29,6 +29,8 @@ export interface MissionTask {
   readonly session: string
   /** Un slug, ou null pour `next` (sans filtre ; `take` seulement). */
   readonly slug: string | null
+  /** `take` par `next` : tags exigés (défaut : aucun). */
+  readonly tags?: readonly string[]
   /** `create` : slugs des prérequis. */
   readonly dependsOn?: readonly string[]
   readonly at: string
@@ -129,7 +131,8 @@ async function create(store: DrizzleMissionStore, task: MissionTask): Promise<Mi
 async function take(store: DrizzleMissionStore, task: MissionTask): Promise<MissionTaskResult> {
   const result = await store.take({
     viewer: VIEWER,
-    target: task.slug === null ? { next: { tags: [], repo: null } } : { slug: task.slug },
+    target:
+      task.slug === null ? { next: { tags: task.tags ?? [], repo: null } } : { slug: task.slug },
     session: sessionOf(task),
     tokenHash: `hash-${task.session}`,
     at: new Date(task.at),

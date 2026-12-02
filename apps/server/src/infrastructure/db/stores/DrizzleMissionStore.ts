@@ -467,6 +467,7 @@ async function nextReadyIn(
   tx: Db,
   viewer: Viewer,
   filters: NextFilters,
+  skipped: readonly string[],
 ): Promise<MissionRow | undefined> {
   const conditions = [
     eq(missions.status, 'ready'),
@@ -478,6 +479,7 @@ async function nextReadyIn(
     noPendingPrerequisite(tx),
   ]
   if (filters.approvedOnly === true) conditions.push(humanApproved())
+  if (skipped.length > 0) conditions.push(notInArray(missions.id, [...skipped]))
   // SKIP LOCKED : une mission en train d'être prise par une autre transaction est sautée.
   const [row] = await tx
     .select()
@@ -646,28 +648,50 @@ async function unblockDependentsIn(
 }
 
 /**
- * Prise dans la transaction en cours. Par slug : les prérequis ont été verrouillés (`FOR SHARE`) en
- * tout premier, avant le balayage et la mission (ordre des verrous). `next` : la requête exclut déjà
- * les missions en attente ; les prérequis sont relus sous verrou pour que le domaine décide sur des
- * faits verrouillés.
+ * `next` : missions sautées au plus parce qu'un prérequis a changé entre la sélection et son verrou,
+ * avant de répondre « file vide » (chaque saut suit une transition concurrente réelle).
+ */
+const NEXT_SKIPS = 5
+
+/**
+ * Prise dans la transaction en cours. Par slug : les prérequis puis la mission ont été verrouillés
+ * en tout premier, avant le balayage (ordre des verrous). `next` : la requête exclut déjà les
+ * missions en attente ; les prérequis sont relus sous verrou pour que le domaine décide sur des faits
+ * verrouillés. Un prérequis rouvert entre-temps (`prerequisites-pending`) fait sauter la mission,
+ * jamais refuser la prise : `next` passe à la suivante.
  */
 async function takeIn(
   tx: Db,
   write: TakeWrite,
   slugFacts: readonly PrerequisiteFact[],
 ): Promise<TakeOutcome> {
-  const { viewer, target, session, tokenHash, at } = write
-  let row: MissionRow | undefined
-  let facts: readonly PrerequisiteFact[]
+  const { viewer, target } = write
   if ('slug' in target) {
-    facts = slugFacts
-    row = await lockVisibleIn(tx, viewer, target.slug)
+    const row = await lockVisibleIn(tx, viewer, target.slug)
     if (row === undefined) return { kind: 'not-found' }
-  } else {
-    row = await nextReadyIn(tx, viewer, target.next)
-    if (row === undefined) return { kind: 'empty' }
-    facts = await lockPrerequisitesOf(tx, row.id)
+    return takeRow(tx, write, row, slugFacts)
   }
+  const skipped: string[] = []
+  while (skipped.length < NEXT_SKIPS) {
+    const row = await nextReadyIn(tx, viewer, target.next, skipped)
+    if (row === undefined) return { kind: 'empty' }
+    const outcome = await takeRow(tx, write, row, await lockPrerequisitesOf(tx, row.id))
+    if (outcome.kind !== 'refused' || outcome.error.rejection !== 'prerequisites-pending') {
+      return outcome
+    }
+    skipped.push(row.id)
+  }
+  return { kind: 'empty' }
+}
+
+/** `take` du domaine sur une mission verrouillée, avec ses prérequis lus sous verrou. */
+async function takeRow(
+  tx: Db,
+  write: TakeWrite,
+  row: MissionRow,
+  facts: readonly PrerequisiteFact[],
+): Promise<TakeOutcome> {
+  const { session, tokenHash, at } = write
   const result = transition(
     await load(tx, row),
     { type: 'take', pendingPrerequisites: pendingPrerequisites(facts).length },
