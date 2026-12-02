@@ -6,7 +6,9 @@ Context Hub centralise des **contextes** : des documents Markdown réutilisables
 partagés (conventions de code, règles d'architecture, procédures…), que les sessions **Claude Code**
 lisent via un serveur **MCP**. Il coordonne aussi plusieurs sessions Claude Code qui travaillent en
 même temps sur un même sujet grâce aux **Workspaces** : un journal partagé et des zones de code
-réservées.
+réservées. Enfin, les **Missions** transmettent du travail d'une session à une autre, jusqu'à une
+feature multi-plateformes découpée par une session mère et déroulée, repo par repo, par des
+sessions ouvrières après validation humaine.
 
 ![Bibliothèque de contextes](design-kit/maquettes/png/01-bibliotheque.png)
 
@@ -38,6 +40,7 @@ réservées.
 | Un contexte modifié change le comportement de l'agent sans qu'on le sache.                             | Chaque publication crée une **version immuable** ; on peut figer une version (`…@4`).                                                |
 | Un document partagé peut contenir un secret ou une instruction malveillante.                           | **Scan** des secrets et des instructions suspectes à l'édition et, côté serveur, à la publication ; le contenu reste une **donnée**. |
 | Plusieurs sessions Claude Code parallèles se marchent dessus.                                          | Les **Workspaces** : journal commun, décisions, passations et **claims** qui bloquent l'écriture dans une zone réservée.             |
+| Un audit ou une feature produit du travail pour d'autres sessions, d'autres repos.                     | Les **Missions** : une instruction gabaritée, validée par un humain, prise par **une seule** session, close avec son résultat.       |
 
 Exemple, dans un prompt Claude Code :
 
@@ -84,14 +87,47 @@ Applique @context-hub:context://nuxt/conventions-nuxt-4 à ce composant.
 - **Cycle de vie** : ouvert → inactif (7 j sans activité) → fermé (manuellement, ou automatiquement
   après 30 j).
 
+### Missions (travail transmis entre sessions)
+
+![File des missions](design-kit/maquettes/png/31-missions.png)
+
+- **File** (`/missions`) : filtres À traiter, À valider, Prêtes, Archivées, Toutes ; tags, repo et
+  **lot** (`?batch=…`, avec un bloc « Origine » et l'avancement du lot) ; tri par priorité.
+- **Détail** (`/missions/:slug`) : prompt, frise du cycle de vie, résultat (résumé, mesures avant →
+  après, livrables), code d'origine et sa fraîcheur, historique ; actions Valider, Rejeter,
+  Modifier, Libérer, Abandonner, Rouvrir.
+- **Gabarit imposé** : Objectif, Constat chiffré et daté avec le commit, Fichiers, À faire, Critères
+  d'acceptation. Secret ou instruction suspecte : refusée.
+- **Cycle de vie** : à valider → prête → en cours → terminée (ou abandonnée, expirée). Une mission
+  d'équipe ou de projet créée par une session attend la **validation d'un humain** ; une mission
+  prête et validée **modifiée repasse « à valider »**.
+- **Prérequis** (`dependsOn`) : une mission peut attendre la fin d'autres missions du même lot (le
+  contrat d'API avant les écrans). Elle s'affiche alors « En attente » et n'est prise par aucune
+  session ; elle est débloquée par la fin de son dernier prérequis.
+- **Rattachement à un workspace** : le journal de la feature reçoit une entrée à chaque étape d'une
+  mission (créée, validée, prise, terminée…), que les sessions du workspace voient à chaque prompt.
+- **Prise atomique** : une seule session gagne ; la réservation dure 30 min et se prolonge à chaque
+  prompt.
+
 ### Plugin Claude Code `context-hub`
 
-- Commandes `/context-hub:join`, `/context-hub:new`, `/context-hub:status` et `/context-hub:leave`.
+- Commandes de workspace : `/context-hub:join`, `/context-hub:new`, `/context-hub:status` et
+  `/context-hub:leave`.
+- Commandes de mission : `/context-hub:next [tag…]`, `/context-hub:take <slug>`,
+  `/context-hub:missions`, `/context-hub:mission-create`, et le **mode ouvrier**
+  `/context-hub:worker <lot> <tag>` (`/context-hub:worker stop` pour le fermer).
 - Hooks :
   - à la reprise d'une session : résumé du workspace ;
   - à chaque prompt : synchronisation des nouvelles entrées ;
-  - avant chaque écriture de fichier : **blocage** si la zone est réservée par une autre session.
-- Un skill qui explique à Claude comment collaborer (réserver, poster une décision, passer la main).
+  - avant chaque écriture de fichier : **blocage** si la zone est réservée par une autre session ;
+  - mission en cours : prolongation de la réservation ; mode ouvrier : prise de la mission suivante.
+- Des skills pour Claude : collaborer dans un workspace, créer des missions, traiter une mission
+  (**accord de l'utilisateur** avant toute action), travailler en ouvrier, orchestrer une feature
+  (session mère).
+- **Orchestration d'une feature multi-plateformes** : une session mère découpe la feature en un lot
+  de missions avec prérequis, rattaché au workspace de la feature ; un humain valide le lot dans
+  l'UI ; dans chaque repo, l'utilisateur **tape** `/context-hub:worker <lot> <tag>` et la session
+  déroule les missions validées de sa plateforme avec ce seul accord (PR sans fusion).
 
 Détails : [`packages/claude-plugin/README.md`](packages/claude-plugin/README.md).
 
@@ -121,7 +157,7 @@ Détails : [`packages/claude-plugin/README.md`](packages/claude-plugin/README.md
 | Paquet                   | Rôle                                                                                                                                                                     |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `apps/web`               | UI React. Deux sources de données : `memory` (fixtures, sans serveur) ou `http` (API du serveur). Couches `ui → application → domain` et `infrastructure → application`. |
-| `apps/server`            | Serveur Node (Hono) : API REST `/api`, serveur MCP `/mcp`, persistance Postgres (Drizzle), maintenance horaire des workspaces.                                           |
+| `apps/server`            | Serveur Node (Hono) : API REST `/api`, serveur MCP `/mcp`, persistance Postgres (Drizzle), maintenance horaire des workspaces et des missions.                           |
 | `packages/domain`        | `@context-hub/domain` : types, schémas zod et règles métier pures (scan, versions, claims, digest…), fixtures de démo. Seule dépendance : `zod`.                         |
 | `packages/claude-plugin` | Plugin Claude Code `context-hub` : JavaScript ESM sans aucune dépendance, exécuté par `node` dans les repos des utilisateurs.                                            |
 | `design-kit/`            | Référence de design en lecture seule : `SPEC.md` (source de vérité), 30 maquettes PNG et HTML, tokens.                                                                   |
@@ -364,7 +400,10 @@ Surface MCP :
 - ressources `context://{slug}` et `context://{slug}@{version}` ;
 - outils `search_contexts` et `get_context` ;
 - outils `workspace_*` et `propose_context` ;
-- ressource `workspace://{slug}`.
+- ressource `workspace://{slug}` ;
+- outils `mission_create`, `mission_list`, `mission_take`, `mission_freshness`, `mission_complete`,
+  `mission_drop` et `mission_release` ;
+- prompts MCP : les contextes publiés comme « modèle réutilisable » (`/mcp__context-hub__<slug>`).
 
 Le détail, et un test avec MCP Inspector, sont dans
 [`apps/server/README.md`](apps/server/README.md).
@@ -388,7 +427,19 @@ Le plugin déclare lui-même le serveur MCP : retirer une éventuelle entrée ma
 /context-hub:leave
 ```
 
-Installation, hooks et limites : [`packages/claude-plugin/README.md`](packages/claude-plugin/README.md).
+Missions et feature multi-plateformes :
+
+```text
+/context-hub:missions                       # file des missions du repo courant
+/context-hub:take perf-lcp-carrousel        # prendre une mission (accord demandé avant d'agir)
+/context-hub:next perf                      # prendre la prochaine mission prête du tag « perf »
+« découpe la feature Badge vérifié pour l'API, le web et iOS »   # session mère : lot à valider
+/context-hub:worker badge-verifie web       # dans le repo web, après validation du lot dans l'UI
+/context-hub:worker stop
+```
+
+Installation, hooks, mode ouvrier et limites :
+[`packages/claude-plugin/README.md`](packages/claude-plugin/README.md).
 Scénario de test réel à plusieurs sessions :
 [`packages/claude-plugin/TESTING.md`](packages/claude-plugin/TESTING.md).
 
@@ -668,3 +719,6 @@ Principales limites de la v1 :
   multi-utilisateurs : voir `ROADMAP.md`).
 - **Mises à jour de l'UI des Workspaces** par polling, pas par SSE.
 - **Plugin** : une écriture par Bash (`sed -i`, `>`) n'est pas bloquée.
+- **Missions** : l'UI et les sessions présentent le même type de jeton ; « validée par un humain »
+  est une règle de conduite des skills et un filtre du serveur, pas une frontière de sécurité (voir
+  « Portée des jetons » dans `ROADMAP.md`).

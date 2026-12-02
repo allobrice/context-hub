@@ -28,7 +28,7 @@ Volontairement exclus de la v1 (mission « serveur + MCP + branchement de l'UI �
 
 ## Workspaces : hors périmètre (phases 7 à 9)
 
-- **Tâches avec dépendances** (`Task`) entre sessions.
+- **Tâches avec dépendances** (`Task`) entre sessions. Les prérequis entre missions d'un même lot en couvrent une partie (voir « Missions : écarts à SPEC §8 »).
 - **Artefacts versionnés** (`Artifact`) attachés à un workspace.
 - **Rôles par plateforme** (intégration de Zeus) : en v1, tout membre peut inviter, écrire, réserver, libérer de force et fermer.
 - **SSE ou WebSocket** pour l'UI : la v1 fait du polling (`GET /entries?since=`).
@@ -44,6 +44,21 @@ Volontairement exclus de la v1 (mission « serveur + MCP + branchement de l'UI �
 - **Rattacher ou détacher une mission existante** : le rattachement à un workspace se choisit à la création seulement (`workspace`) ; ni « Modifier » ni une action dédiée ne le changent ensuite.
 - **Portée des jetons** : l'UI (par son proxy) et les sessions Claude Code présentent le même type de jeton Bearer, donc une session peut appeler `POST /api/missions` (mission « créée par un humain ») ou `/validate`. Le filtre `next.approvedOnly` n'est donc qu'un filtre de pertinence, pas une frontière de sécurité. Correction : une portée par jeton (`api_tokens` : UI ou session), création humaine et validation réservées aux jetons d'UI. Même cause : le titre d'une mission rattachée, modifiable par tout lecteur de sa portée (et donc par une session, via le jeton partagé), est recopié dans le journal du workspace (entrées `system/mission`), y compris par un utilisateur qui n'en est pas membre.
 - **Plusieurs instances** : le balayage de l'échu est fait dans la transaction de chaque `take` et par la maintenance horaire du processus (`FOR UPDATE SKIP LOCKED` : deux instances ne traiteraient pas la même mission, mais les bus d'évènements restent en mémoire).
+
+## Missions : écarts à SPEC §8 (orchestration multi-plateformes)
+
+`design-kit/` est en lecture seule : les écarts introduits par l'orchestration (lot avec prérequis, session mère, sessions ouvrières) sont décrits ici, dans `apps/server/CLAUDE.md`, `apps/web/CLAUDE.md` et le README du plugin.
+
+- **§8.1 Modèle** : prérequis `dependsOn` (table `mission_dependencies`), absents du modèle ; ils citent au plus 10 missions existantes du même lot et de la même portée, d'où un graphe acyclique par construction. `workspaceId` est renseigné à la création (`workspace`), pour une mission d'équipe ou de projet seulement. Deux types d'événement s'ajoutent à `MissionEvent` : `edited` (« Modifier ») et `unblocked` (fin de l'attente).
+- **§8.2 Cycle de vie** :
+  - « En attente » est **dérivé**, pas un statut : la mission reste `ready` tant qu'un prérequis n'est pas terminé, aucune session ne peut la prendre et elle n'expire pas tant qu'un prérequis est vivant. Le `complete` du dernier prérequis la débloque et repousse son échéance.
+  - Le rejet d'un prérequis est refusé tant qu'une mission en dépend (`has-dependents`).
+  - Une mission prête et validée **modifiée repasse « à valider »** (validation retirée) : une session n'exécute que ce qu'un humain a validé.
+  - `next` accepte un lot (`batch`) et `approvedOnly` (mission validée, ou créée par un humain), filtre appliqué côté serveur.
+- **§7.1 Journal** : une mission rattachée écrit des entrées `system` de source `mission` (créée, validée, prise, terminée, abandonnée, débloquée…), absentes de la liste des sources système ; texte libre (raison, livrables) omis pour un acteur non membre.
+- **§8.4 Écrans** : badge « En attente », bloc « Prérequis », ligne « Workspace » liée, bandeau « Validation retirée après modification », segment « en attente » dans l'avancement du lot (détail dans `apps/web/CLAUDE.md`).
+- **Accord de l'utilisateur** : en plus de l'accord par mission, un **accord par lot**, donné par la commande `/context-hub:worker <lot> <tag>` tapée dans la session d'un repo (12 h, missions validées par un humain de ce lot et de ce tag), avec repli sur l'accord par mission (mission suspecte, non approuvée, prompt trop long, fraîcheur incertaine). Voir « Mode ouvrier » dans `packages/claude-plugin/README.md`.
+- **Session mère** (skill `orchestrer-une-feature`) : découpage, contrat (`decision` puis `propose_context`) et suivi du lot, sans écran dédié ; l'avancement se lit dans la file filtrée par lot et dans le journal du workspace.
 
 ## Risques résiduels acceptés en v1 (audit phase 6, P3)
 
