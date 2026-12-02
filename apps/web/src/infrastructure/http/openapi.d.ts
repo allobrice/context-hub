@@ -4278,7 +4278,7 @@ export interface components {
         EntryKind: "note" | "decision" | "question" | "handoff" | "status" | "system";
         SystemAuthor: {
             /** @enum {string} */
-            system: "claim" | "hook" | "lifecycle";
+            system: "claim" | "hook" | "lifecycle" | "mission";
         };
         PostEntryInput: {
             /**
@@ -4430,6 +4430,12 @@ export interface components {
             expiresAt: string;
             closedAt: string | null;
             updatedAt: string;
+            /** @description Prérequis : missions du même lot que celle-ci attend. */
+            dependsOn: components["schemas"]["MissionPrerequisite"][];
+            /** @description En attente : prête, avec au moins un prérequis non terminé (pas un statut). */
+            waiting: boolean;
+            /** @description Validée ou créée par un humain : déroulable sans nouvel accord. */
+            humanApproved: boolean;
         };
         /** @enum {string} */
         Priority: "P1" | "P2" | "P3";
@@ -4475,6 +4481,11 @@ export interface components {
             name: string;
             before: string;
             after: string;
+        };
+        MissionPrerequisite: {
+            slug: string;
+            title: string;
+            status: components["schemas"]["MissionStatus"];
         };
         /** @description Valeurs des menus Tags et Repo : toutes les missions visibles (du lot). */
         MissionFacets: {
@@ -4522,6 +4533,12 @@ export interface components {
             expiresAt: string;
             closedAt: string | null;
             updatedAt: string;
+            /** @description Prérequis : missions du même lot que celle-ci attend. */
+            dependsOn: components["schemas"]["MissionPrerequisite"][];
+            /** @description En attente : prête, avec au moins un prérequis non terminé (pas un statut). */
+            waiting: boolean;
+            /** @description Validée ou créée par un humain : déroulable sans nouvel accord. */
+            humanApproved: boolean;
         };
         MissionLinkedContext: {
             id: string;
@@ -4536,7 +4553,7 @@ export interface components {
             at: string;
             actor: components["schemas"]["MissionEventActor"];
             /** @enum {string} */
-            type: "created" | "validated" | "rejected" | "taken" | "released" | "freshness" | "completed" | "dropped" | "expired" | "reopened" | "edited";
+            type: "created" | "validated" | "rejected" | "taken" | "released" | "freshness" | "completed" | "dropped" | "expired" | "reopened" | "edited" | "unblocked";
             detail: string | null;
         };
         MissionEventActor: components["schemas"]["SessionRef"] | {
@@ -4560,7 +4577,7 @@ export interface components {
             code: "MISSION_RULE";
             message: string;
             details: {
-                violations: ("title-empty" | "control-character" | "title-too-long" | "summary-empty" | "summary-too-long" | "prompt-too-long" | "template-incomplete" | "secret-detected" | "suspicious-instruction" | "tag-invalid" | "too-many-tags" | "repo-invalid" | "commit-invalid" | "path-invalid" | "too-many-files" | "slug-taken" | "unknown-context" | "team-required")[];
+                violations: ("title-empty" | "control-character" | "title-too-long" | "summary-empty" | "summary-too-long" | "prompt-too-long" | "template-incomplete" | "secret-detected" | "suspicious-instruction" | "tag-invalid" | "too-many-tags" | "repo-invalid" | "commit-invalid" | "path-invalid" | "too-many-files" | "slug-taken" | "unknown-context" | "team-required" | "too-many-dependencies" | "duplicate-dependency" | "unknown-dependency" | "dependency-outside-batch" | "dependency-closed")[];
                 missingSections: ("objective" | "finding" | "files" | "todo" | "acceptance")[];
             };
         };
@@ -4584,6 +4601,16 @@ export interface components {
             codeRef: components["schemas"]["CodeRefInput"];
             /** @default [] */
             linkedContextIds: string[];
+            /**
+             * @description Prérequis : slugs de missions existantes du même lot (`origin.batchId`).
+             * @default []
+             */
+            dependsOn: string[];
+            /**
+             * @description Workspace de la feature : son journal suit le cycle de vie de la mission.
+             * @default null
+             */
+            workspace: string | null;
         };
         MissionScopeInput: {
             /** @enum {string} */
@@ -4629,10 +4656,10 @@ export interface components {
             message: string;
             details: {
                 /** @enum {string} */
-                rejection: "invalid-status" | "actor-not-allowed" | "not-holder" | "claim-expired" | "not-due" | "reason-required" | "summary-required";
+                rejection: "invalid-status" | "actor-not-allowed" | "not-holder" | "claim-expired" | "not-due" | "prerequisites-pending" | "reason-required" | "summary-required";
                 status: components["schemas"]["MissionStatus"];
                 /** @enum {string} */
-                command: "validate" | "reject" | "take" | "release" | "expireClaim" | "freshness" | "complete" | "drop" | "expire" | "reopen" | "renew" | "edit";
+                command: "validate" | "reject" | "take" | "release" | "expireClaim" | "freshness" | "complete" | "drop" | "expire" | "reopen" | "unblock" | "renew" | "edit";
             };
         };
         /** @description Mission modifiée entre-temps : recharger. */
@@ -4687,7 +4714,7 @@ export interface components {
             repo: string | null;
             /** @description Mission précise ; absente : `next`. */
             slug?: string;
-            /** @description Prochaine mission prête portant tous ces tags (et ce repo). */
+            /** @description Prochaine mission prête portant tous ces tags (et ce repo, ce lot). */
             next?: {
                 /** @default [] */
                 tags: string[];
@@ -4696,6 +4723,16 @@ export interface components {
                  * @default null
                  */
                 repo: string | null;
+                /**
+                 * @description Seulement ce lot.
+                 * @default null
+                 */
+                batch: string | null;
+                /**
+                 * @description Seulement une mission validée ou créée par un humain.
+                 * @default false
+                 */
+                approvedOnly: boolean;
             };
         };
         MissionHeartbeatResult: {

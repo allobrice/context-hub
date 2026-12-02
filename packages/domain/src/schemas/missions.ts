@@ -9,6 +9,7 @@ import { z } from 'zod'
 import {
   DELIVERABLE_KINDS,
   MISSION_EVENT_TYPES,
+  MISSION_MAX_DEPENDENCIES,
   MISSION_MAX_FILES,
   MISSION_MAX_TAGS,
   MISSION_ORIGIN_LABEL_MAX_LENGTH,
@@ -20,6 +21,7 @@ import {
 import { REPO_PATH_MAX_LENGTH } from '../shared/repo.ts'
 import { orNull, ScopeSchema } from './context.ts'
 import { RepoSchema, SessionLabelSchema, SessionRefSchema } from './sessions.ts'
+import { WorkspaceSlugSchema } from './workspaces.ts'
 
 export const MissionStatusSchema = z.enum(MISSION_STATUSES).meta({ id: 'MissionStatus' })
 export const PrioritySchema = z.enum(PRIORITIES).meta({ id: 'Priority' })
@@ -70,7 +72,14 @@ export const MissionResultSchema = z
   })
   .meta({ id: 'MissionResult' })
 
-/** Forme plate de la SPEC : les champs propres à un statut sont `null` dans les autres. */
+export const MissionPrerequisiteSchema = z
+  .object({ slug: z.string(), title: z.string(), status: MissionStatusSchema })
+  .meta({ id: 'MissionPrerequisite' })
+
+/**
+ * Forme plate de la SPEC : les champs propres à un statut sont `null` dans les autres. S'y ajoutent
+ * les faits dérivés (`dependsOn`, `waiting`, `humanApproved`), calculés à la lecture.
+ */
 export const MissionSchema = z
   .object({
     id: z.string(),
@@ -98,6 +107,15 @@ export const MissionSchema = z
     expiresAt: z.string(),
     closedAt: z.string().nullable(),
     updatedAt: z.string(),
+    dependsOn: z.array(MissionPrerequisiteSchema).readonly().meta({
+      description: 'Prérequis : missions du même lot que celle-ci attend.',
+    }),
+    waiting: z.boolean().meta({
+      description: 'En attente : prête, avec au moins un prérequis non terminé (pas un statut).',
+    }),
+    humanApproved: z.boolean().meta({
+      description: 'Validée ou créée par un humain : déroulable sans nouvel accord.',
+    }),
   })
   .meta({ id: 'Mission' })
 
@@ -254,6 +272,16 @@ export const CreateMissionInputSchema = z
     }),
     codeRef: CodeRefInputSchema,
     linkedContextIds: MissionInputFields.linkedContextIds.default([]),
+    dependsOn: z
+      .array(MissionSlugSchema)
+      .max(MISSION_MAX_DEPENDENCIES * 2)
+      .default([])
+      .meta({
+        description: 'Prérequis : slugs de missions existantes du même lot (`origin.batchId`).',
+      }),
+    workspace: WorkspaceSlugSchema.nullable().default(null).meta({
+      description: 'Workspace de la feature : son journal suit le cycle de vie de la mission.',
+    }),
   })
   .meta({ id: 'CreateMissionInput' })
 
@@ -324,9 +352,15 @@ export const TakeMissionInputSchema = z
       .object({
         tags: z.array(z.string().min(1).max(60)).max(MISSION_MAX_TAGS).default([]),
         repo: RepoSchema.nullable().default(null),
+        batch: BatchIdSchema.nullable().default(null).meta({ description: 'Seulement ce lot.' }),
+        approvedOnly: z.boolean().default(false).meta({
+          description: 'Seulement une mission validée ou créée par un humain.',
+        }),
       })
       .optional()
-      .meta({ description: 'Prochaine mission prête portant tous ces tags (et ce repo).' }),
+      .meta({
+        description: 'Prochaine mission prête portant tous ces tags (et ce repo, ce lot).',
+      }),
   })
   .meta({ id: 'TakeMissionInput' })
 

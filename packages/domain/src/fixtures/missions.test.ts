@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { reviewMission } from '../missions/review.ts'
+import { toMissionView } from '../missions/view.ts'
 import { countStatuses, toFilterCounts } from '../missions/counts.ts'
 import { MissionSchema } from '../schemas/missions.ts'
 import { AUDIT_BATCH_ID, MISSION_FIXTURES } from './missions.ts'
@@ -27,7 +28,7 @@ describe('fixtures des missions (maquette 31)', () => {
         'session',
       )
       expect(review.violations, mission.slug).toEqual([])
-      expect(() => MissionSchema.parse(mission)).not.toThrow()
+      expect(() => MissionSchema.parse(toMissionView(mission, []))).not.toThrow()
     }
   })
 

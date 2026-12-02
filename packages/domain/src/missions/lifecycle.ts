@@ -31,14 +31,22 @@ import {
 export type MissionCommand =
   | { readonly type: 'validate' }
   | { readonly type: 'reject'; readonly reason: string | null }
-  | { readonly type: 'take' }
+  /**
+   * Faits comptés par le store sous verrou (le cycle de vie n'a pas accès aux autres missions) :
+   * `pendingPrerequisites` (`take`, `unblock`) = prérequis non terminés (`pendingPrerequisites` de
+   * `dependencies.ts`) ; `livePrerequisites` (`expire`) = prérequis encore vivants
+   * (`livePrerequisites`), un prérequis abandonné ou expiré ne retenant pas l'expiration.
+   */
+  | { readonly type: 'take'; readonly pendingPrerequisites: number }
   | { readonly type: 'release' }
   | { readonly type: 'expireClaim' }
   | { readonly type: 'freshness'; readonly changedFiles: readonly string[] }
   | { readonly type: 'complete'; readonly result: MissionResult }
   | { readonly type: 'drop'; readonly reason: string }
-  | { readonly type: 'expire' }
+  | { readonly type: 'expire'; readonly livePrerequisites: number }
   | { readonly type: 'reopen' }
+  /** Le dernier prérequis vient de se terminer : la mission en attente redevient prenable. */
+  | { readonly type: 'unblock'; readonly pendingPrerequisites: number }
 
 export type MissionCommandType = MissionCommand['type']
 export const MISSION_COMMAND_TYPES = [
@@ -52,6 +60,7 @@ export const MISSION_COMMAND_TYPES = [
   'drop',
   'expire',
   'reopen',
+  'unblock',
 ] as const satisfies readonly MissionCommandType[]
 
 export interface TransitionRule {
@@ -59,7 +68,10 @@ export interface TransitionRule {
   readonly actors: readonly ActorKind[]
 }
 
-/** SPEC §8.2. `expireClaim` : réservation échue (job, ou au début d'un `take`). */
+/**
+ * SPEC §8.2. `expireClaim` : réservation échue (job, ou au début d'un `take`). `unblock` : fin de
+ * l'attente (dérivée, la mission reste `ready`), hors SPEC.
+ */
 export const MISSION_TRANSITIONS = {
   validate: { from: ['draft'], actors: ['human'] },
   reject: { from: ['draft'], actors: ['human'] },
@@ -71,6 +83,7 @@ export const MISSION_TRANSITIONS = {
   drop: { from: ['ready', 'in_progress'], actors: ['session', 'human'] },
   expire: { from: ['draft', 'ready'], actors: ['job'] },
   reopen: { from: ['done', 'dropped'], actors: ['human'] },
+  unblock: { from: ['ready'], actors: ['job'] },
 } as const satisfies Record<MissionCommandType, TransitionRule>
 
 export type TransitionRejection =
@@ -82,8 +95,13 @@ export type TransitionRejection =
   | 'not-holder'
   /** La réservation de la session est échue : elle n'est plus opposable. */
   | 'claim-expired'
-  /** Échéance pas encore atteinte (expiration, réservation échue). */
+  /**
+   * Échéance pas encore atteinte (expiration, réservation échue). Une mission prête dont un prérequis
+   * est encore vivant n'expire pas : l'attente ne lui est pas imputable.
+   */
   | 'not-due'
+  /** Un prérequis n'est pas terminé : la mission attend (`take`, `unblock`). */
+  | 'prerequisites-pending'
   | 'reason-required'
   | 'summary-required'
 
@@ -93,6 +111,7 @@ export const TRANSITION_REJECTIONS = [
   'not-holder',
   'claim-expired',
   'not-due',
+  'prerequisites-pending',
   'reason-required',
   'summary-required',
 ] as const satisfies readonly TransitionRejection[]
@@ -186,6 +205,7 @@ export function transition(
       })
     case 'take': {
       if (mission.status !== 'ready' || actor.kind !== 'session') return refuse('invalid-status')
+      if (command.pendingPrerequisites > 0) return refuse('prerequisites-pending')
       const claim = {
         session: actor.session,
         acquiredAt: at,
@@ -263,10 +283,13 @@ export function transition(
         reason,
       )
     }
-    case 'expire':
+    case 'expire': {
       if (mission.status !== 'draft' && mission.status !== 'ready') return refuse('invalid-status')
-      if (!isLeaseExpired(mission, now)) return refuse('not-due')
+      // Seule une mission prête attend ses prérequis ; un brouillon attend un humain et expire.
+      const waiting = mission.status === 'ready' && command.livePrerequisites > 0
+      if (waiting || !isLeaseExpired(mission, now)) return refuse('not-due')
       return updated({ ...mission, status: 'expired', closedAt: at, updatedAt: at }, 'expired')
+    }
     case 'reopen':
       if (mission.status !== 'done' && mission.status !== 'dropped') return refuse('invalid-status')
       return updated(
@@ -281,6 +304,17 @@ export function transition(
         },
         'reopened',
       )
+    case 'unblock': {
+      if (mission.status !== 'ready') return refuse('invalid-status')
+      if (command.pendingPrerequisites > 0) return refuse('prerequisites-pending')
+      // L'échéance a couru pendant l'attente : la mission regagne au moins un délai complet.
+      const expiresAt = Math.max(Date.parse(mission.expiresAt), now.getTime() + MISSION_EXPIRY_MS)
+      return updated(
+        { ...mission, expiresAt: new Date(expiresAt).toISOString(), updatedAt: at },
+        'unblocked',
+        MISSION_EVENT_DETAILS.unblocked,
+      )
+    }
   }
 }
 
@@ -334,13 +368,20 @@ export interface MissionEdit {
   readonly tags: readonly string[]
 }
 
-const EDITED_FIELDS = [
-  ['title', 'titre'],
-  ['summary', 'résumé'],
-  ['prompt', 'prompt'],
-  ['priority', 'priorité'],
-  ['tags', 'tags'],
-] as const
+/**
+ * Copie de `changes` réduite aux champs de `MissionEdit`, champ par champ : un objet plus large
+ * (typage structurel) ne recopie rien d'autre. Un champ ajouté à `MissionEdit` et oublié ici ne
+ * compile pas (propriété manquante).
+ */
+function pickEdit(changes: MissionEdit): MissionEdit {
+  return {
+    title: changes.title,
+    summary: changes.summary,
+    prompt: changes.prompt,
+    priority: changes.priority,
+    tags: changes.tags,
+  }
+}
 
 /**
  * Événement « Modifiée par … » : trace de ce qu'un humain a changé avant de valider. Détail = champs
@@ -352,19 +393,67 @@ export function editEvent(
   userId: string,
   now: Date,
 ): MissionEvent | null {
-  const changed = EDITED_FIELDS.filter(([field]) =>
-    field === 'tags'
-      ? before.tags.join('\n') !== after.tags.join('\n')
-      : before[field] !== after[field],
-  ).map(([, label]) => label)
+  const changed = changedFields(before, after)
   if (changed.length === 0) return null
-  return eventOf(
-    { ...before, title: after.title },
-    { kind: 'human', userId },
-    now,
-    'edited',
-    changed.join(', '),
-  )
+  return editedEvent(before, after.title, changed.join(', '), userId, now)
+}
+
+/** Résultat d'une modification : la mission réécrite et l'événement « Modifiée par … » à tracer. */
+export interface AppliedEdit {
+  readonly mission: DraftMission | ReadyMission
+  readonly event: MissionEvent
+}
+
+/**
+ * Applique « Modifier » à une mission à valider ou prête. Une mission prête **validée** repasse à
+ * valider, sans validation : ce qu'une session exécute doit être ce qu'un humain a validé. Le détail
+ * de l'événement (toujours `edited`) le mentionne. Rien de changé : null, la validation reste.
+ */
+export function applyEdit(
+  before: DraftMission | ReadyMission,
+  changes: MissionEdit,
+  userId: string,
+  now: Date,
+): AppliedEdit | null {
+  const changed = changedFields(before, changes)
+  if (changed.length === 0) return null
+  const updatedAt = now.toISOString()
+  const edited = { ...pickEdit(changes), updatedAt }
+  const unvalidated = before.status === 'ready' && before.validation !== null
+  const mission: DraftMission | ReadyMission = unvalidated
+    ? { ...before, ...edited, status: 'draft', validation: null }
+    : { ...before, ...edited }
+  const detail = changed.join(', ') + (unvalidated ? ' (validation retirée)' : '')
+  return { mission, event: editedEvent(before, changes.title, detail, userId, now) }
+}
+
+/**
+ * Libellés des champs réellement changés, dans l'ordre de `MissionEdit`. Le `Record` sur
+ * `keyof MissionEdit` est exhaustif : un champ ajouté à `MissionEdit` sans être comparé ne compile pas.
+ */
+function changedFields(before: Mission, after: MissionEdit): string[] {
+  const fields: Readonly<
+    Record<keyof MissionEdit, { readonly label: string; readonly changed: boolean }>
+  > = {
+    title: { label: 'titre', changed: before.title !== after.title },
+    summary: { label: 'résumé', changed: before.summary !== after.summary },
+    prompt: { label: 'prompt', changed: before.prompt !== after.prompt },
+    priority: { label: 'priorité', changed: before.priority !== after.priority },
+    tags: { label: 'tags', changed: before.tags.join('\n') !== after.tags.join('\n') },
+  }
+  return Object.values(fields)
+    .filter((field) => field.changed)
+    .map((field) => field.label)
+}
+
+function editedEvent(
+  before: Mission,
+  title: string,
+  detail: string,
+  userId: string,
+  now: Date,
+): MissionEvent {
+  return eventOf({ ...before, title }, { kind: 'human', userId }, now, 'edited', detail)
 }
 
 function eventActorOf(actor: MissionActor): MissionEventActor {

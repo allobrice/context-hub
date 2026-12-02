@@ -6,6 +6,7 @@ import type { Result } from '../shared/result.ts'
 import {
   MISSION_COMMAND_TYPES,
   MISSION_TRANSITIONS,
+  applyEdit,
   createMission,
   editEvent,
   initialStatus,
@@ -215,14 +216,15 @@ function missionIn(status: MissionStatus): Mission {
 const COMMANDS: Readonly<Record<MissionCommandType, MissionCommand>> = {
   validate: { type: 'validate' },
   reject: { type: 'reject', reason: 'Doublon' },
-  take: { type: 'take' },
+  take: { type: 'take', pendingPrerequisites: 0 },
   release: { type: 'release' },
   expireClaim: { type: 'expireClaim' },
   freshness: { type: 'freshness', changedFiles: ['pages/index.vue'] },
   complete: { type: 'complete', result: RESULT },
   drop: { type: 'drop', reason: 'Plus pertinent' },
-  expire: { type: 'expire' },
+  expire: { type: 'expire', livePrerequisites: 0 },
   reopen: { type: 'reopen' },
+  unblock: { type: 'unblock', pendingPrerequisites: 0 },
 }
 
 /**
@@ -310,7 +312,10 @@ const INVALID_STATUS_CELLS = ALL_CELLS.filter((cell) => !allowsStatus(cell))
 const ACTOR_NOT_ALLOWED_CELLS = ALL_CELLS.filter((cell) => allowsStatus(cell) && !allowsActor(cell))
 const ALLOWED_CELLS = ALL_CELLS.filter((cell) => allowsStatus(cell) && allowsActor(cell))
 
-/** Les cases autorisées, recopiées de SPEC §8.2 (plus `freshness` et `expireClaim`, techniques). */
+/**
+ * Les cases autorisées, recopiées de SPEC §8.2 (plus `freshness` et `expireClaim`, techniques, et
+ * `unblock`, levée de l'attente d'une mission dont le dernier prérequis est terminé).
+ */
 const SPEC_ALLOWED_CELLS = [
   'validate · draft · human',
   'reject · draft · human',
@@ -328,6 +333,7 @@ const SPEC_ALLOWED_CELLS = [
   'expire · ready · job',
   'reopen · done · human',
   'reopen · dropped · human',
+  'unblock · ready · job',
 ]
 
 const run = (cell: Cell) =>
@@ -481,6 +487,18 @@ describe('take', () => {
     })
     expect(next.event).toEqual(eventOf('taken', OTHER_USER, null))
   })
+
+  it.each([1, 3])(
+    'refuse tant que %i prérequis ne sont pas terminés (prerequisites-pending)',
+    (n) => {
+      const command: MissionCommand = { type: 'take', pendingPrerequisites: n }
+      expect(expectErr(transition(readyMission(), command, sessionActor(HOLDER), NOW))).toEqual({
+        rejection: 'prerequisites-pending',
+        status: 'ready',
+        command: 'take',
+      })
+    },
+  )
 })
 
 describe('release', () => {
@@ -638,6 +656,53 @@ describe('expire', () => {
     })
     expect(next.event).toEqual(eventOf('expired', { system: 'job' }, null, now))
   })
+
+  it('ready : pas d’expiration tant qu’un prérequis est vivant, même échue (not-due)', () => {
+    const command: MissionCommand = { type: 'expire', livePrerequisites: 1 }
+    const late = new Date(Date.parse(MISSION_DUE) + MISSION_EXPIRY_MS)
+    expect(rejectionOf(transition(readyMission(), command, JOB, late))).toBe('not-due')
+  })
+
+  it('draft : expire à l’échéance, même avec un prérequis vivant', () => {
+    const command: MissionCommand = { type: 'expire', livePrerequisites: 1 }
+    const now = new Date(MISSION_DUE)
+    expect(expectUpdated(transition(draftMission(), command, JOB, now)).mission.status).toBe(
+      'expired',
+    )
+  })
+})
+
+describe('unblock', () => {
+  it('ready → ready, échéance repoussée à maintenant + 14 jours, événement unblocked', () => {
+    const mission = readyMission()
+    const next = expectUpdated(transition(mission, COMMANDS.unblock, JOB, NOW))
+    expect(next.mission).toEqual({
+      ...mission,
+      expiresAt: '2026-12-09T10:00:00.000Z',
+      updatedAt: NOW_ISO,
+    })
+    expect(next.event).toEqual(eventOf('unblocked', { system: 'job' }, 'prérequis terminés'))
+  })
+
+  it('garde une échéance plus lointaine que maintenant + 14 jours', () => {
+    const later = '2027-01-15T10:00:00.000Z'
+    const next = expectUpdated(
+      transition(readyMission({ expiresAt: later }), COMMANDS.unblock, JOB, NOW),
+    )
+    expect(next.mission.expiresAt).toBe(later)
+  })
+
+  it('repousse aussi une échéance déjà passée', () => {
+    const next = expectUpdated(
+      transition(readyMission({ expiresAt: CREATED_AT }), COMMANDS.unblock, JOB, NOW),
+    )
+    expect(next.mission.expiresAt).toBe('2026-12-09T10:00:00.000Z')
+  })
+
+  it('refuse tant qu’un prérequis reste ouvert (prerequisites-pending)', () => {
+    const command: MissionCommand = { type: 'unblock', pendingPrerequisites: 1 }
+    expect(rejectionOf(transition(readyMission(), command, JOB, NOW))).toBe('prerequisites-pending')
+  })
 })
 
 describe('reopen', () => {
@@ -776,5 +841,68 @@ describe('editEvent', () => {
       'tags',
     )
     expect(editEvent(mission, edit(mission), 'u', NOW)).toBeNull()
+  })
+})
+
+describe('applyEdit', () => {
+  const edit = (mission: ReadyMission | DraftMission) => ({
+    title: mission.title,
+    summary: mission.summary,
+    prompt: mission.prompt,
+    priority: mission.priority,
+    tags: mission.tags,
+  })
+
+  it('une mission prête validée repasse à valider, sans validation, et l’événement le dit', () => {
+    const mission = readyMission()
+    const result = applyEdit(mission, { ...edit(mission), priority: 'P3' }, 'u-lead', NOW)
+    expect(result?.mission).toMatchObject({ status: 'draft', validation: null, priority: 'P3' })
+    expect(result?.mission.updatedAt).toBe(NOW_ISO)
+    expect(result?.event).toMatchObject({
+      type: 'edited',
+      actor: { userId: 'u-lead' },
+      detail: 'priorité (validation retirée)',
+    })
+  })
+
+  it('une mission prête sans validation reste prête, sans mention dans le détail', () => {
+    const mission = { ...readyMission(), validation: null }
+    const result = applyEdit(mission, { ...edit(mission), title: 'Autre' }, 'u', NOW)
+    expect(result?.mission).toMatchObject({ status: 'ready', validation: null, title: 'Autre' })
+    expect(result?.event.detail).toBe('titre')
+  })
+
+  it('une mission à valider reste à valider', () => {
+    const mission = draftMission()
+    const result = applyEdit(mission, { ...edit(mission), summary: 'Neuf' }, 'u', NOW)
+    expect(result?.mission).toMatchObject({ status: 'draft', validation: null, summary: 'Neuf' })
+    expect(result?.event.detail).toBe('résumé')
+  })
+
+  it('sans changement effectif : null, la validation est conservée', () => {
+    const mission = readyMission()
+    expect(applyEdit(mission, edit(mission), 'u', NOW)).toBeNull()
+  })
+
+  it('ne recopie que les cinq champs modifiables, jamais un champ en trop', () => {
+    const mission = readyMission()
+    // Un appelant pourrait passer un objet plus large que MissionEdit (typage structurel).
+    const changes = { ...edit(mission), title: 'Autre', status: 'done', workspaceId: 'w-pirate' }
+    const result = applyEdit(mission, changes, 'u', NOW)
+    expect(result?.mission).toMatchObject({ status: 'draft', title: 'Autre' })
+    expect(result?.mission.workspaceId).toBe(mission.workspaceId)
+
+    const unvalidated = { ...mission, validation: null }
+    const kept = applyEdit(unvalidated, changes, 'u', NOW)
+    expect(kept?.mission).toMatchObject({ status: 'ready', title: 'Autre', workspaceId: null })
+  })
+
+  it('l’événement reprend le détail d’editEvent hors mention de validation', () => {
+    const mission = readyMission()
+    const changes = { ...edit(mission), tags: ['a'] }
+    const result = applyEdit(mission, changes, 'u', NOW)
+    expect(result?.event.detail).toBe(
+      `${editEvent(mission, changes, 'u', NOW)?.detail} (validation retirée)`,
+    )
   })
 })

@@ -12,6 +12,7 @@ import { estimateTokens } from '../context/tokens.ts'
 import type { ContextId, Scope } from '../context/types.ts'
 import type { Lease } from '../sessions/lease.ts'
 import type { SessionRef } from '../sessions/session.ts'
+import type { MissionPrerequisite } from './dependencies.ts'
 
 export type MissionStatus = 'draft' | 'ready' | 'in_progress' | 'done' | 'dropped' | 'expired'
 export const MISSION_STATUSES = [
@@ -265,6 +266,8 @@ export type MissionEventType =
   | 'reopened'
   /** « Modifier » par un humain (à valider ou prête) : détail = champs changés. */
   | 'edited'
+  /** Fin de l'attente (job) : le dernier prérequis est terminé, l'échéance est repoussée. */
+  | 'unblocked'
 export const MISSION_EVENT_TYPES = [
   'created',
   'validated',
@@ -277,6 +280,7 @@ export const MISSION_EVENT_TYPES = [
   'expired',
   'reopened',
   'edited',
+  'unblocked',
 ] as const satisfies readonly MissionEventType[]
 
 /** Auteur d'un événement : SPEC §8.1, plus le job de maintenance (expirations). */
@@ -311,6 +315,8 @@ export const MISSION_ORIGIN_LABEL_MAX_LENGTH = 200
 export const MISSION_REASON_MAX_LENGTH = 1_000
 export const MISSION_MAX_TAGS = 10
 export const MISSION_MAX_FILES = 50
+/** Prérequis d'une mission : missions existantes de son lot. */
+export const MISSION_MAX_DEPENDENCIES = 10
 /** Filtres « Archivées » et « Toutes » : seules les N missions closes le plus récemment sont listées. */
 export const MISSION_ARCHIVE_LIMIT = 100
 
@@ -339,8 +345,33 @@ export const MISSION_FILTER_STATUSES: Readonly<
 export type MissionStatusCounts = Readonly<Record<MissionStatus, number>>
 export type MissionFilterCounts = Readonly<Record<MissionQueueFilter, number>>
 
-/** Une ligne de la file : tout sauf le prompt (MCP `mission_list` comme l'UI). */
-export type MissionSummary = Omit<Mission, 'prompt'>
+/**
+ * Faits dérivés servis avec une mission (API, MCP, UI), jamais stockés : ses prérequis, l'attente
+ * (`isWaiting`) et l'approbation humaine (`isHumanApproved`). Construits par `toMissionView`.
+ */
+export interface MissionDerived {
+  /** Prérequis (missions du même lot), dans l'ordre de la création. */
+  readonly dependsOn: readonly MissionPrerequisite[]
+  /** Prête, avec au moins un prérequis non terminé : « En attente » (pas un statut). */
+  readonly waiting: boolean
+  /** Validée par un humain, ou créée par un humain : déroulable sans nouvel accord. */
+  readonly humanApproved: boolean
+}
+
+/** Mission telle qu'elle est servie : la mission et ses faits dérivés. */
+export type MissionView<M extends Mission = Mission> = M & MissionDerived
+
+/**
+ * `Omit` appliqué à chaque membre d'une union : `Omit` seul aplatit l'union en un objet dont chaque
+ * champ est l'union de ses variantes, et perd la discrimination (ici par `status`).
+ */
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
+
+/**
+ * Une ligne de la file : tout sauf le prompt (MCP `mission_list` comme l'UI). Reste discriminée par
+ * `status` : `summary.status === 'in_progress'` rétrécit `claim` au claim non nul.
+ */
+export type MissionSummary = DistributiveOmit<MissionView, 'prompt'>
 
 /**
  * Valeurs proposées par les menus Tags et Repo de la file : celles de toutes les missions visibles
@@ -374,7 +405,7 @@ export interface MissionLinkedContext {
 }
 
 export interface MissionDetail {
-  readonly mission: Mission
+  readonly mission: MissionView
   /** Estimation (≈ tokens) du prompt. */
   readonly promptTokens: number
   readonly linkedContexts: readonly MissionLinkedContext[]
@@ -413,32 +444,12 @@ export interface MissionBatch {
   readonly total: number
 }
 
-/** Ligne de file : la mission sans son prompt (champ par champ, pour ne rien transporter de plus). */
-export function toMissionSummary(mission: Mission): MissionSummary {
-  return {
-    id: mission.id,
-    slug: mission.slug,
-    title: mission.title,
-    summary: mission.summary,
-    priority: mission.priority,
-    tags: mission.tags,
-    scope: mission.scope,
-    status: mission.status,
-    origin: mission.origin,
-    codeRef: mission.codeRef,
-    freshness: mission.freshness,
-    linkedContextIds: mission.linkedContextIds,
-    workspaceId: mission.workspaceId,
-    suspicious: mission.suspicious,
-    validation: mission.validation,
-    claim: mission.claim,
-    result: mission.result,
-    dropReason: mission.dropReason,
-    createdAt: mission.createdAt,
-    expiresAt: mission.expiresAt,
-    closedAt: mission.closedAt,
-    updatedAt: mission.updatedAt,
-  }
+/** Ligne de file : la mission sans son prompt (seul champ retiré ; la discrimination est gardée). */
+export function toMissionSummary(mission: MissionView): MissionSummary {
+  // Le prompt est écarté à dessein (jamais transporté dans la file) : la variable reste inutilisée.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { prompt, ...summary } = mission
+  return summary
 }
 
 /** Estimation (≈ tokens) affichée avec le prompt rendu. */

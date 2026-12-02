@@ -44,10 +44,12 @@ import {
   type MissionList,
   type MissionQueueFilter,
   type MissionResult,
+  type MissionView,
   type Priority,
   missionUserIds,
   promptTokens,
 } from '@context-hub/domain/missions/types.ts'
+import { toMissionView } from '@context-hub/domain/missions/view.ts'
 import { checkLinkedContexts, resolveLinkedContexts } from '../contexts/linkedContexts.ts'
 import type { SessionRef } from '@context-hub/domain/sessions/session.ts'
 
@@ -111,7 +113,7 @@ export interface HolderInput extends SessionInput {
 
 /** Ce que reçoit la session qui prend une mission. */
 export interface TakenMission {
-  readonly mission: InProgressMission
+  readonly mission: MissionView<InProgressMission>
   /** Jeton de réservation : à présenter pour `complete`, `drop`, `release`, `freshness`. */
   readonly token: string
   readonly promptTokens: number
@@ -336,7 +338,8 @@ export class MissionService {
         throw new MissionTransitionError(result.error)
       case 'taken':
         return {
-          mission: result.mission,
+          // Prérequis et attente calculés en phase 2 ; une mission prise n'attend plus rien.
+          mission: toMissionView(result.mission, []),
           token,
           promptTokens: promptTokens(result.mission.prompt),
           linkedContexts: await this.linkedContexts(viewer, result.mission),
@@ -475,7 +478,8 @@ export class MissionService {
     ])
     const userNames = await this.store.userNames(missionUserIds(mission, events))
     return {
-      mission,
+      // Prérequis et attente calculés en phase 2 (lecture des dépendances) ; l'approbation l'est déjà.
+      mission: toMissionView(mission, []),
       promptTokens: promptTokens(mission.prompt),
       linkedContexts,
       events,

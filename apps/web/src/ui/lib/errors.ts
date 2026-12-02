@@ -8,6 +8,7 @@ import type { TransitionRejection } from '@context-hub/domain/missions/lifecycle
 import type { MissionRuleViolation } from '@context-hub/domain/missions/review.ts'
 import { PROMPT_SECTION_TITLES } from '@context-hub/domain/missions/template.ts'
 import {
+  MISSION_MAX_DEPENDENCIES,
   MISSION_MAX_FILES,
   MISSION_MAX_TAGS,
   MISSION_PROMPT_MAX_LENGTH,
@@ -70,6 +71,11 @@ const MISSION_RULE_MESSAGES: Readonly<Record<MissionRuleViolation, string>> = {
   'slug-taken': 'Impossible de trouver un slug libre pour ce titre.',
   'unknown-context': 'Un contexte lié n’existe plus ou n’est pas publié.',
   'team-required': 'L’équipe est obligatoire pour la portée équipe.',
+  'too-many-dependencies': `${formatInteger(MISSION_MAX_DEPENDENCIES)} prérequis au plus.`,
+  'duplicate-dependency': 'Un même prérequis est cité deux fois.',
+  'unknown-dependency': 'Un prérequis n’existe pas ou n’est pas visible.',
+  'dependency-outside-batch': 'Un prérequis doit être une mission du même lot.',
+  'dependency-closed': 'Un prérequis a expiré ou a été abandonné : il n’aboutira jamais.',
 }
 
 const TRANSITION_MESSAGES: Readonly<Record<TransitionRejection, string>> = {
@@ -78,6 +84,7 @@ const TRANSITION_MESSAGES: Readonly<Record<TransitionRejection, string>> = {
   'not-holder': 'Seule la session qui a pris la mission peut faire cette action.',
   'claim-expired': 'La réservation de la session a expiré.',
   'not-due': 'L’échéance n’est pas atteinte.',
+  'prerequisites-pending': 'La mission attend qu’un prérequis soit terminé.',
   'reason-required': 'Une raison est obligatoire.',
   'summary-required': 'Un résumé du résultat est obligatoire.',
 }

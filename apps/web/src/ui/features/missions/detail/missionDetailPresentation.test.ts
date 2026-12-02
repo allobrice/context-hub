@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { MISSION_FIXTURES, type MissionFixture } from '@context-hub/domain/fixtures/missions.ts'
 import type { Mission, MissionEvent } from '@context-hub/domain/missions/types.ts'
+import { toMissionView } from '@context-hub/domain/missions/view.ts'
 
 import {
   codeFileStates,
@@ -26,7 +27,7 @@ function withNames(
   events: readonly MissionEvent[],
   userNames: Readonly<Record<string, string>> = DEMO_NAMES,
 ) {
-  return { mission, events, userNames }
+  return { mission: toMissionView(mission, []), events, userNames }
 }
 
 function labels(slug: string): string[] {
@@ -82,6 +83,22 @@ describe('historyItems', () => {
     }
     expect(historyItems(withNames(mission, [...events, reopened]))[0]?.label).toBe(
       'Rouverte par Brice',
+    )
+  })
+
+  it('fin de l’attente par le job : « Débloquée : prérequis terminés »', () => {
+    const { mission, events } = fixture('perf-lcp-carrousel')
+    const unblocked: MissionEvent = {
+      missionId: mission.id,
+      missionSlug: mission.slug,
+      missionTitle: mission.title,
+      at: mission.updatedAt,
+      actor: { system: 'job' },
+      type: 'unblocked',
+      detail: 'prérequis terminés',
+    }
+    expect(historyItems(withNames(mission, [...events, unblocked]))[0]?.label).toBe(
+      'Débloquée : prérequis terminés',
     )
   })
 

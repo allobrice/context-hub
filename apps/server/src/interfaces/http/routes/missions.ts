@@ -12,6 +12,7 @@ import {
   MissionReservationErrorSchema,
   MissionRuleErrorSchema,
   MissionTransitionErrorSchema,
+  type ValidationErrorSchema,
 } from '@context-hub/domain/schemas/errors.ts'
 import {
   BatchIdSchema,
@@ -211,6 +212,26 @@ const heartbeatRoute = createRoute({
   responses: { ...actionResponses, 200: json(HeartbeatResultSchema, 'Nouvelle échéance') },
 })
 
+/**
+ * Champs du contrat que le serveur n'applique pas encore : refusés (400) plutôt qu'acceptés puis
+ * ignorés, sinon un filtre de garde (`approvedOnly`, `batch`) échouerait en ouvert. Retiré en phase 2.
+ */
+const NOT_YET_SUPPORTED = 'pas encore pris en charge par ce serveur'
+
+function notYetSupported(
+  fields: Readonly<Record<string, boolean>>,
+): z.infer<typeof ValidationErrorSchema> | null {
+  const paths = Object.entries(fields)
+    .filter(([, refused]) => refused)
+    .map(([path]) => path)
+  if (paths.length === 0) return null
+  return {
+    code: 'VALIDATION_FAILED',
+    message: 'Requête invalide.',
+    details: { issues: paths.map((path) => ({ path, message: NOT_YET_SUPPORTED })) },
+  }
+}
+
 export function registerMissionRoutes(app: OpenAPIHono<AppEnv>, missions: MissionService): void {
   app.openapi(listRoute, async (c) => {
     const { filter, tags, repo, batch } = c.req.valid('query')
@@ -225,9 +246,16 @@ export function registerMissionRoutes(app: OpenAPIHono<AppEnv>, missions: Missio
     )
   })
 
-  app.openapi(createMissionRoute, async (c) =>
-    c.json(await missions.createByHuman(c.var.viewer, c.req.valid('json')), 201),
-  )
+  app.openapi(createMissionRoute, async (c) => {
+    const input = c.req.valid('json')
+    // Retiré en phase 2 : prérequis et rattachement à un workspace.
+    const refused = notYetSupported({
+      dependsOn: input.dependsOn.length > 0,
+      workspace: input.workspace !== null,
+    })
+    if (refused !== null) return c.json(refused, 400)
+    return c.json(await missions.createByHuman(c.var.viewer, input), 201)
+  })
 
   app.openapi(batchRoute, async (c) =>
     c.json(await missions.batch(c.var.viewer, c.req.valid('param').id), 200),
@@ -291,6 +319,12 @@ export function registerMissionRoutes(app: OpenAPIHono<AppEnv>, missions: Missio
 
   app.openapi(takeRoute, async (c) => {
     const { session, repo, slug, next } = c.req.valid('json')
+    // Retiré en phase 2 : filtres de lot et d'approbation humaine de `next`.
+    const refused = notYetSupported({
+      'next.batch': (next?.batch ?? null) !== null,
+      'next.approvedOnly': next?.approvedOnly === true,
+    })
+    if (refused !== null) return c.json(refused, 400)
     const target =
       slug === undefined ? { next: { tags: next?.tags ?? [], repo: next?.repo ?? null } } : { slug }
     return c.json({ taken: await missions.take(c.var.viewer, target, { session, repo }) }, 200)

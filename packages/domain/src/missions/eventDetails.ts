@@ -10,6 +10,8 @@ export const MISSION_EVENT_DETAILS = {
   claimExpired: 'réservation expirée',
   /** Contrôle de fraîcheur : fichiers cités par la mission et modifiés depuis son commit. */
   freshness: (changedCount: number) => `${String(changedCount)} fichier(s) modifié(s)`,
+  /** Fin de l'attente : le dernier prérequis de la mission est terminé. */
+  unblocked: 'prérequis terminés',
 } as const
 
 const FRESHNESS_DETAIL = /^(\d+) fichier\(s\) modifié\(s\)$/

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
 import { MISSION_FIXTURES } from '@context-hub/domain/fixtures/missions.ts'
 import { toMissionSummary, type Mission } from '@context-hub/domain/missions/types.ts'
+import { toMissionView } from '@context-hub/domain/missions/view.ts'
 
 import {
   batchSegments,
@@ -22,7 +23,7 @@ function fixture(slug: string) {
 }
 
 function summary(slug: string) {
-  return toMissionSummary(fixture(slug).mission)
+  return toMissionSummary(toMissionView(fixture(slug).mission, []))
 }
 
 describe('file (maquette 31)', () => {

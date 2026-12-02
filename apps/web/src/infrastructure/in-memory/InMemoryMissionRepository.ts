@@ -29,7 +29,9 @@ import {
   toMissionFacets,
   type MissionEvent,
   type MissionEventActor,
+  type MissionView,
 } from '@context-hub/domain/missions/types.ts'
+import { toMissionView } from '@context-hub/domain/missions/view.ts'
 import type { SessionRef } from '@context-hub/domain/sessions/session.ts'
 
 import type { Clock } from '../../application/ports/Clock.ts'
@@ -101,6 +103,11 @@ function scopeOf(input: MissionScopeInput): Scope {
   }
 }
 
+/** Mission servie : les fixtures de démo n'ont pas de prérequis (dépendances lues plus tard). */
+function view(mission: Mission): MissionView {
+  return toMissionView(mission, [])
+}
+
 /** Joue le rôle du serveur : mêmes règles du domaine (relecture, cycle de vie, garde de version). */
 export class InMemoryMissionRepository implements MissionRepository {
   private sequence = 0
@@ -125,7 +132,7 @@ export class InMemoryMissionRepository implements MissionRepository {
         items: matching
           .filter(({ mission }) => MISSION_FILTER_STATUSES[query.filter].includes(mission.status))
           .sort(byQueueOrder)
-          .map(({ mission }) => toMissionSummary(mission)),
+          .map(({ mission }) => toMissionSummary(view(mission))),
         counts: toFilterCounts(countStatuses(matching.map(({ mission }) => mission))),
         facets: toMissionFacets(
           inBatch.flatMap(({ mission }) => mission.tags),
@@ -347,7 +354,7 @@ export class InMemoryMissionRepository implements MissionRepository {
   private detail(record: MissionRecord): MissionDetail {
     const { mission } = record
     return {
-      mission,
+      mission: view(mission),
       promptTokens: promptTokens(mission.prompt),
       linkedContexts: this.linkedContexts(mission),
       events: record.events,

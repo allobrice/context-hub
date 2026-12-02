@@ -55,12 +55,12 @@ export type TakeResult =
   | { readonly kind: 'refused'; readonly error: TransitionError }
 
 /**
- * Commandes de `apply`. `take` passe par `take` (qui remet le jeton de réservation) ; `expire` et
- * `expireClaim` sont réservées au balayage de l'échu.
+ * Commandes de `apply`. `take` passe par `take` (qui remet le jeton de réservation) ; `expire`,
+ * `expireClaim` et `unblock` sont réservées au job.
  */
 export type ApplyCommand = Exclude<
   MissionCommand,
-  { readonly type: 'take' | 'expire' | 'expireClaim' }
+  { readonly type: 'take' | 'expire' | 'expireClaim' | 'unblock' }
 >
 
 export interface ApplyWrite {

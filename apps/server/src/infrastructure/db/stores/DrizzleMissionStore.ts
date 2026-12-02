@@ -50,6 +50,7 @@ import {
   type ReadyMission,
   type Validation,
 } from '@context-hub/domain/missions/types.ts'
+import { toMissionView } from '@context-hub/domain/missions/view.ts'
 import { MissionResultSchema } from '@context-hub/domain/schemas/missions.ts'
 import { isSameSession, type SessionRef } from '@context-hub/domain/sessions/session.ts'
 
@@ -248,12 +249,12 @@ function toMission(row: MissionRow, tags: readonly string[], names: Names): Miss
  * prompt, qui n'est pas lu ; la chaîne vide ne sort pas d'ici (`toMissionSummary` l'écarte).
  */
 function toSummary(row: SummaryRow, tags: readonly string[], names: Names): MissionSummary {
-  return toMissionSummary(
-    missionFromFields(
-      { ...summaryCoreOf(row, tags, names), prompt: '' },
-      statusFieldsOf(row, names),
-    ),
+  const mission = missionFromFields(
+    { ...summaryCoreOf(row, tags, names), prompt: '' },
+    statusFieldsOf(row, names),
   )
+  // Prérequis et attente calculés en phase 2 (lecture des dépendances) ; l'approbation l'est déjà.
+  return toMissionSummary(toMissionView(mission, []))
 }
 
 function toEvent(row: EventRow, names: Names): MissionEvent {
@@ -501,7 +502,8 @@ async function sweepIn(tx: Db, now: Date): Promise<SweepResult> {
       .where(and(inArray(missions.status, ['draft', 'ready']), lte(missions.expiresAt, at)))
       .orderBy(asc(missions.id))
       .for('update', { skipLocked: true }),
-    { type: 'expire' },
+    // Prérequis vivants : calculés en phase 2 (dépendances pas encore persistées).
+    { type: 'expire', livePrerequisites: 0 },
   )
   return { expired, released }
 }
@@ -675,7 +677,8 @@ export class DrizzleMissionStore implements MissionStore {
       if (row === undefined) return { kind: 'slug' in target ? 'not-found' : 'empty' }
       const result = transition(
         await load(tx, row),
-        { type: 'take' },
+        // Prérequis non terminés : calculés en phase 2 (dépendances pas encore persistées).
+        { type: 'take', pendingPrerequisites: 0 },
         { kind: 'session', session },
         at,
       )

@@ -17,6 +17,11 @@ describe('détails des événements : écriture et relecture', () => {
     expect(freshnessChangedCount({ type: 'freshness', detail: '2 fichiers' })).toBeNull()
   })
 
+  it('unblocked : détail fixe, distinct des autres', () => {
+    expect(MISSION_EVENT_DETAILS.unblocked).toBe('prérequis terminés')
+    expect(MISSION_EVENT_DETAILS.unblocked).not.toBe(MISSION_EVENT_DETAILS.claimExpired)
+  })
+
   it('isClaimExpiry : libération par échéance seulement', () => {
     const detail = MISSION_EVENT_DETAILS.claimExpired
     expect(isClaimExpiry({ type: 'released', detail })).toBe(true)
