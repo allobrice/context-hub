@@ -94,7 +94,7 @@ La Bibliothèque garde recherche, filtres, tri, page et vue dans l'URL (`library
 
 - SCSS Modules par composant (`Composant.module.scss`), classes en camelCase, nesting ≤ 3 niveaux, `@use` uniquement.
 - Chaque module commence par `@use 'abstracts' as *;` (résolu via `css.preprocessorOptions.scss.loadPaths`) : mixins `focus-ring`, `control`, `panel`, `truncate`, `mono`, `visually-hidden`, `reset-button`, `stack-below`.
-- Couleurs, rayons, tailles de texte et hauteurs de contrôle : toujours `var(--…)`. Les couleurs littérales n'existent que dans `src/ui/styles/base/_tokens.scss` (vérifié par `tests/architecture/no-hardcoded-colors.test.ts`).
+- Couleurs, rayons, tailles de texte et hauteurs de contrôle : toujours `var(--…)`. Seul token hors `design-kit/tokens` : `--text-prose` (13,5 px, corps du prompt et du résultat des maquettes 34-38). Les couleurs littérales n'existent que dans `src/ui/styles/base/_tokens.scss` (vérifié par `tests/architecture/no-hardcoded-colors.test.ts`).
 - Les espacements hors échelle des maquettes (6, 10, 14, 18 px) restent en px pour reproduire les maquettes au pixel.
 - Thème : `ThemeProvider` (`src/ui/app/theme/`) pilote `<html data-theme>` ; même clé localStorage que le script inline d'`index.html`.
 - Polices : sous-ensemble `latin` de `@fontsource` uniquement (`src/ui/styles/index.ts`).

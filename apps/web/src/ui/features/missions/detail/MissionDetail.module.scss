@@ -75,7 +75,7 @@
 }
 
 .title {
-  font-size: 20px;
+  font-size: var(--text-2xl);
   font-weight: 700;
 }
 
@@ -253,7 +253,7 @@
 // Sections du prompt (« ## Objectif » rendu en h3) : petites capitales, comme la maquette 35.
 // Préfixé par le panneau pour l'emporter sur les styles de MarkdownView.
 .promptPanel .prompt {
-  font-size: 13.5px;
+  font-size: var(--text-prose);
   line-height: 1.6;
 
   h3 {
@@ -302,7 +302,7 @@
 }
 
 .resultPanel .resultSummary {
-  font-size: 13.5px;
+  font-size: var(--text-prose);
   line-height: 1.6;
 }
 
