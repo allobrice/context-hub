@@ -1,21 +1,25 @@
 // @ts-check
 /**
- * Logique des trois hooks, sans E/S directe (api, git, horloge et dossier de données injectés).
+ * Logique des hooks, sans E/S directe (api, git, horloge et dossier de données injectés).
  *
  * Tout texte venu du serveur (résumé, delta) est une DONNÉE écrite par d'autres sessions : il est
  * injecté dans une balise `<context-hub>` et le serveur l'attribue déjà entrée par entrée.
  */
-import { isAbsolute, relative, resolve } from 'node:path'
+import { resolve } from 'node:path'
 
 import { apiFailure, isRecord, workspacePath } from './api.mjs'
-import { defaultLabel, parseCommand, slugify } from './commands.mjs'
+import { defaultLabel, parseCommand, parseWorker, slugify } from './commands.mjs'
 import { localRepoName, parseRemote } from './git.mjs'
+import { pathInside, realPath } from './paths.mjs'
 import {
   listMissions,
   missionCreateIdentity,
-  missionHeartbeat,
   missionReminder,
+  missionStep,
+  openWorker,
+  stopWorker,
   takeMission,
+  workerCommandSeen,
 } from './missions.mjs'
 import { deleteState, readState, writeState } from './state.mjs'
 import { clockTime, MAX_CONTEXT_CHARS } from './text.mjs'
@@ -33,13 +37,26 @@ const MAX_UNVERIFIED = 20
  * @property {string} [prompt]
  * @property {string} [tool_name]
  * @property {Record<string, unknown>} [tool_input]
+ * @property {string} [expansion_type] UserPromptExpansion : `slash_command` ou `mcp_prompt`
+ * @property {string} [command_name] UserPromptExpansion : ex. `context-hub:worker`
+ * @property {string} [command_args] UserPromptExpansion : arguments tapés
+ * @property {string} [command_source] UserPromptExpansion : ex. `plugin`
  */
 
 /**
- * @typedef {{ hookSpecificOutput: { hookEventName: 'SessionStart' | 'UserPromptSubmit', additionalContext: string }, systemMessage?: string }
+ * Seule commande traitée par UserPromptExpansion : elle ouvre le mode ouvrier. Toujours avec son
+ * espace de noms : l'entrée du hook n'identifie pas le plugin d'origine, et un `worker` nu pourrait
+ * venir d'un autre plugin.
+ */
+const WORKER_COMMAND = 'context-hub:worker'
+
+/**
+ * @typedef {{ hookSpecificOutput: { hookEventName: ContextEvent, additionalContext: string }, systemMessage?: string }
  *   | { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: string } }
  *   | { systemMessage: string }} HookOutput
  */
+
+/** @typedef {'SessionStart' | 'UserPromptSubmit' | 'UserPromptExpansion'} ContextEvent */
 
 /**
  * @typedef {object} Deps
@@ -47,6 +64,7 @@ const MAX_UNVERIFIED = 20
  * @property {import('./api.mjs').Api} api
  * @property {import('./git.mjs').Git} git
  * @property {() => Date} now
+ * @property {NodeJS.Platform} [platform] plateforme (casse des chemins) ; défaut : `process.platform`
  */
 
 /** @typedef {import('./state.mjs').SessionState} SessionState */
@@ -68,7 +86,7 @@ function wrap(text) {
 }
 
 /**
- * @param {'SessionStart' | 'UserPromptSubmit'} event
+ * @param {ContextEvent} event
  * @param {string} text
  * @param {string} [systemMessage]
  * @returns {HookOutput}
@@ -232,7 +250,11 @@ export async function onUserPromptSubmit(input, deps) {
   const command = parseCommand(input.prompt ?? '')
   if (command !== null) return runCommand(command, input, deps)
   const parts = (
-    await Promise.all([missionHeartbeat(input, deps), workspaceSync(input, deps)])
+    await Promise.all([
+      // Racine seule (fraîcheur) : un appel git de moins dans le délai du hook.
+      missionStep(input, deps, () => deps.git.repoRoot(input.cwd) ?? input.cwd),
+      workspaceSync(input, deps),
+    ])
   ).filter((part) => part !== null)
   if (parts.length === 0) return null
   const warnings = parts.flatMap((part) =>
@@ -289,11 +311,10 @@ async function workspaceSync(input, deps) {
  * @param {import('./commands.mjs').PluginCommand} command
  * @param {HookInput} input
  * @param {Deps} deps
- * @returns {Promise<HookOutput>}
+ * @returns {Promise<HookOutput | null>}
  */
 async function runCommand(command, input, deps) {
-  const report = (/** @type {string} */ text) =>
-    context('UserPromptSubmit', `Compte rendu du hook context-hub pour cette commande :\n${text}`)
+  const report = (/** @type {string} */ text) => commandReport('UserPromptSubmit', text)
   switch (command.kind) {
     case 'invalid':
       return report(command.message)
@@ -344,7 +365,48 @@ async function runCommand(command, input, deps) {
       return report(await listMissions(deps, locateRepo(input.cwd, deps).repo))
     case 'mission-create':
       return report(missionCreateIdentity(input, deps, locateRepo(input.cwd, deps).repo))
+    case 'worker': {
+      // Le texte de la commande arrive aussi d'un tir de /loop ou d'une tâche planifiée, que rien ne
+      // distingue ici d'un prompt tapé : l'ouverture est laissée à UserPromptExpansion.
+      const seen = await workerCommandSeen(input, deps)
+      if (seen === null) return null
+      return {
+        ...report(seen.text),
+        ...(seen.systemMessage === undefined ? {} : { systemMessage: seen.systemMessage }),
+      }
+    }
+    case 'worker-stop':
+      return report(stopWorker(input, deps))
   }
+}
+
+/**
+ * @param {ContextEvent} event
+ * @param {string} text
+ */
+function commandReport(event, text) {
+  return context(event, `Compte rendu du hook context-hub pour cette commande :\n${text}`)
+}
+
+// ── UserPromptExpansion ─────────────────────────────────────────────────────
+
+/**
+ * `/context-hub:worker <lot> <tag>` TAPÉE par l'utilisateur : seul geste qui ouvre le mode ouvrier
+ * (accord pour le lot). Les autres commandes, `stop` et les arguments invalides sont laissés à
+ * UserPromptSubmit, qui a déjà vu le texte.
+ * @param {HookInput} input
+ * @param {Deps} deps
+ * @returns {Promise<HookOutput | null>}
+ */
+export async function onUserPromptExpansion(input, deps) {
+  if (input.expansion_type !== 'slash_command' || input.command_source !== 'plugin') return null
+  if (input.command_name !== WORKER_COMMAND) return null
+  const command = parseWorker(input.command_args ?? '')
+  if (command.kind !== 'worker') return null
+  return commandReport(
+    'UserPromptExpansion',
+    await openWorker(input, deps, command, locateRepo(input.cwd, deps)),
+  )
 }
 
 /**
@@ -422,7 +484,6 @@ function targetPath(toolInput) {
   return typeof path === 'string' && path !== '' ? path : null
 }
 
-/** @param {string} iso */
 /**
  * @param {string} reason
  * @returns {HookOutput}
@@ -437,21 +498,50 @@ function deny(reason) {
   }
 }
 
+/** Plateformes dont le système de fichiers est insensible à la casse par défaut. */
+/** @type {ReadonlySet<NodeJS.Platform>} */
+const CASE_INSENSITIVE_PLATFORMS = new Set(['darwin', 'win32'])
+
 /**
- * Écriture d'un fichier du repo : refusée si un claim d'une AUTRE session le couvre. Serveur
- * injoignable : avertir sans bloquer (`CONTEXT_HUB_FAIL_MODE=open`, défaut) ou bloquer (`closed`).
+ * Fichier d'état du plugin (dossier de données) : l'état du mode ouvrier y vaut accord du lot, et
+ * celui d'une mission dit si cet accord la couvre. Le modèle ne l'écrit jamais par ses outils
+ * d'édition, avec ou sans workspace rejoint (une écriture par Bash n'est pas interceptée).
+ * @param {string} resolved chemin absolu résolu
+ * @param {Deps} deps
+ */
+function isPluginState(resolved, deps) {
+  // macOS et Windows : système de fichiers insensible à la casse par défaut, « /Users/X/.Claude »
+  // désigne le même dossier que « /Users/x/.claude ».
+  const platform = deps.platform ?? process.platform
+  const fold = (/** @type {string} */ path) =>
+    CASE_INSENSITIVE_PLATFORMS.has(platform) ? path.toLowerCase() : path
+  const dataDir = fold(realPath(resolve(deps.config.dataDir)))
+  const target = fold(resolved)
+  return target === dataDir || pathInside(dataDir, target) !== null
+}
+
+/**
+ * Écriture d'un fichier : refusée dans le dossier d'état du plugin ; dans le repo de la session,
+ * refusée si un claim d'une AUTRE session le couvre. Serveur injoignable : avertir sans bloquer
+ * (`CONTEXT_HUB_FAIL_MODE=open`, défaut) ou bloquer (`closed`).
  * @param {HookInput} input
  * @param {Deps} deps
  * @returns {Promise<HookOutput | null>}
  */
 export async function onPreToolUse(input, deps) {
-  const state = readState(deps.config.dataDir, input.session_id)
-  if (state === null) return null
   const file = targetPath(input.tool_input)
   if (file === null) return null
-  const path = relative(state.repoRoot, resolve(input.cwd, file))
+  const resolved = realPath(resolve(input.cwd, file))
+  if (isPluginState(resolved, deps)) {
+    return deny(
+      'Écriture refusée : ce fichier appartient à l’état du plugin context-hub (mode ouvrier, mission, workspace), que seul le hook écrit. Ne le modifie jamais, ni par un autre outil, ni par Bash.',
+    )
+  }
+  const state = readState(deps.config.dataDir, input.session_id)
+  if (state === null) return null
+  const path = pathInside(realPath(resolve(state.repoRoot)), resolved)
   // Hors du repo de la session : pas de claim possible.
-  if (path === '' || path.startsWith('..') || isAbsolute(path)) return null
+  if (path === null) return null
   const result = await deps.api.post(
     workspacePath(state.workspace, '/check-write'),
     { repo: state.repo, path: path.split('\\').join('/'), session: state.label },

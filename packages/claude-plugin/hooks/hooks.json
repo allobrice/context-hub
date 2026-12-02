@@ -22,6 +22,18 @@
         ]
       }
     ],
+    "UserPromptExpansion": [
+      {
+        "matcher": "^context-hub:worker$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs\" UserPromptExpansion",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Write|Edit|MultiEdit|NotebookEdit",

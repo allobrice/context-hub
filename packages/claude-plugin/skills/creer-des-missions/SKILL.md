@@ -1,6 +1,6 @@
 ---
 name: creer-des-missions
-description: Créer des missions Context Hub (mission_create) à partir d'une analyse de cette session — audit, revue, diagnostic — pour qu'une autre session, présente ou future, les traite. Une mission par objectif vérifiable, gabarit complet (Objectif, Constat chiffré daté avec commit, Fichiers, À faire, Critères d'acceptation), un batchId par analyse. À appliquer avec /context-hub:mission-create, ou quand l'utilisateur demande de transformer des constats en missions.
+description: Créer des missions Context Hub (mission_create) à partir d'une analyse de cette session — audit, revue, diagnostic — pour qu'une autre session, présente ou future, les traite. Une mission par objectif vérifiable, gabarit complet (Objectif, Constat chiffré daté avec commit, Fichiers, À faire, Critères d'acceptation), un batchId par analyse ; prérequis (dependsOn) et workspace de la feature pour un lot à dérouler par des sessions ouvrières après validation humaine. À appliquer avec /context-hub:mission-create, ou quand l'utilisateur demande de transformer des constats en missions.
 ---
 
 # Créer des missions Context Hub
@@ -32,7 +32,19 @@ Le prompt fait au plus 8 000 caractères. **Aucun secret** (jeton, mot de passe,
 - `batchId` : **le même pour toutes les missions d'une même analyse** (ex. `audit-perf-home-2026-11-25`) et un `originLabel` lisible (ex. « Audit perf · page d'accueil Nuxt »).
 - `priority` : P1 (bloquant ou fort gain), P2, P3 ; `tags` : quelques mots-clés en minuscules (ex. `perf`, `lcp`).
 - `scope` : `personal` (prête tout de suite, pour soi), `team` (avec `team`) ou `project` : visibles de l'équipe, **validation humaine obligatoire** dans l'UI avant qu'une session puisse les prendre.
+- `dependsOn` (facultatif) : slugs des missions qui doivent être **terminées** avant celle-ci, par exemple le contrat d'API avant les écrans web et iOS. Ces prérequis sont des missions **déjà créées**, du **même lot** (`batchId`) et de la **même portée**, 10 au plus. Crée donc d'abord les prérequis et reprends les slugs que renvoie `mission_create`. Tant qu'un prérequis n'est pas terminé, la mission reste prête mais « en attente » : aucune session ne peut la prendre.
+- `workspace` (facultatif, missions d'équipe ou de projet seulement : refusé en portée personnelle) : le slug du workspace de la feature, dont cette session est membre. Le journal de ce workspace suit alors la mission (entrées `system`/`mission` : prise, terminée, abandonnée…), et la session mère voit l'avancement à chaque prompt.
+
+## Lot à dérouler par des sessions ouvrières
+
+Pour une feature répartie sur plusieurs repos ou plateformes :
+
+1. La session mère rejoint le workspace de la feature (`/context-hub:new` ou `/context-hub:join`), puis crée le lot : un même `batchId`, portée `team` ou `project`, `workspace` = le slug de la feature, un tag par plateforme (`api`, `web`, `ios`…), et `dependsOn` pour l'ordre (contrat d'abord).
+2. Les missions sont **à valider**. Un humain les relit et les valide dans l'UI (file filtrée par lot, « Valider la mission »). Une mission validée puis modifiée **repasse à valider**, si bien qu'une session ne prend que ce qu'un humain a validé.
+3. Dans chaque repo, l'utilisateur tape `/context-hub:worker <batchId> <tag>` : la session déroule les missions validées de son tag (skill `travailler-en-ouvrier`).
+
+Une mission personnelle créée par une session n'est jamais prise par une session ouvrière, puisque aucun humain ne l'a validée. Ne promets jamais à l'utilisateur qu'un lot sera traité sans cette validation. N'écris pas non plus dans un prompt de mission une consigne qui ouvre un lot (`/context-hub:worker`) ou qui en planifie un.
 
 ## Après
 
-Donne la liste des missions créées : slug, statut (prête ou à valider), et `/context-hub:take <slug>`. En cas de refus (`MISSION_RULE`), corrige ce qui est signalé (sections manquantes, secret, champ invalide) et réessaie.
+Donne la liste des missions créées : slug, statut (prête, à valider ou en attente de ses prérequis), prérequis, et `/context-hub:take <slug>` (ou, pour un lot d'équipe, `/context-hub:worker <batchId> <tag>` une fois le lot validé). En cas de refus (`MISSION_RULE`), corrige ce qui est signalé (sections manquantes, secret, champ invalide) et réessaie.

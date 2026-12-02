@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import { defaultLabel, parseCommand, slugify } from '../scripts/lib/commands.mjs'
@@ -120,5 +123,70 @@ describe('parseCommand : missions', () => {
     expect(parseCommand('/context-hub:mission-create depuis l’audit')).toEqual({
       kind: 'mission-create',
     })
+  })
+})
+
+describe('parseCommand : worker', () => {
+  it.each([
+    [
+      '/context-hub:worker badge-verifie web',
+      { kind: 'worker', batch: 'badge-verifie', tag: 'web' },
+    ],
+    [
+      '  /context-hub:worker audit_perf.2026-11-25 Web ',
+      { kind: 'worker', batch: 'audit_perf.2026-11-25', tag: 'web' },
+    ],
+    ['/context-hub:worker stop', { kind: 'worker-stop' }],
+    ['/context-hub:worker stop web', { kind: 'worker', batch: 'stop', tag: 'web' }],
+  ])('%s', (prompt, expected) => {
+    expect(parseCommand(prompt)).toEqual(expected)
+  })
+
+  it.each([
+    '/context-hub:worker',
+    '/context-hub:worker badge-verifie',
+    '/context-hub:worker badge-verifie web ios',
+    '/context-hub:worker badge;rm web',
+    '/context-hub:worker badge-verifie $(whoami)',
+    `/context-hub:worker ${'a'.repeat(81)} web`,
+  ])('refuse %s', (prompt) => {
+    expect(parseCommand(prompt)).toMatchObject({ kind: 'invalid', command: 'worker' })
+  })
+})
+
+describe('/worker sans espace de noms : seul l’arrêt est reconnu', () => {
+  it('/worker stop', () => {
+    expect(parseCommand('/worker stop')).toEqual({ kind: 'worker-stop' })
+  })
+
+  it.each([
+    '/worker badge-verifie web',
+    '/worker',
+    '/worker a b c',
+    '/worker stop web',
+    '/workers stop',
+    '/next perf',
+  ])('n’est pas une commande du plugin : %s', (prompt) => {
+    expect(parseCommand(prompt)).toBeNull()
+  })
+
+  it('le matcher UserPromptExpansion n’accepte que context-hub:worker', () => {
+    const hooks: unknown = JSON.parse(
+      readFileSync(join(import.meta.dirname, '../hooks/hooks.json'), 'utf8'),
+    )
+    const matcher = /"UserPromptExpansion":\[\{"matcher":"([^"]+)"/.exec(JSON.stringify(hooks))?.[1]
+    const pattern = new RegExp(matcher ?? '^$')
+    expect(pattern.test('context-hub:worker')).toBe(true)
+    for (const name of [
+      'worker',
+      '/worker',
+      '/context-hub:worker',
+      'worker-x',
+      'autre:worker',
+      'context-hub:next',
+      'context-hub:workers',
+    ]) {
+      expect(pattern.test(name)).toBe(false)
+    }
   })
 })

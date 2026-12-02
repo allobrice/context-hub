@@ -1,7 +1,9 @@
 // @ts-check
 /**
  * Les commandes `/context-hub:*` sont traitées par le hook UserPromptSubmit, qui reçoit le texte brut
- * du prompt : les arguments sont validés ici par expressions régulières, sans jamais passer par un shell.
+ * du prompt ; `/context-hub:worker <lot> <tag>` est aussi lue par le hook UserPromptExpansion (seul à
+ * ouvrir le mode ouvrier). Les arguments sont validés ici par expressions régulières, sans jamais
+ * passer par un shell.
  */
 
 export const WORKSPACE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -9,11 +11,16 @@ export const SESSION_LABEL_PATTERN = /^[a-z0-9][a-z0-9._-]{0,31}$/
 export const MISSION_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 /** Comme `isValidTagName` du domaine : minuscules, chiffres, accents et tirets. */
 export const TAG_PATTERN = /^[\p{Ll}\p{N}][\p{Ll}\p{N}-]*$/u
+/** Comme `BatchIdSchema` du domaine (`packages/domain/src/schemas/missions.ts`) : 1 à 80 caractères. */
+export const BATCH_ID_PATTERN = /^[\w.-]{1,80}$/
+/** Comme le schéma des tags de `TakeMissionInput` (60 caractères au plus). */
+const MAX_TAG_LENGTH = 60
 const MAX_NEXT_TAGS = 10
 
 /**
- * `mission-create` : le hook ne fait que donner l'identité de la session ; le modèle (skill
- * « créer des missions ») appelle `mission_create` lui-même.
+ * Commande du plugin reconnue dans un prompt. `mission-create` : le hook ne fait que donner
+ * l'identité de la session ; le modèle (skill « créer des missions ») appelle `mission_create`
+ * lui-même.
  * @typedef {{ kind: 'join', slug: string, label: string | null }
  *   | { kind: 'new', title: string, label: string | null }
  *   | { kind: 'status' }
@@ -22,10 +29,18 @@ const MAX_NEXT_TAGS = 10
  *   | { kind: 'take', slug: string }
  *   | { kind: 'missions' }
  *   | { kind: 'mission-create' }
+ *   | { kind: 'worker', batch: string, tag: string }
+ *   | { kind: 'worker-stop' }
  *   | { kind: 'invalid', command: string, message: string }} PluginCommand
  */
 
 const COMMAND = /^\s*\/context-hub:([a-z]+(?:-[a-z]+)*)(?:\s+([\s\S]*))?$/
+/**
+ * `/worker stop` sans espace de noms (Claude Code l'accepte pour une commande de plugin au nom
+ * unique) : arrêter est sans danger. Rien d'autre n'est reconnu sans préfixe : une autre extension
+ * peut avoir sa propre `/worker`, et le mode ne s'ouvre que par `/context-hub:worker`.
+ */
+const BARE_WORKER_STOP = /^\s*\/worker\s+stop\s*$/
 
 /**
  * @param {string} raw
@@ -42,6 +57,7 @@ function labelOf(raw) {
  * @returns {PluginCommand | null} null si ce n'est pas une commande du plugin
  */
 export function parseCommand(prompt) {
+  if (BARE_WORKER_STOP.test(prompt)) return { kind: 'worker-stop' }
   const match = COMMAND.exec(prompt)
   if (!match) return null
   const [, name = '', rest = ''] = match
@@ -102,9 +118,37 @@ export function parseCommand(prompt) {
       return { kind: 'missions' }
     case 'mission-create':
       return { kind: 'mission-create' }
+    case 'worker':
+      return parseWorker(args)
     default:
       return null
   }
+}
+
+/**
+ * `/context-hub:worker <lot> <tag>` (ouvre le mode ouvrier) ou `/context-hub:worker stop`.
+ * @param {string} args
+ * @returns {PluginCommand}
+ */
+export function parseWorker(args) {
+  const words = args.trim() === '' ? [] : args.trim().split(/\s+/)
+  if (words.length === 1 && words[0] === 'stop') return { kind: 'worker-stop' }
+  const [batch = '', rawTag = '', ...extra] = words
+  const tag = rawTag.toLowerCase()
+  if (
+    !BATCH_ID_PATTERN.test(batch) ||
+    !TAG_PATTERN.test(tag) ||
+    tag.length > MAX_TAG_LENGTH ||
+    extra.length > 0
+  ) {
+    return {
+      kind: 'invalid',
+      command: 'worker',
+      message:
+        'Usage : /context-hub:worker <lot> <tag> (ex. badge-verifie web), ou /context-hub:worker stop.',
+    }
+  }
+  return { kind: 'worker', batch, tag }
 }
 
 /**

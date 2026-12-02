@@ -7,7 +7,8 @@
 import { execFileSync } from 'node:child_process'
 import { basename } from 'node:path'
 
-const GIT_TIMEOUT_MS = 1500
+/** Chaque appel git bloque le hook (synchrone) : il compte dans son délai (voir missions.mjs). */
+const GIT_TIMEOUT_MS = 1_000
 
 /**
  * @typedef {object} Git

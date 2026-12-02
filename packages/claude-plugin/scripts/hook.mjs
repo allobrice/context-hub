@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * Point d'entrée des hooks du plugin context-hub : `node hook.mjs <SessionStart|UserPromptSubmit|PreToolUse>`.
+ * Point d'entrée des hooks du plugin context-hub : `node hook.mjs <SessionStart|UserPromptSubmit|UserPromptExpansion|PreToolUse>`.
  * Lit l'entrée JSON sur stdin, écrit au plus un objet JSON sur stdout, et sort TOUJOURS en code 0 :
  * une panne du plugin ne doit jamais bloquer la session (sauf refus explicite en PreToolUse).
  */
@@ -10,11 +10,18 @@ import { readFileSync } from 'node:fs'
 import { createApi } from './lib/api.mjs'
 import { readConfig } from './lib/config.mjs'
 import { systemGit } from './lib/git.mjs'
-import { isHookInput, onPreToolUse, onSessionStart, onUserPromptSubmit } from './lib/handlers.mjs'
+import {
+  isHookInput,
+  onPreToolUse,
+  onSessionStart,
+  onUserPromptExpansion,
+  onUserPromptSubmit,
+} from './lib/handlers.mjs'
 
 const HANDLERS = {
   SessionStart: onSessionStart,
   UserPromptSubmit: onUserPromptSubmit,
+  UserPromptExpansion: onUserPromptExpansion,
   PreToolUse: onPreToolUse,
 }
 
@@ -37,14 +44,20 @@ async function main() {
     return
   }
   if (!isHookInput(input)) return
-  const config = readConfig(process.env)
-  const deps = { config, api: createApi(config, fetch), git: systemGit, now: () => new Date() }
+  /** @type {import('./lib/config.mjs').Config | null} */
+  let config = null
   try {
+    config = readConfig(process.env)
+    const deps = { config, api: createApi(config, fetch), git: systemGit, now: () => new Date() }
     const output = await HANDLERS[event](input, deps)
     if (output !== null) process.stdout.write(JSON.stringify(output))
   } catch (error) {
     const reason = error instanceof Error ? error.name : 'inconnue'
-    if (event === 'PreToolUse' && config.failMode === 'closed') {
+    // Configuration illisible : le mode de panne est relu tel quel dans l'environnement.
+    const failMode =
+      config?.failMode ??
+      (process.env.CONTEXT_HUB_FAIL_MODE?.trim() === 'closed' ? 'closed' : 'open')
+    if (event === 'PreToolUse' && failMode === 'closed') {
       process.stdout.write(
         JSON.stringify({
           hookSpecificOutput: {
@@ -62,4 +75,8 @@ async function main() {
   }
 }
 
-await main()
+try {
+  await main()
+} catch {
+  // Dernier filet (sortie standard fermée…) : le hook sort toujours en code 0, sans sortie.
+}

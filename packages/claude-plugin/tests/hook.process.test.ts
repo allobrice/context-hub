@@ -75,9 +75,14 @@ async function startServer(): Promise<string> {
   return `http://127.0.0.1:${address.port}`
 }
 
-function runHook(event: string, stdin: string, env: Record<string, string>) {
+function runHook(
+  event: string,
+  stdin: string,
+  env: Record<string, string>,
+  nodeArgs: string[] = [],
+) {
   return new Promise<{ code: number | null; stdout: string }>((resolve, reject) => {
-    const child = spawn(process.execPath, [HOOK, event], {
+    const child = spawn(process.execPath, [...nodeArgs, HOOK, event], {
       env: { PATH: process.env.PATH ?? '', CLAUDE_PLUGIN_DATA: dataDir, ...env },
     })
     let stdout = ''
@@ -148,6 +153,44 @@ describe('hook.mjs (processus)', () => {
     expect(stdout).not.toContain('deny')
     expect(stdout).toContain('connexion refusée')
     expect(Date.now() - start).toBeLessThan(5000)
+  })
+
+  it('UserPromptExpansion d’une autre commande : code 0, aucune sortie, aucun appel', async () => {
+    const url = await startServer()
+    const stdin = JSON.stringify({
+      session_id: SESSION,
+      cwd: ROOT,
+      hook_event_name: 'UserPromptExpansion',
+      expansion_type: 'slash_command',
+      command_name: 'context-hub:next',
+      command_args: 'perf',
+      command_source: 'plugin',
+      prompt: '/context-hub:next perf',
+    })
+    const result = await runHook('UserPromptExpansion', stdin, {
+      CONTEXT_HUB_URL: url,
+      CONTEXT_HUB_TOKEN: 'chub_test',
+    })
+    expect(result).toEqual({ code: 0, stdout: '' })
+    expect(received).toEqual([])
+  })
+
+  it('panne avant l’appel du handler (fetch absent) : code 0, avertissement JSON', async () => {
+    const withoutFetch = ['--import', 'data:text/javascript,delete globalThis.fetch']
+    const prompt = JSON.stringify({ session_id: SESSION, cwd: ROOT, prompt: 'suite' })
+    const result = await runHook('UserPromptSubmit', prompt, {}, withoutFetch)
+    expect(result.code).toBe(0)
+    expect(result.stdout).toBe(
+      JSON.stringify({ systemMessage: 'context-hub : erreur du hook (ReferenceError).' }),
+    )
+    const closed = await runHook(
+      'PreToolUse',
+      preToolUse(`${ROOT}/a.ts`),
+      { CONTEXT_HUB_FAIL_MODE: 'closed' },
+      withoutFetch,
+    )
+    expect(closed.code).toBe(0)
+    expect(closed.stdout).toContain('"permissionDecision":"deny"')
   })
 
   it('entrée illisible ou événement inconnu : code 0, aucune sortie', async () => {
