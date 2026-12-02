@@ -2,7 +2,8 @@
  * Missions de démo (maquettes 31 à 39). Les dates des fixtures sont relatives à `DEMO_NOW` : elles
  * sont décalées sur le « maintenant » du seed, pour que « expire dans 13 j » ou « réservée depuis
  * 18 min » gardent le sens des maquettes quel que soit le jour où l'on seede. La mission en cours
- * n'a pas de jeton de réservation : aucune session réelle ne la tient.
+ * n'a pas de jeton de réservation : aucune session réelle ne la tient. Les prérequis (slugs des
+ * fixtures) sont insérés une fois toutes les missions présentes.
  */
 import { MISSION_FIXTURES } from '@context-hub/domain/fixtures/missions.ts'
 import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
@@ -10,6 +11,7 @@ import type { Mission, MissionEvent } from '@context-hub/domain/missions/types.t
 
 import type { Db } from '../connection.ts'
 import { missions } from '../schema.ts'
+import { insertDependencies } from '../stores/missionDependencies.ts'
 import { appendEvent, insertTags, missionRow } from '../stores/missionRecords.ts'
 
 type Shift = (iso: string) => string
@@ -63,5 +65,10 @@ export async function seedMissions(db: Db, now: Date): Promise<void> {
     await db.insert(missions).values(missionRow(mission))
     await insertTags(db, mission.id, mission.tags)
     for (const event of fixture.events) await appendEvent(db, shiftEvent(event, shift))
+  }
+  const idOf = new Map(MISSION_FIXTURES.map(({ mission }) => [mission.slug, mission.id]))
+  for (const { mission, dependsOn } of MISSION_FIXTURES) {
+    const prerequisiteIds = dependsOn.flatMap((slug) => idOf.get(slug) ?? [])
+    await insertDependencies(db, mission.id, prerequisiteIds)
   }
 }

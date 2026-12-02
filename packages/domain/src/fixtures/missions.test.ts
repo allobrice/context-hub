@@ -1,20 +1,45 @@
 import { describe, expect, it } from 'vitest'
 
+import { reviewDependencies } from '../missions/dependencies.ts'
 import { reviewMission } from '../missions/review.ts'
 import { toMissionView } from '../missions/view.ts'
 import { countStatuses, toFilterCounts } from '../missions/counts.ts'
+import type { Mission } from '../missions/types.ts'
 import { MissionSchema } from '../schemas/missions.ts'
-import { AUDIT_BATCH_ID, MISSION_FIXTURES } from './missions.ts'
+import {
+  AUDIT_BATCH_ID,
+  AUTH_BATCH_ID,
+  MISSION_FIXTURES,
+  fixturePrerequisites,
+  type MissionFixture,
+} from './missions.ts'
+import { MIGRATION_AUTH_ID } from './workspaces.ts'
 
-describe('fixtures des missions (maquette 31)', () => {
-  it('compteurs de la file : 4 à traiter, 1 à valider, 2 prêtes, 2 archivées, 6 en tout', () => {
-    const counts = toFilterCounts(countStatuses(MISSION_FIXTURES.map(({ mission }) => mission)))
-    expect(counts).toEqual({ todo: 4, to_validate: 1, ready: 2, archived: 2, all: 6 })
+function bySlug(slug: string): MissionFixture {
+  const fixture = MISSION_FIXTURES.find(({ mission }) => mission.slug === slug)
+  if (fixture === undefined) throw new Error(`Fixture absente : ${slug}`)
+  return fixture
+}
+
+const missions: readonly Mission[] = MISSION_FIXTURES.map(({ mission }) => mission)
+
+describe('fixtures des missions (maquette 31 et lot à dépendances)', () => {
+  it('compteurs de la file : 7 à traiter, 1 à valider, 4 prêtes, 3 archivées, 10 en tout', () => {
+    const counts = toFilterCounts(countStatuses(missions))
+    expect(counts).toEqual({ todo: 7, to_validate: 1, ready: 4, archived: 3, all: 10 })
   })
 
-  it('un seul lot, et chaque mission est acceptée par les règles du serveur', () => {
-    for (const { mission } of MISSION_FIXTURES) {
-      expect(mission.origin.batchId).toBe(AUDIT_BATCH_ID)
+  it('deux lots : l’audit perf (6 missions, maquette 31) et la migration auth (4, workspace)', () => {
+    const audit = missions.filter((mission) => mission.origin.batchId === AUDIT_BATCH_ID)
+    const auth = missions.filter((mission) => mission.origin.batchId === AUTH_BATCH_ID)
+    expect(audit).toHaveLength(6)
+    expect(auth).toHaveLength(4)
+    expect(audit.every((mission) => mission.workspaceId === null)).toBe(true)
+    expect(auth.every((mission) => mission.workspaceId === MIGRATION_AUTH_ID)).toBe(true)
+  })
+
+  it('chaque mission est acceptée par les règles du serveur, prérequis compris', () => {
+    MISSION_FIXTURES.forEach(({ mission, dependsOn }, index) => {
       const review = reviewMission(
         {
           title: mission.title,
@@ -28,8 +53,41 @@ describe('fixtures des missions (maquette 31)', () => {
         'session',
       )
       expect(review.violations, mission.slug).toEqual([])
-      expect(() => MissionSchema.parse(toMissionView(mission, []))).not.toThrow()
-    }
+      // Graphe acyclique par construction : un prérequis est une mission déclarée AVANT.
+      const earlier = MISSION_FIXTURES.slice(0, index).map((fixture) => ({
+        slug: fixture.mission.slug,
+        batchId: fixture.mission.origin.batchId,
+        status: fixture.mission.status,
+        scope: fixture.mission.scope,
+      }))
+      expect(
+        reviewDependencies(dependsOn, mission.origin.batchId, mission.scope, earlier),
+        mission.slug,
+      ).toEqual([])
+      const view = toMissionView(mission, fixturePrerequisites(mission.slug))
+      expect(() => MissionSchema.parse(view)).not.toThrow()
+    })
+  })
+
+  it('états montrés par le lot : débloquée (journal « unblocked »), en attente d’une mission en cours', () => {
+    const web = bySlug('auth-session-web')
+    expect(toMissionView(web.mission, fixturePrerequisites('auth-session-web')).waiting).toBe(false)
+    expect(web.events.map((event) => event.type)).toContain('unblocked')
+
+    const ios = toMissionView(
+      bySlug('auth-session-ios').mission,
+      fixturePrerequisites('auth-session-ios'),
+    )
+    expect(ios).toMatchObject({ status: 'ready', waiting: true, humanApproved: true })
+    expect(ios.dependsOn.map(({ slug, status }) => [slug, status])).toEqual([
+      ['auth-contrat-session', 'done'],
+      ['auth-endpoint-session', 'in_progress'],
+    ])
+  })
+
+  it('fixturePrerequisites : aucun prérequis pour une mission sans dépendance ou inconnue', () => {
+    expect(fixturePrerequisites('perf-lcp-carrousel')).toEqual([])
+    expect(fixturePrerequisites('inconnue')).toEqual([])
   })
 
   it('le journal de chaque mission commence par sa création et suit l’ordre du temps', () => {
