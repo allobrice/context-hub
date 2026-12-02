@@ -1,11 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { LCP_PROMPT } from '@context-hub/domain/fixtures/missions.ts'
+import { AUTH_BATCH_ID, LCP_PROMPT } from '@context-hub/domain/fixtures/missions.ts'
 import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
 import { MissionNotFoundError } from '@context-hub/domain/missions/errors.ts'
 
+import type { CreateMissionCommand } from '../../../../application/ports/MissionRepository.ts'
+import { RepositoryUnavailableError } from '../../../../application/errors.ts'
 import { createTestServices, renderApp } from '../../../../test/renderApp.tsx'
 
 const READY = '/missions/perf-lcp-carrousel'
@@ -50,6 +52,31 @@ function history(): string[] {
 
 function region(name: string): HTMLElement {
   return screen.getByRole('region', { name })
+}
+
+/** « Rejeter… », une fois vérifiées les missions qui en dépendent (indisponible pendant ce temps). */
+async function availableReject(): Promise<HTMLElement> {
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'Rejeter…' })).not.toHaveAttribute('aria-disabled')
+  })
+  return screen.getByRole('button', { name: 'Rejeter…' })
+}
+
+/** Mission du lot « Migration auth », créée par un humain (prête directement). */
+function authBatchMission(title: string, dependsOn: readonly string[]): CreateMissionCommand {
+  return {
+    title,
+    summary: 'Créée par le test',
+    prompt: LCP_PROMPT,
+    priority: 'P2',
+    tags: ['auth'],
+    scope: { kind: 'team', team: 'allovoisins' },
+    origin: { label: 'Migration auth · sessions Nitro', batchId: AUTH_BATCH_ID },
+    codeRef: { repo: 'allovoisins/front', commit: 'c7d2f10', files: [] },
+    linkedContextIds: [],
+    dependsOn: [...dependsOn],
+    workspace: null,
+  }
 }
 
 describe('Mission : détail prête (maquette 35)', () => {
@@ -190,6 +217,62 @@ describe('Mission : à valider (maquette 34)', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('« Rejeter… » indisponible tant que les missions qui en dépendent ne sont pas lues', async () => {
+    const services = createTestServices()
+    vi.spyOn(services.missions, 'list').mockReturnValue(new Promise(() => undefined))
+    renderApp(DRAFT, { services })
+    await title('Hydratation différée du footer')
+    const reject = await screen.findByRole('button', {
+      name: 'Rejeter…',
+      description: 'Vérification des missions qui en dépendent…',
+    })
+    expect(reject).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(reject)
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('« Rejeter… » garde le focus clavier quand la vérification se termine', async () => {
+    const services = createTestServices()
+    const list = services.missions.list.bind(services.missions)
+    let release: () => void = () => undefined
+    const checked = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    vi.spyOn(services.missions, 'list').mockImplementation(async (query) => {
+      await checked
+      return list(query)
+    })
+    renderApp(DRAFT, { services })
+    await title('Hydratation différée du footer')
+    const reject = screen.getByRole('button', { name: 'Rejeter…' })
+    expect(reject).toHaveAttribute('aria-disabled', 'true')
+    act(() => {
+      reject.focus()
+    })
+    release()
+    await waitFor(() => {
+      expect(reject).not.toHaveAttribute('aria-disabled')
+    })
+    expect(screen.getByRole('button', { name: 'Rejeter…' })).toBe(reject)
+    expect(reject).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('alertdialog', { name: 'Rejeter la mission ?' })).toBeInTheDocument()
+  })
+
+  it('lecture des dépendantes en échec : « Rejeter… » reste disponible (le serveur tranche)', async () => {
+    const services = createTestServices()
+    const list = vi
+      .spyOn(services.missions, 'list')
+      .mockRejectedValue(new RepositoryUnavailableError('HTTP_503', 'indisponible', 'req-1'))
+    renderApp(DRAFT, { services })
+    await title('Hydratation différée du footer')
+    await waitFor(() => {
+      expect(list).toHaveBeenCalled()
+    })
+    await userEvent.click(await availableReject())
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+  })
+
   it('Valider rend la mission prête', async () => {
     renderApp(DRAFT)
     await title('Hydratation différée du footer')
@@ -223,7 +306,7 @@ describe('Mission : à valider (maquette 34)', () => {
   it('Rejeter (raison facultative) supprime la mission et revient à la file', async () => {
     const { location, services } = renderApp(DRAFT)
     await title('Hydratation différée du footer')
-    await userEvent.click(screen.getByRole('button', { name: 'Rejeter…' }))
+    await userEvent.click(await availableReject())
     const dialog = screen.getByRole('alertdialog', { name: 'Rejeter la mission ?' })
     await userEvent.type(within(dialog).getByLabelText('Raison (facultative)'), 'Hors périmètre')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Rejeter la mission' }))
@@ -239,10 +322,177 @@ describe('Mission : à valider (maquette 34)', () => {
   it('Annuler un rejet ne change rien', async () => {
     renderApp(DRAFT)
     await title('Hydratation différée du footer')
-    await userEvent.click(screen.getByRole('button', { name: 'Rejeter…' }))
+    await userEvent.click(await availableReject())
     await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(meta()).toHaveTextContent(/^À valider/)
+  })
+})
+
+describe('Mission : lot à dépendances (Migration auth)', () => {
+  const IOS = '/missions/auth-session-ios'
+  const WEB = '/missions/auth-session-web'
+
+  it('en attente : statut « En attente », pas de prise, prérequis liés avec leur statut', async () => {
+    renderApp(IOS)
+    await title('Passer l’app iOS au cookie de session')
+    expect(meta()).toHaveTextContent(/^En attente/)
+    expect(headerButtons()).toEqual(['Abandonner…', 'Modifier'])
+    expect(
+      screen.queryByRole('region', { name: 'Prendre depuis Claude Code' }),
+    ).not.toBeInTheDocument()
+
+    const prerequisites = region('Prérequis')
+    expect(prerequisites).toHaveTextContent('1/2 terminé')
+    const rows = within(prerequisites).getAllByRole('listitem')
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'Publier le contrat de POST /auth/sessionauth-contrat-sessionTerminée',
+      'Implémenter POST /auth/sessionauth-endpoint-sessionEn cours',
+    ])
+    expect(
+      within(prerequisites).getByRole('link', { name: 'Implémenter POST /auth/session' }),
+    ).toHaveAttribute('href', '/missions/auth-endpoint-session')
+    expect(prerequisites).toHaveTextContent(
+      'En attente : 1 prérequis non terminé. La mission pourra être prise quand tous seront terminés.',
+    )
+    // Retenue par un prérequis vivant, elle n'expire pas : pas de décompte.
+    expect(meta()).toHaveTextContent('échéance suspendue')
+  })
+
+  it('prérequis abandonné : le panneau dit qu’il faut le rouvrir, la mission ne se débloquera pas seule', async () => {
+    const services = createTestServices()
+    const prereq = await services.missions.create(authBatchMission('Prérequis abandonné', []))
+    const dependent = await services.missions.create(
+      authBatchMission('Dépendante bloquée', [prereq.mission.slug]),
+    )
+    await services.missions.drop(prereq.mission.slug, 'Plus utile', prereq.mission.updatedAt)
+    renderApp(`/missions/${dependent.mission.slug}`, { services })
+    await title('Dépendante bloquée')
+    expect(meta()).toHaveTextContent(/^En attente/)
+    expect(region('Prérequis')).toHaveTextContent(
+      'Un prérequis a été abandonné : rouvrez-le pour que cette mission puisse être prise, ou abandonnez-la.',
+    )
+    expect(region('Prérequis')).not.toHaveTextContent(
+      'pourra être prise quand tous seront terminés',
+    )
+  })
+
+  it('rouvrir un prérequis remet aussitôt sa dépendante en attente (détail déjà en cache)', async () => {
+    const { router } = renderApp(WEB)
+    await title('Brancher le front sur la session Nitro')
+    expect(meta()).toHaveTextContent(/^Prête/)
+    await userEvent.click(
+      within(region('Prérequis')).getByRole('link', {
+        name: 'Publier le contrat de POST /auth/session',
+      }),
+    )
+    await title('Publier le contrat de POST /auth/session')
+    await userEvent.click(screen.getByRole('button', { name: 'Rouvrir' }))
+    await waitFor(() => {
+      expect(meta()).toHaveTextContent(/^Prête/)
+    })
+
+    await act(() => router.navigate(-1))
+    await title('Brancher le front sur la session Nitro')
+    await waitFor(() => {
+      expect(meta()).toHaveTextContent(/^En attente/)
+    })
+    expect(region('Prérequis')).toHaveTextContent('0/1 terminé')
+    expect(
+      screen.queryByRole('region', { name: 'Prendre depuis Claude Code' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('suivre un prérequis ouvre sa mission', async () => {
+    const { location } = renderApp(IOS)
+    await title('Passer l’app iOS au cookie de session')
+    await userEvent.click(
+      within(region('Prérequis')).getByRole('link', {
+        name: 'Publier le contrat de POST /auth/session',
+      }),
+    )
+    await title('Publier le contrat de POST /auth/session')
+    expect(location().pathname).toBe('/missions/auth-contrat-session')
+  })
+
+  it('workspace rattaché : lien vers son journal dans « Origine et sécurité »', async () => {
+    renderApp(IOS)
+    await title('Passer l’app iOS au cookie de session')
+    const origin = region('Origine et sécurité')
+    expect(
+      await within(origin).findByRole('link', {
+        name: 'Migration de l’auth vers les sessions Nitro',
+      }),
+    ).toHaveAttribute('href', '/workspaces/migration-auth')
+  })
+
+  it('workspace hors de portée du lecteur : ni ligne ni lien, une fois la liste reçue', async () => {
+    const services = createTestServices('ws-empty')
+    const list = vi.spyOn(services.workspaces, 'list')
+    renderApp(IOS, { services })
+    await title('Passer l’app iOS au cookie de session')
+    await waitFor(() => {
+      expect(list).toHaveReturned()
+    })
+    // Absents aussi AVANT la réponse : attendre qu'elle soit reçue, puis rendue (les notifications
+    // de TanStack Query passent par un setTimeout 0).
+    await act(async () => {
+      await list.mock.results[0]?.value
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    const origin = region('Origine et sécurité')
+    expect(within(origin).queryByText('Workspace')).not.toBeInTheDocument()
+    expect(within(origin).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('débloquée : prise possible, prérequis terminés, déblocage dans l’historique', async () => {
+    renderApp(WEB)
+    await title('Brancher le front sur la session Nitro')
+    expect(meta()).toHaveTextContent(/^Prête/)
+    expect(region('Prendre depuis Claude Code')).toBeInTheDocument()
+    expect(region('Prérequis')).toHaveTextContent('1/1 terminé')
+    expect(region('Prérequis')).toHaveTextContent('Tous les prérequis sont terminés.')
+    expect(history()[0]).toBe('Débloquée : prérequis terminés')
+  })
+
+  it('modifier une mission validée : bandeau « Validation retirée », Rejeter bloqué par une dépendante', async () => {
+    const services = createTestServices()
+    // Une mission du lot dépend de la mission web : la rejeter laisserait la dépendante orpheline.
+    await services.missions.create(
+      authBatchMission('Recette du parcours de connexion', ['auth-session-web']),
+    )
+    renderApp(WEB, { services })
+    await title('Brancher le front sur la session Nitro')
+    expect(screen.queryByText('Validation retirée après modification.')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Modifier' }))
+    const dialog = screen.getByRole('dialog', { name: 'Modifier la mission' })
+    await userEvent.type(within(dialog).getByLabelText('Titre'), ' (cookie)')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
+
+    await title('Brancher le front sur la session Nitro (cookie)')
+    expect(meta()).toHaveTextContent(/^À valider/)
+    const banner = screen.getByText('Validation retirée après modification.').parentElement
+    expect(banner).toHaveTextContent(
+      'Brice a modifié cette mission validée le 23 nov. à 11:12 : elle est de nouveau à valider.',
+    )
+    expect(screen.queryByText('Validation requise.')).not.toBeInTheDocument()
+    expect(history()[0]).toBe('Modifiée par Brice · titre (validation retirée)')
+
+    const reject = await screen.findByRole('button', {
+      name: 'Rejeter…',
+      description: /Impossible de rejeter : .+ en dépend\./,
+    })
+    expect(reject).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(reject)
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+
+    // Revalidée : le bandeau disparaît.
+    await userEvent.click(screen.getByRole('button', { name: 'Valider la mission' }))
+    await waitFor(() => {
+      expect(meta()).toHaveTextContent(/^Prête/)
+    })
+    expect(screen.queryByText('Validation retirée après modification.')).not.toBeInTheDocument()
   })
 })
 

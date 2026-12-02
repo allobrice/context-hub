@@ -7,12 +7,18 @@ import { useServices } from '../../../app/providers/servicesContext.ts'
 import { Button } from '../../../components/Button/Button.tsx'
 import { ButtonLink } from '../../../components/Button/ButtonLink.tsx'
 import { Tag } from '../../../components/Tag/Tag.tsx'
+import { Tooltip } from '../../../components/Tooltip/Tooltip.tsx'
 import { failureOf } from '../../../lib/errors.ts'
 import { LifecycleTimeline } from '../shared/LifecycleTimeline.tsx'
 import { MissionStatusBadge, PriorityBadge } from '../shared/MissionBadges.tsx'
-import { deadlineLabel, lifecycleSteps, scopeLabel } from '../shared/missionPresentation.ts'
+import {
+  deadlineLabel,
+  displayStatus,
+  lifecycleSteps,
+  scopeLabel,
+} from '../shared/missionPresentation.ts'
 import type { MissionActionMutation, MissionDialog } from './MissionActionDialogs.tsx'
-import { userNameOf } from './missionDetailPresentation.ts'
+import { actorName, type RejectAvailability } from './missionDetailPresentation.ts'
 import { missionProposal } from './missionProposal.ts'
 import styles from './MissionDetail.module.scss'
 
@@ -21,11 +27,19 @@ export interface MissionHeaderProps {
   action: MissionActionMutation
   /** Un dialog est ouvert : l'échec d'une action s'y affiche, pas dans l'en-tête. */
   dialogOpen: boolean
+  /** « Rejeter… » : indisponible pendant la vérification des dépendantes, ou si une en dépend. */
+  reject: RejectAvailability
   onRequest: (dialog: MissionDialog) => void
 }
 
 /** En-tête (maquettes 34–38) : fil d'Ariane, priorité, titre, statut, méta, actions et frise. */
-export function MissionHeader({ detail, action, dialogOpen, onRequest }: MissionHeaderProps) {
+export function MissionHeader({
+  detail,
+  action,
+  dialogOpen,
+  reject,
+  onRequest,
+}: MissionHeaderProps) {
   const { clock } = useServices()
   const now = clock.now()
   const { mission, events } = detail
@@ -45,7 +59,7 @@ export function MissionHeader({ detail, action, dialogOpen, onRequest }: Mission
             <h1 className={styles.title}>{mission.title}</h1>
           </div>
           <div className={styles.meta}>
-            <MissionStatusBadge status={mission.status} />
+            <MissionStatusBadge status={displayStatus(mission)} />
             {mission.tags.map((tag) => (
               <Tag key={tag} name={tag} />
             ))}
@@ -56,7 +70,7 @@ export function MissionHeader({ detail, action, dialogOpen, onRequest }: Mission
             <span>{deadlineLabel(mission, now)}</span>
           </div>
         </div>
-        <HeaderActions mission={mission} action={action} onRequest={onRequest} />
+        <HeaderActions mission={mission} action={action} reject={reject} onRequest={onRequest} />
       </div>
       {failure !== null && (
         <p role="alert" className={styles.inlineError}>
@@ -64,9 +78,7 @@ export function MissionHeader({ detail, action, dialogOpen, onRequest }: Mission
         </p>
       )}
       <LifecycleTimeline
-        steps={lifecycleSteps(mission, events, now, (userId) =>
-          userNameOf(userId, detail.userNames),
-        )}
+        steps={lifecycleSteps(mission, events, now, (actor) => actorName(actor, detail.userNames))}
       />
     </header>
   )
@@ -75,10 +87,12 @@ export function MissionHeader({ detail, action, dialogOpen, onRequest }: Mission
 function HeaderActions({
   mission,
   action,
+  reject,
   onRequest,
 }: {
   mission: Mission
   action: MissionActionMutation
+  reject: RejectAvailability
   onRequest: (dialog: MissionDialog) => void
 }) {
   const request = (dialog: MissionDialog) => () => {
@@ -99,11 +113,21 @@ function HeaderActions({
     case 'draft':
       return (
         <div className={styles.actions}>
-          <Button onClick={request('reject')}>Rejeter…</Button>
+          {/* Même élément dans tous les états : le focus survit au passage checking → available. */}
+          <Tooltip content={rejectUnavailableReason(reject)}>
+            {(trigger) => (
+              <Button
+                aria-disabled={reject.kind === 'available' ? undefined : 'true'}
+                onClick={reject.kind === 'available' ? request('reject') : undefined}
+                {...trigger}
+              >
+                Rejeter…
+              </Button>
+            )}
+          </Tooltip>
           <Button onClick={request('edit')}>Modifier</Button>
           <Button
             variant="primary"
-
             disabled={action.isPending}
             onClick={() => {
               action.mutate({ kind: 'validate' })
@@ -139,5 +163,19 @@ function HeaderActions({
       return <div className={styles.actions}>{reopen}</div>
     case 'expired':
       return null
+  }
+}
+
+/** Info-bulle de « Rejeter… » : pourquoi il est indisponible, ou rien. */
+function rejectUnavailableReason(reject: RejectAvailability): string | null {
+  switch (reject.kind) {
+    case 'available':
+      return null
+    case 'checking':
+      return 'Vérification des missions qui en dépendent…'
+    case 'blocked': {
+      const { dependents } = reject
+      return `Impossible de rejeter : ${dependents.join(', ')} en ${dependents.length > 1 ? 'dépendent' : 'dépend'}.`
+    }
   }
 }

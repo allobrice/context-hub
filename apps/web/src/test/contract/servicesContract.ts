@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { ContextDraftInput } from '@context-hub/domain/context/editing.ts'
 import { NUXT4_CONTEXT_ID } from '@context-hub/domain/fixtures/contexts.ts'
-import { AUDIT_BATCH_ID, LCP_PROMPT } from '@context-hub/domain/fixtures/missions.ts'
+import { AUDIT_BATCH_ID, AUTH_BATCH_ID, LCP_PROMPT } from '@context-hub/domain/fixtures/missions.ts'
+import { MIGRATION_AUTH_ID } from '@context-hub/domain/fixtures/workspaces.ts'
 import {
   MissionBatchNotFoundError,
   MissionConflictError,
@@ -31,10 +32,23 @@ import {
 import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
 
 import type { SaveDraftCommand } from '../../application/ports/ContextRepository.ts'
+import type { CreateMissionCommand } from '../../application/ports/MissionRepository.ts'
 import type { AppServices } from '../../application/services.ts'
+
+/**
+ * Ce que fait une session Claude Code (plugin) sur une mission, hors du port de l'UI : de quoi
+ * vérifier ce que l'UI en observe (attente, déblocage).
+ */
+export interface MissionSessions {
+  /** Prend la mission (par son slug) ; renvoie le jeton de réservation. */
+  take(slug: string): Promise<string>
+  /** Termine la mission tenue avec ce jeton. */
+  complete(slug: string, token: string): Promise<void>
+}
 
 export interface ContractHarness {
   readonly services: AppServices
+  readonly sessions: MissionSessions
   readonly dispose: () => Promise<void>
 }
 
@@ -59,6 +73,29 @@ function command(overrides: Partial<SaveDraftCommand> = {}): SaveDraftCommand {
   return { id: null, baseVersion: null, draft: DRAFT, falsePositives: [], ...overrides }
 }
 
+const CONTRACT_BATCH = 'contrat-lot'
+
+/** Mission créée par un humain dans le lot de la suite (prête directement). */
+function newMission(
+  title: string,
+  overrides: Partial<CreateMissionCommand> = {},
+): CreateMissionCommand {
+  return {
+    title,
+    summary: 'Créée par la suite de contrat',
+    prompt: LCP_PROMPT,
+    priority: 'P3',
+    tags: ['testing'],
+    scope: { kind: 'team', team: 'allovoisins' },
+    origin: { label: 'Contrat des adapters', batchId: CONTRACT_BATCH },
+    codeRef: { repo: 'allovoisins/front', commit: 'a41c9e2', files: [] },
+    linkedContextIds: [],
+    dependsOn: [],
+    workspace: null,
+    ...overrides,
+  }
+}
+
 export function describeServicesContract(
   name: string,
   createHarness: () => Promise<ContractHarness>,
@@ -67,10 +104,12 @@ export function describeServicesContract(
   describe(`contrat des adapters : ${name}`, { timeout }, () => {
     let harness: ContractHarness
     let services: AppServices
+    let sessions: MissionSessions
 
     beforeEach(async () => {
       harness = await createHarness()
       services = harness.services
+      sessions = harness.sessions
     }, timeout)
 
     afterEach(() => harness.dispose())
@@ -232,7 +271,7 @@ export function describeServicesContract(
           scopeCounts: { personal: 5, project: 12, team: 25 },
           mcpServer: { status: 'online' },
           openWorkspaceCount: 3,
-          missionTodoCount: 4,
+          missionTodoCount: 7,
         })
         expect(overview.tagNames).toHaveLength(34)
       })
@@ -350,12 +389,18 @@ export function describeServicesContract(
     describe('missions', () => {
       const TODO_QUERY = { filter: 'todo', tags: [], repo: null, batchId: null } as const
 
-      it('list : « À traiter » par défaut, tri priorité puis ancienneté, compteurs (maquette 31)', async () => {
+      it('list : « À traiter » par défaut, tri priorité puis ancienneté, compteurs (audit et lot Migration auth)', async () => {
         const list = await services.missions.list(TODO_QUERY)
-        expect(list.counts).toEqual({ todo: 4, to_validate: 1, ready: 2, archived: 2, all: 6 })
+        expect(list.counts).toEqual({ todo: 7, to_validate: 1, ready: 4, archived: 3, all: 10 })
+        // Maquette 31 (4 à traiter) : la file filtrée sur le lot de l'audit.
+        const audit = await services.missions.list({ ...TODO_QUERY, batchId: AUDIT_BATCH_ID })
+        expect(audit.counts).toEqual({ todo: 4, to_validate: 1, ready: 2, archived: 2, all: 6 })
         expect(list.items.map((item) => [item.priority, item.slug, item.status])).toEqual([
           ['P1', 'perf-lcp-carrousel', 'ready'],
           ['P1', 'perf-precharger-polices', 'in_progress'],
+          ['P1', 'auth-endpoint-session', 'in_progress'],
+          ['P1', 'auth-session-web', 'ready'],
+          ['P1', 'auth-session-ios', 'ready'],
           ['P2', 'perf-decouper-chunk-vendor', 'ready'],
           ['P2', 'perf-hydratation-footer', 'draft'],
         ])
@@ -366,7 +411,11 @@ export function describeServicesContract(
         const fonts = await services.missions.list({ ...TODO_QUERY, tags: ['perf', 'fonts'] })
         expect(fonts.items.map((item) => item.slug)).toEqual(['perf-precharger-polices'])
         const archived = await services.missions.list({ ...TODO_QUERY, filter: 'archived' })
-        expect(archived.items.map((item) => item.status).sort()).toEqual(['done', 'dropped'])
+        expect(archived.items.map((item) => item.status).sort()).toEqual([
+          'done',
+          'done',
+          'dropped',
+        ])
         const batch = await services.missions.list({ ...TODO_QUERY, batchId: AUDIT_BATCH_ID })
         expect(batch.counts.all).toBe(6)
       })
@@ -377,7 +426,11 @@ export function describeServicesContract(
         expect(ready.facets).toEqual(all.facets)
         expect(ready.facets.tags).toContain('fonts')
         expect(ready.items.flatMap((item) => item.tags)).not.toContain('fonts')
-        expect(ready.facets.repos).toEqual(['allovoisins/front'])
+        expect(ready.facets.repos).toEqual([
+          'allovoisins/api',
+          'allovoisins/front',
+          'allovoisins/ios',
+        ])
       })
 
       it('batch : bloc « Origine » du lot', async () => {
@@ -483,9 +536,15 @@ export function describeServicesContract(
           tags: mission.tags,
           expectedUpdatedAt: mission.updatedAt,
         } as const
+        expect(mission.humanApproved).toBe(true)
         const updated = await services.missions.update('perf-lcp-carrousel', command)
         expect(updated.mission.priority).toBe('P2')
-        expect(updated.mission).toMatchObject({ status: 'draft', validation: null })
+        // Créée par une session, validation retirée : plus approuvée par un humain.
+        expect(updated.mission).toMatchObject({
+          status: 'draft',
+          validation: null,
+          humanApproved: false,
+        })
         expect(updated.events.at(-1)).toMatchObject({
           type: 'edited',
           detail: 'priorité (validation retirée)',
@@ -516,6 +575,8 @@ export function describeServicesContract(
           origin: { label: 'Contrat des adapters', batchId: null },
           codeRef: { repo: 'allovoisins/front', commit: 'a41c9e2', files: [] },
           linkedContextIds: [],
+          dependsOn: [],
+          workspace: null,
         })
         expect(created.mission).toMatchObject({ slug: 'mission-du-contrat', status: 'ready' })
         await expect(
@@ -529,6 +590,8 @@ export function describeServicesContract(
             origin: { label: 'Contrat', batchId: null },
             codeRef: { repo: 'allovoisins/front', commit: 'a41c9e2', files: [] },
             linkedContextIds: [],
+            dependsOn: [],
+            workspace: null,
           }),
         ).rejects.toBeInstanceOf(MissionRuleError)
       })
@@ -548,9 +611,182 @@ export function describeServicesContract(
           origin: { label: 'Contrat', batchId: null },
           codeRef: { repo: 'allovoisins/front', commit: 'a41c9e2', files: [] },
           linkedContextIds: [NUXT4_CONTEXT_ID, contextId],
+          dependsOn: [],
+          workspace: null,
         })
         await expect(creation).rejects.toBeInstanceOf(MissionRuleError)
         await expect(creation).rejects.toMatchObject({ violations: ['unknown-context'] })
+      })
+    })
+
+    describe('missions : prérequis et workspace rattaché', () => {
+      const ALL = { filter: 'all', tags: [], repo: null, batchId: null } as const
+
+      it('fixtures : lot rattaché à migration-auth, une mission débloquée, une en attente', async () => {
+        const ios = (await services.missions.get('auth-session-ios')).mission
+        expect(ios).toMatchObject({
+          status: 'ready',
+          waiting: true,
+          humanApproved: true,
+          workspaceId: MIGRATION_AUTH_ID,
+        })
+        expect(ios.dependsOn.map(({ slug, status }) => [slug, status])).toEqual([
+          ['auth-contrat-session', 'done'],
+          ['auth-endpoint-session', 'in_progress'],
+        ])
+        const web = await services.missions.get('auth-session-web')
+        expect(web.mission.waiting).toBe(false)
+        expect(web.events.at(-1)).toMatchObject({ type: 'unblocked' })
+        const lot = await services.missions.list({ ...ALL, batchId: AUTH_BATCH_ID })
+        expect(lot.items.filter((item) => item.waiting).map((item) => item.slug)).toEqual([
+          'auth-session-ios',
+        ])
+        const footer = await services.missions.get('perf-hydratation-footer')
+        expect(footer.mission.humanApproved).toBe(false)
+      })
+
+      it('create avec dependsOn : en attente, prise refusée tant que le prérequis n’est pas terminé', async () => {
+        const contract = await services.missions.create(newMission('Contrat du lot'))
+        const web = await services.missions.create(
+          newMission('Web du lot', { dependsOn: [contract.mission.slug] }),
+        )
+        expect(web.mission).toMatchObject({ status: 'ready', waiting: true, humanApproved: true })
+        expect(web.mission.dependsOn).toEqual([
+          { slug: contract.mission.slug, title: 'Contrat du lot', status: 'ready' },
+        ])
+        const lot = await services.missions.list({ ...ALL, batchId: CONTRACT_BATCH })
+        expect(lot.items.map((item) => [item.slug, item.waiting])).toEqual([
+          [contract.mission.slug, false],
+          [web.mission.slug, true],
+        ])
+        const take = sessions.take(web.mission.slug)
+        await expect(take).rejects.toBeInstanceOf(MissionTransitionError)
+        await expect(take).rejects.toMatchObject({
+          refusal: { rejection: 'prerequisites-pending' },
+        })
+      })
+
+      it('complete du dernier prérequis : la dépendante est débloquée, puis prenable', async () => {
+        const first = await services.missions.create(newMission('Premier prérequis'))
+        const second = await services.missions.create(newMission('Second prérequis'))
+        const slugs = [first.mission.slug, second.mission.slug]
+        const dependent = await services.missions.create(
+          newMission('Dépendante', { dependsOn: slugs }),
+        )
+        const slug = dependent.mission.slug
+        await sessions.complete(slugs[0] ?? '', await sessions.take(slugs[0] ?? ''))
+        const halfway = await services.missions.get(slug)
+        expect(halfway.mission.waiting).toBe(true)
+        expect(halfway.events.map((event) => event.type)).toEqual(['created'])
+        await sessions.complete(slugs[1] ?? '', await sessions.take(slugs[1] ?? ''))
+        const unblocked = await services.missions.get(slug)
+        expect(unblocked.mission).toMatchObject({ status: 'ready', waiting: false })
+        expect(unblocked.mission.dependsOn.map((prereq) => prereq.status)).toEqual(['done', 'done'])
+        expect(unblocked.events.at(-1)).toMatchObject({
+          type: 'unblocked',
+          detail: 'prérequis terminés',
+        })
+        await expect(sessions.take(slug)).resolves.toEqual(expect.any(String))
+      })
+
+      it.each([
+        ['d’un autre lot', ['perf-lcp-carrousel'], ['dependency-outside-batch']],
+        ['inconnue', ['inconnue'], ['unknown-dependency']],
+        [
+          'en double',
+          ['perf-lcp-carrousel', 'perf-lcp-carrousel'],
+          ['duplicate-dependency', 'dependency-outside-batch'],
+        ],
+      ])('create : dépendance %s refusée', async (_label, dependsOn, violations) => {
+        const creation = services.missions.create(newMission('Refusée', { dependsOn }))
+        await expect(creation).rejects.toBeInstanceOf(MissionRuleError)
+        await expect(creation).rejects.toMatchObject({ violations })
+      })
+
+      it('reject : refusé tant qu’une mission en dépend (has-dependents)', async () => {
+        const dependent = await services.missions.create(
+          newMission('Après le footer', {
+            origin: { label: 'Contrat', batchId: AUDIT_BATCH_ID },
+            dependsOn: ['perf-hydratation-footer'],
+          }),
+        )
+        expect(dependent.mission.waiting).toBe(true)
+        const rejection = services.missions.reject('perf-hydratation-footer', null)
+        await expect(rejection).rejects.toBeInstanceOf(MissionTransitionError)
+        await expect(rejection).rejects.toMatchObject({ refusal: { rejection: 'has-dependents' } })
+        expect((await services.missions.get('perf-hydratation-footer')).mission.status).toBe(
+          'draft',
+        )
+      })
+
+      /**
+       * Prochain `seq` du journal de migration-auth (numérotation sans trou), lu avant d'agir : le
+       * test ne dépend pas du nombre d'entrées des fixtures.
+       */
+      async function journalCursor(): Promise<number> {
+        return (await services.workspaces.get('migration-auth')).entryCount + 1
+      }
+
+      /** Entrées `system/mission` écrites depuis `since`, dans l'ordre. */
+      async function missionEntries(since: number): Promise<string[]> {
+        const page = await services.workspaces.readEntries('migration-auth', { since, limit: 20 })
+        return page.entries
+          .filter((entry) => entry.kind === 'system' && 'system' in entry.author)
+          .map((entry) => entry.body)
+      }
+
+      it('create rattachée à un workspace : workspaceId et entrée système « mission » au journal', async () => {
+        const since = await journalCursor()
+        const created = await services.missions.create(
+          newMission('Rattachée au workspace', { workspace: 'migration-auth' }),
+        )
+        expect(created.mission.workspaceId).toBe(MIGRATION_AUTH_ID)
+        const page = await services.workspaces.readEntries('migration-auth', { since, limit: 5 })
+        expect(page.entries).toEqual([
+          expect.objectContaining({
+            seq: since,
+            kind: 'system',
+            author: { system: 'mission' },
+            body: 'Mission « Rattachée au workspace » créée (prête)',
+          }),
+        ])
+      })
+
+      it('missions rattachées : prise, fin, déblocage puis abandon écrits au journal', async () => {
+        const since = await journalCursor()
+        const contract = await services.missions.create(
+          newMission('Contrat suivi', { workspace: 'migration-auth' }),
+        )
+        const web = await services.missions.create(
+          newMission('Web suivi', {
+            workspace: 'migration-auth',
+            dependsOn: [contract.mission.slug],
+          }),
+        )
+        await sessions.complete(contract.mission.slug, await sessions.take(contract.mission.slug))
+        const unblocked = await services.missions.get(web.mission.slug)
+        await services.missions.drop(web.mission.slug, 'Plus utile', unblocked.mission.updatedAt)
+        expect(await missionEntries(since)).toEqual([
+          'Mission « Contrat suivi » créée (prête)',
+          'Mission « Web suivi » créée (prête)',
+          'Mission « Contrat suivi » prise par contrat-1',
+          'Mission « Contrat suivi » terminée par contrat-1',
+          'Mission « Web suivi » débloquée : prérequis terminés',
+          'Mission « Web suivi » abandonnée : Plus utile',
+        ])
+      })
+
+      it('create rattachée : personnelle, workspace inconnu ou fermé refusés', async () => {
+        const personal = services.missions.create(
+          newMission('Personnelle', { scope: { kind: 'personal' }, workspace: 'migration-auth' }),
+        )
+        await expect(personal).rejects.toMatchObject({ violations: ['personal-in-workspace'] })
+        await expect(
+          services.missions.create(newMission('Inconnu', { workspace: 'inconnu' })),
+        ).rejects.toBeInstanceOf(WorkspaceNotFoundError)
+        await expect(
+          services.missions.create(newMission('Fermé', { workspace: 'upgrade-node-24' })),
+        ).rejects.toBeInstanceOf(WorkspaceClosedError)
       })
     })
   })

@@ -1,24 +1,31 @@
 import { useId } from 'react'
+import { Link } from 'react-router'
 
 import {
   MISSION_RESERVATION_MINUTES,
   type InProgressMission,
   type Mission,
   type MissionDetail,
+  type MissionView,
 } from '@context-hub/domain/missions/types.ts'
+import { pendingPrerequisites } from '@context-hub/domain/missions/dependencies.ts'
 import { isLeaseExpired } from '@context-hub/domain/sessions/lease.ts'
 
+import { paths } from '../../../app/paths.ts'
 import { useServices } from '../../../app/providers/servicesContext.ts'
 import { Button } from '../../../components/Button/Button.tsx'
 import { CopyField } from '../../../components/CopyField/CopyField.tsx'
 import { Icon } from '../../../components/Icon/Icon.tsx'
 import { cx } from '../../../lib/cx.ts'
 import { formatRelativeDate, formatShortDateTime } from '../../../lib/format.ts'
+import { useWorkspaceList } from '../../workspaces/useWorkspaces.ts'
+import { MissionStatusBadge } from '../shared/MissionBadges.tsx'
 import { elapsedLabel, scopeLabel, shortCommit } from '../shared/missionPresentation.ts'
 import {
   codeFileStates,
   formatDayMonth,
   historyItems,
+  prerequisitesFoot,
   userNameOf,
 } from './missionDetailPresentation.ts'
 import styles from './MissionDetail.module.scss'
@@ -35,8 +42,10 @@ export function MissionAside({ detail, onRelease }: MissionAsideProps) {
   const { mission } = detail
   return (
     <aside className={styles.aside} aria-label="Prise, code d’origine et historique">
-      {mission.status === 'ready' && <TakePanel mission={mission} />}
+      {/* En attente : la prise est refusée tant qu'un prérequis n'est pas terminé. */}
+      {mission.status === 'ready' && !mission.waiting && <TakePanel mission={mission} />}
       {mission.status === 'in_progress' && <HoldPanel mission={mission} onRelease={onRelease} />}
+      {mission.dependsOn.length > 0 && <PrerequisitesPanel mission={mission} />}
       <CodePanel mission={mission} />
       <OriginPanel detail={detail} />
       <HistoryPanel detail={detail} />
@@ -74,6 +83,42 @@ function TakePanel({ mission }: { mission: Mission }) {
         </li>
         <li>Elle traite la mission, puis enregistre le résultat.</li>
       </ol>
+    </section>
+  )
+}
+
+/** Prérequis (missions du même lot) : lien, statut, et ce qui reste à terminer (ou ce qui bloque). */
+function PrerequisitesPanel({ mission }: { mission: MissionView }) {
+  const headingId = useId()
+  const { dependsOn } = mission
+  const done = dependsOn.length - pendingPrerequisites(dependsOn).length
+  const foot = prerequisitesFoot(mission)
+  return (
+    <section aria-labelledby={headingId} className={styles.panel}>
+      <div className={styles.panelHead}>
+        <h2 id={headingId} className={styles.sectionTitle}>
+          Prérequis
+        </h2>
+        <span className={styles.panelMeta}>
+          {done}/{dependsOn.length} {done > 1 ? 'terminés' : 'terminé'}
+        </span>
+      </div>
+      <ul className={styles.list}>
+        {dependsOn.map((prereq) => (
+          <li key={prereq.slug} className={styles.prereqRow}>
+            <span className={styles.prereqText}>
+              <Link to={paths.mission(prereq.slug)} className={styles.prereqLink}>
+                {prereq.title}
+              </Link>
+              <span className={styles.prereqSlug}>{prereq.slug}</span>
+            </span>
+            <MissionStatusBadge status={prereq.status} />
+          </li>
+        ))}
+      </ul>
+      <span className={cx(styles.panelFoot, foot.tone === 'warn' && styles.panelFootWarn)}>
+        {foot.text}
+      </span>
     </section>
   )
 }
@@ -205,6 +250,7 @@ function OriginPanel({ detail }: { detail: MissionDetail }) {
         </dd>
         <dt>Depuis</dt>
         <dd>{origin.label}</dd>
+        {mission.workspaceId !== null && <WorkspaceFact workspaceId={mission.workspaceId} />}
         <dt>Scan</dt>
         {mission.suspicious ? (
           <dd className={styles.warn}>
@@ -219,6 +265,26 @@ function OriginPanel({ detail }: { detail: MissionDetail }) {
         </dd>
       </dl>
     </section>
+  )
+}
+
+/**
+ * Workspace rattaché : l'API ne donne que son identifiant, le slug vient de la liste des workspaces
+ * du lecteur (même cache que l'écran Workspaces). Absent de la liste (non membre) : pas de lien.
+ */
+function WorkspaceFact({ workspaceId }: { workspaceId: string }) {
+  const list = useWorkspaceList('all')
+  const workspace = list.data?.items.find((item) => item.workspace.id === workspaceId)?.workspace
+  if (workspace === undefined) return null
+  return (
+    <>
+      <dt>Workspace</dt>
+      <dd>
+        <Link to={paths.workspace(workspace.slug)} className={styles.factLink}>
+          {workspace.title}
+        </Link>
+      </dd>
+    </>
   )
 }
 

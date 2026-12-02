@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { RepositoryUnavailableError } from '../../../../application/errors.ts'
 import { createTestServices, renderApp } from '../../../../test/renderApp.tsx'
 
 async function rows() {
@@ -13,10 +14,12 @@ function radio(name: RegExp) {
   return screen.getByRole('radio', { name })
 }
 
-describe('Missions : file (maquette 31)', () => {
+// Maquette 31 : 4 missions à traiter. Les fixtures y ajoutent le lot « Migration auth » (3 missions
+// ouvertes) : la file compte 7 missions ; filtrée sur le lot de l'audit, elle retrouve la maquette.
+describe('Missions : file (maquette 31 et lot Migration auth)', () => {
   it('liste les missions à traiter par priorité, puis ancienneté', async () => {
     renderApp('/missions')
-    const [lcp, fonts, vendor, footer, ...rest] = await rows()
+    const [lcp, fonts, endpoint, web, ios, vendor, footer, ...rest] = await rows()
     expect(rest).toHaveLength(0)
 
     expect(lcp).toHaveTextContent('P1')
@@ -31,6 +34,18 @@ describe('Missions : file (maquette 31)', () => {
     expect(fonts).toHaveTextContent('Précharger TT Chocolates et passer en font-display: swap')
     expect(fonts).toHaveTextContent('En cours')
     expect(fonts).toHaveTextContent('web-2 · réservée 18 min')
+
+    // Lot « Migration auth » (prérequis) : P1, créé après l'audit.
+    expect(endpoint).toHaveTextContent('Implémenter POST /auth/session')
+    expect(endpoint).toHaveTextContent('En cours')
+    expect(web).toHaveTextContent('Brancher le front sur la session Nitro')
+    expect(web).toHaveTextContent('Prête')
+    expect(web).toHaveTextContent('en attente d’une session')
+    // Prérequis non terminé : « En attente », et ce qui est attendu.
+    expect(ios).toHaveTextContent('Passer l’app iOS au cookie de session')
+    expect(ios).toHaveTextContent('En attente')
+    expect(ios).not.toHaveTextContent('Prête')
+    expect(ios).toHaveTextContent('attend : auth-endpoint-session (en cours)')
 
     expect(vendor).toHaveTextContent('P2')
     expect(vendor).toHaveTextContent('Découper le chunk vendor (lodash, dayjs)')
@@ -48,7 +63,7 @@ describe('Missions : file (maquette 31)', () => {
   it('affiche les compteurs de chaque filtre', async () => {
     renderApp('/missions')
     await rows()
-    const counts = { 'À traiter': '4', 'À valider': '1', Prêtes: '2', Archivées: '2', Toutes: '6' }
+    const counts = { 'À traiter': '7', 'À valider': '1', Prêtes: '4', Archivées: '3', Toutes: '10' }
     for (const [label, count] of Object.entries(counts)) {
       const option = radio(new RegExp(`^${label}`))
       expect(within(option).getByText(count)).toBeInTheDocument()
@@ -61,7 +76,7 @@ describe('Missions : file (maquette 31)', () => {
     const list = services.missions.list.bind(services.missions)
     const answer = vi.spyOn(services.missions, 'list')
     renderApp('/missions', { services })
-    expect(await rows()).toHaveLength(4)
+    expect(await rows()).toHaveLength(7)
 
     let release: () => void = () => undefined
     answer.mockImplementationOnce(async (query) => {
@@ -76,13 +91,13 @@ describe('Missions : file (maquette 31)', () => {
     const body = within(table).getAllByRole('rowgroup').at(-1)
     expect(body).toHaveAttribute('aria-busy', 'true')
     expect(screen.queryByLabelText('Chargement des missions')).not.toBeInTheDocument()
-    expect(await rows()).toHaveLength(4)
-    expect(within(radio(/^Archivées/)).getByText('2')).toBeInTheDocument()
-    expect(within(radio(/^À traiter/)).getByText('4')).toBeInTheDocument()
+    expect(await rows()).toHaveLength(7)
+    expect(within(radio(/^Archivées/)).getByText('3')).toBeInTheDocument()
+    expect(within(radio(/^À traiter/)).getByText('7')).toBeInTheDocument()
 
     release()
     await waitFor(async () => {
-      expect(await rows()).toHaveLength(2)
+      expect(await rows()).toHaveLength(3)
     })
     expect(within(table).getAllByRole('rowgroup').at(-1)).toHaveAttribute('aria-busy', 'false')
   })
@@ -103,7 +118,7 @@ describe('Missions : file (maquette 31)', () => {
       name: 'Servir les visuels de la home en AVIF',
     })
     expect(archived.closest('[role="row"]')).toHaveTextContent('Terminée')
-    expect(await rows()).toHaveLength(2)
+    expect(await rows()).toHaveLength(3)
 
     await userEvent.click(radio(/^À traiter/))
     expect(location().search).toBe('?mock=demo')
@@ -125,13 +140,13 @@ describe('Missions : file (maquette 31)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Retirer le filtre Tags' }))
     expect(location().search).toBe('')
     await waitFor(async () => {
-      expect(await rows()).toHaveLength(4)
+      expect(await rows()).toHaveLength(7)
     })
   })
 
   it('menus Tags et Repo : toutes les valeurs de la file, quel que soit le statut filtré', async () => {
     renderApp('/missions?filter=ready')
-    expect(await rows()).toHaveLength(2)
+    expect(await rows()).toHaveLength(4)
     await userEvent.click(screen.getByRole('button', { name: 'Tags' }))
     // `fonts` n'est porté que par une mission en cours, absente du filtre « Prêtes ».
     expect(screen.getByRole('menuitemcheckbox', { name: 'fonts' })).toBeInTheDocument()
@@ -144,7 +159,9 @@ describe('Missions : file (maquette 31)', () => {
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'allovoisins/front' }))
     expect(new URLSearchParams(location().search).get('repo')).toBe('allovoisins/front')
     expect(await screen.findByRole('button', { name: /Repo : allovoisins\/front/ })).toBeVisible()
-    expect(await rows()).toHaveLength(4)
+    await waitFor(async () => {
+      expect(await rows()).toHaveLength(5)
+    })
   })
 
   it('un repo sans mission : message, filtres toujours disponibles', async () => {
@@ -184,6 +201,54 @@ describe('Missions : bloc Origine', () => {
       }),
     ).toBeInTheDocument()
     expect(await rows()).toHaveLength(4)
+  })
+
+  it('lot à dépendances : les missions en attente sont comptées à part dans la légende', async () => {
+    renderApp('/missions?batch=auth-sessions-2026-11')
+    const origin = await screen.findByRole('region', { name: 'Origine des missions' })
+    expect(origin).toHaveTextContent('Migration auth · sessions Nitro')
+    expect(
+      within(origin).getByRole('img', {
+        name: '4 missions : 1 terminée, 1 en cours, 1 prête, 1 en attente',
+      }),
+    ).toBeInTheDocument()
+    expect(origin).toHaveTextContent('1 terminée1 en cours1 prête1 en attente')
+    expect(await rows()).toHaveLength(3)
+  })
+
+  it('lecture des missions en attente en échec : prêtes non séparées, et le bloc le dit', async () => {
+    const services = createTestServices()
+    const list = services.missions.list.bind(services.missions)
+    vi.spyOn(services.missions, 'list').mockImplementation((query) =>
+      query.filter === 'ready'
+        ? Promise.reject(new RepositoryUnavailableError('HTTP_503', 'indisponible', 'req-1'))
+        : list(query),
+    )
+    renderApp('/missions?batch=auth-sessions-2026-11', { services })
+    const origin = await screen.findByRole('region', { name: 'Origine des missions' })
+    expect(
+      within(origin).getByRole('img', {
+        name: '4 missions : 1 terminée, 1 en cours, 2 prêtes. Attente non vérifiée : des missions prêtes attendent peut-être un prérequis.',
+      }),
+    ).toBeInTheDocument()
+    expect(origin).toHaveTextContent(
+      'Attente non vérifiée : des missions prêtes attendent peut-être un prérequis.',
+    )
+  })
+
+  it('chargement du bloc : annoncé (role status)', async () => {
+    const services = createTestServices()
+    vi.spyOn(services.missions, 'batch').mockReturnValue(new Promise(() => undefined))
+    renderApp('/missions?batch=auth-sessions-2026-11', { services })
+    expect(await screen.findByRole('status', { busy: true })).toHaveTextContent(
+      'Chargement de l’origine des missions',
+    )
+  })
+
+  it('maquette 31 : filtrée sur le lot de l’audit, la file retrouve ses 4 missions à traiter', async () => {
+    renderApp('/missions?batch=audit-perf-home-2026-11')
+    expect(await rows()).toHaveLength(4)
+    expect(within(radio(/^À traiter/)).getByText('4')).toBeInTheDocument()
   })
 })
 

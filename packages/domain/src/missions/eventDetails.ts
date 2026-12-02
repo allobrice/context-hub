@@ -12,6 +12,8 @@ export const MISSION_EVENT_DETAILS = {
   freshness: (changedCount: number) => `${String(changedCount)} fichier(s) modifié(s)`,
   /** Fin de l'attente : le dernier prérequis de la mission est terminé. */
   unblocked: 'prérequis terminés',
+  /** Suffixe d'un `edited` qui a fait repasser une mission prête et validée « à valider ». */
+  validationWithdrawn: ' (validation retirée)',
 } as const
 
 const FRESHNESS_DETAIL = /^(\d+) fichier\(s\) modifié\(s\)$/
@@ -28,4 +30,12 @@ export function freshnessChangedCount(event: EventDetail): number | null {
 /** Libération par le job (réservation échue), et non par un humain ou par la session. */
 export function isClaimExpiry(event: EventDetail): boolean {
   return event.type === 'released' && event.detail === MISSION_EVENT_DETAILS.claimExpired
+}
+
+/** Modification qui a retiré la validation d'une mission prête (elle repasse « à valider »). */
+export function isValidationWithdrawal(event: EventDetail): boolean {
+  return (
+    event.type === 'edited' &&
+    (event.detail?.endsWith(MISSION_EVENT_DETAILS.validationWithdrawn) ?? false)
+  )
 }

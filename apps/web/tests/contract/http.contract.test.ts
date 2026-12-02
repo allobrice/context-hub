@@ -7,6 +7,7 @@ import { afterAll, beforeAll } from 'vitest'
 
 import { createHttpServices } from '../../src/infrastructure/createHttpServices.ts'
 import { describeServicesContract } from '../../src/test/contract/servicesContract.ts'
+import { createHttpMissionSessions } from './missionSessions.ts'
 import { removeTemplate, seedTemplate, startServer, type SeededTemplate } from './testServer.ts'
 
 let template: SeededTemplate
@@ -25,7 +26,11 @@ describeServicesContract(
       { baseUrl: server.baseUrl, headers: { Authorization: `Bearer ${template.token}` } },
       { mcpUrl: null },
     )
-    return { services, dispose: server.stop }
+    return {
+      services,
+      sessions: createHttpMissionSessions(server.baseUrl, template.token),
+      dispose: server.stop,
+    }
   },
   { timeout: 20_000 },
 )

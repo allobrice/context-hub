@@ -7,6 +7,7 @@ import { MISSION_FIXTURES } from '@context-hub/domain/fixtures/missions.ts'
 import { TAG_FIXTURES, type TagRecord } from '@context-hub/domain/fixtures/tags.ts'
 import type { Mission, MissionEvent } from '@context-hub/domain/missions/types.ts'
 import {
+  DEMO_USERS,
   WORKSPACE_FIXTURES,
   type WorkspaceMemberFixture,
 } from '@context-hub/domain/fixtures/workspaces.ts'
@@ -31,6 +32,8 @@ export interface InMemoryState {
 export interface MissionRecord {
   mission: Mission
   events: MissionEvent[]
+  /** Identifiants des prérequis (missions du même lot), fixés à la création. */
+  readonly dependsOn: readonly string[]
 }
 
 /** Un workspace et tout ce qui en dépend, mutable par le repository in-memory. */
@@ -41,6 +44,14 @@ export interface WorkspaceRecord {
   participants: Participant[]
   claims: Claim[]
   entries: WorkspaceEntry[]
+}
+
+/**
+ * Le lecteur de la démo (Brice, celui du jeton de dev côté serveur) est membre du workspace : comme
+ * le serveur, la liste des workspaces et le compteur de la sidebar ne comptent que ceux-là.
+ */
+export function isReaderMember(record: WorkspaceRecord): boolean {
+  return record.members.some((member) => member.userId === DEMO_USERS.brice.id)
 }
 
 export function createDemoState(): InMemoryState {
@@ -59,6 +70,9 @@ export function createDemoState(): InMemoryState {
     missions: MISSION_FIXTURES.map((fixture) => ({
       mission: fixture.mission,
       events: [...fixture.events],
+      dependsOn: fixture.dependsOn.flatMap(
+        (slug) => MISSION_FIXTURES.find(({ mission }) => mission.slug === slug)?.mission.id ?? [],
+      ),
     })),
   }
 }
@@ -68,4 +82,25 @@ export function visibleState(state: InMemoryState, mode: MockMode): InMemoryStat
   return mode === 'empty'
     ? { contexts: [], collections: [], tags: [], workspaces: [], missions: [] }
     : state
+}
+
+/**
+ * Ajoute une entrée au journal d'un workspace : `seq` suivant, sans trou, et activité du workspace
+ * mise à jour (comme le serveur). Partagé par les repositories des workspaces et des missions.
+ */
+export function appendEntry(
+  record: WorkspaceRecord,
+  entry: Omit<WorkspaceEntry, 'workspaceId' | 'seq' | 'createdAt'>,
+  at: Date,
+): WorkspaceEntry {
+  const createdAt = at.toISOString()
+  const created: WorkspaceEntry = {
+    ...entry,
+    workspaceId: record.workspace.id,
+    seq: record.entries.length + 1,
+    createdAt,
+  }
+  record.entries.push(created)
+  record.workspace = { ...record.workspace, lastActivityAt: createdAt }
+  return created
 }

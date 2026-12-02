@@ -7,7 +7,7 @@ import type {
   MissionDetail,
   MissionList,
 } from '@context-hub/domain/missions/types.ts'
-import { ContextNotFoundError } from '@context-hub/domain/shared/errors.ts'
+import { ContextNotFoundError, WorkspaceNotFoundError } from '@context-hub/domain/shared/errors.ts'
 
 import type {
   CreateMissionCommand,
@@ -68,21 +68,27 @@ export class HttpMissionRepository implements MissionRepository {
   }
 
   async create(command: CreateMissionCommand): Promise<MissionDetail> {
-    return toMissionDetail(
-      await unwrap(
-        this.api.POST('/api/missions', {
-          body: {
-            ...command,
-            tags: [...command.tags],
-            codeRef: { ...command.codeRef, files: [...command.codeRef.files] },
-            linkedContextIds: [...command.linkedContextIds],
-            // Le formulaire de l'UI ne pose ni prérequis ni workspace (lots créés par les sessions).
-            dependsOn: [],
-            workspace: null,
-          },
-        }),
-      ),
-    )
+    try {
+      return toMissionDetail(
+        await unwrap(
+          this.api.POST('/api/missions', {
+            body: {
+              ...command,
+              tags: [...command.tags],
+              codeRef: { ...command.codeRef, files: [...command.codeRef.files] },
+              linkedContextIds: [...command.linkedContextIds],
+              dependsOn: [...command.dependsOn],
+            },
+          }),
+        ),
+      )
+    } catch (error) {
+      // Seul le workspace est résolu en 404 à la création (contexte lié ou prérequis : 422).
+      if (error instanceof ContextNotFoundError && command.workspace !== null) {
+        throw new WorkspaceNotFoundError(command.workspace)
+      }
+      throw error
+    }
   }
 
   update(slug: string, command: UpdateMissionCommand): Promise<MissionDetail> {

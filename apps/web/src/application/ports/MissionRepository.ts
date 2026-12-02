@@ -36,6 +36,16 @@ export interface CreateMissionCommand {
     readonly files: readonly string[]
   }
   readonly linkedContextIds: readonly string[]
+  /**
+   * Prérequis : slugs de missions existantes du même lot (`origin.batchId`) et de la même portée
+   * (`MissionRuleError` sinon). La mission est « en attente » tant que l'un n'est pas terminé.
+   */
+  readonly dependsOn: readonly string[]
+  /**
+   * Workspace de la feature (slug) : son journal suit le cycle de vie de la mission. Interdit en
+   * portée personnelle ; `WorkspaceNotFoundError`, `WorkspaceForbiddenError`, `WorkspaceClosedError`.
+   */
+  readonly workspace: string | null
 }
 
 /** « Modifier » une mission à valider ou prête ; refusé si elle a changé depuis `expectedUpdatedAt`. */
@@ -65,7 +75,10 @@ export interface MissionRepository {
    * elle a changé depuis (ex. reprise par une autre session avant la confirmation).
    */
   validate(slug: string, expectedUpdatedAt?: string): Promise<MissionDetail>
-  /** Rejet d'une mission à valider : elle est supprimée. */
+  /**
+   * Rejet d'une mission à valider : elle est supprimée. Refusé (`has-dependents`) tant qu'une
+   * mission en dépend.
+   */
   reject(slug: string, reason: string | null): Promise<void>
   /** Libération forcée d'une mission en cours : elle redevient prête. */
   release(slug: string, expectedUpdatedAt?: string): Promise<MissionDetail>

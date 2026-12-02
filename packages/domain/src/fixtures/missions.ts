@@ -1,8 +1,10 @@
 /**
- * Missions de démo (maquettes 31 à 39) : un lot « Audit perf · page d'accueil Nuxt » créé par la
- * session perf-1 de Brice, avec une mission par statut affiché dans la file. Dates relatives à
- * `DEMO_NOW` (« expire dans 13 j », « réservée depuis 18 min »). Partagées par le seed du serveur et
- * l'adapter in-memory du front.
+ * Missions de démo, partagées par le seed du serveur et l'adapter in-memory du front. Dates relatives
+ * à `DEMO_NOW` (« expire dans 13 j », « réservée depuis 18 min »). Deux lots :
+ * - « Audit perf · page d'accueil Nuxt » (maquettes 31 à 39), créé par la session perf-1 de Brice,
+ *   avec une mission par statut affiché dans la file ;
+ * - « Migration auth · sessions Nitro », rattaché au workspace `migration-auth`, avec des prérequis :
+ *   le contrat (terminé) précède l'API (en cours), le web (débloqué) et iOS (en attente de l'API).
  */
 import type { SessionRef } from '../sessions/session.ts'
 import {
@@ -13,15 +15,18 @@ import {
   type MissionEventActor,
   type MissionEventType,
 } from '../missions/types.ts'
+import type { MissionPrerequisite } from '../missions/dependencies.ts'
 import { MISSION_EVENT_DETAILS } from '../missions/eventDetails.ts'
 import { NUXT4_CONTEXT_ID } from './contexts.ts'
 import { DEMO_NOW } from './now.ts'
-import { DEMO_USERS } from './workspaces.ts'
+import { DEMO_USERS, MIGRATION_AUTH_ID } from './workspaces.ts'
 
 export interface MissionFixture {
   readonly mission: Mission
   /** Journal du cycle de vie, du plus ancien au plus récent. */
   readonly events: readonly MissionEvent[]
+  /** Slugs des prérequis : missions du même lot, déclarées avant celle-ci. */
+  readonly dependsOn: readonly string[]
 }
 
 const NOW_MS = Date.parse(DEMO_NOW)
@@ -34,19 +39,42 @@ function ago(ms: number): string {
 }
 
 const FRONT = 'allovoisins/front'
+const API = 'allovoisins/api'
+const IOS = 'allovoisins/ios'
 export const AUDIT_BATCH_ID = 'audit-perf-home-2026-11'
 export const AUDIT_COMMIT = 'a41c9e2'
 const AUDIT_LABEL = 'Audit perf · page d’accueil Nuxt'
 /** Création du lot : la veille (« expire dans 13 j »). */
 const AUDIT_AT = 21 * HOUR
 
-function session(user: keyof typeof DEMO_USERS, sessionLabel: string): SessionRef {
-  return { userId: DEMO_USERS[user].id, userName: DEMO_USERS[user].name, sessionLabel, repo: FRONT }
+function session(
+  user: keyof typeof DEMO_USERS,
+  sessionLabel: string,
+  repo: string = FRONT,
+): SessionRef {
+  return { userId: DEMO_USERS[user].id, userName: DEMO_USERS[user].name, sessionLabel, repo }
 }
 
 const PERF_1 = session('brice', 'perf-1')
 const WEB_2 = session('camille', 'web-2')
 const BRICE = { userId: DEMO_USERS.brice.id }
+
+/** Lot d'origine : libellé, session qui l'a créé, workspace rattaché. */
+interface Lot {
+  readonly label: string
+  readonly batchId: string
+  readonly session: SessionRef
+  readonly commit: string
+  readonly workspaceId: string | null
+}
+
+const AUDIT_LOT: Lot = {
+  label: AUDIT_LABEL,
+  batchId: AUDIT_BATCH_ID,
+  session: PERF_1,
+  commit: AUDIT_COMMIT,
+  workspaceId: null,
+}
 
 /** Prompt de la maquette 35 (« Lazy-load du carrousel de la home »). */
 export const LCP_PROMPT = [
@@ -75,12 +103,13 @@ export const LCP_PROMPT = [
   '- Tests du composant verts. Aucun changement visuel au-dessus de la ligne de flottaison.',
 ].join('\n')
 
-/** Prompt court mais complet (gabarit §8.3) pour les autres axes de l'audit. */
-function auditPrompt(
+/** Prompt court mais complet (gabarit §8.3). */
+function templatePrompt(
   goal: string,
   finding: string,
   files: readonly string[],
   todo: string,
+  acceptance: string,
 ): string {
   return [
     '## Objectif',
@@ -89,7 +118,7 @@ function auditPrompt(
     '',
     '## Constat',
     '',
-    `Audit du 25 nov., commit \`${AUDIT_COMMIT}\`. ${finding}`,
+    finding,
     '',
     '## Fichiers',
     '',
@@ -101,8 +130,24 @@ function auditPrompt(
     '',
     '## Critères d’acceptation',
     '',
-    '- Gain mesuré sur 3 passages Lighthouse mobile, sans régression visuelle.',
+    `- ${acceptance}`,
   ].join('\n')
+}
+
+/** Autres axes de l'audit perf. */
+function auditPrompt(
+  goal: string,
+  finding: string,
+  files: readonly string[],
+  todo: string,
+): string {
+  return templatePrompt(
+    goal,
+    `Audit du 25 nov., commit \`${AUDIT_COMMIT}\`. ${finding}`,
+    files,
+    todo,
+    'Gain mesuré sur 3 passages Lighthouse mobile, sans régression visuelle.',
+  )
 }
 
 interface Spec {
@@ -118,9 +163,13 @@ interface Spec {
   readonly createdAgo: number
   readonly linkedContextIds?: MissionCore['linkedContextIds']
   readonly freshness?: MissionCore['freshness']
+  /** Défaut : le lot de l'audit perf, sur le front. */
+  readonly lot?: Lot
+  readonly repo?: string
 }
 
 function core(spec: Spec, updatedAgo: number): MissionCore {
+  const lot = spec.lot ?? AUDIT_LOT
   return {
     id: spec.id,
     slug: spec.slug,
@@ -130,11 +179,16 @@ function core(spec: Spec, updatedAgo: number): MissionCore {
     priority: spec.priority,
     tags: spec.tags,
     scope: { kind: 'team', team: 'allovoisins' },
-    origin: { label: AUDIT_LABEL, batchId: AUDIT_BATCH_ID, session: PERF_1, createdBy: 'brice' },
-    codeRef: { repo: FRONT, commit: AUDIT_COMMIT, files: spec.files },
+    origin: {
+      label: lot.label,
+      batchId: lot.batchId,
+      session: lot.session,
+      createdBy: lot.session.userId,
+    },
+    codeRef: { repo: spec.repo ?? FRONT, commit: lot.commit, files: spec.files },
     freshness: spec.freshness ?? null,
     linkedContextIds: spec.linkedContextIds ?? [],
-    workspaceId: null,
+    workspaceId: lot.workspaceId,
     suspicious: false,
     createdAt: ago(spec.createdAgo),
     expiresAt: ago(spec.createdAgo - MISSION_EXPIRY_MS),
@@ -268,11 +322,11 @@ const PREFETCH: Spec = {
 }
 
 function created(spec: Spec): MissionEvent {
-  return event(spec, 'created', PERF_1, spec.createdAgo, 'draft')
+  return event(spec, 'created', (spec.lot ?? AUDIT_LOT).session, spec.createdAgo, 'draft')
 }
 
 /** Une mission par statut de la file (maquette 31), et la mission terminée de la maquette 38. */
-export const MISSION_FIXTURES: readonly MissionFixture[] = [
+const AUDIT_MISSIONS: readonly Omit<MissionFixture, 'dependsOn'>[] = [
   {
     mission: { ...core(LCP, VALIDATED_AGO), ...OPEN, status: 'ready', validation: VALIDATION },
     events: [created(LCP), event(LCP, 'validated', BRICE, VALIDATED_AGO)],
@@ -356,3 +410,196 @@ export const MISSION_FIXTURES: readonly MissionFixture[] = [
     ],
   },
 ]
+
+// ── Lot à dépendances (orchestration multi-plateformes) ───────────────────────
+
+export const AUTH_BATCH_ID = 'auth-sessions-2026-11'
+const AUTH_COMMIT = 'c7d2f10'
+const API_1 = session('brice', 'api-1', API)
+
+const AUTH_LOT: Lot = {
+  label: 'Migration auth · sessions Nitro',
+  batchId: AUTH_BATCH_ID,
+  session: session('brice', 'auth-1'),
+  commit: AUTH_COMMIT,
+  workspaceId: MIGRATION_AUTH_ID,
+}
+/** Création du lot : il y a 3 h ; validé 10 min plus tard. */
+const AUTH_AT = 3 * HOUR
+const AUTH_VALIDATED_AGO = AUTH_AT - 10 * MINUTE
+const AUTH_VALIDATION = { by: 'brice', at: ago(AUTH_VALIDATED_AGO) }
+/** Fin du contrat : le web est débloqué dans la même transaction. */
+const CONTRACT_DONE_AGO = 90 * MINUTE
+const API_TAKEN_AGO = 80 * MINUTE
+
+function authPrompt(goal: string, files: readonly string[], todo: string): string {
+  return templatePrompt(
+    goal,
+    `Workspace migration-auth, commit \`${AUTH_COMMIT}\`. Le JWT est stocké en localStorage ; la session httpOnly gérée par Nitro le remplace (cookie av_session).`,
+    files,
+    todo,
+    'Parcours de connexion vert sur la plateforme, sans régression de POST /auth/token.',
+  )
+}
+
+function authSpec(
+  slug: string,
+  title: string,
+  summary: string,
+  repo: string,
+  files: readonly string[],
+  todo: string,
+  createdAgo: number,
+): Spec {
+  return {
+    id: `mission-${slug}`,
+    slug,
+    title,
+    summary,
+    prompt: authPrompt(summary, files, todo),
+    priority: 'P1',
+    tags: ['auth', repo.slice(repo.indexOf('/') + 1)],
+    files,
+    createdAgo,
+    lot: AUTH_LOT,
+    repo,
+  }
+}
+
+const CONTRACT = authSpec(
+  'auth-contrat-session',
+  'Publier le contrat de POST /auth/session',
+  'Contrat OpenAPI de la session httpOnly, avant les implémentations',
+  API,
+  ['openapi/auth.yaml'],
+  'Décrire POST /auth/session, le cookie av_session et la fin de POST /auth/token.',
+  AUTH_AT,
+)
+const ENDPOINT = authSpec(
+  'auth-endpoint-session',
+  'Implémenter POST /auth/session',
+  'Endpoint Nitro qui pose le cookie de session av_session',
+  API,
+  ['server/api/auth/session.post.ts'],
+  'Implémenter l’endpoint selon le contrat publié.',
+  AUTH_AT - MINUTE,
+)
+const WEB = authSpec(
+  'auth-session-web',
+  'Brancher le front sur la session Nitro',
+  'Le front lit la session par cookie au lieu du JWT en localStorage',
+  FRONT,
+  ['apps/web/src/auth/useSession.ts'],
+  'Remplacer la lecture du JWT par la session, selon le contrat publié.',
+  AUTH_AT - 2 * MINUTE,
+)
+const IOS_APP = authSpec(
+  'auth-session-ios',
+  'Passer l’app iOS au cookie de session',
+  'L’app iOS garde le cookie av_session au lieu du JWT',
+  IOS,
+  ['App/Auth/SessionStore.swift'],
+  'Stocker le cookie de session et le renvoyer, une fois l’endpoint déployé.',
+  AUTH_AT - 3 * MINUTE,
+)
+
+function validated(spec: Spec): MissionEvent {
+  return event(spec, 'validated', BRICE, AUTH_VALIDATED_AGO)
+}
+
+const AUTH_MISSIONS: readonly MissionFixture[] = [
+  {
+    mission: {
+      ...core(CONTRACT, CONTRACT_DONE_AGO),
+      status: 'done',
+      validation: AUTH_VALIDATION,
+      claim: null,
+      result: {
+        summary:
+          'Contrat publié : POST /auth/session pose le cookie av_session ; POST /auth/token reste disponible jusqu’à la fin de la migration.',
+        deliverables: [{ kind: 'pr', ref: '!1290' }],
+        metrics: [],
+        acceptanceMet: true,
+      },
+      dropReason: null,
+      closedAt: ago(CONTRACT_DONE_AGO),
+    },
+    events: [
+      created(CONTRACT),
+      validated(CONTRACT),
+      event(CONTRACT, 'taken', API_1, AUTH_VALIDATED_AGO - 5 * MINUTE),
+      event(CONTRACT, 'completed', API_1, CONTRACT_DONE_AGO),
+    ],
+    dependsOn: [],
+  },
+  {
+    mission: {
+      ...core(ENDPOINT, API_TAKEN_AGO),
+      ...OPEN,
+      status: 'in_progress',
+      validation: AUTH_VALIDATION,
+      claim: { session: API_1, acquiredAt: ago(API_TAKEN_AGO), expiresAt: ago(-25 * MINUTE) },
+    },
+    events: [
+      created(ENDPOINT),
+      validated(ENDPOINT),
+      event(
+        ENDPOINT,
+        'unblocked',
+        { system: 'job' },
+        CONTRACT_DONE_AGO,
+        MISSION_EVENT_DETAILS.unblocked,
+      ),
+      event(ENDPOINT, 'taken', API_1, API_TAKEN_AGO),
+    ],
+    dependsOn: [CONTRACT.slug],
+  },
+  {
+    mission: {
+      ...core(WEB, CONTRACT_DONE_AGO),
+      ...OPEN,
+      status: 'ready',
+      validation: AUTH_VALIDATION,
+      // Déblocage : l'échéance repart de la fin du contrat (`unblock` du domaine).
+      expiresAt: ago(CONTRACT_DONE_AGO - MISSION_EXPIRY_MS),
+    },
+    events: [
+      created(WEB),
+      validated(WEB),
+      event(
+        WEB,
+        'unblocked',
+        { system: 'job' },
+        CONTRACT_DONE_AGO,
+        MISSION_EVENT_DETAILS.unblocked,
+      ),
+    ],
+    dependsOn: [CONTRACT.slug],
+  },
+  {
+    mission: {
+      ...core(IOS_APP, AUTH_VALIDATED_AGO),
+      ...OPEN,
+      status: 'ready',
+      validation: AUTH_VALIDATION,
+    },
+    events: [created(IOS_APP), validated(IOS_APP)],
+    dependsOn: [CONTRACT.slug, ENDPOINT.slug],
+  },
+]
+
+export const MISSION_FIXTURES: readonly MissionFixture[] = [
+  ...AUDIT_MISSIONS.map((fixture) => ({ ...fixture, dependsOn: [] })),
+  ...AUTH_MISSIONS,
+]
+
+/** Prérequis d'une mission des fixtures (slug, titre, statut), dans l'ordre déclaré. */
+export function fixturePrerequisites(slug: string): MissionPrerequisite[] {
+  const fixture = MISSION_FIXTURES.find(({ mission }) => mission.slug === slug)
+  return (fixture?.dependsOn ?? []).flatMap((prerequisite) => {
+    const found = MISSION_FIXTURES.find(({ mission }) => mission.slug === prerequisite)?.mission
+    return found === undefined
+      ? []
+      : [{ slug: found.slug, title: found.title, status: found.status }]
+  })
+}

@@ -35,7 +35,13 @@ import {
   type WorkspaceList,
 } from '@context-hub/domain/workspaces/types.ts'
 import { DEMO_USERS } from '@context-hub/domain/fixtures/workspaces.ts'
-import { visibleState, type InMemoryState, type WorkspaceRecord } from './InMemoryStore.ts'
+import {
+  appendEntry,
+  isReaderMember,
+  visibleState,
+  type InMemoryState,
+  type WorkspaceRecord,
+} from './InMemoryStore.ts'
 import type { MockMode } from './mockMode.ts'
 import {
   simulateMutation,
@@ -70,7 +76,9 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
   list(filter: WorkspaceListFilter): Promise<WorkspaceList> {
     return simulatePrimary(this.simulation, () => {
       const now = this.clock.now()
+      // Comme le serveur (`listForMember`) : seulement les workspaces dont le lecteur est membre.
       const items = this.records()
+        .filter((record) => isReaderMember(record))
         .map((record) => this.view(record))
         .sort((a, b) => b.workspace.lastActivityAt.localeCompare(a.workspace.lastActivityAt))
         .map((record) => ({
@@ -251,10 +259,7 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
   private access(slug: string): WorkspaceRecord {
     const record = this.records().find((candidate) => candidate.workspace.slug === slug)
     if (!record) throw new WorkspaceNotFoundError(slug)
-    if (
-      this.mode() === 'ws-forbidden' ||
-      !record.members.some((member) => member.userId === CURRENT_USER.id)
-    ) {
+    if (this.mode() === 'ws-forbidden' || !isReaderMember(record)) {
       throw new WorkspaceForbiddenError(slug)
     }
     return this.view(record)
@@ -277,16 +282,7 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
     record: WorkspaceRecord,
     entry: Omit<WorkspaceEntry, 'workspaceId' | 'seq' | 'createdAt'>,
   ): WorkspaceEntry {
-    const createdAt = this.clock.now().toISOString()
-    const created: WorkspaceEntry = {
-      ...entry,
-      workspaceId: record.workspace.id,
-      seq: record.entries.length + 1,
-      createdAt,
-    }
-    record.entries.push(created)
-    record.workspace = { ...record.workspace, lastActivityAt: createdAt }
-    return created
+    return appendEntry(record, entry, this.clock.now())
   }
 
   private appendSystem(record: WorkspaceRecord, system: SystemSource, body: string): void {

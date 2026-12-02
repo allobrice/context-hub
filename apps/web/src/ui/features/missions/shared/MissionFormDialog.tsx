@@ -126,6 +126,9 @@ export function MissionFormDialog({ open, mode, onCancel, onSaved }: MissionForm
         origin: { label: originLabel, batchId: null },
         codeRef: { repo, commit, files: splitList(files) },
         linkedContextIds: [],
+        // Le formulaire ne pose ni prérequis ni workspace : les lots sont créés par les sessions.
+        dependsOn: [],
+        workspace: null,
       },
       {
         onSuccess: (detail) => {

@@ -137,6 +137,12 @@ $columns: 44px minmax(0, 3fr) 150px 170px 190px 130px;
   border-radius: 50%;
 }
 
+// Missions en attente non lues (échec) : les prêtes ne sont pas séparées.
+.originNote {
+  color: var(--fg-3);
+  font-size: var(--text-xs);
+}
+
 // Couleurs par statut : segments de la barre et points de la légende.
 .segmentDone {
   background-color: var(--ok);
@@ -148,6 +154,20 @@ $columns: 44px minmax(0, 3fr) 150px 170px 190px 130px;
 
 .segmentReady {
   background-color: var(--border-strong);
+}
+
+// En attente d'un prérequis : la teinte des prêtes, hachurée (barre) ou évidée (légende).
+.segmentWaiting {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--border-strong) 0 2px,
+    var(--surface-2) 2px 4px
+  );
+}
+
+.legendDot.segmentWaiting {
+  border: 1px solid var(--border-strong);
+  background: transparent;
 }
 
 .segmentDraft {

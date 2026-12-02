@@ -22,6 +22,7 @@ export const missionKeys = {
   all: ['missions'] as const,
   lists: ['missions', 'list'] as const,
   batches: ['missions', 'batch'] as const,
+  details: ['missions', 'detail'] as const,
   list: (query: MissionListQuery) => ['missions', 'list', normalizeListQuery(query)] as const,
   batch: (batchId: string) => ['missions', 'batch', batchId] as const,
   detail: (slug: string) => ['missions', 'detail', slug] as const,
@@ -48,6 +49,37 @@ export function useMissionBatch(batchId: string | null) {
   })
 }
 
+/**
+ * Missions en attente d'un lot, pour la légende du bloc « Origine » : le lot ne compte que les
+ * statuts, l'attente est lue sur les missions prêtes du lot (même entrée de cache que le filtre
+ * « Prêtes » de ce lot).
+ */
+export function useBatchWaitingCount(batchId: string) {
+  const { missions } = useServices()
+  const query = normalizeListQuery({ filter: 'ready', tags: [], repo: null, batchId })
+  return useQuery({
+    queryKey: missionKeys.list(query),
+    queryFn: () => missions.list(query),
+    select: (list) => list.items.filter((mission) => mission.waiting).length,
+  })
+}
+
+/**
+ * Missions du lot qui dépendent de `slug`, parmi celles que le lecteur voit : « Rejeter » est refusé
+ * tant qu'il y en a une (`has-dependents`). Chargé seulement pour une mission à valider d'un lot.
+ */
+export function useVisibleDependents(slug: string, batchId: string | null, enabled: boolean) {
+  const { missions } = useServices()
+  const query = normalizeListQuery({ filter: 'all', tags: [], repo: null, batchId })
+  return useQuery({
+    queryKey: missionKeys.list(query),
+    queryFn: () => missions.list(query),
+    enabled: enabled && batchId !== null,
+    select: (list) =>
+      list.items.filter((mission) => mission.dependsOn.some((prereq) => prereq.slug === slug)),
+  })
+}
+
 export function useMission(slug: string) {
   const { missions } = useServices()
   return useQuery({ queryKey: missionKeys.detail(slug), queryFn: () => missions.get(slug) })
@@ -55,17 +87,25 @@ export function useMission(slug: string) {
 
 /**
  * Après une écriture : file, lots et compteur de la sidebar sont rechargés. Le détail renvoyé par
- * l'écriture est mis en cache tel quel, sans être redemandé ; les autres détails ne changent pas.
+ * l'écriture est mis en cache tel quel, sans être redemandé. Les AUTRES détails sont invalidés : un
+ * détail porte l'état de ses prérequis (`dependsOn`, `waiting`), qu'une transition d'une autre
+ * mission change (rouvrir ou abandonner un prérequis remet sa dépendante en attente). Seuls les
+ * détails affichés sont relus tout de suite, les autres au prochain montage.
  */
 function useInvalidateMissions() {
   const queryClient = useQueryClient()
   return (detail?: MissionDetail) => {
+    const written = detail?.mission.slug
     if (detail !== undefined) {
       queryClient.setQueryData(missionKeys.detail(detail.mission.slug), detail)
     }
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: missionKeys.lists }),
       queryClient.invalidateQueries({ queryKey: missionKeys.batches }),
+      queryClient.invalidateQueries({
+        queryKey: missionKeys.details,
+        predicate: (query) => query.queryKey[2] !== written,
+      }),
       queryClient.invalidateQueries({ queryKey: queryKeys.overview }),
     ])
   }

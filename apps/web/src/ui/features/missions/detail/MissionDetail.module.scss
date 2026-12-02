@@ -75,7 +75,7 @@
 }
 
 .title {
-  font-size: 20px;
+  font-size: var(--text-2xl);
   font-weight: 700;
 }
 
@@ -220,6 +220,11 @@
   font-size: var(--text-xs);
 }
 
+// Prérequis expiré ou abandonné : la mission ne pourra pas être prise sans action humaine.
+.panelFootWarn {
+  color: var(--warn);
+}
+
 .list {
   margin: 0;
   padding: 0;
@@ -253,7 +258,7 @@
 // Sections du prompt (« ## Objectif » rendu en h3) : petites capitales, comme la maquette 35.
 // Préfixé par le panneau pour l'emporter sur les styles de MarkdownView.
 .promptPanel .prompt {
-  font-size: 13.5px;
+  font-size: var(--text-prose);
   line-height: 1.6;
 
   h3 {
@@ -302,7 +307,7 @@
 }
 
 .resultPanel .resultSummary {
-  font-size: 13.5px;
+  font-size: var(--text-prose);
   line-height: 1.6;
 }
 
@@ -429,6 +434,45 @@
   dd {
     margin: 0;
   }
+}
+
+.factLink {
+  @include focus-ring;
+
+  color: var(--accent-text);
+}
+
+// Prérequis : titre (lien) et slug, statut à droite, comme les fichiers du code d'origine.
+.prereqRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.prereqText {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  gap: 1px;
+  min-width: 0;
+}
+
+.prereqLink {
+  @include truncate;
+  @include focus-ring;
+
+  color: var(--accent-text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.prereqSlug {
+  @include mono(var(--text-xs));
+  @include truncate;
+
+  color: var(--fg-3);
 }
 
 .historyRow {

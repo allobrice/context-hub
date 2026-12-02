@@ -8,7 +8,7 @@ import { countBy } from '@context-hub/domain/library/criteria.ts'
 import type { Collection } from '@context-hub/domain/taxonomy/types.ts'
 import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
 import type { CollectionRecord } from '@context-hub/domain/fixtures/collections.ts'
-import { visibleState, type InMemoryState } from './InMemoryStore.ts'
+import { isReaderMember, visibleState, type InMemoryState } from './InMemoryStore.ts'
 import { simulateSecondary, type SimulationOptions } from './simulation.ts'
 
 /** Compteurs d'une collection, calculés à partir des contextes. */
@@ -50,11 +50,13 @@ export class InMemoryOverviewRepository implements OverviewRepository {
         },
         tagNames: tags.map((tag) => tag.name).sort((a, b) => a.localeCompare(b, 'fr')),
         mcpServer: { status: 'online', transport: 'HTTP' },
+        // Comme le serveur (`workspaces.list(viewer, 'open')`) : workspaces ouverts dont le lecteur
+        // est membre.
         openWorkspaceCount:
           this.simulation.mode() === 'ws-empty'
             ? 0
             : visibleState(this.state, this.simulation.mode()).workspaces.filter(
-                (record) => record.workspace.status === 'open',
+                (record) => record.workspace.status === 'open' && isReaderMember(record),
               ).length,
         missionTodoCount:
           this.simulation.mode() === 'missions-empty'

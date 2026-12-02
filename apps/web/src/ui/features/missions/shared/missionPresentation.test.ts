@@ -1,20 +1,33 @@
 import { describe, expect, it } from 'vitest'
 
 import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
-import { MISSION_FIXTURES } from '@context-hub/domain/fixtures/missions.ts'
-import { toMissionSummary, type Mission } from '@context-hub/domain/missions/types.ts'
+import { MISSION_FIXTURES, fixturePrerequisites } from '@context-hub/domain/fixtures/missions.ts'
+import {
+  toMissionSummary,
+  type Mission,
+  type MissionEvent,
+  type MissionEventActor,
+} from '@context-hub/domain/missions/types.ts'
 import { toMissionView } from '@context-hub/domain/missions/view.ts'
 
+import { actorName } from '../detail/missionDetailPresentation.ts'
 import {
   batchSegments,
+  closedPrerequisites,
   codeRefState,
   shortCommit,
   deadlineLabel,
+  DISPLAY_STATUS_LABELS,
+  DISPLAY_STATUS_TONES,
+  displayStatus,
   lifecycleSteps,
   statusSubline,
 } from './missionPresentation.ts'
 
 const NOW = new Date(DEMO_NOW)
+
+/** Résolution des noms du détail (`actorName`), avec les noms renvoyés par le serveur. */
+const nameOf = (actor: MissionEventActor) => actorName(actor, { brice: 'Brice' })
 
 function fixture(slug: string) {
   const found = MISSION_FIXTURES.find(({ mission }) => mission.slug === slug)
@@ -86,9 +99,77 @@ describe('file (maquette 31)', () => {
   })
 })
 
+describe('missions en attente (prérequis non terminés)', () => {
+  function view(slug: string) {
+    return toMissionSummary(toMissionView(fixture(slug).mission, fixturePrerequisites(slug)))
+  }
+
+  it('prête avec un prérequis en cours : « En attente », ton neutre', () => {
+    const ios = view('auth-session-ios')
+    expect(displayStatus(ios)).toBe('waiting')
+    expect(DISPLAY_STATUS_LABELS[displayStatus(ios)]).toBe('En attente')
+    expect(DISPLAY_STATUS_TONES[displayStatus(ios)]).toBe('neutral')
+  })
+
+  it('sous-ligne : seuls les prérequis non terminés, avec leur statut', () => {
+    expect(statusSubline(view('auth-session-ios'), NOW)).toBe(
+      'attend : auth-endpoint-session (en cours)',
+    )
+  })
+
+  it('échéance suspendue tant qu’un prérequis vivant la retient, décomptée sinon', () => {
+    const ios = view('auth-session-ios')
+    expect(deadlineLabel(ios, NOW)).toBe('échéance suspendue')
+    // Échéance dépassée : sans prérequis vivant, elle n'est plus retenue.
+    const due = { ...ios, expiresAt: '2026-11-01T00:00:00.000Z' }
+    expect(deadlineLabel(due, NOW)).toBe('échéance suspendue')
+    const onlyDropped = {
+      ...due,
+      dependsOn: ios.dependsOn.map((prereq) =>
+        prereq.status === 'in_progress' ? { ...prereq, status: 'dropped' as const } : prereq,
+      ),
+    }
+    expect(deadlineLabel(onlyDropped, NOW)).toBe('échéance dépassée')
+    expect(deadlineLabel(view('auth-session-web'), NOW)).toMatch(/^expire dans /)
+  })
+
+  it('prérequis expiré ou abandonné : « bloquée », il ne se terminera pas de lui-même', () => {
+    const ios = view('auth-session-ios')
+    const dependsOn = [
+      ...ios.dependsOn,
+      { slug: 'auth-vieux-contrat', title: 'Vieux contrat', status: 'expired' as const },
+    ]
+    expect(closedPrerequisites(dependsOn).map((prereq) => prereq.slug)).toEqual([
+      'auth-vieux-contrat',
+    ])
+    expect(statusSubline({ ...ios, dependsOn }, NOW)).toBe('bloquée : auth-vieux-contrat (expirée)')
+  })
+
+  it('prérequis terminés (débloquée) ou mission non prête : le statut reste le sien', () => {
+    expect(displayStatus(view('auth-session-web'))).toBe('ready')
+    expect(statusSubline(view('auth-session-web'), NOW)).toBe('en attente d’une session')
+    expect(displayStatus(view('auth-endpoint-session'))).toBe('in_progress')
+  })
+
+  it('bloc « Origine » : les missions en attente sont comptées à part des prêtes', () => {
+    const counts = { draft: 0, ready: 2, in_progress: 1, done: 1, dropped: 0, expired: 0 }
+    expect(batchSegments(counts, 1).map((segment) => [segment.status, segment.label])).toEqual([
+      ['done', '1 terminée'],
+      ['in_progress', '1 en cours'],
+      ['ready', '1 prête'],
+      ['waiting', '1 en attente'],
+    ])
+    expect(batchSegments({ ...counts, ready: 1 }, 1).map((segment) => segment.status)).toEqual([
+      'done',
+      'in_progress',
+      'waiting',
+    ])
+  })
+})
+
 describe('frise du cycle de vie (maquettes 34–38)', () => {
   function steps(mission: Mission, slug = mission.slug) {
-    return lifecycleSteps(mission, fixture(slug).events, NOW, () => 'Brice').map((step) => [
+    return lifecycleSteps(mission, fixture(slug).events, NOW, nameOf).map((step) => [
       step.label,
       step.state,
       step.detail,
@@ -124,10 +205,20 @@ describe('frise du cycle de vie (maquettes 34–38)', () => {
   it('terminée : « En cours » montre la durée prise → fin, quelle que soit l’horloge', () => {
     const { mission, events } = fixture('perf-images-avif')
     const takenDetail = (now: Date) =>
-      lifecycleSteps(mission, events, now, () => 'Brice').find((step) => step.label === 'En cours')
-        ?.detail
+      lifecycleSteps(mission, events, now, nameOf).find((step) => step.label === 'En cours')?.detail
     // Prise il y a 5 h, terminée il y a 3 h : 2 h de traitement (et non 5 h jusqu'à maintenant).
     expect(takenDetail(NOW)).toBe('web-2 · 2 h')
     expect(takenDetail(new Date(NOW.getTime() + 30 * 24 * 60 * 60 * 1000))).toBe('web-2 · 2 h')
+  })
+
+  it('prise par un humain : son nom, comme dans l’historique, jamais son identifiant', () => {
+    const { mission, events } = fixture('perf-images-avif')
+    const byHuman = events.map((event): MissionEvent =>
+      event.type === 'taken' ? { ...event, actor: { userId: 'brice' } } : event,
+    )
+    expect(
+      lifecycleSteps(mission, byHuman, NOW, nameOf).find((step) => step.label === 'En cours')
+        ?.detail,
+    ).toBe('Brice · 2 h')
   })
 })
