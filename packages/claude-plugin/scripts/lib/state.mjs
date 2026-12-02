@@ -266,3 +266,35 @@ export function deleteWorkerState(dataDir, sessionId) {
   const path = pathOf(dataDir, 'workers', sessionId)
   if (path !== null) rmSync(path, { force: true })
 }
+
+/**
+ * Supprime l'état de mission seulement s'il désigne toujours `held` (même slug, même jeton) : un
+ * autre hook de la même session a pu prendre une autre mission pendant un appel au serveur.
+ * @param {string} dataDir
+ * @param {string} sessionId
+ * @param {Pick<MissionState, 'slug' | 'token'>} held
+ */
+export function deleteMissionStateIf(dataDir, sessionId, held) {
+  const current = readMissionState(dataDir, sessionId)
+  if (current?.slug === held.slug && current.token === held.token) {
+    deleteMissionState(dataDir, sessionId)
+  }
+}
+
+/**
+ * Supprime l'état ouvrier seulement s'il porte toujours l'accord `worker` (même lot, même tag, même
+ * date d'accord) : la commande a pu être retapée pendant un appel au serveur.
+ * @param {string} dataDir
+ * @param {string} sessionId
+ * @param {Pick<WorkerState, 'batch' | 'tag' | 'consentAt'>} worker
+ */
+export function deleteWorkerStateIf(dataDir, sessionId, worker) {
+  const current = readWorkerState(dataDir, sessionId)
+  if (
+    current?.batch === worker.batch &&
+    current.tag === worker.tag &&
+    current.consentAt === worker.consentAt
+  ) {
+    deleteWorkerState(dataDir, sessionId)
+  }
+}

@@ -14,8 +14,8 @@
 import { apiFailure, isRecord } from './api.mjs'
 import { defaultLabel } from './commands.mjs'
 import {
-  deleteMissionState,
-  deleteWorkerState,
+  deleteMissionStateIf,
+  deleteWorkerStateIf,
   isMissionRef,
   readMissionState,
   readState,
@@ -443,7 +443,7 @@ export function missionReminder(input, deps) {
  */
 function closeWorker(input, deps) {
   const worker = readWorkerState(deps.config.dataDir, input.session_id)
-  if (worker !== null) deleteWorkerState(deps.config.dataDir, input.session_id)
+  if (worker !== null) deleteWorkerStateIf(deps.config.dataDir, input.session_id, worker)
   return worker
 }
 
@@ -461,7 +461,7 @@ function activeWorker(input, deps) {
   if (!Number.isNaN(consentAt) && deps.now().getTime() - consentAt < WORKER_CONSENT_TTL_MS) {
     return { worker, notice: null }
   }
-  deleteWorkerState(deps.config.dataDir, input.session_id)
+  deleteWorkerStateIf(deps.config.dataDir, input.session_id, worker)
   const held = readMissionState(deps.config.dataDir, input.session_id)
   return {
     worker: null,
@@ -544,7 +544,7 @@ export async function openWorker(input, deps, { batch, tag }, location) {
 export function stopWorker(input, deps) {
   const worker = readWorkerState(deps.config.dataDir, input.session_id)
   if (worker === null) return 'Aucun mode ouvrier ouvert dans cette session : rien à arrêter.'
-  deleteWorkerState(deps.config.dataDir, input.session_id)
+  deleteWorkerStateIf(deps.config.dataDir, input.session_id, worker)
   const held = readMissionState(deps.config.dataDir, input.session_id)
   return [
     `Mode ouvrier fermé (lot « ${worker.batch} », tag « ${worker.tag} ») : plus aucune mission ne sera prise automatiquement.`,
@@ -741,7 +741,7 @@ async function emptyQueue(input, deps, worker) {
           )
           .join(', ')}`
   if (pending.length === 0) {
-    deleteWorkerState(deps.config.dataDir, input.session_id)
+    deleteWorkerStateIf(deps.config.dataDir, input.session_id, worker)
     return {
       text: [
         `Lot « ${worker.batch} » épuisé pour le tag « ${worker.tag} » : aucune mission prête ni en attente (ou lot inconnu). Mode ouvrier fermé ; dis-le à l’utilisateur.`,
@@ -794,7 +794,7 @@ export async function missionHeartbeat(input, deps) {
     }
   }
   if (result.kind === 'http-error' && result.code !== null && LOST_MISSION_CODES.has(result.code)) {
-    deleteMissionState(deps.config.dataDir, input.session_id)
+    deleteMissionStateIf(deps.config.dataDir, input.session_id, held)
     return {
       text: `La mission « ${held.slug} » n’est plus tenue par cette session (${result.code} : terminée, abandonnée, libérée ou réservation expirée). Ne pas continuer à la traiter sans la reprendre (/context-hub:take ${held.slug}).`,
     }

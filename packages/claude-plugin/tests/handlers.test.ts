@@ -913,6 +913,26 @@ describe('missions', () => {
       expect(missionFiles()).toEqual([])
     })
 
+    it('mission remplacée pendant le heartbeat (autre hook) : la nouvelle n’est pas effacée', async () => {
+      const replaced = {
+        version: 1 as const,
+        slug: 'autre-mission',
+        token: 'chmr_autre',
+        label: 'front-aaaa',
+        repo: 'allovoisins/front',
+        takenAt: '2026-11-23T10:11:00.000Z',
+      }
+      routes.set('POST /api/missions/perf-lcp-carrousel/heartbeat', () => {
+        writeMissionState(dataDir, SESSION_A, replaced)
+        return httpError(409, 'MISSION_TRANSITION')
+      })
+      const text = contextOf(
+        await onUserPromptSubmit(input(SESSION_A, { prompt: 'suite' }), deps()),
+      )
+      expect(text).toContain('« perf-lcp-carrousel » n’est plus tenue')
+      expect(readMissionState(dataDir, SESSION_A)).toEqual(replaced)
+    })
+
     it('erreur serveur (502) : l’état est gardé, la mission n’est pas oubliée', async () => {
       routes.set('POST /api/missions/perf-lcp-carrousel/heartbeat', () =>
         httpError(502, 'BAD_GATEWAY'),
@@ -1241,6 +1261,19 @@ describe('mode ouvrier (/context-hub:worker)', () => {
       expect(text).not.toContain('à valider par un humain')
       expect(text).not.toContain('prête(s) mais non servie(s)')
       expect(readWorkerState(dataDir, SESSION_A)).not.toBeNull()
+    })
+
+    it('mode rouvert pendant la lecture du lot (autre hook) : le nouvel accord n’est pas effacé', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok({ taken: null }))
+      routes.set(`GET ${LIST_PATH}`, () => {
+        openWorker({ batch: 'autre-lot', consentAt: '2026-11-23T10:11:59.000Z' })
+        return ok({ items: [] })
+      })
+      const text =
+        contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ?? ''
+      expect(text).toContain('épuisé')
+      expect(readWorkerState(dataDir, SESSION_A)?.batch).toBe('autre-lot')
     })
 
     it('état du lot illisible (serveur injoignable) : le mode reste ouvert', async () => {
