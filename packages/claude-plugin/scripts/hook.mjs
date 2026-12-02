@@ -44,14 +44,20 @@ async function main() {
     return
   }
   if (!isHookInput(input)) return
-  const config = readConfig(process.env)
-  const deps = { config, api: createApi(config, fetch), git: systemGit, now: () => new Date() }
+  /** @type {import('./lib/config.mjs').Config | null} */
+  let config = null
   try {
+    config = readConfig(process.env)
+    const deps = { config, api: createApi(config, fetch), git: systemGit, now: () => new Date() }
     const output = await HANDLERS[event](input, deps)
     if (output !== null) process.stdout.write(JSON.stringify(output))
   } catch (error) {
     const reason = error instanceof Error ? error.name : 'inconnue'
-    if (event === 'PreToolUse' && config.failMode === 'closed') {
+    // Configuration illisible : le mode de panne est relu tel quel dans l'environnement.
+    const failMode =
+      config?.failMode ??
+      (process.env.CONTEXT_HUB_FAIL_MODE?.trim() === 'closed' ? 'closed' : 'open')
+    if (event === 'PreToolUse' && failMode === 'closed') {
       process.stdout.write(
         JSON.stringify({
           hookSpecificOutput: {
@@ -69,4 +75,8 @@ async function main() {
   }
 }
 
-await main()
+try {
+  await main()
+} catch {
+  // Dernier filet (sortie standard fermée…) : le hook sort toujours en code 0, sans sortie.
+}
