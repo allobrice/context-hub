@@ -36,10 +36,11 @@ const MAX_NEXT_TAGS = 10
 
 const COMMAND = /^\s*\/context-hub:([a-z]+(?:-[a-z]+)*)(?:\s+([\s\S]*))?$/
 /**
- * `/worker …` sans espace de noms (Claude Code l'accepte pour une commande de plugin au nom unique).
- * Une autre extension peut avoir sa propre `/worker` : seuls des arguments valides sont retenus.
+ * `/worker stop` sans espace de noms (Claude Code l'accepte pour une commande de plugin au nom
+ * unique) : arrêter est sans danger. Rien d'autre n'est reconnu sans préfixe : une autre extension
+ * peut avoir sa propre `/worker`, et le mode ne s'ouvre que par `/context-hub:worker`.
  */
-const BARE_WORKER = /^\s*\/worker(?:\s+([\s\S]*))?$/
+const BARE_WORKER_STOP = /^\s*\/worker\s+stop\s*$/
 
 /**
  * @param {string} raw
@@ -56,11 +57,7 @@ function labelOf(raw) {
  * @returns {PluginCommand | null} null si ce n'est pas une commande du plugin
  */
 export function parseCommand(prompt) {
-  const bare = BARE_WORKER.exec(prompt)
-  if (bare) {
-    const command = parseWorker(bare[1] ?? '')
-    return command.kind === 'invalid' ? null : command
-  }
+  if (BARE_WORKER_STOP.test(prompt)) return { kind: 'worker-stop' }
   const match = COMMAND.exec(prompt)
   if (!match) return null
   const [, name = '', rest = ''] = match

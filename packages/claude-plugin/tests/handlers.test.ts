@@ -1565,18 +1565,12 @@ describe('mode ouvrier (/context-hub:worker)', () => {
   })
 
   describe('/worker sans espace de noms', () => {
-    it('l’expansion de « worker » fournie par le plugin ouvre le mode', async () => {
+    it('l’expansion de « worker » nu n’ouvre rien, même venue d’un plugin (lequel ?)', async () => {
       routes.set('POST /api/missions/take', () => ok(workerTaken()))
-      const text = contextOf(
-        await onUserPromptExpansion(expansion(`${BATCH} web`, 'worker'), deps()),
-      )
-      expect(text).toContain(`Mode ouvrier ouvert pour le lot « ${BATCH} »`)
-      expect(readWorkerState(dataDir, SESSION_A)?.batch).toBe(BATCH)
-    })
-
-    it('« worker » qui ne vient pas d’un plugin : rien', async () => {
-      const typed = { ...expansion(`${BATCH} web`, 'worker'), command_source: 'project' }
-      expect(await onUserPromptExpansion(typed, deps())).toBeNull()
+      for (const name of ['worker', '/worker', '/context-hub:worker']) {
+        expect(await onUserPromptExpansion(expansion(`${BATCH} web`, name), deps())).toBeNull()
+      }
+      expect(calls).toEqual([])
       expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
     })
 
@@ -1589,11 +1583,16 @@ describe('mode ouvrier (/context-hub:worker)', () => {
       expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
     })
 
-    it('/worker <lot> <tag> vu par UserPromptSubmit : n’ouvre rien et ne prend rien', async () => {
+    it('/worker <a> <b> vu par UserPromptSubmit : prompt ordinaire (le lot ouvert avance)', async () => {
       openWorker()
       routes.set('POST /api/missions/take', () => ok(workerTaken()))
-      await onUserPromptSubmit(input(SESSION_A, { prompt: '/worker autre-lot web' }), deps())
-      expect(calls).toEqual([])
+      const text =
+        contextOf(
+          await onUserPromptSubmit(input(SESSION_A, { prompt: '/worker autre-lot web' }), deps()),
+        ) ?? ''
+      expect(calls).toEqual([{ method: 'POST', path: '/api/missions/take', body: TAKE_BODY }])
+      expect(text).toContain('Mission « badge-web-ecran » prise')
+      expect(text).not.toContain('Compte rendu du hook context-hub pour cette commande')
       expect(readWorkerState(dataDir, SESSION_A)?.batch).toBe(BATCH)
     })
   })

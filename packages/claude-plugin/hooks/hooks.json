@@ -24,7 +24,7 @@
     ],
     "UserPromptExpansion": [
       {
-        "matcher": "^/?(context-hub:)?worker$",
+        "matcher": "^context-hub:worker$",
         "hooks": [
           {
             "type": "command",

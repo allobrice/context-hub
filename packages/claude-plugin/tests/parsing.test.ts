@@ -154,31 +154,38 @@ describe('parseCommand : worker', () => {
   })
 })
 
-describe('/worker sans espace de noms (commande de plugin au nom unique)', () => {
-  it.each([
-    ['/worker stop', { kind: 'worker-stop' }],
-    ['/worker badge-verifie web', { kind: 'worker', batch: 'badge-verifie', tag: 'web' }],
-  ])('%s', (prompt, expected) => {
-    expect(parseCommand(prompt)).toEqual(expected)
+describe('/worker sans espace de noms : seul l’arrêt est reconnu', () => {
+  it('/worker stop', () => {
+    expect(parseCommand('/worker stop')).toEqual({ kind: 'worker-stop' })
   })
 
-  it.each(['/worker', '/worker a b c', '/worker badge;rm web', '/workers stop', '/next perf'])(
-    'n’est pas une commande du plugin : %s',
-    (prompt) => {
-      expect(parseCommand(prompt)).toBeNull()
-    },
-  )
+  it.each([
+    '/worker badge-verifie web',
+    '/worker',
+    '/worker a b c',
+    '/worker stop web',
+    '/workers stop',
+    '/next perf',
+  ])('n’est pas une commande du plugin : %s', (prompt) => {
+    expect(parseCommand(prompt)).toBeNull()
+  })
 
-  it('le matcher UserPromptExpansion accepte context-hub:worker et worker, rien d’autre', () => {
+  it('le matcher UserPromptExpansion n’accepte que context-hub:worker', () => {
     const hooks: unknown = JSON.parse(
       readFileSync(join(import.meta.dirname, '../hooks/hooks.json'), 'utf8'),
     )
     const matcher = /"UserPromptExpansion":\[\{"matcher":"([^"]+)"/.exec(JSON.stringify(hooks))?.[1]
     const pattern = new RegExp(matcher ?? '^$')
-    for (const name of ['context-hub:worker', 'worker', '/worker', '/context-hub:worker']) {
-      expect(pattern.test(name)).toBe(true)
-    }
-    for (const name of ['worker-x', 'autre:worker', 'context-hub:next', 'workers']) {
+    expect(pattern.test('context-hub:worker')).toBe(true)
+    for (const name of [
+      'worker',
+      '/worker',
+      '/context-hub:worker',
+      'worker-x',
+      'autre:worker',
+      'context-hub:next',
+      'context-hub:workers',
+    ]) {
       expect(pattern.test(name)).toBe(false)
     }
   })
