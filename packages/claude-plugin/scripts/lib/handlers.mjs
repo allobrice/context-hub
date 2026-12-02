@@ -43,8 +43,11 @@ const MAX_UNVERIFIED = 20
  * @property {string} [command_source] UserPromptExpansion : ex. `plugin`
  */
 
-/** Seule commande traitée par UserPromptExpansion : elle ouvre le mode ouvrier. */
-const WORKER_COMMAND = 'context-hub:worker'
+/**
+ * Seule commande traitée par UserPromptExpansion : elle ouvre le mode ouvrier. Sans espace de noms
+ * (`worker`) si Claude Code la donne ainsi ; elle doit toujours venir d'un plugin.
+ */
+const WORKER_COMMANDS = new Set(['context-hub:worker', 'worker'])
 
 /**
  * @typedef {{ hookSpecificOutput: { hookEventName: ContextEvent, additionalContext: string }, systemMessage?: string }
@@ -394,7 +397,7 @@ function commandReport(event, text) {
  */
 export async function onUserPromptExpansion(input, deps) {
   if (input.expansion_type !== 'slash_command' || input.command_source !== 'plugin') return null
-  if ((input.command_name ?? '').replace(/^\//, '') !== WORKER_COMMAND) return null
+  if (!WORKER_COMMANDS.has((input.command_name ?? '').replace(/^\//, ''))) return null
   const command = parseWorker(input.command_args ?? '')
   if (command.kind !== 'worker') return null
   return commandReport(

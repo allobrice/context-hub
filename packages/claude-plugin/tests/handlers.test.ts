@@ -1380,6 +1380,40 @@ describe('mode ouvrier (/context-hub:worker)', () => {
     })
   })
 
+  describe('/worker sans espace de noms', () => {
+    it('l’expansion de « worker » fournie par le plugin ouvre le mode', async () => {
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      const text = contextOf(
+        await onUserPromptExpansion(expansion(`${BATCH} web`, 'worker'), deps()),
+      )
+      expect(text).toContain(`Mode ouvrier ouvert pour le lot « ${BATCH} »`)
+      expect(readWorkerState(dataDir, SESSION_A)?.batch).toBe(BATCH)
+    })
+
+    it('« worker » qui ne vient pas d’un plugin : rien', async () => {
+      const typed = { ...expansion(`${BATCH} web`, 'worker'), command_source: 'project' }
+      expect(await onUserPromptExpansion(typed, deps())).toBeNull()
+      expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
+    })
+
+    it('/worker stop vu par UserPromptSubmit ferme le mode', async () => {
+      openWorker()
+      const text = contextOf(
+        await onUserPromptSubmit(input(SESSION_A, { prompt: '/worker stop' }), deps()),
+      )
+      expect(text).toContain(`Mode ouvrier fermé (lot « ${BATCH} »`)
+      expect(readWorkerState(dataDir, SESSION_A)).toBeNull()
+    })
+
+    it('/worker <lot> <tag> vu par UserPromptSubmit : n’ouvre rien et ne prend rien', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      await onUserPromptSubmit(input(SESSION_A, { prompt: '/worker autre-lot web' }), deps())
+      expect(calls).toEqual([])
+      expect(readWorkerState(dataDir, SESSION_A)?.batch).toBe(BATCH)
+    })
+  })
+
   describe('prompt long : la couverture se décide sur le texte injecté', () => {
     /** Prompt de `length` caractères (lignes de 80), terminé par une ligne repérable. */
     function longPrompt(length: number): string {

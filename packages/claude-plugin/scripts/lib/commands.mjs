@@ -1,7 +1,9 @@
 // @ts-check
 /**
  * Les commandes `/context-hub:*` sont traitées par le hook UserPromptSubmit, qui reçoit le texte brut
- * du prompt : les arguments sont validés ici par expressions régulières, sans jamais passer par un shell.
+ * du prompt ; `/context-hub:worker <lot> <tag>` est aussi lue par le hook UserPromptExpansion (seul à
+ * ouvrir le mode ouvrier). Les arguments sont validés ici par expressions régulières, sans jamais
+ * passer par un shell.
  */
 
 export const WORKSPACE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -16,8 +18,9 @@ const MAX_TAG_LENGTH = 60
 const MAX_NEXT_TAGS = 10
 
 /**
- * `mission-create` : le hook ne fait que donner l'identité de la session ; le modèle (skill
- * « créer des missions ») appelle `mission_create` lui-même.
+ * Commande du plugin reconnue dans un prompt. `mission-create` : le hook ne fait que donner
+ * l'identité de la session ; le modèle (skill « créer des missions ») appelle `mission_create`
+ * lui-même.
  * @typedef {{ kind: 'join', slug: string, label: string | null }
  *   | { kind: 'new', title: string, label: string | null }
  *   | { kind: 'status' }
@@ -32,6 +35,11 @@ const MAX_NEXT_TAGS = 10
  */
 
 const COMMAND = /^\s*\/context-hub:([a-z]+(?:-[a-z]+)*)(?:\s+([\s\S]*))?$/
+/**
+ * `/worker …` sans espace de noms (Claude Code l'accepte pour une commande de plugin au nom unique).
+ * Une autre extension peut avoir sa propre `/worker` : seuls des arguments valides sont retenus.
+ */
+const BARE_WORKER = /^\s*\/worker(?:\s+([\s\S]*))?$/
 
 /**
  * @param {string} raw
@@ -48,6 +56,11 @@ function labelOf(raw) {
  * @returns {PluginCommand | null} null si ce n'est pas une commande du plugin
  */
 export function parseCommand(prompt) {
+  const bare = BARE_WORKER.exec(prompt)
+  if (bare) {
+    const command = parseWorker(bare[1] ?? '')
+    return command.kind === 'invalid' ? null : command
+  }
   const match = COMMAND.exec(prompt)
   if (!match) return null
   const [, name = '', rest = ''] = match
