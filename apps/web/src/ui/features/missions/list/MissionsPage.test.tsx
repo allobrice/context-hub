@@ -13,7 +13,9 @@ function radio(name: RegExp) {
   return screen.getByRole('radio', { name })
 }
 
-describe('Missions : file (maquette 31)', () => {
+// Maquette 31 : 4 missions à traiter. Les fixtures y ajoutent le lot « Migration auth » (3 missions
+// ouvertes) : la file compte 7 missions ; filtrée sur le lot de l'audit, elle retrouve la maquette.
+describe('Missions : file (maquette 31 et lot Migration auth)', () => {
   it('liste les missions à traiter par priorité, puis ancienneté', async () => {
     renderApp('/missions')
     const [lcp, fonts, endpoint, web, ios, vendor, footer, ...rest] = await rows()
@@ -36,7 +38,13 @@ describe('Missions : file (maquette 31)', () => {
     expect(endpoint).toHaveTextContent('Implémenter POST /auth/session')
     expect(endpoint).toHaveTextContent('En cours')
     expect(web).toHaveTextContent('Brancher le front sur la session Nitro')
+    expect(web).toHaveTextContent('Prête')
+    expect(web).toHaveTextContent('en attente d’une session')
+    // Prérequis non terminé : « En attente », et ce qui est attendu.
     expect(ios).toHaveTextContent('Passer l’app iOS au cookie de session')
+    expect(ios).toHaveTextContent('En attente')
+    expect(ios).not.toHaveTextContent('Prête')
+    expect(ios).toHaveTextContent('attend : auth-endpoint-session (en cours)')
 
     expect(vendor).toHaveTextContent('P2')
     expect(vendor).toHaveTextContent('Découper le chunk vendor (lodash, dayjs)')
@@ -192,6 +200,25 @@ describe('Missions : bloc Origine', () => {
       }),
     ).toBeInTheDocument()
     expect(await rows()).toHaveLength(4)
+  })
+
+  it('lot à dépendances : les missions en attente sont comptées à part dans la légende', async () => {
+    renderApp('/missions?batch=auth-sessions-2026-11')
+    const origin = await screen.findByRole('region', { name: 'Origine des missions' })
+    expect(origin).toHaveTextContent('Migration auth · sessions Nitro')
+    expect(
+      within(origin).getByRole('img', {
+        name: '4 missions : 1 terminée, 1 en cours, 1 prête, 1 en attente',
+      }),
+    ).toBeInTheDocument()
+    expect(origin).toHaveTextContent('1 terminée1 en cours1 prête1 en attente')
+    expect(await rows()).toHaveLength(3)
+  })
+
+  it('maquette 31 : filtrée sur le lot de l’audit, la file retrouve ses 4 missions à traiter', async () => {
+    renderApp('/missions?batch=audit-perf-home-2026-11')
+    expect(await rows()).toHaveLength(4)
+    expect(within(radio(/^À traiter/)).getByText('4')).toBeInTheDocument()
   })
 })
 

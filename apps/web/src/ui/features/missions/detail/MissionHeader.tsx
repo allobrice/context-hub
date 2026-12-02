@@ -7,10 +7,16 @@ import { useServices } from '../../../app/providers/servicesContext.ts'
 import { Button } from '../../../components/Button/Button.tsx'
 import { ButtonLink } from '../../../components/Button/ButtonLink.tsx'
 import { Tag } from '../../../components/Tag/Tag.tsx'
+import { Tooltip } from '../../../components/Tooltip/Tooltip.tsx'
 import { failureOf } from '../../../lib/errors.ts'
 import { LifecycleTimeline } from '../shared/LifecycleTimeline.tsx'
 import { MissionStatusBadge, PriorityBadge } from '../shared/MissionBadges.tsx'
-import { deadlineLabel, lifecycleSteps, scopeLabel } from '../shared/missionPresentation.ts'
+import {
+  deadlineLabel,
+  displayStatus,
+  lifecycleSteps,
+  scopeLabel,
+} from '../shared/missionPresentation.ts'
 import type { MissionActionMutation, MissionDialog } from './MissionActionDialogs.tsx'
 import { userNameOf } from './missionDetailPresentation.ts'
 import { missionProposal } from './missionProposal.ts'
@@ -21,11 +27,19 @@ export interface MissionHeaderProps {
   action: MissionActionMutation
   /** Un dialog est ouvert : l'échec d'une action s'y affiche, pas dans l'en-tête. */
   dialogOpen: boolean
+  /** Slugs des missions visibles qui dépendent de celle-ci : « Rejeter » est indisponible. */
+  dependents: readonly string[]
   onRequest: (dialog: MissionDialog) => void
 }
 
 /** En-tête (maquettes 34–38) : fil d'Ariane, priorité, titre, statut, méta, actions et frise. */
-export function MissionHeader({ detail, action, dialogOpen, onRequest }: MissionHeaderProps) {
+export function MissionHeader({
+  detail,
+  action,
+  dialogOpen,
+  dependents,
+  onRequest,
+}: MissionHeaderProps) {
   const { clock } = useServices()
   const now = clock.now()
   const { mission, events } = detail
@@ -45,7 +59,7 @@ export function MissionHeader({ detail, action, dialogOpen, onRequest }: Mission
             <h1 className={styles.title}>{mission.title}</h1>
           </div>
           <div className={styles.meta}>
-            <MissionStatusBadge status={mission.status} />
+            <MissionStatusBadge status={displayStatus(mission)} />
             {mission.tags.map((tag) => (
               <Tag key={tag} name={tag} />
             ))}
@@ -56,7 +70,12 @@ export function MissionHeader({ detail, action, dialogOpen, onRequest }: Mission
             <span>{deadlineLabel(mission, now)}</span>
           </div>
         </div>
-        <HeaderActions mission={mission} action={action} onRequest={onRequest} />
+        <HeaderActions
+          mission={mission}
+          action={action}
+          dependents={dependents}
+          onRequest={onRequest}
+        />
       </div>
       {failure !== null && (
         <p role="alert" className={styles.inlineError}>
@@ -75,10 +94,12 @@ export function MissionHeader({ detail, action, dialogOpen, onRequest }: Mission
 function HeaderActions({
   mission,
   action,
+  dependents,
   onRequest,
 }: {
   mission: Mission
   action: MissionActionMutation
+  dependents: readonly string[]
   onRequest: (dialog: MissionDialog) => void
 }) {
   const request = (dialog: MissionDialog) => () => {
@@ -99,7 +120,19 @@ function HeaderActions({
     case 'draft':
       return (
         <div className={styles.actions}>
-          <Button onClick={request('reject')}>Rejeter…</Button>
+          {dependents.length === 0 ? (
+            <Button onClick={request('reject')}>Rejeter…</Button>
+          ) : (
+            <Tooltip
+              content={`Impossible de rejeter : ${dependents.join(', ')} en ${dependents.length > 1 ? 'dépendent' : 'dépend'}.`}
+            >
+              {(trigger) => (
+                <Button aria-disabled="true" {...trigger}>
+                  Rejeter…
+                </Button>
+              )}
+            </Tooltip>
+          )}
           <Button onClick={request('edit')}>Modifier</Button>
           <Button
             variant="primary"

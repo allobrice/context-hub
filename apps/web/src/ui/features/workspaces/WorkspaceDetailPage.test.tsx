@@ -2,6 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { AUTH_BATCH_ID, LCP_PROMPT } from '@context-hub/domain/fixtures/missions.ts'
+
 import { createTestServices, renderApp } from '../../../test/renderApp.tsx'
 
 const URL = '/workspaces/migration-auth'
@@ -112,6 +114,32 @@ describe('Workspace : en direct', () => {
     )
     expect(pages.filter((kind) => kind === 'before')).toEqual(['before'])
     expect(pages.filter((kind) => kind === 'since').length).toBeGreaterThan(0)
+  })
+
+  it('mission rattachée : son cycle de vie arrive au journal, auteur context-hub · mission', async () => {
+    const services = liveServices()
+    renderApp(URL, { services })
+    await journal()
+
+    await services.missions.create({
+      title: 'Passer l’app Android au cookie de session',
+      summary: 'L’app Android garde le cookie av_session',
+      prompt: LCP_PROMPT,
+      priority: 'P1',
+      tags: ['auth'],
+      scope: { kind: 'team', team: 'allovoisins' },
+      origin: { label: 'Migration auth · sessions Nitro', batchId: AUTH_BATCH_ID },
+      codeRef: { repo: 'allovoisins/android', commit: 'c7d2f10', files: [] },
+      linkedContextIds: [],
+      dependsOn: ['auth-endpoint-session'],
+      workspace: 'migration-auth',
+    })
+    const body = await screen.findByText(
+      'Mission « Passer l’app Android au cookie de session » créée (prête)',
+    )
+    const entry = body.closest('li')
+    expect(entry).toHaveTextContent(/^#49Systèmecontext-hubmission/)
+    expect(seqs(await journal())[0]).toBe('#49')
   })
 
   it('composer : publie comme brice · ui, le secret est masqué par le serveur', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
-import { MISSION_FIXTURES } from '@context-hub/domain/fixtures/missions.ts'
+import { MISSION_FIXTURES, fixturePrerequisites } from '@context-hub/domain/fixtures/missions.ts'
 import { toMissionSummary, type Mission } from '@context-hub/domain/missions/types.ts'
 import { toMissionView } from '@context-hub/domain/missions/view.ts'
 
@@ -10,6 +10,9 @@ import {
   codeRefState,
   shortCommit,
   deadlineLabel,
+  DISPLAY_STATUS_LABELS,
+  DISPLAY_STATUS_TONES,
+  displayStatus,
   lifecycleSteps,
   statusSubline,
 } from './missionPresentation.ts'
@@ -83,6 +86,46 @@ describe('file (maquette 31)', () => {
         (segment) => segment.label,
       ),
     ).toEqual(['1 terminée', '1 en cours', '2 prêtes', '1 à valider', '1 abandonnée'])
+  })
+})
+
+describe('missions en attente (prérequis non terminés)', () => {
+  function view(slug: string) {
+    return toMissionSummary(toMissionView(fixture(slug).mission, fixturePrerequisites(slug)))
+  }
+
+  it('prête avec un prérequis en cours : « En attente », ton neutre', () => {
+    const ios = view('auth-session-ios')
+    expect(displayStatus(ios)).toBe('waiting')
+    expect(DISPLAY_STATUS_LABELS[displayStatus(ios)]).toBe('En attente')
+    expect(DISPLAY_STATUS_TONES[displayStatus(ios)]).toBe('neutral')
+  })
+
+  it('sous-ligne : seuls les prérequis non terminés, avec leur statut', () => {
+    expect(statusSubline(view('auth-session-ios'), NOW)).toBe(
+      'attend : auth-endpoint-session (en cours)',
+    )
+  })
+
+  it('prérequis terminés (débloquée) ou mission non prête : le statut reste le sien', () => {
+    expect(displayStatus(view('auth-session-web'))).toBe('ready')
+    expect(statusSubline(view('auth-session-web'), NOW)).toBe('en attente d’une session')
+    expect(displayStatus(view('auth-endpoint-session'))).toBe('in_progress')
+  })
+
+  it('bloc « Origine » : les missions en attente sont comptées à part des prêtes', () => {
+    const counts = { draft: 0, ready: 2, in_progress: 1, done: 1, dropped: 0, expired: 0 }
+    expect(batchSegments(counts, 1).map((segment) => [segment.status, segment.label])).toEqual([
+      ['done', '1 terminée'],
+      ['in_progress', '1 en cours'],
+      ['ready', '1 prête'],
+      ['waiting', '1 en attente'],
+    ])
+    expect(batchSegments({ ...counts, ready: 1 }, 1).map((segment) => segment.status)).toEqual([
+      'done',
+      'in_progress',
+      'waiting',
+    ])
   })
 })
 

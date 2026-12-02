@@ -8,7 +8,12 @@ import { Skeleton } from '../../../components/Skeleton/Skeleton.tsx'
 import { Tag } from '../../../components/Tag/Tag.tsx'
 import { cx } from '../../../lib/cx.ts'
 import { MissionStatusBadge, PriorityBadge } from '../shared/MissionBadges.tsx'
-import { codeRefState, deadlineLabel, statusSubline } from '../shared/missionPresentation.ts'
+import {
+  codeRefState,
+  deadlineLabel,
+  displayStatus,
+  statusSubline,
+} from '../shared/missionPresentation.ts'
 import styles from './MissionsPage.module.scss'
 
 function HeadRow() {
@@ -71,7 +76,7 @@ export function MissionTable({
                 </span>
                 <span role="cell" className={styles.statusCell}>
                   <span>
-                    <MissionStatusBadge status={mission.status} />
+                    <MissionStatusBadge status={displayStatus(mission)} />
                   </span>
                   <span className={styles.subline}>{statusSubline(mission, now)}</span>
                 </span>

@@ -1,17 +1,18 @@
-import type { MissionBatch, MissionStatus } from '@context-hub/domain/missions/types.ts'
+import type { MissionBatch } from '@context-hub/domain/missions/types.ts'
 
 import { Skeleton } from '../../../components/Skeleton/Skeleton.tsx'
 import { cx } from '../../../lib/cx.ts'
 import { plural } from '../../../lib/format.ts'
-import { batchSegments } from '../shared/missionPresentation.ts'
-import { useMissionBatch } from '../shared/useMissions.ts'
+import { batchSegments, type MissionDisplayStatus } from '../shared/missionPresentation.ts'
+import { useBatchWaitingCount, useMissionBatch } from '../shared/useMissions.ts'
 import styles from './MissionsPage.module.scss'
 
 /** Couleur de chaque statut dans la barre d'avancement (maquette 31). */
-const SEGMENT_CLASSES: Readonly<Record<MissionStatus, string | undefined>> = {
+const SEGMENT_CLASSES: Readonly<Record<MissionDisplayStatus, string | undefined>> = {
   done: styles.segmentDone,
   in_progress: styles.segmentInProgress,
   ready: styles.segmentReady,
+  waiting: styles.segmentWaiting,
   draft: styles.segmentDraft,
   dropped: styles.segmentClosed,
   expired: styles.segmentClosed,
@@ -32,9 +33,13 @@ function formatCreatedAt(iso: string): string {
 /** Bloc « Origine » : affiché seulement quand la file est filtrée sur un lot (SPEC §8.4). */
 export function MissionOrigin({ batchId }: { batchId: string }) {
   const query = useMissionBatch(batchId)
+  const waiting = useBatchWaitingCount(batchId)
+  // L'attente ne figure pas dans le lot : sans elle, la légende compterait les missions en attente
+  // parmi les prêtes. Un échec de cette lecture n'empêche pas d'afficher le lot.
+  const isPending = query.isPending || waiting.isPending
   return (
     <div className={styles.originWrap}>
-      {query.isPending && (
+      {isPending && (
         <div
           className={cx(styles.origin, styles.originLoading)}
           aria-busy="true"
@@ -44,13 +49,13 @@ export function MissionOrigin({ batchId }: { batchId: string }) {
           <Skeleton width={360} height={8} />
         </div>
       )}
-      {query.data && <OriginPanel batch={query.data} />}
+      {query.data && !isPending && <OriginPanel batch={query.data} waiting={waiting.data ?? 0} />}
     </div>
   )
 }
 
-function OriginPanel({ batch }: { batch: MissionBatch }) {
-  const segments = batchSegments(batch.counts)
+function OriginPanel({ batch, waiting }: { batch: MissionBatch; waiting: number }) {
+  const segments = batchSegments(batch.counts, waiting)
   const summary = `${plural(batch.total, 'mission', 'missions')} : ${segments
     .map((segment) => segment.label)
     .join(', ')}`

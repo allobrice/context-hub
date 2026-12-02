@@ -10,8 +10,10 @@ import type {
   MissionStatus,
   MissionStatusCounts,
   MissionSummary,
+  MissionView,
   Priority,
 } from '@context-hub/domain/missions/types.ts'
+import { pendingPrerequisites } from '@context-hub/domain/missions/dependencies.ts'
 import { isLeaseExpired } from '@context-hub/domain/sessions/lease.ts'
 
 import type { BadgeTone } from '../../../components/Badge/Badge.tsx'
@@ -40,6 +42,36 @@ export const MISSION_STATUS_TONES: Readonly<Record<MissionStatus, BadgeTone>> = 
   done: 'ok',
   dropped: 'neutral',
   expired: 'neutral',
+}
+
+/**
+ * Statut affiché : le statut, ou « En attente » pour une mission prête dont un prérequis n'est pas
+ * terminé. L'attente est dérivée (`waiting`), jamais stockée : la mission reste `ready` en base.
+ */
+export type MissionDisplayStatus = MissionStatus | 'waiting'
+
+export function displayStatus(
+  mission: Pick<MissionView, 'status' | 'waiting'>,
+): MissionDisplayStatus {
+  return mission.status === 'ready' && mission.waiting ? 'waiting' : mission.status
+}
+
+export const DISPLAY_STATUS_LABELS: Readonly<Record<MissionDisplayStatus, string>> = {
+  ...MISSION_STATUS_LABELS,
+  waiting: 'En attente',
+}
+
+export const DISPLAY_STATUS_TONES: Readonly<Record<MissionDisplayStatus, BadgeTone>> = {
+  ...MISSION_STATUS_TONES,
+  waiting: 'neutral',
+}
+
+/** « attend : auth-endpoint-session (en cours) » : les prérequis non terminés, dans l'ordre. */
+export function waitingSubline(mission: Pick<MissionView, 'dependsOn'>): string {
+  const pending = pendingPrerequisites(mission.dependsOn).map(
+    (prereq) => `${prereq.slug} (${MISSION_STATUS_LABELS[prereq.status].toLowerCase()})`,
+  )
+  return `attend : ${pending.join(', ')}`
 }
 
 export const MISSION_FILTER_LABELS: Readonly<Record<MissionQueueFilter, string>> = {
@@ -121,6 +153,7 @@ export function statusSubline(mission: MissionSummary, now: Date): string {
         ? 'validation requise'
         : `${scopeLabel(mission.scope).toLowerCase()} : validation requise`
     case 'ready':
+      if (mission.waiting) return waitingSubline(mission)
       return changedCodeFiles(mission).length > 0
         ? 'à revérifier avant de prendre'
         : 'en attente d’une session'
@@ -225,26 +258,44 @@ export function lifecycleSteps(
 }
 
 export interface BatchSegment {
-  readonly status: MissionStatus
+  readonly status: MissionDisplayStatus
   readonly count: number
   readonly label: string
 }
 
-/** Barre d'avancement du bloc « Origine » : terminées, en cours, prêtes, à valider, abandonnées. */
-const BATCH_ORDER = ['done', 'in_progress', 'ready', 'draft', 'dropped', 'expired'] as const
+/**
+ * Barre d'avancement du bloc « Origine » : terminées, en cours, prêtes, en attente, à valider,
+ * abandonnées. Les missions en attente sont comptées à part des prêtes (`waiting` ≤ prêtes).
+ */
+const BATCH_ORDER = [
+  'done',
+  'in_progress',
+  'ready',
+  'waiting',
+  'draft',
+  'dropped',
+  'expired',
+] as const satisfies readonly MissionDisplayStatus[]
 
-const BATCH_LABELS: Readonly<Record<MissionStatus, readonly [string, string]>> = {
+const BATCH_LABELS: Readonly<Record<MissionDisplayStatus, readonly [string, string]>> = {
   done: ['terminée', 'terminées'],
   in_progress: ['en cours', 'en cours'],
   ready: ['prête', 'prêtes'],
+  waiting: ['en attente', 'en attente'],
   draft: ['à valider', 'à valider'],
   dropped: ['abandonnée', 'abandonnées'],
   expired: ['expirée', 'expirées'],
 }
 
-export function batchSegments(counts: MissionStatusCounts): readonly BatchSegment[] {
-  return BATCH_ORDER.filter((status) => counts[status] > 0).map((status) => {
+export function batchSegments(counts: MissionStatusCounts, waiting = 0): readonly BatchSegment[] {
+  const waitingCount = Math.min(Math.max(0, waiting), counts.ready)
+  const display: Readonly<Record<MissionDisplayStatus, number>> = {
+    ...counts,
+    ready: counts.ready - waitingCount,
+    waiting: waitingCount,
+  }
+  return BATCH_ORDER.filter((status) => display[status] > 0).map((status) => {
     const [one, many] = BATCH_LABELS[status]
-    return { status, count: counts[status], label: plural(counts[status], one, many) }
+    return { status, count: display[status], label: plural(display[status], one, many) }
   })
 }

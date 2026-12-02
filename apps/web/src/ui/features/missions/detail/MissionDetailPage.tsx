@@ -5,7 +5,7 @@ import { MissionNotFoundError } from '@context-hub/domain/missions/errors.ts'
 import type { MissionDetail } from '@context-hub/domain/missions/types.ts'
 
 import { LoadErrorState } from '../../../components/LoadErrorState/LoadErrorState.tsx'
-import { useMission, useMissionAction } from '../shared/useMissions.ts'
+import { useMission, useMissionAction, useVisibleDependents } from '../shared/useMissions.ts'
 import { MissionActionDialogs, type MissionDialog } from './MissionActionDialogs.tsx'
 import { MissionAside } from './MissionAside.tsx'
 import { MissionBanners } from './MissionBanners.tsx'
@@ -40,6 +40,13 @@ export function MissionDetailPage() {
 function MissionView({ detail }: { detail: MissionDetail }) {
   const { mission } = detail
   const action = useMissionAction(mission.slug, mission.updatedAt)
+  // « Rejeter » (à valider) est refusé tant qu'une mission en dépend : celles que le lecteur voit
+  // désactivent le bouton ; les autres, le serveur les refuse (`has-dependents`).
+  const dependents = useVisibleDependents(
+    mission.slug,
+    mission.origin.batchId,
+    mission.status === 'draft',
+  )
   const [dialog, setDialog] = useState<MissionDialog | null>(null)
   const close = () => {
     setDialog(null)
@@ -52,9 +59,10 @@ function MissionView({ detail }: { detail: MissionDetail }) {
         detail={detail}
         action={action}
         dialogOpen={dialog !== null}
+        dependents={dependents.data?.map((dependent) => dependent.slug) ?? []}
         onRequest={setDialog}
       />
-      <MissionBanners mission={mission} />
+      <MissionBanners detail={detail} />
       <div className={styles.body}>
         <MissionMain detail={detail} />
         <MissionAside

@@ -2,7 +2,11 @@
  * Libellés du détail d'une mission (SPEC §8.4, maquettes 34–39) : historique, code d'origine,
  * fraîcheur, auteurs. Fonctions pures ; les textes d'une session (raisons, détails) restent du texte.
  */
-import { freshnessChangedCount, isClaimExpiry } from '@context-hub/domain/missions/eventDetails.ts'
+import {
+  freshnessChangedCount,
+  isClaimExpiry,
+  isValidationWithdrawal,
+} from '@context-hub/domain/missions/eventDetails.ts'
 import type {
   Deliverable,
   Mission,
@@ -177,4 +181,24 @@ export function freshnessWarning(
   return changed === 0
     ? null
     : { changed, total: mission.codeRef.files.length, checkedAt: mission.freshness.checkedAt }
+}
+
+/**
+ * Bandeau « Validation retirée après modification » : la mission est à valider parce qu'une
+ * modification a retiré sa validation, sans revalidation depuis. Qui l'a modifiée, et quand ; ou null.
+ */
+export function validationWithdrawal({
+  mission,
+  events,
+  userNames,
+}: Pick<MissionDetail, 'mission' | 'events' | 'userNames'>): {
+  readonly by: string
+  readonly at: string
+} | null {
+  if (mission.status !== 'draft') return null
+  const withdrawal = events.findLast(
+    (event) => event.type === 'validated' || isValidationWithdrawal(event),
+  )
+  if (withdrawal === undefined || withdrawal.type === 'validated') return null
+  return { by: actorName(withdrawal.actor, userNames), at: withdrawal.at }
 }

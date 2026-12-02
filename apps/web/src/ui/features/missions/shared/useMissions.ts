@@ -48,6 +48,37 @@ export function useMissionBatch(batchId: string | null) {
   })
 }
 
+/**
+ * Missions en attente d'un lot, pour la légende du bloc « Origine » : le lot ne compte que les
+ * statuts, l'attente est lue sur les missions prêtes du lot (même entrée de cache que le filtre
+ * « Prêtes » de ce lot).
+ */
+export function useBatchWaitingCount(batchId: string) {
+  const { missions } = useServices()
+  const query = normalizeListQuery({ filter: 'ready', tags: [], repo: null, batchId })
+  return useQuery({
+    queryKey: missionKeys.list(query),
+    queryFn: () => missions.list(query),
+    select: (list) => list.items.filter((mission) => mission.waiting).length,
+  })
+}
+
+/**
+ * Missions du lot qui dépendent de `slug`, parmi celles que le lecteur voit : « Rejeter » est refusé
+ * tant qu'il y en a une (`has-dependents`). Chargé seulement pour une mission à valider d'un lot.
+ */
+export function useVisibleDependents(slug: string, batchId: string | null, enabled: boolean) {
+  const { missions } = useServices()
+  const query = normalizeListQuery({ filter: 'all', tags: [], repo: null, batchId })
+  return useQuery({
+    queryKey: missionKeys.list(query),
+    queryFn: () => missions.list(query),
+    enabled: enabled && batchId !== null,
+    select: (list) =>
+      list.items.filter((mission) => mission.dependsOn.some((prereq) => prereq.slug === slug)),
+  })
+}
+
 export function useMission(slug: string) {
   const { missions } = useServices()
   return useQuery({ queryKey: missionKeys.detail(slug), queryFn: () => missions.get(slug) })

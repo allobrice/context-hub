@@ -64,6 +64,10 @@ describe('présentation des workspaces', () => {
       session: 'context-hub',
       detail: 'hook PreToolUse',
     })
+    expect(authorLines({ system: 'mission' })).toEqual({
+      session: 'context-hub',
+      detail: 'mission',
+    })
     expect(isBlockedWrite({ ...DECISION, kind: 'system', author: { system: 'hook' } })).toBe(true)
   })
 

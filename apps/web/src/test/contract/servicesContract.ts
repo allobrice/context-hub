@@ -389,9 +389,12 @@ export function describeServicesContract(
     describe('missions', () => {
       const TODO_QUERY = { filter: 'todo', tags: [], repo: null, batchId: null } as const
 
-      it('list : « À traiter » par défaut, tri priorité puis ancienneté, compteurs (maquette 31)', async () => {
+      it('list : « À traiter » par défaut, tri priorité puis ancienneté, compteurs (audit et lot Migration auth)', async () => {
         const list = await services.missions.list(TODO_QUERY)
         expect(list.counts).toEqual({ todo: 7, to_validate: 1, ready: 4, archived: 3, all: 10 })
+        // Maquette 31 (4 à traiter) : la file filtrée sur le lot de l'audit.
+        const audit = await services.missions.list({ ...TODO_QUERY, batchId: AUDIT_BATCH_ID })
+        expect(audit.counts).toEqual({ todo: 4, to_validate: 1, ready: 2, archived: 2, all: 6 })
         expect(list.items.map((item) => [item.priority, item.slug, item.status])).toEqual([
           ['P1', 'perf-lcp-carrousel', 'ready'],
           ['P1', 'perf-precharger-polices', 'in_progress'],
