@@ -2865,7 +2865,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Crée une mission (humain : prête directement) */
+        /** Crée une mission (humain : prête directement), avec ses prérequis du même lot et son workspace */
         post: {
             parameters: {
                 query?: never;
@@ -2906,13 +2906,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
+                /** @description Créateur non membre du workspace de rattachement, ou mutation depuis une origine étrangère */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -2924,7 +2924,16 @@ export interface paths {
                         "application/json": components["schemas"]["NotFoundError"];
                     };
                 };
-                /** @description Mission refusée (gabarit, scan, champ) */
+                /** @description Workspace de rattachement fermé */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceClosedError"];
+                    };
+                };
+                /** @description Mission refusée (gabarit, scan, champ, prérequis, rattachement) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -3168,7 +3177,7 @@ export interface paths {
                         "application/json": components["schemas"]["MissionTransitionError"] | components["schemas"]["MissionConflictError"];
                     };
                 };
-                /** @description Mission refusée (gabarit, scan, champ) */
+                /** @description Mission refusée (gabarit, scan, champ, prérequis, rattachement) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -3680,7 +3689,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Plugin : prend une mission (slug ou prochaine prête) pour une session, renvoie le jeton de réservation */
+        /** Plugin : prend une mission (slug ou prochaine prête, filtres lot et approbation humaine) pour une session, renvoie le jeton de réservation */
         post: {
             parameters: {
                 query?: never;
@@ -4562,22 +4571,13 @@ export interface components {
             /** @enum {string} */
             system: "job";
         };
-        /** @description Jeton de réservation absent ou invalide pour la session détentrice. */
-        MissionReservationError: {
-            /** @enum {string} */
-            code: "MISSION_RESERVATION";
-            message: string;
-            details: {
-                slug: string;
-            };
-        };
         /** @description Mission refusée : gabarit incomplet, secret, instruction suspecte, champ invalide. */
         MissionRuleError: {
             /** @enum {string} */
             code: "MISSION_RULE";
             message: string;
             details: {
-                violations: ("title-empty" | "control-character" | "title-too-long" | "summary-empty" | "summary-too-long" | "prompt-too-long" | "template-incomplete" | "secret-detected" | "suspicious-instruction" | "tag-invalid" | "too-many-tags" | "repo-invalid" | "commit-invalid" | "path-invalid" | "too-many-files" | "slug-taken" | "unknown-context" | "team-required" | "too-many-dependencies" | "duplicate-dependency" | "unknown-dependency" | "dependency-outside-batch" | "dependency-closed" | "dependency-outside-scope")[];
+                violations: ("title-empty" | "control-character" | "title-too-long" | "summary-empty" | "summary-too-long" | "prompt-too-long" | "template-incomplete" | "secret-detected" | "suspicious-instruction" | "tag-invalid" | "too-many-tags" | "repo-invalid" | "commit-invalid" | "path-invalid" | "too-many-files" | "slug-taken" | "unknown-context" | "team-required" | "too-many-dependencies" | "duplicate-dependency" | "unknown-dependency" | "dependency-outside-batch" | "dependency-closed" | "dependency-outside-scope" | "personal-in-workspace")[];
                 missingSections: ("objective" | "finding" | "files" | "todo" | "acceptance")[];
             };
         };
@@ -4648,6 +4648,15 @@ export interface components {
                 expired: number;
             };
             total: number;
+        };
+        /** @description Jeton de réservation absent ou invalide pour la session détentrice. */
+        MissionReservationError: {
+            /** @enum {string} */
+            code: "MISSION_RESERVATION";
+            message: string;
+            details: {
+                slug: string;
+            };
         };
         /** @description Commande refusée par le cycle de vie. */
         MissionTransitionError: {

@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiErrorSchema } from '@context-hub/domain/schemas/errors.ts'
+import { EntryPageSchema } from '@context-hub/domain/schemas/workspaces.ts'
 import {
   MissionBatchSchema,
   MissionDetailSchema,
@@ -257,51 +258,180 @@ describe('POST /api/missions', () => {
   })
 })
 
-describe('champs de la phase 2 : refusés tant qu’ils ne sont pas pris en charge', () => {
-  /** 400 VALIDATION_FAILED dont l'unique problème porte sur `path`. */
-  async function expectNotYetSupported(response: Response, path: string) {
-    expect(response.status).toBe(400)
-    const body = await error(response)
-    expect(body).toMatchObject({ code: 'VALIDATION_FAILED', details: { issues: [{ path }] } })
+describe('prérequis et rattachement à un workspace (création)', () => {
+  const BATCH = 'batch-ios'
+  const WORKSPACE = 'orchestration-ios'
+  const inBatch = (overrides: Partial<MissionInput> = {}) =>
+    missionInput({ origin: { label: 'Orchestration iOS', batchId: BATCH }, ...overrides })
+
+  beforeEach(async () => {
+    await api.workspaces.create(BRICE, {
+      title: 'Orchestration iOS',
+      slug: WORKSPACE,
+      goal: 'Livrer l’écran iOS.',
+      repos: [FRONT],
+      linkedContextIds: [],
+    })
+  })
+
+  async function missionLines(): Promise<string[]> {
+    const response = await api.request(`/api/workspaces/${WORKSPACE}/entries?limit=100`)
+    expect(response.status).toBe(200)
+    const page = EntryPageSchema.parse(await response.json())
+    return page.entries
+      .filter(({ author }) => 'system' in author && author.system === 'mission')
+      .map(({ body }) => body)
   }
 
-  it('création : `dependsOn` non vide refusé, sans rien créer', async () => {
-    const slug = await createReady()
-    const response = await post('/api/missions', { ...missionInput(), dependsOn: [slug] })
-    await expectNotYetSupported(response, 'dependsOn')
+  it('201 avec `dependsOn` : prérequis servis dans le détail et la file, mission en attente', async () => {
+    const contract = await createReady(inBatch({ title: 'Contrat API' }))
+    const response = await post('/api/missions', {
+      ...inBatch({ title: 'Écran iOS' }),
+      dependsOn: [contract],
+    })
+    expect(response.status).toBe(201)
+    const created = await detail(response)
+    expect(created.mission).toMatchObject({
+      status: 'ready',
+      waiting: true,
+      humanApproved: true,
+      dependsOn: [{ slug: contract, title: 'Contrat API', status: 'ready' }],
+    })
+    expect((await getMission(created.mission.slug)).mission.waiting).toBe(true)
     const list = MissionListSchema.parse(await (await api.request('/api/missions')).json())
-    expect(list.items).toHaveLength(1)
+    expect(list.items.find((item) => item.slug === created.mission.slug)).toMatchObject({
+      waiting: true,
+      dependsOn: [{ slug: contract }],
+    })
   })
 
-  it('création : `workspace` non nul refusé', async () => {
-    const response = await post('/api/missions', { ...missionInput(), workspace: 'feature-x' })
-    await expectNotYetSupported(response, 'workspace')
+  it('422 MISSION_RULE : prérequis inconnu, hors du lot, fermé, sans rien créer', async () => {
+    const otherBatch = await createReady({
+      title: 'Autre lot',
+      origin: { label: 'Autre', batchId: 'batch-x' },
+    })
+    const dropped = await createReady(inBatch({ title: 'Abandonnée' }))
+    await api.missions.drop(BRICE, dropped, 'Obsolète')
+    for (const [dependsOn, violation] of [
+      ['inconnue', 'unknown-dependency'],
+      [otherBatch, 'dependency-outside-batch'],
+      [dropped, 'dependency-closed'],
+    ] as const) {
+      const response = await post('/api/missions', {
+        ...inBatch({ title: 'Écran iOS' }),
+        dependsOn: [dependsOn],
+      })
+      expect(response.status).toBe(422)
+      expect(await error(response)).toMatchObject({
+        code: 'MISSION_RULE',
+        details: { violations: [violation] },
+      })
+    }
+    const list = MissionListSchema.parse(
+      await (await api.request('/api/missions?filter=all')).json(),
+    )
+    expect(list.items.map((item) => item.title).sort()).toEqual(['Abandonnée', 'Autre lot'])
   })
 
-  it('création : champs absents, ou à leur valeur neutre, acceptés', async () => {
-    expect((await post('/api/missions', missionInput())).status).toBe(201)
-    const neutral = { ...missionInput(), dependsOn: [], workspace: null }
-    expect((await post('/api/missions', neutral)).status).toBe(201)
+  it('201 avec `workspace` : rattachée, création journalisée en `system/mission`', async () => {
+    const response = await post('/api/missions', {
+      ...inBatch({ title: 'Contrat API' }),
+      workspace: WORKSPACE,
+    })
+    expect(response.status).toBe(201)
+    expect((await detail(response)).mission.workspaceId).not.toBeNull()
+    expect(await missionLines()).toEqual(['Mission « Contrat API » créée (prête)'])
   })
 
-  it('take : `next.approvedOnly: true` refusé', async () => {
-    await createReady()
-    const response = await post('/api/missions/take', { ...WEB_1, next: { approvedOnly: true } })
-    await expectNotYetSupported(response, 'next.approvedOnly')
+  it('403 WORKSPACE_FORBIDDEN pour un non-membre, 410 WORKSPACE_CLOSED, 404 inconnu', async () => {
+    const intruder = await post(
+      '/api/missions',
+      { ...inBatch(), workspace: WORKSPACE },
+      CAMILLE_TOKEN,
+    )
+    expect(intruder.status).toBe(403)
+    expect(await error(intruder)).toMatchObject({
+      code: 'WORKSPACE_FORBIDDEN',
+      details: { slug: WORKSPACE },
+    })
+
+    const unknown = await post('/api/missions', { ...inBatch(), workspace: 'inconnu' })
+    expect(unknown.status).toBe(404)
+
+    await api.workspaces.close(BRICE, WORKSPACE)
+    const closed = await post('/api/missions', { ...inBatch(), workspace: WORKSPACE })
+    expect(closed.status).toBe(410)
+    expect(await error(closed)).toMatchObject({
+      code: 'WORKSPACE_CLOSED',
+      details: { slug: WORKSPACE },
+    })
+    const list = MissionListSchema.parse(
+      await (await api.request('/api/missions?filter=all')).json(),
+    )
+    expect(list.items).toEqual([])
   })
 
-  it('take : `next.batch` non nul refusé', async () => {
-    await createReady()
+  it('422 `personal-in-workspace` : une mission personnelle ne se rattache pas', async () => {
+    const response = await post('/api/missions', {
+      ...inBatch({ scope: { kind: 'personal' } }),
+      workspace: WORKSPACE,
+    })
+    expect(response.status).toBe(422)
+    expect(await error(response)).toMatchObject({
+      code: 'MISSION_RULE',
+      details: { violations: ['personal-in-workspace'] },
+    })
+  })
+
+  it('prise d’une mission rattachée : entrée `system/mission` visible dans le workspace', async () => {
+    const slug = await createReady(inBatch({ title: 'Contrat API', workspace: WORKSPACE }))
+    const response = await post('/api/missions/take', { ...WEB_1, slug })
+    expect(response.status).toBe(200)
+    const lines = await missionLines()
+    expect(lines).toHaveLength(2)
+    expect(lines[1]).toContain('Contrat API')
+    expect(lines[1]).toContain('web-1')
+  })
+})
+
+describe('POST /api/missions/take : `next` par lot et approbation humaine', () => {
+  it('`batch` : seulement les missions du lot', async () => {
+    await createReady({ title: 'Hors lot', priority: 'P1' })
+    const mine = await createReady({ title: 'Du lot', origin: { label: 'Lot', batchId: 'lot-1' } })
     const response = await post('/api/missions/take', { ...WEB_1, next: { batch: 'lot-1' } })
-    await expectNotYetSupported(response, 'next.batch')
+    expect(response.status).toBe(200)
+    expect(TakeMissionResultSchema.parse(await response.json()).taken?.mission.slug).toBe(mine)
   })
 
-  it('take : champs absents, ou à leur valeur neutre, acceptés', async () => {
-    await createReady()
-    await createReady()
-    const neutral = { ...WEB_1, next: { batch: null, approvedOnly: false } }
-    expect((await post('/api/missions/take', neutral)).status).toBe(200)
-    expect((await post('/api/missions/take', { session: 'web-2', next: {} })).status).toBe(200)
+  it('`approvedOnly` : saute une mission prête créée par une session sans accord humain', async () => {
+    await api.missions.createBySession(
+      BRICE,
+      missionInput({ title: 'Sans accord', scope: { kind: 'personal' }, priority: 'P1' }),
+      {
+        session: 'audit-1',
+        repo: FRONT,
+      },
+    )
+    const approved = await createReady({ title: 'Approuvée' })
+    const response = await post('/api/missions/take', { ...WEB_1, next: { approvedOnly: true } })
+    const taken = TakeMissionResultSchema.parse(await response.json()).taken
+    expect(taken?.mission).toMatchObject({ slug: approved, humanApproved: true })
+    const empty = await post('/api/missions/take', { ...WEB_2, next: { approvedOnly: true } })
+    expect(TakeMissionResultSchema.parse(await empty.json()).taken).toBeNull()
+  })
+
+  it('une mission en attente n’est pas prise par `next`, et 409 `prerequisites-pending` par slug', async () => {
+    const batch = { label: 'Lot', batchId: 'lot-1' }
+    const contract = await createInProgress({ title: 'Contrat API', origin: batch })
+    const ios = await createReady({ title: 'Écran iOS', origin: batch, dependsOn: [contract] })
+    const next = await post('/api/missions/take', { ...WEB_2, next: { batch: 'lot-1' } })
+    expect(TakeMissionResultSchema.parse(await next.json()).taken).toBeNull()
+    const bySlug = await post('/api/missions/take', { ...WEB_2, slug: ios })
+    expect(bySlug.status).toBe(409)
+    expect(await error(bySlug)).toMatchObject({
+      code: 'MISSION_TRANSITION',
+      details: { rejection: 'prerequisites-pending' },
+    })
   })
 })
 

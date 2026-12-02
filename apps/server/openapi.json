@@ -2859,37 +2859,6 @@
           }
         ]
       },
-      "MissionReservationError": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "MISSION_RESERVATION"
-            ]
-          },
-          "message": {
-            "type": "string"
-          },
-          "details": {
-            "type": "object",
-            "properties": {
-              "slug": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "slug"
-            ]
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "details"
-        ],
-        "description": "Jeton de réservation absent ou invalide pour la session détentrice."
-      },
       "MissionRuleError": {
         "type": "object",
         "properties": {
@@ -2933,7 +2902,8 @@
                     "unknown-dependency",
                     "dependency-outside-batch",
                     "dependency-closed",
-                    "dependency-outside-scope"
+                    "dependency-outside-scope",
+                    "personal-in-workspace"
                   ]
                 }
               },
@@ -3225,6 +3195,37 @@
           "counts",
           "total"
         ]
+      },
+      "MissionReservationError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "MISSION_RESERVATION"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "slug"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "details"
+        ],
+        "description": "Jeton de réservation absent ou invalide pour la session détentrice."
       },
       "MissionTransitionError": {
         "type": "object",
@@ -6848,7 +6849,7 @@
         "tags": [
           "Missions"
         ],
-        "summary": "Crée une mission (humain : prête directement)",
+        "summary": "Crée une mission (humain : prête directement), avec ses prérequis du même lot et son workspace",
         "requestBody": {
           "required": true,
           "content": {
@@ -6891,13 +6892,13 @@
             }
           },
           "403": {
-            "description": "Jeton de réservation invalide, ou mutation depuis une origine étrangère",
+            "description": "Créateur non membre du workspace de rattachement, ou mutation depuis une origine étrangère",
             "content": {
               "application/json": {
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/MissionReservationError"
+                      "$ref": "#/components/schemas/WorkspaceForbiddenError"
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
@@ -6917,8 +6918,18 @@
               }
             }
           },
+          "410": {
+            "description": "Workspace de rattachement fermé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceClosedError"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "Mission refusée (gabarit, scan, champ)",
+            "description": "Mission refusée (gabarit, scan, champ, prérequis, rattachement)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7195,7 +7206,7 @@
             }
           },
           "422": {
-            "description": "Mission refusée (gabarit, scan, champ)",
+            "description": "Mission refusée (gabarit, scan, champ, prérequis, rattachement)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7807,7 +7818,7 @@
         "tags": [
           "Missions"
         ],
-        "summary": "Plugin : prend une mission (slug ou prochaine prête) pour une session, renvoie le jeton de réservation",
+        "summary": "Plugin : prend une mission (slug ou prochaine prête, filtres lot et approbation humaine) pour une session, renvoie le jeton de réservation",
         "requestBody": {
           "required": true,
           "content": {
