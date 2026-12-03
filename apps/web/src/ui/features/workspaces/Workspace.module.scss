@@ -181,24 +181,8 @@
   font-size: var(--text-sm);
 }
 
-.dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentcolor;
-}
-
-.dotOk {
-  color: var(--ok);
-}
-
-.dotWarn {
-  color: var(--warn);
-}
-
-.dotIdle {
-  color: var(--fg-3);
+.liveEnd {
+  margin-left: auto;
 }
 
 // ── Composer ────────────────────────────────────────────────────────────────

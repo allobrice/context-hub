@@ -37,6 +37,14 @@
   border-bottom: 1px solid var(--border);
 }
 
+.topLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
 .breadcrumb {
   display: flex;
   align-items: center;
