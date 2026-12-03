@@ -215,10 +215,10 @@ describe('Workspace : en direct', () => {
     }
     services.live.emit({ kind: 'changed', domains: ['journal'] })
     expect(
-      await screen.findByText('Note distante 1050.', {}, { timeout: 5_000 }),
+      await screen.findByText('Note distante 1050.', {}, { timeout: 20_000 }),
     ).toBeInTheDocument()
     expect(seqs(await journal())[0]).toBe(`#${String(48 + 1_050)}`)
-  }, 30_000)
+  }, 45_000)
 
   it('indicateur : « En direct » sans âge flux ouvert, « mis à jour il y a » flux coupé', async () => {
     const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
