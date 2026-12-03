@@ -1000,9 +1000,10 @@ describe('mode ouvrier (/context-hub:worker)', () => {
           prompt: '## Objectif\nAfficher le badge.',
           codeRef: { repo: 'allovoisins/front', commit: 'b52d0f1', files: ['app/badge.vue'] },
           origin: { label: 'Badge vérifié', batchId: BATCH, session: { sessionLabel: 'mere-1' } },
-          claim: { expiresAt: '2026-11-23T10:42:00.000Z' },
+          claim: { acquiredAt: '2026-11-23T10:12:00.000Z', expiresAt: '2026-11-23T10:42:00.000Z' },
           suspicious: false,
           humanApproved: true,
+          createdAt: '2026-11-20T09:00:00.000Z',
           ...overrides,
         },
         token: 'chmr_worker-token',
@@ -1170,6 +1171,39 @@ describe('mode ouvrier (/context-hub:worker)', () => {
         { origin: { label: 'x', batchId: 'autre-lot', session: null } },
         'hors du lot',
       ],
+      [
+        'ajoutée au lot après l’accord',
+        { createdAt: '2026-11-23T10:05:00.000Z' },
+        'ajoutée au lot après l’accord',
+      ],
+      [
+        'créée à l’instant même de l’accord',
+        { createdAt: '2026-11-23T10:00:00.000Z' },
+        'ajoutée au lot après l’accord',
+      ],
+      ['sans date de création', { createdAt: undefined }, 'date de création illisible'],
+      ['à la date de création illisible', { createdAt: 'hier' }, 'date de création illisible'],
+      [
+        'sans heure serveur de la prise',
+        { claim: { expiresAt: '2026-11-23T10:42:00.000Z' } },
+        'heure serveur de la prise illisible',
+      ],
+      [
+        'créée 10 s après la commande, poste en avance de 30 s sur le serveur',
+        {
+          claim: { acquiredAt: '2026-11-23T10:11:30.000Z', expiresAt: '2026-11-23T10:42:00.000Z' },
+          createdAt: '2026-11-23T09:59:40.000Z',
+        },
+        'ajoutée au lot après l’accord',
+      ],
+      [
+        'créée 10 s après la commande, poste en retard de 30 s sur le serveur',
+        {
+          claim: { acquiredAt: '2026-11-23T10:12:30.000Z', expiresAt: '2026-11-23T10:42:00.000Z' },
+          createdAt: '2026-11-23T10:00:40.000Z',
+        },
+        'ajoutée au lot après l’accord',
+      ],
     ])('mission %s : accord explicite exigé, accord du lot non mémorisé', async (_, extra, why) => {
       openWorker()
       routes.set('POST /api/missions/take', () => ok(workerTaken(extra)))
@@ -1179,6 +1213,48 @@ describe('mode ouvrier (/context-hub:worker)', () => {
       expect(text).toContain('l’accord du lot NE couvre PAS cette mission')
       expect(text).toContain('ATTENDS son accord explicite')
       expect(text).not.toContain('exécute sans redemander')
+      expect(readMissionState(dataDir, SESSION_A)?.batch).toBeUndefined()
+    })
+
+    it('mission créée avant l’accord du lot : couverte par lui', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () =>
+        ok(workerTaken({ createdAt: '2026-11-23T09:59:59.000Z' })),
+      )
+      const text =
+        contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ?? ''
+      expect(text).toContain('exécute sans redemander')
+      expect(text).not.toContain('l’accord du lot NE couvre PAS cette mission')
+      expect(readMissionState(dataDir, SESSION_A)?.batch).toBe(BATCH)
+    })
+
+    it('poste en retard de 30 s : une mission créée avant la commande reste couverte', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () =>
+        ok(
+          workerTaken({
+            claim: {
+              acquiredAt: '2026-11-23T10:12:30.000Z',
+              expiresAt: '2026-11-23T10:42:00.000Z',
+            },
+            createdAt: '2026-11-23T09:59:50.000Z',
+          }),
+        ),
+      )
+      const text =
+        contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ?? ''
+      expect(text).toContain('exécute sans redemander')
+      expect(readMissionState(dataDir, SESSION_A)?.batch).toBe(BATCH)
+    })
+
+    it('mission ajoutée au lot après la commande tapée : repli dès l’ouverture', async () => {
+      routes.set('POST /api/missions/take', () =>
+        ok(workerTaken({ createdAt: '2026-11-23T10:12:00.001Z' })),
+      )
+      const text = contextOf(await onUserPromptExpansion(expansion(`${BATCH} web`), deps())) ?? ''
+      expect(text).toContain('ajoutée au lot après l’accord')
+      expect(text).toContain('ATTENDS son accord explicite')
+      expect(readWorkerState(dataDir, SESSION_A)).not.toBeNull()
       expect(readMissionState(dataDir, SESSION_A)?.batch).toBeUndefined()
     })
 

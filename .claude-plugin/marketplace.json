@@ -6,7 +6,7 @@
     {
       "name": "context-hub",
       "source": "./packages/claude-plugin",
-      "description": "Workspaces Context Hub : journal partagé entre sessions Claude Code et zones du code réservées."
+      "description": "Context Hub : workspaces (journal partagé entre sessions Claude Code, zones du code réservées), missions entre sessions et orchestration d'une feature multi-plateformes par des sessions ouvrières."
     }
   ]
 }

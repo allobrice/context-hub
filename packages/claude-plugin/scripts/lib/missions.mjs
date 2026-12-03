@@ -171,21 +171,53 @@ async function rememberTaken(deps, mission, write) {
 
 /**
  * Raisons pour lesquelles l'accord du lot (mode ouvrier) ne couvre PAS une mission : le serveur ne
- * sert que des missions approuvées du lot (`approvedOnly`), revérifié ici par précaution.
+ * sert que des missions approuvées du lot (`approvedOnly`), revérifié ici par précaution. L'accord
+ * ne couvre pas non plus une mission ajoutée au lot après lui (voir `creationReasons`).
  * @param {Record<string, unknown>} mission
  * @param {WorkerState} worker
  * @param {boolean} unknownFreshness commit inconnu localement
+ * @param {Date} receivedAt heure locale de réception de la prise
  * @returns {string[]}
  */
-function uncoveredReasons(mission, worker, unknownFreshness) {
+function uncoveredReasons(mission, worker, unknownFreshness, receivedAt) {
   const { origin, suspicious, humanApproved } = mission
   const batch = isRecord(origin) ? origin.batchId : undefined
   return [
     ...(suspicious === true ? ['signalée suspecte'] : []),
     ...(humanApproved === true ? [] : ['pas validée par un humain']),
     ...(batch === worker.batch ? [] : [`hors du lot « ${worker.batch} »`]),
+    ...creationReasons(mission, worker.consentAt, receivedAt),
     ...(unknownFreshness ? ['fraîcheur non calculable : commit inconnu localement'] : []),
   ]
+}
+
+/**
+ * L'accord du lot ne couvre qu'une mission créée STRICTEMENT avant lui : une mission ajoutée au lot
+ * après la commande tapée (par exemple par une session sous injection, le jeton étant partagé) n'a
+ * pas été vue par l'utilisateur. `createdAt` est à l'heure du serveur, `consentAt` à celle du
+ * poste : le décalage est estimé par l'heure serveur de la prise (`claim.acquiredAt`) moins l'heure
+ * locale de réception. La latence le fait paraître plus favorable au serveur qu'il n'est, donc
+ * l'erreur ne peut que faire redemander un accord. La borne retenue est la plus prudente des deux
+ * (heure locale de l'accord, ou celle-ci corrigée du décalage). Date absente ou illisible : repli.
+ * @param {Record<string, unknown>} mission
+ * @param {string} consentAt date de l'accord du lot (commande tapée, horloge locale)
+ * @param {Date} receivedAt heure locale de réception de la prise
+ * @returns {string[]}
+ */
+function creationReasons(mission, consentAt, receivedAt) {
+  const { createdAt, claim } = mission
+  const acquiredAt = isRecord(claim) ? claim.acquiredAt : undefined
+  if (typeof acquiredAt !== 'string' || Number.isNaN(Date.parse(acquiredAt))) {
+    return ['heure serveur de la prise illisible']
+  }
+  if (typeof createdAt !== 'string') return ['date de création illisible']
+  const created = Date.parse(createdAt)
+  const consent = Date.parse(consentAt)
+  if (Number.isNaN(created) || Number.isNaN(consent)) return ['date de création illisible']
+  const skew = Date.parse(acquiredAt) - receivedAt.getTime()
+  return created < Math.min(consent, consent + skew)
+    ? []
+    : [`ajoutée au lot après l’accord (créée le ${dateTime(createdAt)})`]
 }
 
 /**
@@ -228,6 +260,8 @@ function consentLine(author, worker, reasons, stale) {
  * @returns {{ text: string, slug: string, token: string, covered: boolean, stale: boolean } | null}
  */
 function takenReport(taken, session, deps, root, worker, reserved = 0) {
+  // Heure locale de réception, avant tout appel git : sert à estimer le décalage d'horloge.
+  const receivedAt = deps.now()
   const { mission, token } = taken
   if (!isRecord(mission)) return null
   const { slug, title, prompt, codeRef, origin, claim, suspicious } = mission
@@ -280,7 +314,8 @@ function takenReport(taken, session, deps, root, worker, reserved = 0) {
       : `${cited.slice(0, Math.max(0, room - incomplete.length))}${incomplete}`
     return { text: `${header}\n${body}`, complete }
   }
-  const reasons = worker === null ? [] : uncoveredReasons(mission, worker, fresh.unknown)
+  const reasons =
+    worker === null ? [] : uncoveredReasons(mission, worker, fresh.unknown, receivedAt)
   const first = build(reasons)
   const covered = worker !== null && reasons.length === 0
   // Trop long pour tenir sous la consigne du mode ouvrier : jamais couvert. Sous la consigne d'accord
