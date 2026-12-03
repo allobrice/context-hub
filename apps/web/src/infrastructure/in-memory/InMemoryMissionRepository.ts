@@ -35,6 +35,7 @@ import {
   type MissionList,
   missionUserIds,
   promptTokens,
+  compareMissionCreation,
   toMissionBatchFacets,
   toMissionFacets,
   type MissionActor,
@@ -167,9 +168,8 @@ export class InMemoryMissionRepository implements MissionRepository {
   batch(batchId: string): Promise<MissionBatch> {
     return simulateSecondary(this.simulation, () => {
       const records = this.visible().filter(({ mission }) => mission.origin.batchId === batchId)
-      const first = [...records].sort((a, b) =>
-        a.mission.createdAt.localeCompare(b.mission.createdAt),
-      )[0]
+      // Même première mission que la facette Lot (et que le serveur) : `createdAt`, puis `id`.
+      const first = [...records].sort((a, b) => compareMissionCreation(a.mission, b.mission))[0]
       if (first === undefined) throw new MissionBatchNotFoundError(batchId)
       const { mission } = first
       return {

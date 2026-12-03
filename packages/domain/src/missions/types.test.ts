@@ -4,6 +4,8 @@ import { MISSION_FIXTURES } from '../fixtures/missions.ts'
 import {
   InconsistentMissionError,
   MISSION_STATUSES,
+  MISSION_BATCH_FACET_LIMIT,
+  compareMissionCreation,
   missionFromFields,
   toMissionBatchFacets,
   toMissionFacets,
@@ -120,39 +122,62 @@ describe('toMissionSummary', () => {
 })
 
 describe('toMissionBatchFacets', () => {
-  const mission = (
-    id: string,
-    batchId: string | null,
-    label: string,
-    createdAt: string,
-    updatedAt: string,
-  ) => ({ id, origin: { ...core.origin, batchId, label }, createdAt, updatedAt })
+  const mission = (id: string, batchId: string | null, label: string, createdAt: string) => ({
+    id,
+    origin: { ...core.origin, batchId, label },
+    createdAt,
+  })
+  const day = (n: number) => `2026-11-${String(n).padStart(2, '0')}T00:00:00.000Z`
 
-  it('un lot par identifiant, le plus récemment modifié en tête, libellé de sa plus ancienne mission', () => {
+  it('un lot par identifiant, la création la plus récente en tête, libellé de sa première mission', () => {
     const facets = toMissionBatchFacets([
-      mission('m2', 'lot-a', 'Lot A (bis)', '2026-11-02T00:00:00.000Z', '2026-11-03T00:00:00.000Z'),
-      mission('m1', 'lot-a', 'Lot A', '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z'),
-      mission('m3', 'lot-b', 'Lot B', '2026-11-01T00:00:00.000Z', '2026-11-05T00:00:00.000Z'),
-      mission('m4', null, 'Sans lot', '2026-11-01T00:00:00.000Z', '2026-11-09T00:00:00.000Z'),
+      mission('m2', 'lot-a', 'Lot A (bis)', day(6)),
+      mission('m1', 'lot-a', 'Lot A', day(1)),
+      mission('m3', 'lot-b', 'Lot B', day(5)),
+      mission('m4', null, 'Sans lot', day(9)),
     ])
     expect(facets).toEqual([
-      { batchId: 'lot-b', label: 'Lot B' },
       { batchId: 'lot-a', label: 'Lot A' },
+      { batchId: 'lot-b', label: 'Lot B' },
     ])
   })
 
-  it('à activité égale, ordre des identifiants ; à création égale, la plus petite mission', () => {
-    const at = '2026-11-01T00:00:00.000Z'
+  it('à création égale, ordre des identifiants ; libellé de la plus petite mission', () => {
+    const at = day(1)
     expect(
       toMissionBatchFacets([
-        mission('m9', 'lot-z', 'Z', at, at),
-        mission('m2', 'lot-y', 'Y2', at, at),
-        mission('m1', 'lot-y', 'Y1', at, at),
+        mission('m9', 'lot-z', 'Z', at),
+        mission('m2', 'lot-y', 'Y2', at),
+        mission('m1', 'lot-y', 'Y1', at),
       ]),
     ).toEqual([
       { batchId: 'lot-y', label: 'Y1' },
       { batchId: 'lot-z', label: 'Z' },
     ])
+  })
+
+  it(`au plus ${String(MISSION_BATCH_FACET_LIMIT)} lots, les plus récemment créés`, () => {
+    const missions = Array.from({ length: MISSION_BATCH_FACET_LIMIT + 5 }, (_, index) =>
+      mission(
+        `m${String(index)}`,
+        `lot-${String(index).padStart(3, '0')}`,
+        'Lot',
+        `${String(2000 + index)}-01-01T00:00:00.000Z`,
+      ),
+    )
+    const facets = toMissionBatchFacets(missions)
+    expect(facets).toHaveLength(MISSION_BATCH_FACET_LIMIT)
+    expect(facets[0]?.batchId).toBe(`lot-${String(MISSION_BATCH_FACET_LIMIT + 4).padStart(3, '0')}`)
+    expect(facets.map(({ batchId }) => batchId)).not.toContain('lot-000')
+  })
+
+  it('compareMissionCreation : createdAt puis id, octet par octet', () => {
+    expect(
+      compareMissionCreation({ id: 'b', createdAt: day(1) }, { id: 'a', createdAt: day(2) }),
+    ).toBeLessThan(0)
+    expect(
+      compareMissionCreation({ id: 'B', createdAt: day(1) }, { id: 'a', createdAt: day(1) }),
+    ).toBeLessThan(0)
   })
 
   it('toMissionFacets trie tags et repos, garde l’ordre des lots', () => {

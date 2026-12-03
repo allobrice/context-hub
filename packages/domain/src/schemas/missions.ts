@@ -8,6 +8,7 @@ import { z } from 'zod'
 
 import {
   DELIVERABLE_KINDS,
+  MISSION_BATCH_FACET_LIMIT,
   MISSION_EVENT_TYPES,
   MISSION_MAX_DEPENDENCIES,
   MISSION_MAX_FILES,
@@ -174,14 +175,15 @@ export const MissionListSchema = z
       .object({
         tags: z.array(z.string()).readonly(),
         repos: z.array(z.string()).readonly(),
-        batches: z.array(MissionBatchFacetSchema).readonly(),
+        batches: z.array(MissionBatchFacetSchema).max(MISSION_BATCH_FACET_LIMIT).readonly(),
       })
       .meta({
         id: 'MissionFacets',
         description:
           'Valeurs des menus de la file. Tags et Repo : toutes les missions visibles (du lot). ' +
           'Lot : les lots de toutes les missions visibles, quels que soient les filtres, ' +
-          'du plus récemment modifié au plus ancien.',
+          `au plus ${String(MISSION_BATCH_FACET_LIMIT)}, du plus récemment créé au plus ancien ` +
+          '(création de sa dernière mission), puis par identifiant.',
       }),
   })
   .meta({ id: 'MissionList' })

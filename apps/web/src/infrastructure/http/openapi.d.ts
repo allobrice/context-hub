@@ -4505,7 +4505,7 @@ export interface components {
             title: string;
             status: components["schemas"]["MissionStatus"];
         };
-        /** @description Valeurs des menus de la file. Tags et Repo : toutes les missions visibles (du lot). Lot : les lots de toutes les missions visibles, quels que soient les filtres, du plus récemment modifié au plus ancien. */
+        /** @description Valeurs des menus de la file. Tags et Repo : toutes les missions visibles (du lot). Lot : les lots de toutes les missions visibles, quels que soient les filtres, au plus 50, du plus récemment créé au plus ancien (création de sa dernière mission), puis par identifiant. */
         MissionFacets: {
             tags: string[];
             repos: string[];

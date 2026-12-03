@@ -379,11 +379,14 @@ export interface MissionBatchFacet {
   readonly label: string
 }
 
+/** Nombre maximal de lots proposés par le menu Lot : les plus récemment créés. */
+export const MISSION_BATCH_FACET_LIMIT = 50
+
 /**
  * Valeurs proposées par les menus de la file. Tags et Repo : celles de toutes les missions visibles
  * (du lot s'il est filtré), quels que soient le statut et les tags / repo déjà choisis. Lot : les lots
  * de toutes les missions visibles, quels que soient le statut, les tags, le repo et le lot choisis
- * (le menu doit pouvoir changer de lot), triés par activité la plus récente (`toMissionBatchFacets`).
+ * (le menu doit pouvoir changer de lot), bornés et triés par `toMissionBatchFacets`.
  */
 export interface MissionFacets {
   readonly tags: readonly string[]
@@ -402,38 +405,48 @@ export function toMissionFacets(
   return { tags: sorted(tags), repos: sorted(repos), batches }
 }
 
-type BatchFacetSource = Pick<Mission, 'id' | 'origin' | 'createdAt' | 'updatedAt'>
+type CreationOrdered = Pick<Mission, 'id' | 'createdAt'>
 
 /**
- * Lots des missions données. Ordre : dernière modification (`updatedAt` le plus récent parmi ses
- * missions) décroissante, puis `batchId`. Libellé : celui de la mission la plus ancienne du lot
- * (`createdAt`, puis `id`), comme le bloc « Origine ». Les missions sans lot sont ignorées.
+ * Ordre de création : `createdAt`, puis `id`, comparés octet par octet (collation « C » de
+ * Postgres). La première mission d'un lot dans cet ordre donne son libellé (menu Lot, bloc Origine).
+ */
+export function compareMissionCreation(a: CreationOrdered, b: CreationOrdered): number {
+  return compareCodePoints(a.createdAt, b.createdAt) || compareCodePoints(a.id, b.id)
+}
+
+type BatchFacetSource = Pick<Mission, 'id' | 'origin' | 'createdAt'>
+
+/**
+ * Lots des missions données, au plus `MISSION_BATCH_FACET_LIMIT`. Ordre : création la plus récente
+ * d'une de ses missions (`max(createdAt)`) décroissante, puis `batchId` : stable, une modification
+ * ne déplace pas un lot. Libellé : celui de sa première mission (`compareMissionCreation`), comme
+ * le bloc « Origine ». Les missions sans lot sont ignorées.
  */
 export function toMissionBatchFacets(
   missions: Iterable<BatchFacetSource>,
 ): readonly MissionBatchFacet[] {
-  const lots = new Map<string, { first: BatchFacetSource; lastActivityAt: string }>()
+  const lots = new Map<string, { first: BatchFacetSource; lastCreatedAt: string }>()
   for (const mission of missions) {
     const { batchId } = mission.origin
     if (batchId === null) continue
     const lot = lots.get(batchId)
     if (lot === undefined) {
-      lots.set(batchId, { first: mission, lastActivityAt: mission.updatedAt })
+      lots.set(batchId, { first: mission, lastCreatedAt: mission.createdAt })
       continue
     }
-    if (byCreation(mission, lot.first) < 0) lot.first = mission
-    if (mission.updatedAt > lot.lastActivityAt) lot.lastActivityAt = mission.updatedAt
+    if (compareMissionCreation(mission, lot.first) < 0) lot.first = mission
+    if (compareCodePoints(mission.createdAt, lot.lastCreatedAt) > 0) {
+      lot.lastCreatedAt = mission.createdAt
+    }
   }
   return [...lots.entries()]
     .sort(
       ([idA, a], [idB, b]) =>
-        compareCodePoints(b.lastActivityAt, a.lastActivityAt) || compareCodePoints(idA, idB),
+        compareCodePoints(b.lastCreatedAt, a.lastCreatedAt) || compareCodePoints(idA, idB),
     )
+    .slice(0, MISSION_BATCH_FACET_LIMIT)
     .map(([batchId, { first }]) => ({ batchId, label: first.origin.label }))
-}
-
-function byCreation(a: BatchFacetSource, b: BatchFacetSource): number {
-  return compareCodePoints(a.createdAt, b.createdAt) || compareCodePoints(a.id, b.id)
 }
 
 /** Ordre binaire (celui de Postgres en collation « C ») : pas celui de la locale. */

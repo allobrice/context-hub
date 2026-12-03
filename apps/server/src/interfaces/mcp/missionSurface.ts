@@ -370,7 +370,7 @@ export function registerMissionSurface(
     },
     async (input) =>
       run('mission_list', null, async () => {
-        const list = await missions.list(viewer, {
+        const list = await missions.queue(viewer, {
           filter: input.filter,
           tags: input.tags,
           repo: input.repo ?? null,

@@ -434,9 +434,10 @@ export function describeServicesContract(
       })
 
       it('list : facette Lot, tous les lots visibles quels que soient les filtres', async () => {
+        // Lot de la migration créé il y a 3 h, après celui de l'audit.
         const lots = [
-          { batchId: AUDIT_BATCH_ID, label: 'Audit perf · page d’accueil Nuxt' },
           { batchId: AUTH_BATCH_ID, label: 'Migration auth · sessions Nitro' },
+          { batchId: AUDIT_BATCH_ID, label: 'Audit perf · page d’accueil Nuxt' },
         ]
         const all = await services.missions.list({ ...TODO_QUERY, filter: 'all' })
         expect(all.facets.batches).toEqual(lots)
@@ -446,13 +447,19 @@ export function describeServicesContract(
           tags: ['fonts'],
         })
         expect(filtered.facets.batches).toEqual(lots)
-        // Le lot de la migration passe en tête dès qu'une de ses missions change.
-        await services.missions.drop('auth-session-ios', 'Reporté')
-        const after = await services.missions.list({ ...TODO_QUERY, filter: 'all' })
-        expect(after.facets.batches.map(({ batchId }) => batchId)).toEqual([
-          AUTH_BATCH_ID,
-          AUDIT_BATCH_ID,
-        ])
+        // Une modification ne déplace pas un lot ; une création, si.
+        await services.missions.drop('perf-lcp-carrousel', 'Reporté')
+        const ids = async () =>
+          (await services.missions.list({ ...TODO_QUERY, filter: 'all' })).facets.batches.map(
+            ({ batchId }) => batchId,
+          )
+        expect(await ids()).toEqual(lots.map(({ batchId }) => batchId))
+        await services.missions.create(
+          newMission('Suite de l’audit', {
+            origin: { label: 'Audit (suite)', batchId: AUDIT_BATCH_ID },
+          }),
+        )
+        expect(await ids()).toEqual([AUDIT_BATCH_ID, AUTH_BATCH_ID])
       })
 
       it('batch : bloc « Origine » du lot', async () => {
