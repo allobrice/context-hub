@@ -234,18 +234,22 @@ Prérequis : Claude Code avec le hook `UserPromptExpansion` (vérifié avec 2.1.
 
 ### 6.1 Préparation (une fois)
 
-1. Serveur lancé, UI ouverte (`http://127.0.0.1:5173`), plugin installé comme au §0 (étapes 1, 3 et 4).
-2. Trois petits repos de test, un par terminal (`<plateforme>` = `api`, `web`, puis `ios`) :
+1. Serveur lancé, UI ouverte (`http://127.0.0.1:5173` avec `pnpm dev`, `http://127.0.0.1:8080` avec `docker compose`), plugin installé comme au §0 (étapes 1, 3 et 4).
+2. Variables lues par les hooks du plugin (scripts `node` lancés par Claude Code avec l'environnement du terminal, pas par le repo) :
+   - `CONTEXT_HUB_TOKEN` : obligatoire ; inutile de le réexporter s'il est déjà défini dans le profil du shell (`~/.zshrc`…) ;
+   - `CONTEXT_HUB_URL` : facultative, `http://127.0.0.1:8787` par défaut ;
+   - `CONTEXT_HUB_REPO` : **indispensable ici**. Les repos de test n'ont pas de remote, et sans elle le plugin ne peut pas déduire le repo de `git remote get-url origin` : il ne filtrerait pas la file sur `demo/badge-<plateforme>`.
+3. Trois petits repos de test, un par terminal (`<plateforme>` = `api`, `web`, puis `ios`) :
 
    ```sh
    mkdir -p ~/tmp/badge-<plateforme> && cd ~/tmp/badge-<plateforme> && git init -q
    printf '# badge <plateforme>\n' > README.md && git add -A && git commit -qm init
-   export CONTEXT_HUB_TOKEN=chub_…  CONTEXT_HUB_URL=http://127.0.0.1:8787
    export CONTEXT_HUB_REPO=demo/badge-<plateforme>
-   chub() { curl -s -H "Authorization: Bearer $CONTEXT_HUB_TOKEN" "$CONTEXT_HUB_URL$1"; }
+   # Pour les vérifications en shell (W4…) :
+   chub() { curl -s -H "Authorization: Bearer $CONTEXT_HUB_TOKEN" "${CONTEXT_HUB_URL:-http://127.0.0.1:8787}$1"; }
    ```
 
-3. Lancer `claude --debug` dans les 3 terminaux (le journal de débogage sert à l'observation O1).
+4. Lancer `claude --debug` dans les 3 terminaux (le journal de débogage sert à l'observation O1).
 
 ### 6.2 Scénario
 
