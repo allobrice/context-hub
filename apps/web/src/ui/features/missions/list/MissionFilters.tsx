@@ -10,6 +10,7 @@ import { Icon } from '../../../components/Icon/Icon.tsx'
 import { Menu, type MenuItem, type MenuSelection } from '../../../components/Menu/Menu.tsx'
 import { rovingIndex } from '../../../lib/rovingIndex.ts'
 import { MISSION_FILTER_LABELS } from '../shared/missionPresentation.ts'
+import { facetOptionText, type FacetOption } from './missionParams.ts'
 import styles from './MissionsPage.module.scss'
 
 interface QueueFilterProps {
@@ -71,15 +72,17 @@ export function QueueFilter({ value, counts, onChange }: QueueFilterProps) {
 }
 
 interface FacetFilterProps {
-  /** Nom du filtre (« Tags », « Repo »). */
+  /** Nom du filtre (« Tags », « Repo », « Lot »). */
   name: string
   /** Valeur affichée quand le filtre est actif, null sinon. */
   activeValue: string | null
   selection: MenuSelection
-  values: readonly string[]
+  options: readonly FacetOption[]
   isChecked: (value: string) => boolean
   onSelect: (value: string) => void
   onClear: () => void
+  /** Première entrée qui retire le filtre (« Tous les lots »), cochée quand il est inactif. */
+  allLabel?: string
 }
 
 /** Filtre par menu ; actif, il devient une chip accent avec une croix (« Tags : perf × »). */
@@ -87,22 +90,34 @@ export function FacetFilter({
   name,
   activeValue,
   selection,
-  values,
+  options,
   isChecked,
   onSelect,
   onClear,
+  allLabel,
 }: FacetFilterProps) {
-  const items: MenuItem[] =
-    values.length === 0
+  const valueItems: MenuItem[] =
+    options.length === 0
       ? [{ id: 'none', label: 'Aucune valeur', disabled: true, onSelect: () => undefined }]
-      : values.map((value) => ({
-          id: value,
-          label: value,
-          checked: isChecked(value),
+      : options.map((option) => ({
+          id: `value:${option.value}`,
+          label: option.label,
+          title: facetOptionText(option),
+          ...(option.meta === undefined
+            ? {}
+            : { meta: option.meta, accessibleLabel: facetOptionText(option) }),
+          checked: isChecked(option.value),
           onSelect: () => {
-            onSelect(value)
+            onSelect(option.value)
           },
         }))
+  const items: MenuItem[] =
+    allLabel === undefined
+      ? valueItems
+      : [
+          { id: 'all', label: allLabel, checked: activeValue === null, onSelect: onClear },
+          ...valueItems,
+        ]
   const menu = (trigger: ReactNode, className?: string) => (
     <Menu
       label={`Filtrer par ${name.toLowerCase()}`}
@@ -114,9 +129,15 @@ export function FacetFilter({
     />
   )
   if (activeValue === null) return menu(name)
+  const active = `${name} : ${activeValue}`
   return (
     <span className={styles.chip}>
-      {menu(`${name} : ${activeValue}`, styles.chipTrigger)}
+      {menu(
+        <span className={styles.chipText} title={active}>
+          {active}
+        </span>,
+        styles.chipTrigger,
+      )}
       <button
         type="button"
         className={styles.chipClear}

@@ -14,6 +14,7 @@ import {
   eq,
   exists,
   inArray,
+  isNotNull,
   lte,
   notInArray,
   or,
@@ -37,6 +38,7 @@ import {
   type Transition,
 } from '@context-hub/domain/missions/lifecycle.ts'
 import {
+  MISSION_BATCH_FACET_LIMIT,
   MISSION_FILTER_STATUSES,
   missionFromFields,
   toMissionFacets,
@@ -49,6 +51,7 @@ import {
   type MissionCore,
   type MissionEvent,
   type MissionEventActor,
+  type MissionBatchFacet,
   type MissionFacets,
   type MissionStatusCounts,
   type MissionStatusFields,
@@ -399,6 +402,9 @@ function tokenColumn(mission: Mission, tokenHash: string | undefined) {
 
 // ── Requêtes ─────────────────────────────────────────────────────────────────
 
+/** Ordre de création de `compareMissionCreation` (domaine) : `created_at`, puis `id`, octet par octet. */
+const CREATION_ORDER = [sql`${missions.createdAt} collate "C"`, sql`${missions.id} collate "C"`]
+
 function visibleTo(viewer: Viewer): SQL {
   return visibleIn({ kind: missions.scopeKind, value: missions.scopeValue }, viewer)
 }
@@ -457,6 +463,41 @@ function queueConditions(
   if (filters.repo !== null) conditions.push(eq(missions.codeRefRepo, filters.repo))
   if (filters.batchId != null) conditions.push(eq(missions.originBatchId, filters.batchId))
   return conditions
+}
+
+/**
+ * Lots de toutes les missions visibles, quels que soient les filtres : même règle que
+ * `toMissionBatchFacets` (au plus `MISSION_BATCH_FACET_LIMIT`, création la plus récente en tête,
+ * libellé de la première mission). Deux lectures : les lots retenus (agrégat borné), puis la
+ * première mission de chacun (`DISTINCT ON`).
+ */
+async function batchFacetsIn(db: Db, viewer: Viewer): Promise<readonly MissionBatchFacet[]> {
+  const visibleInBatch = and(visibleTo(viewer), isNotNull(missions.originBatchId))
+  const lots = await db
+    .select({ batchId: missions.originBatchId })
+    .from(missions)
+    .where(visibleInBatch)
+    .groupBy(missions.originBatchId)
+    .orderBy(
+      desc(sql`max(${missions.createdAt} collate "C")`),
+      sql`${missions.originBatchId} collate "C"`,
+    )
+    .limit(MISSION_BATCH_FACET_LIMIT)
+  const batchIds = lots.flatMap(({ batchId }) => (batchId === null ? [] : [batchId]))
+  if (batchIds.length === 0) return []
+  const firsts = await db
+    .selectDistinctOn([missions.originBatchId], {
+      batchId: missions.originBatchId,
+      label: missions.originLabel,
+    })
+    .from(missions)
+    .where(and(visibleTo(viewer), inArray(missions.originBatchId, batchIds)))
+    .orderBy(missions.originBatchId, ...CREATION_ORDER)
+  const labels = new Map(firsts.map(({ batchId, label }) => [batchId, label]))
+  return batchIds.flatMap((batchId) => {
+    const label = labels.get(batchId)
+    return label === undefined ? [] : [{ batchId, label }]
+  })
 }
 
 /**
@@ -797,6 +838,7 @@ export class DrizzleMissionStore implements MissionStore {
     return toMissionFacets(
       tags.map(({ tag }) => tag),
       repos.map(({ repo }) => repo),
+      await batchFacetsIn(this.db, viewer),
     )
   }
 
@@ -816,7 +858,7 @@ export class DrizzleMissionStore implements MissionStore {
       .from(missions)
       .leftJoin(users, eq(users.id, missions.originUserId))
       .where(and(...conditions))
-      .orderBy(asc(missions.createdAt), asc(missions.id))
+      .orderBy(...CREATION_ORDER)
       .limit(1)
     if (first === undefined) return null
     const names: Names = new Map(

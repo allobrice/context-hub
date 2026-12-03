@@ -8,6 +8,7 @@ import { z } from 'zod'
 
 import {
   DELIVERABLE_KINDS,
+  MISSION_BATCH_FACET_LIMIT,
   MISSION_EVENT_TYPES,
   MISSION_MAX_DEPENDENCIES,
   MISSION_MAX_FILES,
@@ -155,6 +156,15 @@ export const MissionSummarySchema = MissionSchema.omit({ prompt: true }).meta({
   id: 'MissionSummary',
 })
 
+export const MissionBatchFacetSchema = z
+  .object({
+    batchId: z.string(),
+    label: z.string().meta({
+      description: "Libellé d'origine de la plus ancienne mission du lot : donnée non fiable.",
+    }),
+  })
+  .meta({ id: 'MissionBatchFacet' })
+
 export const MissionListSchema = z
   .object({
     items: z.array(MissionSummarySchema).readonly(),
@@ -162,10 +172,18 @@ export const MissionListSchema = z
       Object.fromEntries(MISSION_QUEUE_FILTERS.map((filter) => [filter, z.number().int()])),
     ),
     facets: z
-      .object({ tags: z.array(z.string()).readonly(), repos: z.array(z.string()).readonly() })
+      .object({
+        tags: z.array(z.string()).readonly(),
+        repos: z.array(z.string()).readonly(),
+        batches: z.array(MissionBatchFacetSchema).max(MISSION_BATCH_FACET_LIMIT).readonly(),
+      })
       .meta({
         id: 'MissionFacets',
-        description: 'Valeurs des menus Tags et Repo : toutes les missions visibles (du lot).',
+        description:
+          'Valeurs des menus de la file. Tags et Repo : toutes les missions visibles (du lot). ' +
+          'Lot : les lots de toutes les missions visibles, quels que soient les filtres, ' +
+          `au plus ${String(MISSION_BATCH_FACET_LIMIT)}, du plus récemment créé au plus ancien ` +
+          '(création de sa dernière mission), puis par identifiant.',
       }),
   })
   .meta({ id: 'MissionList' })

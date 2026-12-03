@@ -5,6 +5,7 @@ import {
   facetValues,
   nextCommand,
   parseMissionParams,
+  toBatchOptions,
   toggleTag,
   writeMissionParams,
 } from './missionParams.ts'
@@ -114,5 +115,41 @@ describe('facetValues', () => {
       'lcp',
       'perf',
     ])
+  })
+})
+
+describe('toBatchOptions', () => {
+  const lots = [
+    { batchId: 'lot-b', label: 'Audit B' },
+    { batchId: 'lot-a', label: 'Audit A' },
+  ]
+
+  it('garde l’ordre servi, libellé d’origine, sans identifiant quand les libellés diffèrent', () => {
+    expect(toBatchOptions(lots, 'lot-a')).toEqual([
+      { value: 'lot-b', label: 'Audit B' },
+      { value: 'lot-a', label: 'Audit A' },
+    ])
+  })
+
+  it('libellés partagés : identifiant en secondaire', () => {
+    expect(
+      toBatchOptions(
+        [
+          { batchId: 'lot-2', label: 'Audit' },
+          { batchId: 'lot-1', label: 'Audit' },
+        ],
+        null,
+      ),
+    ).toEqual([
+      { value: 'lot-2', label: 'Audit', meta: 'lot-2' },
+      { value: 'lot-1', label: 'Audit', meta: 'lot-1' },
+    ])
+  })
+
+  it('lot choisi absent des facettes : ajouté en dernier, nommé par son identifiant', () => {
+    expect(toBatchOptions(lots, 'lot-inconnu').at(-1)).toEqual({
+      value: 'lot-inconnu',
+      label: 'lot-inconnu',
+    })
   })
 })

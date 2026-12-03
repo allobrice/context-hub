@@ -309,3 +309,47 @@ describe('MissionService : balayage', () => {
     expect(await api.missions.expireDue()).toEqual({ expired: 1, released: 0 })
   })
 })
+
+describe('file : facettes', () => {
+  function serviceCountingFacets(): { service: MissionService; calls: () => number } {
+    const store = api.database.missions
+    let count = 0
+    const counting: MissionStore = new Proxy(store, {
+      get(target, property, receiver): unknown {
+        if (property !== 'facets') return Reflect.get(target, property, receiver)
+        const facets: MissionStore['facets'] = (viewer, batchId) => {
+          count += 1
+          return target.facets(viewer, batchId)
+        }
+        return facets
+      },
+    })
+    const service = new MissionService({
+      store: counting,
+      contextStore: api.database.contexts,
+      clock,
+      journal: {
+        resolve: (viewer, slug) => api.workspaces.resolveForMission(viewer, slug),
+        isMember: (workspaceId, userId) =>
+          api.workspaces.isMissionJournalMember(workspaceId, userId),
+        record: (workspaceId, line) => api.workspaces.recordMission(workspaceId, line),
+      },
+      logger: captureLogger().logger,
+      newId: () => 'mission-facettes',
+    })
+    return { service, calls: () => count }
+  }
+
+  it('queue (MCP mission_list) ne calcule pas les facettes ; list (UI) si', async () => {
+    await create('Contrat API')
+    const { service, calls } = serviceCountingFacets()
+    const query = { filter: 'all', tags: [], repo: null, batchId: null } as const
+    const queue = await service.queue(BRICE, query)
+    expect(queue.items).toHaveLength(1)
+    expect('facets' in queue).toBe(false)
+    expect(calls()).toBe(0)
+    const list = await service.list(BRICE, query)
+    expect(list.facets.batches).toEqual([{ batchId: BATCH, label: 'Orchestration iOS' }])
+    expect(calls()).toBe(1)
+  })
+})

@@ -235,6 +235,8 @@ $columns: 44px minmax(0, 3fr) 150px 170px 190px 130px;
 // Filtre actif : accent-soft + croix pour le retirer (comme la Bibliothèque).
 .chip {
   display: inline-flex;
+  // Libellé long (lot : donnée non fiable) : la puce est bornée, son texte tronqué, la croix reste.
+  max-width: min(360px, 100%);
   align-items: center;
   height: var(--control-h-sm);
   border: 1px solid var(--accent);
@@ -244,6 +246,8 @@ $columns: 44px minmax(0, 3fr) 150px 170px 190px 130px;
 }
 
 .chipTrigger {
+  min-width: 0;
+  max-width: 100%;
   height: calc(var(--control-h-sm) - 2px);
   border: 0;
   background: transparent;
@@ -260,11 +264,23 @@ $columns: 44px minmax(0, 3fr) 150px 170px 190px 130px;
   }
 }
 
+.chipText {
+  @include truncate;
+
+  min-width: 0;
+}
+
+// Le menu du déclencheur se rétrécit pour laisser la place à la croix.
+.chip > :first-child {
+  min-width: 0;
+}
+
 .chipClear {
   @include reset-button;
   @include focus-ring;
 
   display: inline-flex;
+  flex: none;
   align-items: center;
   height: 100%;
   padding: 0 var(--space-2) 0 2px;

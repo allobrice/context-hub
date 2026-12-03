@@ -2,7 +2,11 @@ import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { createMission } from '@context-hub/domain/missions/lifecycle.ts'
-import { MISSION_FILTER_STATUSES, type MissionResult } from '@context-hub/domain/missions/types.ts'
+import {
+  MISSION_BATCH_FACET_LIMIT,
+  MISSION_FILTER_STATUSES,
+  type MissionResult,
+} from '@context-hub/domain/missions/types.ts'
 
 import type { ApplyResult, TakeResult } from '../../../application/ports/MissionStore.ts'
 import { MISSION_NOW, newMission, readyMission, sessionRef } from '../../../test/missionFixtures.ts'
@@ -590,14 +594,74 @@ describe('DrizzleMissionStore : facets', () => {
       at: later(1),
     })
 
+    const batches = [
+      { batchId: 'batch-perf', label: 'Audit perf · page d’accueil Nuxt' },
+      { batchId: 'batch-seo', label: 'Audit perf · page d’accueil Nuxt' },
+    ]
     expect(await store.facets(BRICE, null)).toEqual({
       tags: ['fonts', 'lcp', 'perf', 'seo'],
       repos: ['allovoisins/api', 'allovoisins/front'],
+      batches,
     })
     expect(await store.facets(BRICE, 'batch-perf')).toEqual({
       tags: ['fonts', 'lcp', 'perf'],
       repos: ['allovoisins/api', 'allovoisins/front'],
+      batches,
     })
-    expect(await store.facets(BRICE, 'inconnu')).toEqual({ tags: [], repos: [] })
+    expect(await store.facets(BRICE, 'inconnu')).toEqual({ tags: [], repos: [], batches })
+  })
+
+  it('lots visibles, création la plus récente en tête, libellé de la première mission', async () => {
+    const origin = newMission('x').origin
+    await seed('seo-1', { origin: { ...origin, batchId: 'batch-seo', label: 'SEO' } }, later(-30))
+    await seed('perf-2', { origin: { ...origin, label: 'Perf (suite)' } }, later(-10))
+    await seed('perf-1', { origin: { ...origin, label: 'Perf' } }, later(-20))
+    await seed('sans-lot', { origin: { ...origin, batchId: null } }, later(-5))
+    await seed('lot-camille', {
+      scope: { kind: 'personal', owner: 'camille' },
+      origin: { ...origin, batchId: 'batch-camille' },
+    })
+    expect((await store.facets(BRICE, null)).batches).toEqual([
+      { batchId: 'batch-perf', label: 'Perf' },
+      { batchId: 'batch-seo', label: 'SEO' },
+    ])
+
+    // Une modification ne déplace pas un lot ; une création, si.
+    await store.apply({
+      viewer: BRICE,
+      slug: 'seo-1',
+      command: { type: 'drop', reason: 'Obsolète' },
+      actor: { kind: 'human', userId: 'brice' },
+      tokenHash: null,
+      at: later(1),
+    })
+    const ids = async (viewer = BRICE) =>
+      (await store.facets(viewer, 'batch-perf')).batches.map(({ batchId }) => batchId)
+    expect(await ids()).toEqual(['batch-perf', 'batch-seo'])
+    await seed('seo-2', { origin: { ...origin, batchId: 'batch-seo', label: 'SEO 2' } }, later(2))
+    expect(await ids()).toEqual(['batch-seo', 'batch-perf'])
+    expect(await ids(CAMILLE)).toContain('batch-camille')
+  })
+
+  it('à création égale, libellé de la plus petite mission, comme le bloc Origine', async () => {
+    const origin = newMission('x').origin
+    await seed('b-mission', { id: 'mission-b', origin: { ...origin, label: 'Second' } })
+    await seed('a-mission', { id: 'mission-a', origin: { ...origin, label: 'Premier' } })
+    expect((await store.facets(BRICE, null)).batches).toEqual([
+      { batchId: 'batch-perf', label: 'Premier' },
+    ])
+    expect((await store.batchOrigin(BRICE, 'batch-perf'))?.label).toBe('Premier')
+  })
+
+  it(`au plus ${String(MISSION_BATCH_FACET_LIMIT)} lots, les plus récemment créés`, async () => {
+    const origin = newMission('x').origin
+    for (let index = 0; index <= MISSION_BATCH_FACET_LIMIT; index += 1) {
+      const batchId = `lot-${String(index).padStart(3, '0')}`
+      await seed(batchId, { origin: { ...origin, batchId } }, later(index))
+    }
+    const batches = (await store.facets(BRICE, null)).batches
+    expect(batches).toHaveLength(MISSION_BATCH_FACET_LIMIT)
+    expect(batches[0]?.batchId).toBe(`lot-${String(MISSION_BATCH_FACET_LIMIT).padStart(3, '0')}`)
+    expect(batches.map(({ batchId }) => batchId)).not.toContain('lot-000')
   })
 })

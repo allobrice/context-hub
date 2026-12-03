@@ -191,18 +191,25 @@ export class MissionService {
 
   // ── Lecture ────────────────────────────────────────────────────────────────
 
+  /** File de l'UI : missions, compteurs et facettes des menus. */
   async list(viewer: Viewer, query: MissionListQuery): Promise<MissionList> {
-    const [{ missions, statusCounts }, facets] = await Promise.all([
-      this.store.list(viewer, {
-        statuses: MISSION_FILTER_STATUSES[query.filter],
-        tags: query.tags,
-        repo: query.repo,
-        batchId: query.batchId,
-        archiveLimit: MISSION_ARCHIVE_LIMIT,
-      }),
+    const [queue, facets] = await Promise.all([
+      this.queue(viewer, query),
       this.store.facets(viewer, query.batchId),
     ])
-    return { items: missions, counts: toFilterCounts(statusCounts), facets }
+    return { ...queue, facets }
+  }
+
+  /** File sans les facettes (MCP `mission_list`, qui n'a pas de menus). */
+  async queue(viewer: Viewer, query: MissionListQuery): Promise<Omit<MissionList, 'facets'>> {
+    const { missions, statusCounts } = await this.store.list(viewer, {
+      statuses: MISSION_FILTER_STATUSES[query.filter],
+      tags: query.tags,
+      repo: query.repo,
+      batchId: query.batchId,
+      archiveLimit: MISSION_ARCHIVE_LIMIT,
+    })
+    return { items: missions, counts: toFilterCounts(statusCounts) }
   }
 
   /** Compteur « À traiter » de la sidebar, sans charger les missions. */
