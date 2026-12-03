@@ -11,8 +11,12 @@ import type { WorkspaceRepository } from './ports/WorkspaceRepository.ts'
 export interface AppConfig {
   /** URL du serveur MCP (`VITE_MCP_URL`), ou null : placeholder `https://[HÔTE]/mcp`. */
   readonly mcpUrl: string | null
-  /** Intervalle du polling du journal d'un workspace (défaut 3 s ; plus court en test). */
+  /** Intervalle du polling de repli du journal, flux coupé (défaut 3 s ; plus court en test). */
   readonly workspacePollMs?: number
+  /** Entrées lues par page `since` du journal (défaut 100). */
+  readonly journalPageSize?: number
+  /** Pages `since` lues au plus par passage du journal (défaut 10) ; réglable pour les tests. */
+  readonly journalMaxPages?: number
 }
 
 export interface AppServices {

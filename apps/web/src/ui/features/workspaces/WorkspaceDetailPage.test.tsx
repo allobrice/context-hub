@@ -202,23 +202,26 @@ describe('Workspace : en direct', () => {
   })
 
   it('flux ouvert : un écart au-delà du plafond de pages est rattrapé sans autre événement', async () => {
-    const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
+    // Pages de 3 entrées, 2 pages par passage : 15 entrées demandent trois passages.
+    const services = createTestServices('normal', {
+      mcpUrl: null,
+      workspacePollMs: 60_000,
+      journalPageSize: 3,
+      journalMaxPages: 2,
+    })
     renderApp(URL, { services })
     await journal()
 
-    // Plus de 10 pages `since` (1 000 entrées) : le premier passage s'arrête sur le plafond.
-    for (let index = 1; index <= 1_050; index += 1) {
+    for (let index = 1; index <= 15; index += 1) {
       await services.workspaces.postEntry('migration-auth', {
         kind: 'note',
         body: `Note distante ${index}.`,
       })
     }
     services.live.emit({ kind: 'changed', domains: ['journal'] })
-    expect(
-      await screen.findByText('Note distante 1050.', {}, { timeout: 20_000 }),
-    ).toBeInTheDocument()
-    expect(seqs(await journal())[0]).toBe(`#${String(48 + 1_050)}`)
-  }, 45_000)
+    expect(await screen.findByText('Note distante 15.')).toBeInTheDocument()
+    expect(seqs(await journal())[0]).toBe(`#${String(48 + 15)}`)
+  })
 
   it('indicateur : « En direct » sans âge flux ouvert, « mis à jour il y a » flux coupé', async () => {
     const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
