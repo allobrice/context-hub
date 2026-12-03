@@ -73,6 +73,11 @@ DROP TRIGGER IF EXISTS "mission_events_notify_change" ON "mission_events";
 CREATE TRIGGER "mission_events_notify_change" AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON "mission_events"
 	FOR EACH STATEMENT EXECUTE FUNCTION "context_hub_notify_change"();
 --> statement-breakpoint
+DROP TRIGGER IF EXISTS "mission_dependencies_notify_change" ON "mission_dependencies";
+--> statement-breakpoint
+CREATE TRIGGER "mission_dependencies_notify_change" AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON "mission_dependencies"
+	FOR EACH STATEMENT EXECUTE FUNCTION "context_hub_notify_change"();
+--> statement-breakpoint
 DROP TRIGGER IF EXISTS "workspace_participants_notify_change" ON "workspace_participants";
 --> statement-breakpoint
 CREATE TRIGGER "workspace_participants_notify_change" AFTER INSERT OR DELETE OR TRUNCATE ON "workspace_participants"

@@ -23,6 +23,7 @@ export const LIVE_TABLES: Readonly<Record<string, readonly LiveDomain[]>> = {
   missions: ['missions'],
   mission_tags: ['missions'],
   mission_events: ['missions'],
+  mission_dependencies: ['missions'],
 }
 
 /** Sans effet visible dans l'UI : jamais notifiées (`context_search` est réécrite avec `contexts`). */

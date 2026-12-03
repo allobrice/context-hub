@@ -14,6 +14,9 @@ import { captureLogger, WEB_ORIGIN } from './testApp.ts'
 const TOKEN = 'chub_postgres-live-test-token-for-test-databases-only'
 
 export interface PostgresLiveApp {
+  /** Les vrais services de `composeServer` (même base que le flux SSE). */
+  readonly missions: ReturnType<typeof composeServer>['missions']
+  readonly workspaces: ReturnType<typeof composeServer>['workspaces']
   /** URL de la base : un autre client `pg` y écrit comme le ferait une CLI. */
   readonly url: string
   request(path: string, init?: { readonly signal?: AbortSignal }): Promise<Response>
@@ -30,7 +33,7 @@ export async function createPostgresLiveApp(): Promise<PostgresLiveApp> {
     logger,
   })
   const shutdown = new AbortController()
-  const { app, mcp } = composeServer(handle.db, {
+  const { app, mcp, missions, workspaces } = composeServer(handle.db, {
     clock: systemClock,
     logger,
     live,
@@ -40,6 +43,8 @@ export async function createPostgresLiveApp(): Promise<PostgresLiveApp> {
     allowedHosts: ['localhost', '127.0.0.1'],
   })
   return {
+    missions,
+    workspaces,
     url: database.url,
     request: (path, init = {}) =>
       Promise.resolve(

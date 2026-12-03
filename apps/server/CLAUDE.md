@@ -130,7 +130,7 @@ L'UI est prévenue des changements par un flux SSE ; le serveur ne dit **jamais*
 - **Route** `GET /api/events` (`routes/events.ts`, derrière le Bearer comme tout `/api/*`) : SSE `ready` (à l'ouverture), `changed` (`{ domains }`), `resync` (écoute coupée puis rétablie : tout relire) ; commentaire `: ping` toutes les 25 s. Aucun contenu, aucun identifiant. Une seule écoute Postgres par processus, quel que soit le nombre de flux.
 - **Arrêt propre** (`shutdown.ts`, `closeHttpServer`) : seuls les flux `/api/events` sont terminés (signal d'arrêt), les autres requêtes finissent ; fermeture forcée après 10 s. Sans cela, un flux ouvert bloquerait indéfiniment `server.close()`.
 - **Proxy** : `apps/web/Caddyfile` relaie `/api/events` sans compression et avec `flush_interval -1` (sinon les événements sont retenus).
-- **Ajouter une table** : la classer dans `liveTables.ts` et créer ses triggers par une nouvelle migration custom (`pnpm db:generate --custom`), jamais en éditant `0004`.
+- **Ajouter une table** : la classer dans `liveTables.ts` et créer ses triggers par une nouvelle migration custom (`pnpm db:generate --custom`), jamais en éditant `0004` une fois publiée (`mission_dependencies` y a été ajoutée avant sa publication : domaine `missions`, trigger `mission_dependencies_notify_change`).
 
 ## Workspaces (phase 7, SPEC §7)
 
