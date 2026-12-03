@@ -26,12 +26,17 @@ Volontairement exclus de la v1 (mission « serveur + MCP + branchement de l'UI �
 - **Une seule instance** du serveur (bus d'évènements et sessions MCP en mémoire, voir plus haut). Les migrations au démarrage sont sérialisées par un verrou consultatif.
 - **Multi-équipes** : la portée `team` est visible de tout utilisateur authentifié.
 
+## Temps réel : chantiers ultérieurs
+
+- **Temps réel filtré par portée** : aujourd'hui chaque signal fait relire tous les abonnés, quelle que soit leur appartenance. Pas de fuite de contenu (seuls des noms de domaine circulent, ni contenu ni identifiant, et la relecture passe par l'API qui applique la portée), mais du bruit et un léger canal auxiliaire (un abonné devine qu'un domaine a bougé). Filtrer demande d'ajouter la portée ou le workspace au signal sans y mettre d'identifiant.
+- **Présence en direct** : « vu il y a » et les échéances des claims ne notifient volontairement pas (sinon chaque heartbeat relirait l'UI) ; le détail d'un workspace les relit donc toutes les 30 s. Les pousser en direct suppose un canal dédié, limité aux workspaces ouverts.
+
 ## Workspaces : hors périmètre (phases 7 à 9)
 
 - **Tâches avec dépendances** (`Task`) entre sessions. Les prérequis entre missions d'un même lot en couvrent une partie (voir « Missions : écarts à SPEC §8 »).
 - **Artefacts versionnés** (`Artifact`) attachés à un workspace.
 - **Rôles par plateforme** (intégration de Zeus) : en v1, tout membre peut inviter, écrire, réserver, libérer de force et fermer.
-- **SSE ou WebSocket** pour l'UI : la v1 fait du polling (`GET /entries?since=`).
+- **WebSocket** pour l'UI : le temps réel passe par SSE (`GET /api/events`, voir « Temps réel : chantiers ultérieurs »).
 - **Notifications externes** (Slack…).
 - **`notifications/resources/updated` pour les clients 2026-07-28** : le bus du SDK (`handler.notify.resourceUpdated`) diffuse à tout flux abonné à l'URI sans contrôle d'appartenance ; seules les sessions 2025 membres et abonnées sont notifiées.
 - **Plusieurs instances** : la déduplication des entrées de blocage (`check-write`) vit en mémoire du processus, comme les bus d'évènements.

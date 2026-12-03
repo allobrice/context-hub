@@ -717,7 +717,7 @@ Principales limites de la v1 :
 - **Une seule instance** de serveur et une seule équipe.
 - **Local seulement** : `docker compose` pour un poste, pas de déploiement (TLS, sauvegardes,
   multi-utilisateurs : voir `ROADMAP.md`).
-- **Mises à jour de l'UI des Workspaces** par polling, pas par SSE.
+- **Temps réel de l'UI** (SSE) : chaque changement fait relire tous les abonnés, sans filtrage par portée ; la présence (vu il y a, échéances) est relue toutes les 30 s (voir `ROADMAP.md`).
 - **Plugin** : une écriture par Bash (`sed -i`, `>`) n'est pas bloquée.
 - **Missions** : l'UI et les sessions présentent le même type de jeton ; « validée par un humain »
   est une règle de conduite des skills et un filtre du serveur, pas une frontière de sécurité (voir

@@ -719,7 +719,7 @@ Main v1 limitations:
 - **A single server instance** and a single team.
 - **Local only**: `docker compose` for a workstation, no deployment (TLS, backups, multi-user: see
   `ROADMAP.md`).
-- **Workspace UI updates** by polling, not SSE.
+- **Live UI updates** (SSE): every change makes all subscribers refetch, with no scope filtering; presence (last seen, claim deadlines) is refetched every 30 s (see `ROADMAP.md`).
 - **Plugin**: a write through Bash (`sed -i`, `>`) is not blocked.
 - **Missions**: the UI and the sessions present the same kind of token; “validated by a human” is a
   rule of conduct for the skills and a server-side filter, not a security boundary (see “Portée des
