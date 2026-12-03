@@ -80,6 +80,7 @@ export function useJournal(slug: string, live: boolean) {
       const current = queryClient.getQueryData<JournalState>(journalKey) ?? EMPTY_JOURNAL
       let since = nextSeqOf(current)
       let received = false
+      let capped = false
       // Pages croissantes : après un écart (resync, reconnexion), on lit jusqu'à la dernière, sinon
       // les plus récentes manqueraient tant que le flux est ouvert (pas de polling pour les rattraper).
       for (let read = 0; read < TAIL_MAX_PAGES; read += 1) {
@@ -92,10 +93,21 @@ export function useJournal(slug: string, live: boolean) {
         }
         if (!page.hasMore || page.nextSeq <= since) break
         since = page.nextSeq
+        capped = read === TAIL_MAX_PAGES - 1
       }
-      if (received) {
-        // Une nouvelle entrée peut venir d'un claim, d'une libération ou d'une fermeture.
+      if (received && !connected) {
+        // Une nouvelle entrée peut venir d'un claim, d'une libération ou d'une fermeture. Flux
+        // ouvert, l'événement `workspaces` émis avec elle a déjà invalidé le détail : le refaire
+        // annulerait la relecture en cours pour en lancer une seconde.
         await queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(slug) })
+      }
+      if (capped) {
+        // Plafond atteint avec des entrées restantes : sans polling (flux ouvert), elles
+        // attendraient le prochain événement. Chaque passage a avancé d'au moins une page, donc la
+        // relance se termine ; elle part après la fin de cette lecture, qu'elle annulerait sinon.
+        setTimeout(() => {
+          void queryClient.invalidateQueries({ queryKey: workspaceKeys.tail(slug) })
+        }, 0)
       }
       return Date.now()
     },

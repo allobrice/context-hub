@@ -163,6 +163,63 @@ describe('Workspace : en direct', () => {
     expect(seqs(await journal())[0]).toBe(`#${String(48 + 105)}`)
   })
 
+  it('flux ouvert : un événement journal et workspaces ne relit le détail qu’une fois', async () => {
+    const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
+    const get = vi.spyOn(services.workspaces, 'get')
+    renderApp(URL, { services })
+    await journal()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    const before = get.mock.calls.length
+
+    await services.workspaces.postEntry('migration-auth', {
+      kind: 'note',
+      body: 'Une seule relecture du détail.',
+    })
+    // Le trigger émet les deux domaines : `workspaces` invalide déjà le détail.
+    services.live.emit({ kind: 'changed', domains: ['journal', 'workspaces'] })
+    expect(await screen.findByText('Une seule relecture du détail.')).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(get.mock.calls.length - before).toBe(1)
+  })
+
+  it('flux coupé : une nouvelle entrée lue par polling relit le détail', async () => {
+    const services = liveServices()
+    services.live.setConnected(false)
+    const get = vi.spyOn(services.workspaces, 'get')
+    renderApp(URL, { services })
+    await journal()
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    const before = get.mock.calls.length
+
+    await services.workspaces.postEntry('migration-auth', {
+      kind: 'note',
+      body: 'Entrée lue par polling.',
+    })
+    expect(await screen.findByText('Entrée lue par polling.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(get.mock.calls.length).toBeGreaterThan(before)
+    })
+  })
+
+  it('flux ouvert : un écart au-delà du plafond de pages est rattrapé sans autre événement', async () => {
+    const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
+    renderApp(URL, { services })
+    await journal()
+
+    // Plus de 10 pages `since` (1 000 entrées) : le premier passage s'arrête sur le plafond.
+    for (let index = 1; index <= 1_050; index += 1) {
+      await services.workspaces.postEntry('migration-auth', {
+        kind: 'note',
+        body: `Note distante ${index}.`,
+      })
+    }
+    services.live.emit({ kind: 'changed', domains: ['journal'] })
+    expect(
+      await screen.findByText('Note distante 1050.', {}, { timeout: 5_000 }),
+    ).toBeInTheDocument()
+    expect(seqs(await journal())[0]).toBe(`#${String(48 + 1_050)}`)
+  }, 30_000)
+
   it('indicateur : « En direct » sans âge flux ouvert, « mis à jour il y a » flux coupé', async () => {
     const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
     renderApp(URL, { services })
