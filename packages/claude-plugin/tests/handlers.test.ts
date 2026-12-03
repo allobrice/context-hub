@@ -1003,6 +1003,7 @@ describe('mode ouvrier (/context-hub:worker)', () => {
           claim: { expiresAt: '2026-11-23T10:42:00.000Z' },
           suspicious: false,
           humanApproved: true,
+          createdAt: '2026-11-20T09:00:00.000Z',
           ...overrides,
         },
         token: 'chmr_worker-token',
@@ -1170,6 +1171,18 @@ describe('mode ouvrier (/context-hub:worker)', () => {
         { origin: { label: 'x', batchId: 'autre-lot', session: null } },
         'hors du lot',
       ],
+      [
+        'ajoutée au lot après l’accord',
+        { createdAt: '2026-11-23T10:05:00.000Z' },
+        'ajoutée au lot après l’accord',
+      ],
+      [
+        'créée à l’instant même de l’accord',
+        { createdAt: '2026-11-23T10:00:00.000Z' },
+        'ajoutée au lot après l’accord',
+      ],
+      ['sans date de création', { createdAt: undefined }, 'date de création illisible'],
+      ['à la date de création illisible', { createdAt: 'hier' }, 'date de création illisible'],
     ])('mission %s : accord explicite exigé, accord du lot non mémorisé', async (_, extra, why) => {
       openWorker()
       routes.set('POST /api/missions/take', () => ok(workerTaken(extra)))
@@ -1179,6 +1192,29 @@ describe('mode ouvrier (/context-hub:worker)', () => {
       expect(text).toContain('l’accord du lot NE couvre PAS cette mission')
       expect(text).toContain('ATTENDS son accord explicite')
       expect(text).not.toContain('exécute sans redemander')
+      expect(readMissionState(dataDir, SESSION_A)?.batch).toBeUndefined()
+    })
+
+    it('mission créée avant l’accord du lot : couverte par lui', async () => {
+      openWorker()
+      routes.set('POST /api/missions/take', () =>
+        ok(workerTaken({ createdAt: '2026-11-23T09:59:59.000Z' })),
+      )
+      const text =
+        contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ?? ''
+      expect(text).toContain('exécute sans redemander')
+      expect(text).not.toContain('l’accord du lot NE couvre PAS cette mission')
+      expect(readMissionState(dataDir, SESSION_A)?.batch).toBe(BATCH)
+    })
+
+    it('mission ajoutée au lot après la commande tapée : repli dès l’ouverture', async () => {
+      routes.set('POST /api/missions/take', () =>
+        ok(workerTaken({ createdAt: '2026-11-23T10:12:00.001Z' })),
+      )
+      const text = contextOf(await onUserPromptExpansion(expansion(`${BATCH} web`), deps())) ?? ''
+      expect(text).toContain('ajoutée au lot après l’accord')
+      expect(text).toContain('ATTENDS son accord explicite')
+      expect(readWorkerState(dataDir, SESSION_A)).not.toBeNull()
       expect(readMissionState(dataDir, SESSION_A)?.batch).toBeUndefined()
     })
 

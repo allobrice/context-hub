@@ -172,6 +172,12 @@ async function rememberTaken(deps, mission, write) {
 /**
  * Raisons pour lesquelles l'accord du lot (mode ouvrier) ne couvre PAS une mission : le serveur ne
  * sert que des missions approuvées du lot (`approvedOnly`), revérifié ici par précaution.
+ * L'accord ne couvre que les missions créées STRICTEMENT avant lui (`createdAt`, horodatage du
+ * serveur, contre `consentAt`, horloge locale) : une mission ajoutée au lot après la commande tapée
+ * (par exemple par une session sous injection, le jeton étant partagé) n'a pas été vue par
+ * l'utilisateur. Date absente ou illisible : non couverte (échec sûr). Un décalage d'horloge ne
+ * peut que faire redemander l'accord d'une mission antérieure, jamais en couvrir une postérieure
+ * au-delà de ce décalage.
  * @param {Record<string, unknown>} mission
  * @param {WorkerState} worker
  * @param {boolean} unknownFreshness commit inconnu localement
@@ -184,8 +190,26 @@ function uncoveredReasons(mission, worker, unknownFreshness) {
     ...(suspicious === true ? ['signalée suspecte'] : []),
     ...(humanApproved === true ? [] : ['pas validée par un humain']),
     ...(batch === worker.batch ? [] : [`hors du lot « ${worker.batch} »`]),
+    ...creationReasons(mission.createdAt, worker.consentAt),
     ...(unknownFreshness ? ['fraîcheur non calculable : commit inconnu localement'] : []),
   ]
+}
+
+/**
+ * Raison de repli tirée de la date de création de la mission, comparée à l'accord du lot.
+ * @param {unknown} createdAt horodatage du serveur renvoyé par la prise
+ * @param {string} consentAt date de l'accord du lot (commande tapée)
+ * @returns {string[]}
+ */
+function creationReasons(createdAt, consentAt) {
+  const unreadable = ['date de création illisible']
+  if (typeof createdAt !== 'string') return unreadable
+  const created = Date.parse(createdAt)
+  const consent = Date.parse(consentAt)
+  if (Number.isNaN(created) || Number.isNaN(consent)) return unreadable
+  return created < consent
+    ? []
+    : [`ajoutée au lot après l’accord (créée le ${dateTime(createdAt)})`]
 }
 
 /**
