@@ -17,6 +17,8 @@ export interface ContextTableProps {
   collectionsById: ReadonlyMap<string, Collection>
   sort: LibrarySort
   now: Date
+  /** Identifiants des lignes apparues ou modifiées en direct (mise en évidence brève). */
+  changed?: ReadonlySet<string>
 }
 
 type SortableColumn = 'title' | 'updated'
@@ -82,7 +84,7 @@ export function ContextTableHead({ sort }: { sort: LibrarySort }) {
 }
 
 /** Tableau de la Bibliothèque (maquette 01) : vraie <table>, la ligne entière mène au Détail. */
-export function ContextTable({ contexts, collectionsById, sort, now }: ContextTableProps) {
+export function ContextTable({ contexts, collectionsById, sort, now, changed }: ContextTableProps) {
   return (
     <div className={styles.wrap}>
       <table className={styles.table} aria-label="Contextes">
@@ -91,8 +93,13 @@ export function ContextTable({ contexts, collectionsById, sort, now }: ContextTa
         <tbody>
           {contexts.map((context) => {
             const listing = presentContext(context, collectionsById)
+            const isChanged = changed?.has(context.id) === true
             return (
-              <tr key={context.id} className={styles.row}>
+              <tr
+                key={context.id}
+                className={cx(styles.row, isChanged && styles.changed)}
+                data-changed={isChanged ? 'true' : undefined}
+              >
                 <td>
                   <div className={styles.titleCell}>
                     <Link to={paths.context(context.id)} className={styles.titleLink}>

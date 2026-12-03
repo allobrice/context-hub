@@ -6,6 +6,7 @@ import type {
 } from '../../../application/ports/WorkspaceRepository.ts'
 import type { AuthoredEntryKind, WorkspaceDetail } from '@context-hub/domain/workspaces/types.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
+import { useLiveConnected } from '../../app/live/useLiveUpdates.ts'
 import { queryKeys } from '../../app/queries.ts'
 import {
   EMPTY_JOURNAL,
@@ -16,13 +17,15 @@ import {
   type JournalState,
 } from './journal.ts'
 
-/** Polling du journal (SPEC §7.4) : toutes les 3 s, uniquement si l'onglet est visible. */
+/** Repli du journal (SPEC §7.4) quand le flux SSE est coupé : toutes les 3 s, onglet visible. */
 export const DEFAULT_POLL_MS = 3_000
 /** Participants et claims changent sans entrée (heartbeat) : rafraîchis plus rarement. */
 const DETAIL_REFRESH_MS = 30_000
 /** Borne haute de la première page (`before`) : les entrées les plus récentes. */
 const LATEST = 2 ** 31 - 1
-const TAIL_LIMIT = 100
+const DEFAULT_TAIL_LIMIT = 100
+/** Pages `since` lues au plus par passage : rattrape un écart de 1 000 entrées sans boucle infinie. */
+const DEFAULT_TAIL_MAX_PAGES = 10
 
 export const workspaceKeys = {
   all: ['workspaces'] as const,
@@ -52,14 +55,17 @@ export function useWorkspace(slug: string) {
 
 /**
  * Journal d'un workspace : une première page (les entrées les plus récentes), jamais rechargée en
- * entier ; puis un polling `since=<prochain seq>` qui FUSIONNE les nouvelles entrées dans le cache.
- * Le polling s'arrête quand l'onglet est masqué (`refetchIntervalInBackground: false`) et pour un
- * workspace fermé.
+ * entier ; puis une lecture `since=<prochain seq>` qui FUSIONNE les nouvelles entrées dans le cache.
+ * Flux SSE ouvert, elle part sur l'événement `journal` ; flux coupé, elle devient un polling de
+ * repli, suspendu quand l'onglet est masqué (`refetchIntervalInBackground: false`).
  */
 export function useJournal(slug: string, live: boolean) {
   const { workspaces, config } = useServices()
   const queryClient = useQueryClient()
   const journalKey = workspaceKeys.journal(slug)
+  const connected = useLiveConnected()
+  const tailLimit = config.journalPageSize ?? DEFAULT_TAIL_LIMIT
+  const tailMaxPages = config.journalMaxPages ?? DEFAULT_TAIL_MAX_PAGES
 
   const journal = useQuery({
     queryKey: journalKey,
@@ -74,21 +80,42 @@ export function useJournal(slug: string, live: boolean) {
     queryKey: workspaceKeys.tail(slug),
     queryFn: async () => {
       const current = queryClient.getQueryData<JournalState>(journalKey) ?? EMPTY_JOURNAL
-      const page = await workspaces.readEntries(slug, {
-        since: nextSeqOf(current),
-        limit: TAIL_LIMIT,
-      })
-      if (page.entries.length > 0) {
-        queryClient.setQueryData<JournalState>(journalKey, (state) =>
-          mergeEntries(state ?? EMPTY_JOURNAL, page.entries),
-        )
-        // Une nouvelle entrée peut venir d'un claim, d'une libération ou d'une fermeture.
+      let since = nextSeqOf(current)
+      let received = false
+      let capped = false
+      // Pages croissantes : après un écart (resync, reconnexion), on lit jusqu'à la dernière, sinon
+      // les plus récentes manqueraient tant que le flux est ouvert (pas de polling pour les rattraper).
+      for (let read = 0; read < tailMaxPages; read += 1) {
+        const page = await workspaces.readEntries(slug, { since, limit: tailLimit })
+        if (page.entries.length > 0) {
+          received = true
+          queryClient.setQueryData<JournalState>(journalKey, (state) =>
+            mergeEntries(state ?? EMPTY_JOURNAL, page.entries),
+          )
+        }
+        if (!page.hasMore || page.nextSeq <= since) break
+        since = page.nextSeq
+        capped = read === tailMaxPages - 1
+      }
+      if (received && !connected) {
+        // Une nouvelle entrée peut venir d'un claim, d'une libération ou d'une fermeture. Flux
+        // ouvert, ces cas émettent aussi `workspaces`, qui invalide déjà le détail (une simple note
+        // n'émet que `journal` et ne change rien au détail) : le refaire annulerait la relecture
+        // en cours pour en lancer une seconde.
         await queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(slug) })
+      }
+      if (capped) {
+        // Plafond atteint avec des entrées restantes : sans polling (flux ouvert), elles
+        // attendraient le prochain événement. Chaque passage a avancé d'au moins une page, donc la
+        // relance se termine ; elle part après la fin de cette lecture, qu'elle annulerait sinon.
+        setTimeout(() => {
+          void queryClient.invalidateQueries({ queryKey: workspaceKeys.tail(slug) })
+        }, 0)
       }
       return Date.now()
     },
     enabled: live && journal.isSuccess,
-    refetchInterval: config.workspacePollMs ?? DEFAULT_POLL_MS,
+    refetchInterval: connected ? false : (config.workspacePollMs ?? DEFAULT_POLL_MS),
     refetchIntervalInBackground: false,
     staleTime: 0,
     // Chaque passage renouvelle `data` et `dataUpdatedAt`. Les lire ici re-rendait TOUTE la page à

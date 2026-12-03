@@ -9,6 +9,8 @@ import { Button } from '../../../components/Button/Button.tsx'
 import { ButtonLink } from '../../../components/Button/ButtonLink.tsx'
 import { EmptyState } from '../../../components/EmptyState/EmptyState.tsx'
 import { LoadErrorState } from '../../../components/LoadErrorState/LoadErrorState.tsx'
+import { LiveStatusIndicator } from '../../../app/live/LiveStatusIndicator.tsx'
+import { missionRowVersion } from '../shared/missionPresentation.ts'
 import { MissionFormDialog } from '../shared/MissionFormDialog.tsx'
 import { useMissionList } from '../shared/useMissions.ts'
 import { FacetFilter, QueueFilter } from './MissionFilters.tsx'
@@ -24,6 +26,7 @@ import {
   valueOptions,
   writeMissionParams,
 } from './missionParams.ts'
+import { useRecentlyChanged } from '../../../lib/useRecentlyChanged.ts'
 import { MissionTable, MissionTableSkeleton } from './MissionTable.tsx'
 import styles from './MissionsPage.module.scss'
 
@@ -56,6 +59,13 @@ export function MissionsPage() {
   // Pendant un changement de filtre, `data` est encore celle de la requête précédente : ni l'état
   // vide ni « aucun résultat » ne sont décidés sur elle.
   const isStale = list.isPlaceholderData
+  const changed = useRecentlyChanged(
+    isStale ? undefined : list.data?.items,
+    (mission) => mission.id,
+    missionRowVersion,
+    undefined,
+    JSON.stringify(query),
+  )
   const isEmpty = list.data !== undefined && !isStale && isQueueEmpty(query, list.data)
 
   const batchOptions = toBatchOptions(list.data?.facets.batches ?? [], query.batchId)
@@ -82,6 +92,7 @@ export function MissionsPage() {
         <code className={styles.snippet} title="Commande Claude Code">
           {nextCommand(query.tags)}
         </code>
+        <LiveStatusIndicator />
         <Button variant="primary" icon="plus" onClick={openCreate}>
           Nouvelle mission
         </Button>
@@ -174,7 +185,7 @@ export function MissionsPage() {
           ) : list.data.items.length === 0 ? (
             !isStale && <p className={styles.noResult}>{NO_RESULT_MESSAGES[query.filter]}</p>
           ) : (
-            <MissionTable items={list.data.items} stale={isStale} />
+            <MissionTable items={list.data.items} stale={isStale} changed={changed} />
           ))}
       </div>
 

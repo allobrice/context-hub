@@ -8,6 +8,7 @@ import { ButtonLink } from '../../components/Button/ButtonLink.tsx'
 import { LoadErrorState } from '../../components/LoadErrorState/LoadErrorState.tsx'
 import { cx } from '../../lib/cx.ts'
 import { plural } from '../../lib/format.ts'
+import { useRecentlyChanged } from '../../lib/useRecentlyChanged.ts'
 import { ContextCards } from './ContextCards.tsx'
 import { ContextTable } from './ContextTable.tsx'
 import { FilterBar } from './FilterBar.tsx'
@@ -60,6 +61,14 @@ export function LibraryPage() {
   const isError = search.isError
   const isEmpty = !isError && data?.totals.total === 0
   const isStale = search.isPlaceholderData || criteria !== state
+  // Pas de comparaison pendant un changement de page / filtre : `listKey` en tient lieu.
+  const changed = useRecentlyChanged(
+    isStale ? undefined : data?.page.items,
+    (context) => context.id,
+    (context) => context.updatedAt,
+    undefined,
+    JSON.stringify(criteria),
+  )
 
   const subtitle = isLoading
     ? 'Chargement…'
@@ -106,10 +115,15 @@ export function LibraryPage() {
       <>
         <div className={cx(isStale && styles.stale)}>
           {state.view === 'cards' ? (
-            <ContextCards contexts={data.page.items} collectionsById={collectionsById} />
+            <ContextCards
+              contexts={data.page.items}
+              collectionsById={collectionsById}
+              changed={changed}
+            />
           ) : (
             <ContextTable
               contexts={data.page.items}
+              changed={changed}
               collectionsById={collectionsById}
               sort={criteria.sort}
               now={now}

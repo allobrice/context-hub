@@ -36,9 +36,12 @@ function HeadRow() {
 export function MissionTable({
   items,
   stale = false,
+  changed,
 }: {
   items: readonly MissionSummary[]
   stale?: boolean
+  /** Identifiants des missions apparues ou modifiées en direct (mise en évidence brève). */
+  changed?: ReadonlySet<string>
 }) {
   const { clock } = useServices()
   const now = clock.now()
@@ -49,8 +52,14 @@ export function MissionTable({
         <div role="rowgroup" aria-busy={stale}>
           {items.map((mission) => {
             const code = codeRefState(mission)
+            const isChanged = changed?.has(mission.id) === true
             return (
-              <div role="row" key={mission.id} className={cx(styles.row, styles.bodyRow)}>
+              <div
+                role="row"
+                key={mission.id}
+                className={cx(styles.row, styles.bodyRow, isChanged && styles.changed)}
+                data-changed={isChanged ? 'true' : undefined}
+              >
                 <span role="cell">
                   <PriorityBadge priority={mission.priority} />
                 </span>

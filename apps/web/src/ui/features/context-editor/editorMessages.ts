@@ -16,6 +16,20 @@ const REJECTION_LABELS: Readonly<Record<DraftRejection, string>> = {
     'instruction suspecte dans un modèle réutilisable (prompt MCP) : la justifier comme faux positif ou décocher la case',
 }
 
+/** Bandeau « modifié ailleurs » : une donnée affichée par l'éditeur a changé sur le serveur. */
+export const REMOTE_CHANGE = {
+  title: 'Ce contexte a été modifié ailleurs',
+  message:
+    'Vos modifications en cours sont conservées. Rechargez pour repartir de la version du serveur, ou comparez les contenus.',
+  reload: 'Recharger',
+  compare: 'Comparer',
+  confirmTitle: 'Recharger la version du serveur ?',
+  confirmMessage:
+    'Vos modifications non enregistrées et la copie locale de ce brouillon seront abandonnées.',
+  diffTitle: 'Différences avec la version du serveur',
+  diffBase: 'la version du serveur',
+} as const
+
 export const SLUG_REJECTIONS: ReadonlySet<DraftRejection> = new Set([
   'slug-invalid',
   'slug-taken',

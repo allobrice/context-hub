@@ -8,6 +8,7 @@ import { MissionNotFoundError } from '@context-hub/domain/missions/errors.ts'
 
 import type { CreateMissionCommand } from '../../../../application/ports/MissionRepository.ts'
 import { RepositoryUnavailableError } from '../../../../application/errors.ts'
+import { finishAsSession } from '../../../../test/missionSession.ts'
 import { createTestServices, renderApp } from '../../../../test/renderApp.tsx'
 
 const READY = '/missions/perf-lcp-carrousel'
@@ -669,5 +670,41 @@ describe('Mission : états', () => {
   it('erreur de chargement', async () => {
     renderApp(READY, { mode: 'error' })
     expect(await screen.findByText('Impossible de charger la mission')).toBeInTheDocument()
+  })
+})
+
+describe('Mission : temps réel', () => {
+  it('affiche « En direct » dans l’en-tête, puis l’interruption du flux', async () => {
+    const services = createTestServices()
+    renderApp('/missions/auth-session-ios', { services })
+    await title('Passer l’app iOS au cookie de session')
+    const header = screen.getByRole('heading', { level: 1 }).closest('header')
+    if (header === null) throw new Error('en-tête absent')
+    expect(within(header).getByRole('status')).toHaveTextContent('En direct')
+
+    act(() => {
+      services.live.setConnected(false)
+    })
+    expect(within(header).getByRole('status')).toHaveTextContent('Temps réel interrompu')
+  })
+
+  it('un événement missions relit le statut et les prérequis sans rechargement', async () => {
+    const services = createTestServices()
+    renderApp('/missions/auth-session-ios', { services })
+    await title('Passer l’app iOS au cookie de session')
+    const prerequisites = region('Prérequis')
+    expect(prerequisites).toHaveTextContent('1/2 terminé')
+    expect(meta()).toHaveTextContent('En attente')
+
+    await act(async () => {
+      await finishAsSession(services, 'auth-endpoint-session')
+      services.live.emit({ kind: 'changed', domains: ['missions'] })
+    })
+
+    await waitFor(() => {
+      expect(region('Prérequis')).toHaveTextContent('2/2 terminés')
+    })
+    expect(meta()).toHaveTextContent('Prête')
+    expect(meta()).not.toHaveTextContent('En attente')
   })
 })

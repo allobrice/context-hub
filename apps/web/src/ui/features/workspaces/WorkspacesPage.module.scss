@@ -209,3 +209,7 @@ $columns: minmax(0, 3fr) 220px 150px 90px 120px 96px;
   border-radius: var(--radius-md);
   background: var(--code-bg);
 }
+
+.changed {
+  @include live-highlight;
+}

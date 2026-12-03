@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createTestServices, renderApp } from '../../../test/renderApp.tsx'
+import { stateFromDetail } from '../context-editor/editorForm.ts'
 
 const TITLE_NUXT = 'Conventions Nuxt 4 — composables & auto-imports'
 
@@ -179,5 +180,29 @@ describe('Sidebar', () => {
     renderApp('/', { mode: 'loading' })
     const nav = await screen.findByRole('navigation', { name: 'Navigation principale' })
     expect(await within(nav).findByRole('link', { name: /Équipe\s*25/ })).toBeInTheDocument()
+  })
+})
+
+describe('Bibliothèque — mise en évidence en direct', () => {
+  it('une ligne ajoutée par un événement temps réel est mise en évidence, sans prendre le focus', async () => {
+    const services = createTestServices()
+    renderApp('/', { services })
+    const table = await findTable()
+    expect(table.querySelector('[data-changed="true"]')).toBeNull()
+
+    const detail = await services.contexts.get('ctx-nuxt-conventions')
+    const initial = stateFromDetail(detail)
+    await services.contexts.saveDraft({
+      id: null,
+      baseVersion: null,
+      draft: { ...initial.values, title: 'Nouveau contexte live', slug: 'nouveau-contexte-live' },
+      falsePositives: [],
+    })
+    const before = document.activeElement
+    services.live.emit({ kind: 'changed', domains: ['contexts'] })
+
+    const link = await screen.findByRole('link', { name: 'Nouveau contexte live' })
+    expect(link.closest('tr')).toHaveAttribute('data-changed', 'true')
+    expect(document.activeElement).toBe(before)
   })
 })

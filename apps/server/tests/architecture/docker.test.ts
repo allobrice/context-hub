@@ -52,9 +52,33 @@ describe('conteneurisation', () => {
     for (const line of published) expect(line.trim()).toMatch(/^- 127\.0\.0\.1:/)
   })
 
+  it('le serveur laisse à Docker plus de temps que SHUTDOWN_GRACE_MS avant SIGKILL', () => {
+    const grace = /SHUTDOWN_GRACE_MS\s*=\s*([\d_]+)/.exec(read('apps/server/src/main.ts'))?.[1]
+    const stop = /^ {4}stop_grace_period: (\d+)s$/m.exec(read('docker-compose.yml'))?.[1]
+    expect(grace).toBeDefined()
+    expect(Number(stop) * 1_000).toBeGreaterThan(Number(grace?.replaceAll('_', '')))
+  })
+
   it('le proxy de l’UI ne relaie jamais /mcp', () => {
     const caddyfile = read('apps/web/Caddyfile')
     expect(caddyfile).toContain('handle /api/*')
     expect(caddyfile).not.toMatch(/handle\s+\/mcp/)
+  })
+
+  it('le proxy de l’UI relaie /api/events sans compression ni tampon, avec le même jeton', () => {
+    const caddyfile = read('apps/web/Caddyfile')
+    const events = caddyfile.indexOf('handle /api/events {')
+    const api = caddyfile.indexOf('handle /api/* {')
+    expect(events).toBeGreaterThan(-1)
+    expect(events).toBeLessThan(api)
+    const block = caddyfile.slice(events, api)
+    expect(block).toContain('reverse_proxy server:8787')
+    expect(block).toContain('header_up Authorization "Bearer {env.CONTEXT_HUB_DEV_TOKEN}"')
+    expect(block).toContain('flush_interval -1')
+    expect(block).not.toMatch(/\bencode\b/)
+    // la compression n'est plus globale : seuls les autres handle la posent
+    const site = caddyfile.slice(caddyfile.indexOf(':8080 {'), events)
+    expect(site).not.toMatch(/^\s*encode\b/m)
+    expect(caddyfile.slice(api).match(/encode zstd gzip/g)).toHaveLength(2)
   })
 })

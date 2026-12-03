@@ -29,6 +29,13 @@
       "when": 1796203004094,
       "tag": "0003_dependencies",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796304246995,
+      "tag": "0004_live_events",
+      "breakpoints": true
     }
   ]
 }

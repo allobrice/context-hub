@@ -61,6 +61,14 @@ export function displayStatus(
   return mission.status === 'ready' && mission.waiting ? 'waiting' : mission.status
 }
 
+/**
+ * Version d'une ligne de la file pour `useRecentlyChanged` : `updatedAt` ne bouge pas quand une
+ * dépendante est débloquée (l'attente est dérivée des prérequis), l'état d'attente est donc inclus.
+ */
+export function missionRowVersion(mission: Pick<MissionView, 'updatedAt' | 'waiting'>): string {
+  return `${mission.updatedAt}|${mission.waiting ? 'waiting' : 'ready'}`
+}
+
 export const DISPLAY_STATUS_LABELS: Readonly<Record<MissionDisplayStatus, string>> = {
   ...MISSION_STATUS_LABELS,
   waiting: 'En attente',

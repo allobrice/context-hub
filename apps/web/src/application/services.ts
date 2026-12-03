@@ -1,6 +1,7 @@
 import type { Clock } from './ports/Clock.ts'
 import type { ContextRepository } from './ports/ContextRepository.ts'
 import type { DraftStorage } from './ports/DraftStorage.ts'
+import type { LiveUpdates } from './ports/LiveUpdates.ts'
 import type { MissionRepository } from './ports/MissionRepository.ts'
 import type { TaxonomyRepository } from './ports/TaxonomyRepository.ts'
 import type { OverviewRepository } from './ports/OverviewRepository.ts'
@@ -10,8 +11,12 @@ import type { WorkspaceRepository } from './ports/WorkspaceRepository.ts'
 export interface AppConfig {
   /** URL du serveur MCP (`VITE_MCP_URL`), ou null : placeholder `https://[HÔTE]/mcp`. */
   readonly mcpUrl: string | null
-  /** Intervalle du polling du journal d'un workspace (défaut 3 s ; plus court en test). */
+  /** Intervalle du polling de repli du journal, flux coupé (défaut 3 s ; plus court en test). */
   readonly workspacePollMs?: number
+  /** Entrées lues par page `since` du journal (défaut 100). */
+  readonly journalPageSize?: number
+  /** Pages `since` lues au plus par passage du journal (défaut 10) ; réglable pour les tests. */
+  readonly journalMaxPages?: number
 }
 
 export interface AppServices {
@@ -22,5 +27,7 @@ export interface AppServices {
   readonly taxonomy: TaxonomyRepository
   readonly drafts: DraftStorage
   readonly clock: Clock
+  /** Changements serveur en temps réel (invalidations des requêtes). */
+  readonly live: LiveUpdates
   readonly config: AppConfig
 }

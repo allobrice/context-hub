@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { RepositoryUnavailableError } from '../../../../application/errors.ts'
+import { finishAsSession } from '../../../../test/missionSession.ts'
 import { createTestServices, renderApp } from '../../../../test/renderApp.tsx'
 
 async function rows() {
@@ -399,5 +400,38 @@ describe('Nouvelle mission', () => {
     await waitFor(() => {
       expect(location().pathname).toBe('/missions/banniere-sans-cls')
     })
+  })
+})
+
+describe('Missions : temps réel', () => {
+  it('affiche « En direct » tant que le flux est ouvert, puis l’interruption', async () => {
+    const services = createTestServices()
+    renderApp('/missions', { services })
+    await rows()
+    expect(screen.getByRole('status')).toHaveTextContent('En direct')
+
+    act(() => {
+      services.live.setConnected(false)
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('Temps réel interrompu')
+  })
+
+  it('une dépendante débloquée par la fin de son dernier prérequis est surlignée', async () => {
+    const services = createTestServices()
+    renderApp('/missions', { services })
+    const ios = (await rows()).find((row) => row.textContent.includes('Passer l’app iOS'))
+    expect(ios).toHaveTextContent('En attente')
+    expect(ios).not.toHaveAttribute('data-changed')
+
+    await act(async () => {
+      await finishAsSession(services, 'auth-endpoint-session')
+      services.live.emit({ kind: 'changed', domains: ['missions'] })
+    })
+    await waitFor(async () => {
+      const row = (await rows()).find((item) => item.textContent.includes('Passer l’app iOS'))
+      expect(row).toHaveAttribute('data-changed', 'true')
+    })
+    const row = (await rows()).find((item) => item.textContent.includes('Passer l’app iOS'))
+    expect(row).toHaveTextContent('Prête')
   })
 })

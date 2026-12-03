@@ -6,14 +6,18 @@ import { InMemoryTaxonomyRepository } from './in-memory/InMemoryTaxonomyReposito
 import { InMemoryOverviewRepository } from './in-memory/InMemoryOverviewRepository.ts'
 import { InMemoryMissionRepository } from './in-memory/InMemoryMissionRepository.ts'
 import { InMemoryWorkspaceRepository } from './in-memory/InMemoryWorkspaceRepository.ts'
+import { InMemoryLiveUpdates } from './live/InMemoryLiveUpdates.ts'
 import { DEFAULT_SIMULATION, type SimulationOptions } from './in-memory/simulation.ts'
 import { LocalDraftStorage } from './storage/LocalDraftStorage.ts'
+
+/** Services in-memory : le flux temps réel est exposé concrètement (`emit`, `setConnected`). */
+export type InMemoryAppServices = AppServices & { readonly live: InMemoryLiveUpdates }
 
 /** Assemble les adapters in-memory sur un même état de démo. */
 export function createInMemoryServices(
   simulation: Partial<SimulationOptions> = {},
   config: AppConfig = { mcpUrl: null },
-): AppServices {
+): InMemoryAppServices {
   const options = { ...DEFAULT_SIMULATION, ...simulation }
   const state = createDemoState()
   return {
@@ -24,6 +28,7 @@ export function createInMemoryServices(
     taxonomy: new InMemoryTaxonomyRepository(state, options, demoClock),
     drafts: new LocalDraftStorage(),
     clock: demoClock,
+    live: new InMemoryLiveUpdates(),
     config,
   }
 }

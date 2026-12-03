@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 
 import { ContextNotFoundError } from '@context-hub/domain/shared/errors.ts'
@@ -56,8 +57,12 @@ function ExistingContextEditor({ reference }: { reference: string }) {
   const query = useContextDetail(reference)
   const overview = useWorkspaceOverview().data
   const tags = useTagSuggestions().data ?? []
+  /** Incrémentée par « Recharger » : remonte l'éditeur sur le détail relu. */
+  const [revision, setRevision] = useState(0)
 
-  if (query.isError) {
+  // Une relecture en échec (arrière-plan) ne démonte pas l'édition en cours : l'erreur ne
+  // s'affiche que s'il n'y a encore rien à éditer.
+  if (query.isError && !query.data) {
     const { error } = query
     if (error instanceof ContextNotFoundError) {
       return <ContextNotFound error={error} onRetry={() => void query.refetch()} />
@@ -76,12 +81,15 @@ function ExistingContextEditor({ reference }: { reference: string }) {
 
   return (
     <ContextEditor
-      key={query.data.context.id}
+      key={`${query.data.context.id}:${String(revision)}`}
       detail={query.data}
       initialState={stateFromDetail(query.data)}
       collections={overview.collections}
       tags={tags}
       currentUser={overview.currentUser.name}
+      onReload={() => {
+        setRevision((value) => value + 1)
+      }}
     />
   )
 }

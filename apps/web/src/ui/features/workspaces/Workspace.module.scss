@@ -193,12 +193,12 @@
   color: var(--ok);
 }
 
-.dotWarn {
-  color: var(--warn);
-}
-
 .dotIdle {
   color: var(--fg-3);
+}
+
+.liveEnd {
+  margin-left: auto;
 }
 
 // ── Composer ────────────────────────────────────────────────────────────────

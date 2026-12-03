@@ -87,3 +87,7 @@
 
   margin-left: auto;
 }
+
+.changed {
+  @include live-highlight;
+}

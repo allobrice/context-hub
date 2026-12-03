@@ -9,6 +9,7 @@ import {
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { useWorkspaceOverview } from '../../app/queries.ts'
 import { Button } from '../../components/Button/Button.tsx'
+import { LiveIndicator } from '../../components/LiveIndicator/LiveIndicator.tsx'
 import { Select } from '../../components/Field/Field.tsx'
 import { Skeleton } from '../../components/Skeleton/Skeleton.tsx'
 import { useNow } from '../../hooks/useNow.ts'
@@ -16,6 +17,7 @@ import { cx } from '../../lib/cx.ts'
 import { failureOf } from '../../lib/errors.ts'
 import { JournalEntryItem } from './JournalEntryItem.tsx'
 import { olderRangeLabel } from './journal.ts'
+import { useLiveConnected } from '../../app/live/useLiveUpdates.ts'
 import { useLastSync, usePostEntry, type useJournal } from './useWorkspaces.ts'
 import { COMPOSER_KINDS, JOURNAL_FILTERS, type JournalFilter } from './workspacePresentation.ts'
 import styles from './Workspace.module.scss'
@@ -62,7 +64,7 @@ export function Journal({ detail, journal }: { detail: WorkspaceDetail; journal:
           ))}
         </div>
         {open ? (
-          <LiveIndicator slug={detail.workspace.slug} failed={journal.syncFailed} />
+          <JournalLiveIndicator slug={detail.workspace.slug} failed={journal.syncFailed} />
         ) : (
           <span className={styles.live}>Archivé</span>
         )}
@@ -117,18 +119,23 @@ export function Journal({ detail, journal }: { detail: WorkspaceDetail; journal:
   )
 }
 
-/** « En direct · mis à jour il y a N s » : seul ce composant se re-rend chaque seconde. */
-function LiveIndicator({ slug, failed }: { slug: string; failed: boolean }) {
+/**
+ * Flux ouvert : « En direct », sans âge (le cache ne se rafraîchit que sur événement, l'âge
+ * vieillirait à tort). Flux coupé (repli sur le polling) : « En direct · mis à jour il y a N s ».
+ * Seul ce composant se re-rend chaque seconde.
+ */
+function JournalLiveIndicator({ slug, failed }: { slug: string; failed: boolean }) {
   const now = useNow(1000)
   const lastSyncAt = useLastSync(slug)
+  const connected = useLiveConnected()
   const seconds = lastSyncAt === 0 ? 0 : Math.max(0, Math.floor((now - lastSyncAt) / 1000))
   return (
-    <span role="status" className={styles.live}>
-      <span className={cx(styles.dot, failed ? styles.dotWarn : styles.dotOk)} aria-hidden="true" />
-      {failed
-        ? 'Synchronisation interrompue · nouvel essai automatique'
-        : `En direct · mis à jour il y a ${seconds} s`}
-    </span>
+    <LiveIndicator
+      connected={connected}
+      failed={failed}
+      secondsAgo={seconds}
+      className={styles.liveEnd}
+    />
   )
 }
 

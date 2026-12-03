@@ -74,8 +74,9 @@ Applique @context-hub:context://nuxt/conventions-nuxt-4 à ce composant.
 
 ![Workspace : journal, claims et participants](design-kit/maquettes/png/26-workspace.png)
 
-- **Liste** (`/workspaces?status=open|closed|all`) et **détail** (`/workspaces/:slug`), avec polling
-  du journal toutes les 3 s (suspendu quand l'onglet est caché).
+- **Liste** (`/workspaces?status=open|closed|all`) et **détail** (`/workspaces/:slug`), mis à jour
+  en direct par le flux SSE ; si le flux est coupé, repli sur un polling du journal toutes les 3 s
+  (suspendu quand l'onglet est caché).
 - **Journal** : entrées typées `note`, `decision`, `question`, `handoff` (passation) et `status`,
   numérotées et attribuées à leur session (ex. `web-1 (Brice · allovoisins/front)`). Les secrets sont
   **remplacés** avant stockage et les instructions suspectes sont signalées.
@@ -717,7 +718,8 @@ Principales limites de la v1 :
 - **Une seule instance** de serveur et une seule équipe.
 - **Local seulement** : `docker compose` pour un poste, pas de déploiement (TLS, sauvegardes,
   multi-utilisateurs : voir `ROADMAP.md`).
-- **Mises à jour de l'UI des Workspaces** par polling, pas par SSE.
+- **Temps réel de l'UI** (SSE) : chaque changement fait relire tous les abonnés, sans filtrage par
+  portée ; la présence (vu il y a, échéances) est relue toutes les 30 s (voir `ROADMAP.md`).
 - **Plugin** : une écriture par Bash (`sed -i`, `>`) n'est pas bloquée.
 - **Missions** : l'UI et les sessions présentent le même type de jeton ; « validée par un humain »
   est une règle de conduite des skills et un filtre du serveur, pas une frontière de sécurité (voir

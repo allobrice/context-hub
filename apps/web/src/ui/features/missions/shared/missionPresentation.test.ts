@@ -21,6 +21,7 @@ import {
   DISPLAY_STATUS_TONES,
   displayStatus,
   lifecycleSteps,
+  missionRowVersion,
   statusSubline,
 } from './missionPresentation.ts'
 
@@ -220,5 +221,23 @@ describe('frise du cycle de vie (maquettes 34–38)', () => {
       lifecycleSteps(mission, byHuman, NOW, nameOf).find((step) => step.label === 'En cours')
         ?.detail,
     ).toBe('Brice · 2 h')
+  })
+})
+
+describe('missionRowVersion : version d’une ligne de file pour la mise en évidence', () => {
+  const pending = toMissionSummary(
+    toMissionView(fixture('auth-session-ios').mission, fixturePrerequisites('auth-session-ios')),
+  )
+
+  it('change quand seule l’attente des prérequis passe à faux (déblocage sans updatedAt)', () => {
+    const unblocked = toMissionSummary(toMissionView(fixture('auth-session-ios').mission, []))
+    expect(pending.waiting).toBe(true)
+    expect(unblocked.waiting).toBe(false)
+    expect(unblocked.updatedAt).toBe(pending.updatedAt)
+    expect(missionRowVersion(unblocked)).not.toBe(missionRowVersion(pending))
+  })
+
+  it('est stable pour une mission inchangée', () => {
+    expect(missionRowVersion(pending)).toBe(missionRowVersion({ ...pending }))
   })
 })

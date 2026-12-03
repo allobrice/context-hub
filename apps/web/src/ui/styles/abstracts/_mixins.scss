@@ -79,3 +79,24 @@
     @content;
   }
 }
+
+/// Mise en évidence brève d une ligne apparue ou modifiée en direct : fond accent qui s estompe.
+/// Aucune animation sous prefers-reduced-motion: reduce.
+@mixin live-highlight {
+  // Les @keyframes sont émis avec le mixin seulement : pas dans chaque module qui `@use` abstracts.
+  @keyframes live-highlight {
+    from {
+      background-color: var(--accent-soft);
+    }
+
+    to {
+      background-color: transparent;
+    }
+  }
+
+  animation: live-highlight 1.5s ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

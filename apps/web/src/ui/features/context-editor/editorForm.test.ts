@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { aContext } from '@context-hub/domain/test-utils/fixtures.ts'
+import type { Context } from '@context-hub/domain/context/types.ts'
+import { aContext, aVersion } from '@context-hub/domain/test-utils/fixtures.ts'
 
 import {
   editorReducer,
+  editorSnapshot,
   isDirty,
   newEditorState,
   stateFromDetail,
@@ -105,5 +107,37 @@ describe('editorReducer — modèle réutilisable (prompt MCP, SPEC §8.5)', () 
       collectionName: null,
     })
     expect(state.values.exposeAsPrompt).toBe(true)
+  })
+})
+
+describe('editorSnapshot — données affichées par l’éditeur (bandeau « modifié ailleurs »)', () => {
+  const detailOf = (overrides: Partial<Context> = {}) => ({
+    context: aContext(overrides),
+    history: [],
+    collectionName: null,
+  })
+
+  it('identique pour deux détails égaux', () => {
+    expect(editorSnapshot(detailOf())).toBe(editorSnapshot(detailOf()))
+  })
+
+  it('ne dépend pas de l’ordre des clés de la portée', () => {
+    expect(editorSnapshot(detailOf({ scope: { team: 'allovoisins', kind: 'team' } }))).toBe(
+      editorSnapshot(detailOf()),
+    )
+  })
+
+  it('change si un tag est renommé', () => {
+    expect(editorSnapshot(detailOf({ tags: ['nuxt-4'] }))).not.toBe(editorSnapshot(detailOf()))
+  })
+
+  it('change si la collection change', () => {
+    expect(editorSnapshot(detailOf({ collectionId: 'vue' }))).not.toBe(editorSnapshot(detailOf()))
+  })
+
+  it('change si la version publiée change', () => {
+    expect(editorSnapshot(detailOf({ publishedVersion: aVersion({ number: 2 }) }))).not.toBe(
+      editorSnapshot(detailOf()),
+    )
   })
 })
