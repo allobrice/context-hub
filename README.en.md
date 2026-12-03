@@ -76,8 +76,9 @@ Apply @context-hub:context://nuxt/conventions-nuxt-4 to this component.
 
 ![Workspace: log, claims and participants](design-kit/maquettes/png/26-workspace.png)
 
-- **List** (`/workspaces?status=open|closed|all`) and **detail** (`/workspaces/:slug`), with the log
-  polled every 3 s (paused while the tab is hidden).
+- **List** (`/workspaces?status=open|closed|all`) and **detail** (`/workspaces/:slug`), kept up to
+  date live by the SSE stream; when the stream is down, the log falls back to polling every 3 s
+  (paused while the tab is hidden).
 - **Log**: typed entries `note`, `decision`, `question`, `handoff` and `status`, numbered and
   attributed to their session (e.g. `web-1 (Brice · allovoisins/front)`). Secrets are **replaced**
   before storage and suspicious instructions are flagged.
@@ -719,7 +720,8 @@ Main v1 limitations:
 - **A single server instance** and a single team.
 - **Local only**: `docker compose` for a workstation, no deployment (TLS, backups, multi-user: see
   `ROADMAP.md`).
-- **Live UI updates** (SSE): every change makes all subscribers refetch, with no scope filtering; presence (last seen, claim deadlines) is refetched every 30 s (see `ROADMAP.md`).
+- **Live UI updates** (SSE): every change makes all subscribers refetch, with no scope filtering;
+  presence (last seen, claim deadlines) is refetched every 30 s (see `ROADMAP.md`).
 - **Plugin**: a write through Bash (`sed -i`, `>`) is not blocked.
 - **Missions**: the UI and the sessions present the same kind of token; “validated by a human” is a
   rule of conduct for the skills and a server-side filter, not a security boundary (see “Portée des
