@@ -14,6 +14,7 @@ import {
   eq,
   exists,
   inArray,
+  isNotNull,
   lte,
   notInArray,
   or,
@@ -49,6 +50,7 @@ import {
   type MissionCore,
   type MissionEvent,
   type MissionEventActor,
+  type MissionBatchFacet,
   type MissionFacets,
   type MissionStatusCounts,
   type MissionStatusFields,
@@ -460,6 +462,22 @@ function queueConditions(
 }
 
 /**
+ * Lots de toutes les missions visibles, quels que soient les filtres : même règle que
+ * `toMissionBatchFacets` (activité la plus récente en tête, libellé de la plus ancienne mission).
+ */
+async function batchFacetsIn(db: Db, viewer: Viewer): Promise<readonly MissionBatchFacet[]> {
+  const lastActivityAt = sql`max(${missions.updatedAt} collate "C")`
+  const label = sql`(array_agg(${missions.originLabel} order by ${missions.createdAt} collate "C", ${missions.id} collate "C"))[1]`
+  const rows = await db
+    .select({ batchId: missions.originBatchId, label: label.mapWith(String) })
+    .from(missions)
+    .where(and(visibleTo(viewer), isNotNull(missions.originBatchId)))
+    .groupBy(missions.originBatchId)
+    .orderBy(desc(lastActivityAt), sql`${missions.originBatchId} collate "C"`)
+  return rows.flatMap(({ batchId, label }) => (batchId === null ? [] : [{ batchId, label }]))
+}
+
+/**
  * La prochaine mission prête et hors attente (aucun prérequis non terminé) : la plus prioritaire,
  * puis la plus ancienne, qui correspond aux filtres (lot, approbation humaine compris).
  */
@@ -797,6 +815,7 @@ export class DrizzleMissionStore implements MissionStore {
     return toMissionFacets(
       tags.map(({ tag }) => tag),
       repos.map(({ repo }) => repo),
+      await batchFacetsIn(this.db, viewer),
     )
   }
 

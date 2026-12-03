@@ -155,6 +155,15 @@ export const MissionSummarySchema = MissionSchema.omit({ prompt: true }).meta({
   id: 'MissionSummary',
 })
 
+export const MissionBatchFacetSchema = z
+  .object({
+    batchId: z.string(),
+    label: z.string().meta({
+      description: "Libellé d'origine de la plus ancienne mission du lot : donnée non fiable.",
+    }),
+  })
+  .meta({ id: 'MissionBatchFacet' })
+
 export const MissionListSchema = z
   .object({
     items: z.array(MissionSummarySchema).readonly(),
@@ -162,10 +171,17 @@ export const MissionListSchema = z
       Object.fromEntries(MISSION_QUEUE_FILTERS.map((filter) => [filter, z.number().int()])),
     ),
     facets: z
-      .object({ tags: z.array(z.string()).readonly(), repos: z.array(z.string()).readonly() })
+      .object({
+        tags: z.array(z.string()).readonly(),
+        repos: z.array(z.string()).readonly(),
+        batches: z.array(MissionBatchFacetSchema).readonly(),
+      })
       .meta({
         id: 'MissionFacets',
-        description: 'Valeurs des menus Tags et Repo : toutes les missions visibles (du lot).',
+        description:
+          'Valeurs des menus de la file. Tags et Repo : toutes les missions visibles (du lot). ' +
+          'Lot : les lots de toutes les missions visibles, quels que soient les filtres, ' +
+          'du plus récemment modifié au plus ancien.',
       }),
   })
   .meta({ id: 'MissionList' })

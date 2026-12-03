@@ -590,14 +590,51 @@ describe('DrizzleMissionStore : facets', () => {
       at: later(1),
     })
 
+    const batches = [
+      { batchId: 'batch-perf', label: 'Audit perf · page d’accueil Nuxt' },
+      { batchId: 'batch-seo', label: 'Audit perf · page d’accueil Nuxt' },
+    ]
     expect(await store.facets(BRICE, null)).toEqual({
       tags: ['fonts', 'lcp', 'perf', 'seo'],
       repos: ['allovoisins/api', 'allovoisins/front'],
+      batches,
     })
     expect(await store.facets(BRICE, 'batch-perf')).toEqual({
       tags: ['fonts', 'lcp', 'perf'],
       repos: ['allovoisins/api', 'allovoisins/front'],
+      batches,
     })
-    expect(await store.facets(BRICE, 'inconnu')).toEqual({ tags: [], repos: [] })
+    expect(await store.facets(BRICE, 'inconnu')).toEqual({ tags: [], repos: [], batches })
+  })
+
+  it('lots visibles, le plus récemment modifié en tête, libellé de la plus ancienne mission', async () => {
+    const origin = newMission('x').origin
+    await seed('seo-1', { origin: { ...origin, batchId: 'batch-seo', label: 'SEO' } }, later(-30))
+    await seed('perf-2', { origin: { ...origin, label: 'Perf (suite)' } }, later(-10))
+    await seed('perf-1', { origin: { ...origin, label: 'Perf' } }, later(-20))
+    await seed('sans-lot', { origin: { ...origin, batchId: null } }, later(-5))
+    await seed('lot-camille', {
+      scope: { kind: 'personal', owner: 'camille' },
+      origin: { ...origin, batchId: 'batch-camille' },
+    })
+    expect((await store.facets(BRICE, null)).batches).toEqual([
+      { batchId: 'batch-perf', label: 'Perf' },
+      { batchId: 'batch-seo', label: 'SEO' },
+    ])
+
+    await store.apply({
+      viewer: BRICE,
+      slug: 'seo-1',
+      command: { type: 'drop', reason: 'Obsolète' },
+      actor: { kind: 'human', userId: 'brice' },
+      tokenHash: null,
+      at: later(1),
+    })
+    expect((await store.facets(BRICE, 'batch-perf')).batches.map(({ batchId }) => batchId)).toEqual(
+      ['batch-seo', 'batch-perf'],
+    )
+    expect((await store.facets(CAMILLE, null)).batches.map(({ batchId }) => batchId)).toContain(
+      'batch-camille',
+    )
   })
 })

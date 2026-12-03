@@ -373,20 +373,72 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
  */
 export type MissionSummary = DistributiveOmit<MissionView, 'prompt'>
 
+/** Un lot proposé par le menu Lot : son identifiant et le libellé d'origine (donnée non fiable). */
+export interface MissionBatchFacet {
+  readonly batchId: string
+  readonly label: string
+}
+
 /**
- * Valeurs proposées par les menus Tags et Repo de la file : celles de toutes les missions visibles
- * (du lot s'il est filtré), quels que soient le statut et les tags / repo déjà choisis.
+ * Valeurs proposées par les menus de la file. Tags et Repo : celles de toutes les missions visibles
+ * (du lot s'il est filtré), quels que soient le statut et les tags / repo déjà choisis. Lot : les lots
+ * de toutes les missions visibles, quels que soient le statut, les tags, le repo et le lot choisis
+ * (le menu doit pouvoir changer de lot), triés par activité la plus récente (`toMissionBatchFacets`).
  */
 export interface MissionFacets {
   readonly tags: readonly string[]
   readonly repos: readonly string[]
+  readonly batches: readonly MissionBatchFacet[]
 }
 
-/** Facettes triées (ordre français), sans doublon. */
-export function toMissionFacets(tags: Iterable<string>, repos: Iterable<string>): MissionFacets {
+/** Facettes triées (ordre français), sans doublon ; les lots gardent l'ordre reçu. */
+export function toMissionFacets(
+  tags: Iterable<string>,
+  repos: Iterable<string>,
+  batches: readonly MissionBatchFacet[],
+): MissionFacets {
   const sorted = (values: Iterable<string>) =>
     [...new Set(values)].sort((a, b) => a.localeCompare(b, 'fr'))
-  return { tags: sorted(tags), repos: sorted(repos) }
+  return { tags: sorted(tags), repos: sorted(repos), batches }
+}
+
+type BatchFacetSource = Pick<Mission, 'id' | 'origin' | 'createdAt' | 'updatedAt'>
+
+/**
+ * Lots des missions données. Ordre : dernière modification (`updatedAt` le plus récent parmi ses
+ * missions) décroissante, puis `batchId`. Libellé : celui de la mission la plus ancienne du lot
+ * (`createdAt`, puis `id`), comme le bloc « Origine ». Les missions sans lot sont ignorées.
+ */
+export function toMissionBatchFacets(
+  missions: Iterable<BatchFacetSource>,
+): readonly MissionBatchFacet[] {
+  const lots = new Map<string, { first: BatchFacetSource; lastActivityAt: string }>()
+  for (const mission of missions) {
+    const { batchId } = mission.origin
+    if (batchId === null) continue
+    const lot = lots.get(batchId)
+    if (lot === undefined) {
+      lots.set(batchId, { first: mission, lastActivityAt: mission.updatedAt })
+      continue
+    }
+    if (byCreation(mission, lot.first) < 0) lot.first = mission
+    if (mission.updatedAt > lot.lastActivityAt) lot.lastActivityAt = mission.updatedAt
+  }
+  return [...lots.entries()]
+    .sort(
+      ([idA, a], [idB, b]) =>
+        compareCodePoints(b.lastActivityAt, a.lastActivityAt) || compareCodePoints(idA, idB),
+    )
+    .map(([batchId, { first }]) => ({ batchId, label: first.origin.label }))
+}
+
+function byCreation(a: BatchFacetSource, b: BatchFacetSource): number {
+  return compareCodePoints(a.createdAt, b.createdAt) || compareCodePoints(a.id, b.id)
+}
+
+/** Ordre binaire (celui de Postgres en collation « C ») : pas celui de la locale. */
+function compareCodePoints(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
 }
 
 export interface MissionList {

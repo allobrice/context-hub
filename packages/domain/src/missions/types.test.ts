@@ -5,6 +5,8 @@ import {
   InconsistentMissionError,
   MISSION_STATUSES,
   missionFromFields,
+  toMissionBatchFacets,
+  toMissionFacets,
   toMissionSummary,
   type Mission,
   type MissionCore,
@@ -114,5 +116,54 @@ describe('toMissionSummary', () => {
     const summary = toMissionSummary(toMissionView(BASE, []))
     if (summary.status === 'in_progress') expectTypeOf(summary.claim).toEqualTypeOf<MissionClaim>()
     if (summary.status === 'draft') expectTypeOf(summary.claim).toEqualTypeOf<null>()
+  })
+})
+
+describe('toMissionBatchFacets', () => {
+  const mission = (
+    id: string,
+    batchId: string | null,
+    label: string,
+    createdAt: string,
+    updatedAt: string,
+  ) => ({ id, origin: { ...core.origin, batchId, label }, createdAt, updatedAt })
+
+  it('un lot par identifiant, le plus récemment modifié en tête, libellé de sa plus ancienne mission', () => {
+    const facets = toMissionBatchFacets([
+      mission('m2', 'lot-a', 'Lot A (bis)', '2026-11-02T00:00:00.000Z', '2026-11-03T00:00:00.000Z'),
+      mission('m1', 'lot-a', 'Lot A', '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z'),
+      mission('m3', 'lot-b', 'Lot B', '2026-11-01T00:00:00.000Z', '2026-11-05T00:00:00.000Z'),
+      mission('m4', null, 'Sans lot', '2026-11-01T00:00:00.000Z', '2026-11-09T00:00:00.000Z'),
+    ])
+    expect(facets).toEqual([
+      { batchId: 'lot-b', label: 'Lot B' },
+      { batchId: 'lot-a', label: 'Lot A' },
+    ])
+  })
+
+  it('à activité égale, ordre des identifiants ; à création égale, la plus petite mission', () => {
+    const at = '2026-11-01T00:00:00.000Z'
+    expect(
+      toMissionBatchFacets([
+        mission('m9', 'lot-z', 'Z', at, at),
+        mission('m2', 'lot-y', 'Y2', at, at),
+        mission('m1', 'lot-y', 'Y1', at, at),
+      ]),
+    ).toEqual([
+      { batchId: 'lot-y', label: 'Y1' },
+      { batchId: 'lot-z', label: 'Z' },
+    ])
+  })
+
+  it('toMissionFacets trie tags et repos, garde l’ordre des lots', () => {
+    const batches = [
+      { batchId: 'b', label: 'B' },
+      { batchId: 'a', label: 'A' },
+    ]
+    expect(toMissionFacets(['perf', 'a11y', 'perf'], ['z/z', 'a/a'], batches)).toEqual({
+      tags: ['a11y', 'perf'],
+      repos: ['a/a', 'z/z'],
+      batches,
+    })
   })
 })

@@ -35,6 +35,7 @@ import {
   type MissionList,
   missionUserIds,
   promptTokens,
+  toMissionBatchFacets,
   toMissionFacets,
   type MissionActor,
   type MissionEvent,
@@ -157,6 +158,7 @@ export class InMemoryMissionRepository implements MissionRepository {
         facets: toMissionFacets(
           inBatch.flatMap(({ mission }) => mission.tags),
           inBatch.map(({ mission }) => mission.codeRef.repo),
+          toMissionBatchFacets(this.visible().map(({ mission }) => mission)),
         ),
       }
     })

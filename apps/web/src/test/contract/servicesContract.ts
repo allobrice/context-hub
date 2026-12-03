@@ -433,6 +433,28 @@ export function describeServicesContract(
         ])
       })
 
+      it('list : facette Lot, tous les lots visibles quels que soient les filtres', async () => {
+        const lots = [
+          { batchId: AUDIT_BATCH_ID, label: 'Audit perf · page d’accueil Nuxt' },
+          { batchId: AUTH_BATCH_ID, label: 'Migration auth · sessions Nitro' },
+        ]
+        const all = await services.missions.list({ ...TODO_QUERY, filter: 'all' })
+        expect(all.facets.batches).toEqual(lots)
+        const filtered = await services.missions.list({
+          ...TODO_QUERY,
+          batchId: AUDIT_BATCH_ID,
+          tags: ['fonts'],
+        })
+        expect(filtered.facets.batches).toEqual(lots)
+        // Le lot de la migration passe en tête dès qu'une de ses missions change.
+        await services.missions.drop('auth-session-ios', 'Reporté')
+        const after = await services.missions.list({ ...TODO_QUERY, filter: 'all' })
+        expect(after.facets.batches.map(({ batchId }) => batchId)).toEqual([
+          AUTH_BATCH_ID,
+          AUDIT_BATCH_ID,
+        ])
+      })
+
       it('batch : bloc « Origine » du lot', async () => {
         const batch = await services.missions.batch(AUDIT_BATCH_ID)
         expect(batch).toMatchObject({

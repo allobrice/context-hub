@@ -4505,10 +4505,16 @@ export interface components {
             title: string;
             status: components["schemas"]["MissionStatus"];
         };
-        /** @description Valeurs des menus Tags et Repo : toutes les missions visibles (du lot). */
+        /** @description Valeurs des menus de la file. Tags et Repo : toutes les missions visibles (du lot). Lot : les lots de toutes les missions visibles, quels que soient les filtres, du plus récemment modifié au plus ancien. */
         MissionFacets: {
             tags: string[];
             repos: string[];
+            batches: components["schemas"]["MissionBatchFacet"][];
+        };
+        MissionBatchFacet: {
+            batchId: string;
+            /** @description Libellé d'origine de la plus ancienne mission du lot : donnée non fiable. */
+            label: string;
         };
         /**
          * @description todo : à valider, prêtes et en cours ; archived : terminées, abandonnées et expirées.
