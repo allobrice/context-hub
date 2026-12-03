@@ -43,6 +43,9 @@ services:
       dockerfile: apps/server/Dockerfile
     image: context-hub-server:local
     restart: unless-stopped
+    # SHUTDOWN_GRACE_MS (apps/server/src/main.ts) vaut 10 s, comme le délai par défaut de
+    # `docker stop` : sans marge, SIGKILL coupe l'arrêt propre.
+    stop_grace_period: 15s
     logging: *logging
     networks: [backend, frontend]
     depends_on:

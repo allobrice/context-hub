@@ -52,6 +52,13 @@ describe('conteneurisation', () => {
     for (const line of published) expect(line.trim()).toMatch(/^- 127\.0\.0\.1:/)
   })
 
+  it('le serveur laisse à Docker plus de temps que SHUTDOWN_GRACE_MS avant SIGKILL', () => {
+    const grace = /SHUTDOWN_GRACE_MS\s*=\s*([\d_]+)/.exec(read('apps/server/src/main.ts'))?.[1]
+    const stop = /^ {4}stop_grace_period: (\d+)s$/m.exec(read('docker-compose.yml'))?.[1]
+    expect(grace).toBeDefined()
+    expect(Number(stop) * 1_000).toBeGreaterThan(Number(grace?.replaceAll('_', '')))
+  })
+
   it('le proxy de l’UI ne relaie jamais /mcp', () => {
     const caddyfile = read('apps/web/Caddyfile')
     expect(caddyfile).toContain('handle /api/*')
