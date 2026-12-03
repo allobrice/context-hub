@@ -16,6 +16,7 @@ import { MissionOrigin } from './MissionOrigin.tsx'
 import {
   toBatchOptions,
   DEFAULT_MISSION_QUERY,
+  facetOptionText,
   facetValues,
   nextCommand,
   parseMissionParams,
@@ -129,7 +130,7 @@ export function MissionsPage() {
             name="Lot"
             selection="single"
             allLabel="Tous les lots"
-            activeValue={batch === undefined ? null : batch.label}
+            activeValue={batch === undefined ? null : facetOptionText(batch)}
             options={batchOptions}
             isChecked={(batchId) => batchId === query.batchId}
             onSelect={(batchId) => {

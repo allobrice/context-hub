@@ -16,6 +16,10 @@ export interface MenuItem {
   checked?: boolean
   /** Contenu secondaire aligné à droite (ex. compteur). */
   meta?: ReactNode
+  /** Info-bulle : texte complet d'un libellé qui peut être tronqué. */
+  title?: string
+  /** Nom accessible, quand le texte visible (libellé puis `meta`) ne suffit pas. */
+  accessibleLabel?: string
   onSelect: () => void
 }
 
@@ -152,6 +156,8 @@ export function Menu({
               aria-checked={selection === 'none' ? undefined : Boolean(item.checked)}
               tabIndex={-1}
               disabled={item.disabled}
+              title={item.title}
+              aria-label={item.accessibleLabel}
               className={styles.item}
               onClick={() => {
                 if (selection !== 'multiple') close({ restoreFocus: true })

@@ -10,7 +10,7 @@ import { Icon } from '../../../components/Icon/Icon.tsx'
 import { Menu, type MenuItem, type MenuSelection } from '../../../components/Menu/Menu.tsx'
 import { rovingIndex } from '../../../lib/rovingIndex.ts'
 import { MISSION_FILTER_LABELS } from '../shared/missionPresentation.ts'
-import type { FacetOption } from './missionParams.ts'
+import { facetOptionText, type FacetOption } from './missionParams.ts'
 import styles from './MissionsPage.module.scss'
 
 interface QueueFilterProps {
@@ -102,7 +102,10 @@ export function FacetFilter({
       : options.map((option) => ({
           id: `value:${option.value}`,
           label: option.label,
-          ...(option.meta === undefined ? {} : { meta: option.meta }),
+          title: facetOptionText(option),
+          ...(option.meta === undefined
+            ? {}
+            : { meta: option.meta, accessibleLabel: facetOptionText(option) }),
           checked: isChecked(option.value),
           onSelect: () => {
             onSelect(option.value)
@@ -126,9 +129,15 @@ export function FacetFilter({
     />
   )
   if (activeValue === null) return menu(name)
+  const active = `${name} : ${activeValue}`
   return (
     <span className={styles.chip}>
-      {menu(`${name} : ${activeValue}`, styles.chipTrigger)}
+      {menu(
+        <span className={styles.chipText} title={active}>
+          {active}
+        </span>,
+        styles.chipTrigger,
+      )}
       <button
         type="button"
         className={styles.chipClear}

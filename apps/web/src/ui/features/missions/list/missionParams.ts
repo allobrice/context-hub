@@ -114,6 +114,11 @@ export interface FacetOption {
   readonly meta?: string
 }
 
+/** Texte complet d'une option : « libellé · identifiant » quand l'identifiant est montré. */
+export function facetOptionText(option: FacetOption): string {
+  return option.meta === undefined ? option.label : `${option.label} · ${option.meta}`
+}
+
 /** Options d'un menu dont la valeur est aussi le libellé (tags, repo). */
 export function valueOptions(values: readonly string[]): FacetOption[] {
   return values.map((value) => ({ value, label: value }))

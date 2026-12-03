@@ -164,7 +164,7 @@ describe('Missions : file (maquette 31 et lot Migration auth)', () => {
     })
   })
 
-  it('menu Lot : lots par activité récente, sélection unique dans l’URL, autres filtres conservés', async () => {
+  it('menu Lot : lot créé le plus récemment en tête, sélection unique dans l’URL, autres filtres conservés', async () => {
     const { location } = renderApp('/missions?filter=ready&tags=perf&mock=1')
     await rows()
     await userEvent.click(screen.getByRole('button', { name: 'Lot' }))
@@ -175,8 +175,8 @@ describe('Missions : file (maquette 31 et lot Migration auth)', () => {
         .map((item) => item.textContent),
     ).toEqual([
       'Tous les lots',
-      'Audit perf · page d’accueil Nuxt',
       'Migration auth · sessions Nitro',
+      'Audit perf · page d’accueil Nuxt',
     ])
     expect(within(menu).getByRole('menuitemradio', { name: 'Tous les lots' })).toHaveAttribute(
       'aria-checked',
