@@ -11,6 +11,7 @@ import { ContextService } from './application/contexts/ContextService.ts'
 import type { MaintenanceTask } from './application/maintenance.ts'
 import { ContextCatalog } from './application/mcp/ContextCatalog.ts'
 import type { Clock } from './application/ports/Clock.ts'
+import { noLiveChanges, type LiveChanges } from './application/ports/LiveChanges.ts'
 import type { Logger } from './application/ports/Logger.ts'
 import { TaxonomyService } from './application/taxonomy/TaxonomyService.ts'
 import { MissionService } from './application/missions/MissionService.ts'
@@ -38,6 +39,12 @@ export interface CompositionOptions {
   readonly workspaceName: string
   /** Noms d'hôte acceptés dans `Host` sur /mcp (protection contre le DNS rebinding). */
   readonly allowedHosts: readonly string[]
+  /** Changements diffusés sur /api/events (défaut : aucun, pour les CLI). */
+  readonly live?: LiveChanges
+  /** Silence maximal du flux SSE avant un ping, en ms (tests : court). */
+  readonly heartbeatMs?: number
+  /** Signal d'arrêt du serveur : termine les flux SSE de /api/events. */
+  readonly shutdownSignal?: AbortSignal
   readonly newContextId?: () => ContextId
   /** Identifiants des workspaces et claims (tests : prévisibles). */
   readonly newWorkspaceId?: (prefix: 'ws' | 'claim') => string
@@ -108,6 +115,9 @@ export function composeServer(db: Db, options: CompositionOptions) {
     ),
     workspaces,
     missions,
+    live: options.live ?? noLiveChanges,
+    ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
+    ...(options.shutdownSignal ? { shutdownSignal: options.shutdownSignal } : {}),
     logger: options.logger,
     webOrigin: options.webOrigin,
   })

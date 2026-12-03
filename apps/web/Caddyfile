@@ -11,8 +11,6 @@
 }
 
 :8080 {
-	encode zstd gzip
-
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
@@ -22,13 +20,26 @@
 
 	# /mcp n'est PAS relayé : les sessions Claude Code parlent au serveur (127.0.0.1:8787) avec leur
 	# propre jeton ; relayer /mcp ici offrirait un MCP authentifié à tout processus local.
+
+	# Flux SSE (/api/events) : déclaré AVANT /api/*, sans `encode` (la compression tamponne et retarde
+	# les évènements) et avec `flush_interval -1` (chaque écriture est transmise immédiatement).
+	# Même jeton injecté que pour le reste de /api.
+	handle /api/events {
+		reverse_proxy server:8787 {
+			header_up Authorization "Bearer {env.CONTEXT_HUB_DEV_TOKEN}"
+			flush_interval -1
+		}
+	}
+
 	handle /api/* {
+		encode zstd gzip
 		reverse_proxy server:8787 {
 			header_up Authorization "Bearer {env.CONTEXT_HUB_DEV_TOKEN}"
 		}
 	}
 
 	handle {
+		encode zstd gzip
 		root * /srv
 		try_files {path} /index.html
 		file_server

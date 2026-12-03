@@ -34,11 +34,19 @@ import styles from './Editor.module.scss'
 import { EditorAlert } from './EditorAlert.tsx'
 import { CollectionDialog } from '../taxonomy/CollectionDialog.tsx'
 import { DiffDialog, FalsePositiveDialog } from './EditorDialogs.tsx'
-import { differsFrom, editorReducer, isDirty, type EditorState } from './editorForm.ts'
+import {
+  differsFrom,
+  editorReducer,
+  editorSnapshot,
+  isDirty,
+  stateFromDetail,
+  type EditorState,
+} from './editorForm.ts'
 import { EditorHeader } from './EditorHeader.tsx'
 import {
   describeRejections,
   rejectionLabel,
+  REMOTE_CHANGE,
   saveStatusLabel,
   SLUG_REJECTIONS,
 } from './editorMessages.ts'
@@ -59,6 +67,8 @@ export interface ContextEditorProps {
   collections: readonly Collection[]
   tags: readonly Tag[]
   currentUser: string
+  /** « Recharger » (bandeau « modifié ailleurs ») : remonte l'éditeur sur le détail relu. */
+  onReload?: (() => void) | undefined
 }
 
 /** Création / édition d'un contexte (SPEC §5.3, maquettes 12–15). */
@@ -68,6 +78,7 @@ export function ContextEditor({
   collections,
   tags,
   currentUser,
+  onReload,
 }: ContextEditorProps) {
   const { drafts, clock } = useServices()
   const navigate = useNavigate()
@@ -111,6 +122,29 @@ export function ContextEditor({
   const [falsePositiveFor, setFalsePositiveFor] = useState<ScanFinding | null>(null)
   const [diffOpen, setDiffOpen] = useState(false)
   const [newCollectionOpen, setNewCollectionOpen] = useState(false)
+
+  // ── Modification distante (temps réel) ────────────────────────────────────
+  // Référence : dernier état chargé ou enregistré par cet éditeur. Le détail relu (événement,
+  // focus) qui s'en écarte affiche le bandeau, sans jamais toucher à la saisie en cours.
+  const [reference, setReference] = useState(() => (detail ? editorSnapshot(detail) : null))
+  const remoteSnapshot = useMemo(() => (detail ? editorSnapshot(detail) : null), [detail])
+  // Pendant l'enregistrement, le cache reçoit déjà la réponse avant que la référence ne la suive.
+  const remoteChanged = !save.isPending && remoteSnapshot !== reference
+  // Rien à protéger (aucune saisie, ni copie locale, conflit ou contenu remplacé en attente) :
+  // la version distante est adoptée sans bandeau, en remontant l'éditeur sur le détail relu.
+  // Typiquement, l'éditeur ouvert sur le cache reçoit juste après une relecture plus récente.
+  const adoptRemote =
+    remoteChanged &&
+    !dirty &&
+    localCopy === null &&
+    conflict === null &&
+    beforeRebase === null &&
+    onReload !== undefined
+  useEffect(() => {
+    if (adoptRemote) onReload()
+  }, [adoptRemote, onReload])
+  const [reloadOpen, setReloadOpen] = useState(false)
+  const [remoteDiffOpen, setRemoteDiffOpen] = useState(false)
 
   // ── Copie locale (autosave 2 s, décision phase 0) ──────────────────────────
   function saveLocalCopy() {
@@ -177,6 +211,7 @@ export function ContextEditor({
       { command, publish },
       {
         onSuccess: (saved) => {
+          setReference(editorSnapshot(saved))
           autosave.cancel()
           drafts.clear(storageKey)
           setLocalSavedAt(null)
@@ -229,6 +264,8 @@ export function ContextEditor({
       baseVersion: conflict.latestVersion,
     })
     setConflict(null)
+    // L'utilisateur repart de la dernière version : le détail relu n'est plus « modifié ailleurs ».
+    setReference(remoteSnapshot)
   }
 
   const saveStatus = saveStatusLabel({
@@ -262,6 +299,37 @@ export function ContextEditor({
       />
 
       <div className={styles.body}>
+        {remoteChanged && !adoptRemote && (
+          <EditorAlert
+            tone="info"
+            icon="refresh"
+            title={REMOTE_CHANGE.title}
+            actions={
+              <>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setReloadOpen(true)
+                  }}
+                >
+                  {REMOTE_CHANGE.reload}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setRemoteDiffOpen(true)
+                  }}
+                >
+                  {REMOTE_CHANGE.compare}
+                </Button>
+              </>
+            }
+          >
+            {REMOTE_CHANGE.message}
+          </EditorAlert>
+        )}
+
         {conflict && (
           <EditorAlert
             tone="danger"
@@ -426,6 +494,35 @@ export function ContextEditor({
           setDiffOpen(false)
         }}
       />
+
+      <DiffDialog
+        open={remoteDiffOpen && detail !== null}
+        title={REMOTE_CHANGE.diffTitle}
+        before={detail ? stateFromDetail(detail).values.content : ''}
+        after={values.content}
+        baseLabel={REMOTE_CHANGE.diffBase}
+        onClose={() => {
+          setRemoteDiffOpen(false)
+        }}
+      />
+
+      <ConfirmDialog
+        open={reloadOpen}
+        title={REMOTE_CHANGE.confirmTitle}
+        confirmLabel={REMOTE_CHANGE.reload}
+        tone="danger"
+        onConfirm={() => {
+          autosave.cancel()
+          drafts.clear(storageKey)
+          setReloadOpen(false)
+          onReload?.()
+        }}
+        onCancel={() => {
+          setReloadOpen(false)
+        }}
+      >
+        <p>{REMOTE_CHANGE.confirmMessage}</p>
+      </ConfirmDialog>
 
       <CollectionDialog
         collection={null}

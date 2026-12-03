@@ -14,6 +14,7 @@ import { Skeleton } from '../../components/Skeleton/Skeleton.tsx'
 import { Tag } from '../../components/Tag/Tag.tsx'
 import { cx } from '../../lib/cx.ts'
 import { plural } from '../../lib/format.ts'
+import { useRecentlyChanged } from '../../lib/useRecentlyChanged.ts'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog.tsx'
 import { useWorkspaceList } from './useWorkspaces.ts'
 import {
@@ -48,6 +49,13 @@ export function WorkspacesPage() {
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
   const isEmpty = query.data?.counts.all === 0
+  const changed = useRecentlyChanged(
+    query.isPlaceholderData ? undefined : query.data?.items,
+    ({ workspace }) => workspace.id,
+    ({ workspace }) => workspace.lastActivityAt,
+    undefined,
+    filter,
+  )
 
   return (
     <>
@@ -120,7 +128,7 @@ export function WorkspacesPage() {
             <p className={styles.noResult}>{EMPTY_FILTER_MESSAGES[filter]}</p>
           ) : (
             <>
-              <WorkspaceTable items={query.data.items} />
+              <WorkspaceTable items={query.data.items} changed={changed} />
               <span className={styles.footnote}>
                 Un workspace ouvert sans activité pendant 7 jours passe en « Inactif », puis il est
                 fermé automatiquement après 30 jours.
@@ -143,7 +151,13 @@ export function WorkspacesPage() {
   )
 }
 
-function WorkspaceTable({ items }: { items: readonly WorkspaceSummary[] }) {
+function WorkspaceTable({
+  items,
+  changed,
+}: {
+  items: readonly WorkspaceSummary[]
+  changed: ReadonlySet<string>
+}) {
   const { clock } = useServices()
   const now = clock.now()
   return (
@@ -165,7 +179,16 @@ function WorkspaceTable({ items }: { items: readonly WorkspaceSummary[] }) {
         </div>
         <div role="rowgroup">
           {items.map(({ workspace, displayStatus, activeSessions, sessionCount, claimCount }) => (
-            <div role="row" key={workspace.id} className={cx(styles.row, styles.bodyRow)}>
+            <div
+              role="row"
+              key={workspace.id}
+              className={cx(
+                styles.row,
+                styles.bodyRow,
+                changed.has(workspace.id) && styles.changed,
+              )}
+              data-changed={changed.has(workspace.id) ? 'true' : undefined}
+            >
               <span role="cell" className={styles.titleCell}>
                 <span className={styles.titleLine}>
                   {/* Le lien couvre toute la ligne (::after) : la ligne entière est cliquable. */}

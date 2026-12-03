@@ -57,4 +57,21 @@ describe('conteneurisation', () => {
     expect(caddyfile).toContain('handle /api/*')
     expect(caddyfile).not.toMatch(/handle\s+\/mcp/)
   })
+
+  it('le proxy de l’UI relaie /api/events sans compression ni tampon, avec le même jeton', () => {
+    const caddyfile = read('apps/web/Caddyfile')
+    const events = caddyfile.indexOf('handle /api/events {')
+    const api = caddyfile.indexOf('handle /api/* {')
+    expect(events).toBeGreaterThan(-1)
+    expect(events).toBeLessThan(api)
+    const block = caddyfile.slice(events, api)
+    expect(block).toContain('reverse_proxy server:8787')
+    expect(block).toContain('header_up Authorization "Bearer {env.CONTEXT_HUB_DEV_TOKEN}"')
+    expect(block).toContain('flush_interval -1')
+    expect(block).not.toMatch(/\bencode\b/)
+    // la compression n'est plus globale : seuls les autres handle la posent
+    const site = caddyfile.slice(caddyfile.indexOf(':8080 {'), events)
+    expect(site).not.toMatch(/^\s*encode\b/m)
+    expect(caddyfile.slice(api).match(/encode zstd gzip/g)).toHaveLength(2)
+  })
 })

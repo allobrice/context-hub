@@ -5,10 +5,13 @@
 import { toContextId, type ContextId } from '@context-hub/domain/context/types.ts'
 
 import { hashApiToken } from '../application/auth/apiToken.ts'
+import type { LiveChanges } from '../application/ports/LiveChanges.ts'
 import type { Clock } from '../application/ports/Clock.ts'
 import type { LogFields, Logger } from '../application/ports/Logger.ts'
 import { toUserId } from '../application/viewer.ts'
 import { composeServer } from '../composition.ts'
+import { createLiveRelay } from '../infrastructure/events/LiveRelay.ts'
+import { PgliteListenSource } from '../infrastructure/events/PgliteListenSource.ts'
 import { createTestDatabase, TEST_TOKEN, type TestDatabase } from './testDatabase.ts'
 
 export const WEB_ORIGIN = 'http://localhost:5173'
@@ -70,6 +73,12 @@ export interface TestAppOptions {
   readonly clock?: Clock
   /** Missions de démo (défaut : oui) ; `false` pour partir d'une file vide. */
   readonly demoMissions?: boolean
+  /** Remplace le relais PGlite (ex. relais factice qui compte les abonnés). */
+  readonly live?: LiveChanges
+  /** Silence maximal du flux SSE avant un ping, en ms. */
+  readonly heartbeatMs?: number
+  /** Signal d'arrêt du serveur (termine les flux SSE). */
+  readonly shutdownSignal?: AbortSignal
 }
 
 let workspaceSequence = 0
@@ -103,6 +112,9 @@ function reservationTokens(): () => string {
 export async function createTestApp({
   clock,
   demoMissions = true,
+  live: injectedLive,
+  heartbeatMs,
+  shutdownSignal,
 }: TestAppOptions = {}): Promise<TestApp> {
   const database = await createTestDatabase({ demoMissions, ...(clock ? { clock } : {}) })
   await database.users.createToken({
@@ -112,9 +124,16 @@ export async function createTestApp({
     at: database.clock.now(),
   })
   const { logger, logs } = captureLogger()
+  // Fenêtre nulle : un changement est diffusé au tour de boucle suivant.
+  const live =
+    injectedLive ??
+    (await createLiveRelay(new PgliteListenSource(database.client), { windowMs: 0, logger }))
   const { app, mcp, workspaces, missions, maintenance } = composeServer(database.db, {
     clock: database.clock,
     logger,
+    live,
+    ...(heartbeatMs === undefined ? {} : { heartbeatMs }),
+    ...(shutdownSignal ? { shutdownSignal } : {}),
     webOrigin: WEB_ORIGIN,
     workspaceName: 'Espace AlloVoisins',
     allowedHosts: ['localhost', '127.0.0.1'],
@@ -151,6 +170,7 @@ export async function createTestApp({
     missions,
     close: async () => {
       await mcp.close()
+      await live.close()
       await database.close()
     },
   }

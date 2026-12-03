@@ -6,6 +6,7 @@ import type {
 } from '../../../application/ports/WorkspaceRepository.ts'
 import type { AuthoredEntryKind, WorkspaceDetail } from '@context-hub/domain/workspaces/types.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
+import { useLiveConnected } from '../../app/live/useLiveUpdates.ts'
 import { queryKeys } from '../../app/queries.ts'
 import {
   EMPTY_JOURNAL,
@@ -23,6 +24,8 @@ const DETAIL_REFRESH_MS = 30_000
 /** Borne haute de la première page (`before`) : les entrées les plus récentes. */
 const LATEST = 2 ** 31 - 1
 const TAIL_LIMIT = 100
+/** Pages `since` lues au plus par passage : rattrape un écart de 1 000 entrées sans boucle infinie. */
+const TAIL_MAX_PAGES = 10
 
 export const workspaceKeys = {
   all: ['workspaces'] as const,
@@ -60,6 +63,7 @@ export function useJournal(slug: string, live: boolean) {
   const { workspaces, config } = useServices()
   const queryClient = useQueryClient()
   const journalKey = workspaceKeys.journal(slug)
+  const connected = useLiveConnected()
 
   const journal = useQuery({
     queryKey: journalKey,
@@ -74,21 +78,29 @@ export function useJournal(slug: string, live: boolean) {
     queryKey: workspaceKeys.tail(slug),
     queryFn: async () => {
       const current = queryClient.getQueryData<JournalState>(journalKey) ?? EMPTY_JOURNAL
-      const page = await workspaces.readEntries(slug, {
-        since: nextSeqOf(current),
-        limit: TAIL_LIMIT,
-      })
-      if (page.entries.length > 0) {
-        queryClient.setQueryData<JournalState>(journalKey, (state) =>
-          mergeEntries(state ?? EMPTY_JOURNAL, page.entries),
-        )
+      let since = nextSeqOf(current)
+      let received = false
+      // Pages croissantes : après un écart (resync, reconnexion), on lit jusqu'à la dernière, sinon
+      // les plus récentes manqueraient tant que le flux est ouvert (pas de polling pour les rattraper).
+      for (let read = 0; read < TAIL_MAX_PAGES; read += 1) {
+        const page = await workspaces.readEntries(slug, { since, limit: TAIL_LIMIT })
+        if (page.entries.length > 0) {
+          received = true
+          queryClient.setQueryData<JournalState>(journalKey, (state) =>
+            mergeEntries(state ?? EMPTY_JOURNAL, page.entries),
+          )
+        }
+        if (!page.hasMore || page.nextSeq <= since) break
+        since = page.nextSeq
+      }
+      if (received) {
         // Une nouvelle entrée peut venir d'un claim, d'une libération ou d'une fermeture.
         await queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(slug) })
       }
       return Date.now()
     },
     enabled: live && journal.isSuccess,
-    refetchInterval: config.workspacePollMs ?? DEFAULT_POLL_MS,
+    refetchInterval: connected ? false : (config.workspacePollMs ?? DEFAULT_POLL_MS),
     refetchIntervalInBackground: false,
     staleTime: 0,
     // Chaque passage renouvelle `data` et `dataUpdatedAt`. Les lire ici re-rendait TOUTE la page à

@@ -1,0 +1,29 @@
+/**
+ * Tables dont un changement est notifié (canal Postgres `context_hub_changes`, triggers de la
+ * migration `live_events`) et domaines que ce changement invalide côté UI. Chaque table de
+ * `schema.ts` figure ici ou dans `UNWATCHED_TABLES` ; `tests/architecture/live-tables.test.ts` le vérifie.
+ */
+import type { LiveDomain } from '@context-hub/domain/live/events.ts'
+
+export const LIVE_CHANNEL = 'context_hub_changes'
+
+export const LIVE_TABLES: Readonly<Record<string, readonly LiveDomain[]>> = {
+  contexts: ['contexts'],
+  context_versions: ['contexts'],
+  context_drafts: ['contexts'],
+  context_tags: ['contexts'],
+  tags: ['taxonomy', 'contexts'],
+  collections: ['taxonomy', 'contexts'],
+  workspaces: ['workspaces'],
+  workspace_members: ['workspaces'],
+  workspace_linked_contexts: ['workspaces'],
+  workspace_claims: ['workspaces'],
+  workspace_participants: ['workspaces'],
+  workspace_entries: ['journal'],
+  missions: ['missions'],
+  mission_tags: ['missions'],
+  mission_events: ['missions'],
+}
+
+/** Sans effet visible dans l'UI : jamais notifiées (`context_search` est réécrite avec `contexts`). */
+export const UNWATCHED_TABLES = ['users', 'api_tokens', 'mcp_reads', 'context_search'] as const

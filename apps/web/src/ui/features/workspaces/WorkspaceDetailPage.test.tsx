@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -93,8 +93,9 @@ describe('Workspace : détail (maquette 26)', () => {
 })
 
 describe('Workspace : en direct', () => {
-  it('ajoute les nouvelles entrées par polling `since`, sans recharger le journal', async () => {
+  it('flux coupé : ajoute les nouvelles entrées par polling `since`, sans recharger le journal', async () => {
     const services = liveServices()
+    services.live.setConnected(false)
     const readEntries = vi.spyOn(services.workspaces, 'readEntries')
     renderApp(URL, { services })
     await journal()
@@ -116,6 +117,101 @@ describe('Workspace : en direct', () => {
     expect(pages.filter((kind) => kind === 'since').length).toBeGreaterThan(0)
   })
 
+  it('flux ouvert : un événement journal charge la fin sans attendre le polling', async () => {
+    const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
+    const readEntries = vi.spyOn(services.workspaces, 'readEntries')
+    renderApp(URL, { services })
+    await journal()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Charger les entrées précédentes (#1–#28)' }),
+    )
+    await waitFor(() => {
+      expect(seqs(screen.getByRole('list', { name: /Entrées du journal/ }))).toContain('#28')
+    })
+
+    await services.workspaces.postEntry('migration-auth', {
+      kind: 'decision',
+      body: 'Événement poussé par le serveur.',
+    })
+    expect(screen.queryByText('Événement poussé par le serveur.')).not.toBeInTheDocument()
+    services.live.emit({ kind: 'changed', domains: ['journal'] })
+    expect(await screen.findByText('Événement poussé par le serveur.')).toBeInTheDocument()
+
+    // Les entrées anciennes déjà chargées restent affichées ; la première page n'est lue qu'une fois.
+    const list = await journal()
+    expect(seqs(list)[0]).toBe('#49')
+    expect(seqs(list)).toContain('#28')
+    const befores = readEntries.mock.calls.filter(([, query]) => 'before' in query)
+    expect(befores).toHaveLength(2)
+  })
+
+  it('flux ouvert : après plus de 100 nouvelles entrées, un événement journal lit toute la fin', async () => {
+    const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
+    renderApp(URL, { services })
+    await journal()
+
+    // Un écart de plus d'une page `since` (100) : la fin se lit en plusieurs pages.
+    for (let index = 1; index <= 105; index += 1) {
+      await services.workspaces.postEntry('migration-auth', {
+        kind: 'note',
+        body: `Note distante ${index}.`,
+      })
+    }
+    services.live.emit({ kind: 'changed', domains: ['journal'] })
+    expect(await screen.findByText('Note distante 105.')).toBeInTheDocument()
+    expect(seqs(await journal())[0]).toBe(`#${String(48 + 105)}`)
+  })
+
+  it('indicateur : « En direct » sans âge flux ouvert, « mis à jour il y a » flux coupé', async () => {
+    const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
+    renderApp(URL, { services })
+    await journal()
+    const status = await screen.findByText('En direct')
+    expect(status).toHaveAttribute('role', 'status')
+    await new Promise((resolve) => setTimeout(resolve, 1_200))
+    expect(screen.getByText('En direct')).toBeInTheDocument()
+    expect(screen.queryByText(/mis à jour il y a/)).not.toBeInTheDocument()
+
+    act(() => {
+      services.live.setConnected(false)
+    })
+    expect(await screen.findByText(/En direct · mis à jour il y a \d+ s/)).toBeInTheDocument()
+  })
+
+  it('flux coupé puis rétabli : le polling reprend puis s’arrête', async () => {
+    const services = liveServices()
+    const readEntries = vi.spyOn(services.workspaces, 'readEntries')
+    renderApp(URL, { services })
+    await journal()
+    const sinceCalls = () => readEntries.mock.calls.filter(([, query]) => 'since' in query).length
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    // Une seule lecture initiale du `tail` ; aucun polling tant que le flux est ouvert.
+    const initial = sinceCalls()
+    expect(initial).toBeLessThanOrEqual(1)
+
+    act(() => {
+      services.live.setConnected(false)
+    })
+    await waitFor(() => {
+      expect(sinceCalls()).toBeGreaterThan(initial + 1)
+    })
+
+    act(() => {
+      services.live.setConnected(true)
+    })
+    // Attend que le compte se stabilise (deux relevés égaux à 100 ms, plus de trois intervalles
+    // de polling), au lieu d'un délai fixe : une machine chargée ne fait que retarder l'arrêt.
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+    let settled = -1
+    while (sinceCalls() !== settled) {
+      settled = sinceCalls()
+      await wait(100)
+    }
+    // Arrêté : aucune lecture de plus pendant l'équivalent de dix intervalles.
+    await wait(300)
+    expect(sinceCalls()).toBe(settled)
+  })
+
   it('mission rattachée : son cycle de vie arrive au journal, auteur context-hub · mission', async () => {
     const services = liveServices()
     renderApp(URL, { services })
@@ -134,6 +230,8 @@ describe('Workspace : en direct', () => {
       dependsOn: ['auth-endpoint-session'],
       workspace: 'migration-auth',
     })
+    // Flux ouvert : pas de polling, l'entrée arrive par l'événement que le trigger émettrait.
+    services.live.emit({ kind: 'changed', domains: ['missions', 'journal'] })
     const body = await screen.findByText(
       'Mission « Passer l’app Android au cookie de session » créée (prête)',
     )

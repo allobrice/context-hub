@@ -24,6 +24,7 @@ import {
   valueOptions,
   writeMissionParams,
 } from './missionParams.ts'
+import { useRecentlyChanged } from '../../../lib/useRecentlyChanged.ts'
 import { MissionTable, MissionTableSkeleton } from './MissionTable.tsx'
 import styles from './MissionsPage.module.scss'
 
@@ -56,6 +57,13 @@ export function MissionsPage() {
   // Pendant un changement de filtre, `data` est encore celle de la requête précédente : ni l'état
   // vide ni « aucun résultat » ne sont décidés sur elle.
   const isStale = list.isPlaceholderData
+  const changed = useRecentlyChanged(
+    isStale ? undefined : list.data?.items,
+    (mission) => mission.id,
+    (mission) => mission.updatedAt,
+    undefined,
+    JSON.stringify(query),
+  )
   const isEmpty = list.data !== undefined && !isStale && isQueueEmpty(query, list.data)
 
   const batchOptions = toBatchOptions(list.data?.facets.batches ?? [], query.batchId)
@@ -174,7 +182,7 @@ export function MissionsPage() {
           ) : list.data.items.length === 0 ? (
             !isStale && <p className={styles.noResult}>{NO_RESULT_MESSAGES[query.filter]}</p>
           ) : (
-            <MissionTable items={list.data.items} stale={isStale} />
+            <MissionTable items={list.data.items} stale={isStale} changed={changed} />
           ))}
       </div>
 

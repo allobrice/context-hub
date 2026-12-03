@@ -1,6 +1,7 @@
 import type { Clock } from './ports/Clock.ts'
 import type { ContextRepository } from './ports/ContextRepository.ts'
 import type { DraftStorage } from './ports/DraftStorage.ts'
+import type { LiveUpdates } from './ports/LiveUpdates.ts'
 import type { MissionRepository } from './ports/MissionRepository.ts'
 import type { TaxonomyRepository } from './ports/TaxonomyRepository.ts'
 import type { OverviewRepository } from './ports/OverviewRepository.ts'
@@ -22,5 +23,7 @@ export interface AppServices {
   readonly taxonomy: TaxonomyRepository
   readonly drafts: DraftStorage
   readonly clock: Clock
+  /** Changements serveur en temps réel (invalidations des requêtes). */
+  readonly live: LiveUpdates
   readonly config: AppConfig
 }

@@ -8100,6 +8100,47 @@
           }
         }
       }
+    },
+    "/api/events": {
+      "get": {
+        "tags": [
+          "Espace"
+        ],
+        "summary": "Flux SSE des changements (rafraîchissement de l’UI)",
+        "description": "Flux `text/event-stream`. Ne transporte jamais de contenu ni d’identifiant, seulement des noms de domaine. Événements : `ready` (données `{}`, à l’ouverture) ; `changed` (données `{ \"domains\": [...] }`, domaines à rafraîchir) ; `resync` (données `{}`, des changements ont pu être manqués : tout rafraîchir). Un commentaire `: ping` est envoyé régulièrement.",
+        "responses": {
+          "200": {
+            "description": "Flux ouvert",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête pour le support)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "webhooks": {}

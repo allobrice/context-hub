@@ -5,23 +5,30 @@ import type { Collection } from '@context-hub/domain/taxonomy/types.ts'
 import { paths } from '../../app/paths.ts'
 import { StatusBadge } from '../../components/StatusBadge/StatusBadge.tsx'
 import { Tag } from '../../components/Tag/Tag.tsx'
+import { cx } from '../../lib/cx.ts'
 import styles from './ContextCards.module.scss'
 import { presentContext } from './contextPresentation.ts'
 
 export interface ContextCardsProps {
   contexts: readonly Context[]
   collectionsById: ReadonlyMap<string, Collection>
+  /** Identifiants des cartes apparues ou modifiées en direct (mise en évidence brève). */
+  changed?: ReadonlySet<string>
 }
 
 /** Vue cartes (maquette 02) : grille auto-fill (min 300 px), la carte entière mène au Détail. */
-export function ContextCards({ contexts, collectionsById }: ContextCardsProps) {
+export function ContextCards({ contexts, collectionsById, changed }: ContextCardsProps) {
   return (
     <ul className={styles.grid} aria-label="Contextes">
       {contexts.map((context) => {
         const listing = presentContext(context, collectionsById)
+        const isChanged = changed?.has(context.id) === true
         return (
           <li key={context.id}>
-            <article className={styles.card}>
+            <article
+              className={cx(styles.card, isChanged && styles.changed)}
+              data-changed={isChanged ? 'true' : undefined}
+            >
               <div className={styles.top}>
                 <h2 className={styles.title}>
                   <Link to={paths.context(context.id)} className={styles.link}>
