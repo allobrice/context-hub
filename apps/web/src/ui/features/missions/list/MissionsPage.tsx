@@ -9,8 +9,7 @@ import { Button } from '../../../components/Button/Button.tsx'
 import { ButtonLink } from '../../../components/Button/ButtonLink.tsx'
 import { EmptyState } from '../../../components/EmptyState/EmptyState.tsx'
 import { LoadErrorState } from '../../../components/LoadErrorState/LoadErrorState.tsx'
-import { LiveIndicator } from '../../../components/LiveIndicator/LiveIndicator.tsx'
-import { useLiveConnected } from '../../../app/live/useLiveUpdates.ts'
+import { LiveStatusIndicator } from '../../../app/live/LiveStatusIndicator.tsx'
 import { missionRowVersion } from '../shared/missionPresentation.ts'
 import { MissionFormDialog } from '../shared/MissionFormDialog.tsx'
 import { useMissionList } from '../shared/useMissions.ts'
@@ -56,7 +55,6 @@ export function MissionsPage() {
   const query = parseMissionParams(params)
   const list = useMissionList(query)
   const navigate = useNavigate()
-  const connected = useLiveConnected()
   const [creating, setCreating] = useState(false)
   // Pendant un changement de filtre, `data` est encore celle de la requête précédente : ni l'état
   // vide ni « aucun résultat » ne sont décidés sur elle.
@@ -94,7 +92,7 @@ export function MissionsPage() {
         <code className={styles.snippet} title="Commande Claude Code">
           {nextCommand(query.tags)}
         </code>
-        <LiveIndicator connected={connected} />
+        <LiveStatusIndicator />
         <Button variant="primary" icon="plus" onClick={openCreate}>
           Nouvelle mission
         </Button>

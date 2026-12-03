@@ -6,8 +6,7 @@ import { paths } from '../../../app/paths.ts'
 import { useServices } from '../../../app/providers/servicesContext.ts'
 import { Button } from '../../../components/Button/Button.tsx'
 import { ButtonLink } from '../../../components/Button/ButtonLink.tsx'
-import { LiveIndicator } from '../../../components/LiveIndicator/LiveIndicator.tsx'
-import { useLiveConnected } from '../../../app/live/useLiveUpdates.ts'
+import { LiveStatusIndicator } from '../../../app/live/LiveStatusIndicator.tsx'
 import { Tag } from '../../../components/Tag/Tag.tsx'
 import { Tooltip } from '../../../components/Tooltip/Tooltip.tsx'
 import { failureOf } from '../../../lib/errors.ts'
@@ -43,7 +42,6 @@ export function MissionHeader({
   onRequest,
 }: MissionHeaderProps) {
   const { clock } = useServices()
-  const connected = useLiveConnected()
   const now = clock.now()
   const { mission, events } = detail
   const failure = dialogOpen ? null : failureOf(action.error)
@@ -56,7 +54,7 @@ export function MissionHeader({
           <span aria-hidden="true">/</span>
           <span className={styles.crumbSlug}>{mission.slug}</span>
         </nav>
-        <LiveIndicator connected={connected} />
+        <LiveStatusIndicator />
       </div>
       <div className={styles.headerMain}>
         <div className={styles.headerText}>
