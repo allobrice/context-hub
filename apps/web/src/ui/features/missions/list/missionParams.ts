@@ -1,5 +1,6 @@
 import {
   MISSION_QUEUE_FILTERS,
+  type MissionBatchFacet,
   type MissionQueueFilter,
 } from '@context-hub/domain/missions/types.ts'
 
@@ -104,4 +105,39 @@ export function nextCommand(tags: readonly string[]): string {
  */
 export function facetValues(shown: Iterable<string>, selected: Iterable<string>): string[] {
   return [...new Set([...shown, ...selected])].sort((a, b) => a.localeCompare(b, 'fr'))
+}
+
+/** Valeur d'un menu de filtre : `label` affiché, `meta` en secondaire (ex. identifiant). */
+export interface FacetOption {
+  readonly value: string
+  readonly label: string
+  readonly meta?: string
+}
+
+/** Options d'un menu dont la valeur est aussi le libellé (tags, repo). */
+export function valueOptions(values: readonly string[]): FacetOption[] {
+  return values.map((value) => ({ value, label: value }))
+}
+
+/**
+ * Options du menu Lot : les lots de la file dans l'ordre servi (activité la plus récente), plus le
+ * lot choisi s'il n'y figure pas (lien vers un lot invisible ou facettes pas encore chargées), nommé
+ * par son identifiant. L'identifiant est montré en secondaire quand plusieurs lots partagent un
+ * libellé.
+ */
+export function toBatchOptions(
+  batches: readonly MissionBatchFacet[],
+  selected: string | null,
+): FacetOption[] {
+  const all =
+    selected === null || batches.some(({ batchId }) => batchId === selected)
+      ? batches
+      : [...batches, { batchId: selected, label: selected }]
+  const labelCounts = new Map<string, number>()
+  for (const { label } of all) labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1)
+  return all.map(({ batchId, label }) =>
+    (labelCounts.get(label) ?? 0) > 1 && label !== batchId
+      ? { value: batchId, label, meta: batchId }
+      : { value: batchId, label },
+  )
 }

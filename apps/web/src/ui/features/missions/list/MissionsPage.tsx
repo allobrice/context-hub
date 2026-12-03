@@ -14,11 +14,13 @@ import { useMissionList } from '../shared/useMissions.ts'
 import { FacetFilter, QueueFilter } from './MissionFilters.tsx'
 import { MissionOrigin } from './MissionOrigin.tsx'
 import {
+  toBatchOptions,
   DEFAULT_MISSION_QUERY,
   facetValues,
   nextCommand,
   parseMissionParams,
   toggleTag,
+  valueOptions,
   writeMissionParams,
 } from './missionParams.ts'
 import { MissionTable, MissionTableSkeleton } from './MissionTable.tsx'
@@ -54,6 +56,9 @@ export function MissionsPage() {
   // vide ni « aucun résultat » ne sont décidés sur elle.
   const isStale = list.isPlaceholderData
   const isEmpty = list.data !== undefined && !isStale && isQueueEmpty(query, list.data)
+
+  const batchOptions = toBatchOptions(list.data?.facets.batches ?? [], query.batchId)
+  const batch = batchOptions.find(({ value }) => value === query.batchId)
 
   const update = (patch: Partial<MissionListQuery>) => {
     setParams((current) => writeMissionParams({ ...query, ...patch }, current), { replace: true })
@@ -96,7 +101,7 @@ export function MissionsPage() {
             name="Tags"
             selection="multiple"
             activeValue={query.tags.length > 0 ? query.tags.join(', ') : null}
-            values={facetValues(list.data?.facets.tags ?? [], query.tags)}
+            options={valueOptions(facetValues(list.data?.facets.tags ?? [], query.tags))}
             isChecked={(tag) => query.tags.includes(tag)}
             onSelect={(tag) => {
               update({ tags: toggleTag(query.tags, tag) })
@@ -109,9 +114,8 @@ export function MissionsPage() {
             name="Repo"
             selection="single"
             activeValue={query.repo}
-            values={facetValues(
-              list.data?.facets.repos ?? [],
-              query.repo === null ? [] : [query.repo],
+            options={valueOptions(
+              facetValues(list.data?.facets.repos ?? [], query.repo === null ? [] : [query.repo]),
             )}
             isChecked={(repo) => repo === query.repo}
             onSelect={(repo) => {
@@ -119,6 +123,20 @@ export function MissionsPage() {
             }}
             onClear={() => {
               update({ repo: null })
+            }}
+          />
+          <FacetFilter
+            name="Lot"
+            selection="single"
+            allLabel="Tous les lots"
+            activeValue={batch === undefined ? null : batch.label}
+            options={batchOptions}
+            isChecked={(batchId) => batchId === query.batchId}
+            onSelect={(batchId) => {
+              update({ batchId: batchId === query.batchId ? null : batchId })
+            }}
+            onClear={() => {
+              update({ batchId: null })
             }}
           />
           <span className={styles.sortHint}>Tri : priorité, puis ancienneté</span>

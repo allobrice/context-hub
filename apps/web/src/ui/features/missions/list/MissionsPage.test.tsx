@@ -164,6 +164,64 @@ describe('Missions : file (maquette 31 et lot Migration auth)', () => {
     })
   })
 
+  it('menu Lot : lots par activité récente, sélection unique dans l’URL, autres filtres conservés', async () => {
+    const { location } = renderApp('/missions?filter=ready&tags=perf&mock=1')
+    await rows()
+    await userEvent.click(screen.getByRole('button', { name: 'Lot' }))
+    const menu = screen.getByRole('menu', { name: 'Filtrer par lot' })
+    expect(
+      within(menu)
+        .getAllByRole('menuitemradio')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Tous les lots',
+      'Audit perf · page d’accueil Nuxt',
+      'Migration auth · sessions Nitro',
+    ])
+    expect(within(menu).getByRole('menuitemradio', { name: 'Tous les lots' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    await userEvent.click(
+      within(menu).getByRole('menuitemradio', { name: 'Audit perf · page d’accueil Nuxt' }),
+    )
+    const params = new URLSearchParams(location().search)
+    expect(params.get('batch')).toBe('audit-perf-home-2026-11')
+    expect(params.get('filter')).toBe('ready')
+    expect(params.get('tags')).toBe('perf')
+    expect(params.get('mock')).toBe('1')
+    expect(
+      await screen.findByRole('button', { name: 'Lot : Audit perf · page d’accueil Nuxt' }),
+    ).toHaveAttribute('aria-haspopup', 'menu')
+    expect(await screen.findByRole('region', { name: 'Origine des missions' })).toBeVisible()
+  })
+
+  it('menu Lot : la croix et « Tous les lots » retirent le filtre, les autres restent', async () => {
+    const { location } = renderApp('/missions?batch=auth-sessions-2026-11&repo=allovoisins/api')
+    const search = () => new URLSearchParams(location().search)
+    await userEvent.click(await screen.findByRole('button', { name: 'Retirer le filtre Lot' }))
+    expect(search().get('batch')).toBeNull()
+    expect(search().get('repo')).toBe('allovoisins/api')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Lot' }))
+    await userEvent.click(
+      screen.getByRole('menuitemradio', { name: 'Migration auth · sessions Nitro' }),
+    )
+    expect(search().get('batch')).toBe('auth-sessions-2026-11')
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Lot : Migration auth · sessions Nitro' }),
+    )
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Tous les lots' }))
+    expect(search().get('batch')).toBeNull()
+    expect(search().get('repo')).toBe('allovoisins/api')
+  })
+
+  it('lien vers un lot absent des facettes : chip nommée par l’identifiant, retirable', async () => {
+    renderApp('/missions?batch=lot-inconnu')
+    expect(await screen.findByRole('button', { name: 'Lot : lot-inconnu' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Retirer le filtre Lot' })).toBeInTheDocument()
+  })
+
   it('un repo sans mission : message, filtres toujours disponibles', async () => {
     renderApp('/missions?repo=allovoisins/back')
     expect(await screen.findByText('Aucune mission à traiter pour ces filtres.')).toBeVisible()
