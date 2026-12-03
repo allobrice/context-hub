@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { AUTH_BATCH_ID, LCP_PROMPT } from '@context-hub/domain/fixtures/missions.ts'
 
+import { completeAsSession, finishAsSession, takeAsSession } from '../../../test/missionSession.ts'
 import { createTestServices, renderApp } from '../../../test/renderApp.tsx'
 
 const URL = '/workspaces/migration-auth'
@@ -238,6 +239,89 @@ describe('Workspace : en direct', () => {
     const entry = body.closest('li')
     expect(entry).toHaveTextContent(/^#49Systèmecontext-hubmission/)
     expect(seqs(await journal())[0]).toBe('#49')
+  })
+
+  it('orchestration : prise, fin puis déblocage arrivent au journal dans l’ordre, sans doublon ni rechargement', async () => {
+    const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
+    const readEntries = vi.spyOn(services.workspaces, 'readEntries')
+    renderApp(URL, { services })
+    await journal()
+    const system = () =>
+      within(screen.getByRole('list', { name: /Entrées du journal/ }))
+        .getAllByRole('listitem')
+        .slice(0, 6)
+        .map((item) => item.textContent)
+
+    // Une session prend la mission du front, puis l'événement du trigger arrive.
+    const token = await takeAsSession(services, 'auth-session-web', 'web-live')
+    services.live.emit({ kind: 'changed', domains: ['missions', 'journal'] })
+    expect(
+      await screen.findByText(
+        'Mission « Brancher le front sur la session Nitro » prise par web-live',
+      ),
+    ).toBeInTheDocument()
+    expect(seqs(await journal()).slice(0, 2)).toEqual(['#49', '#48'])
+
+    // Elle la termine : une seule entrée de plus, la précédente n'est pas dupliquée.
+    await completeAsSession(services, 'auth-session-web', token, 'Front branché')
+    services.live.emit({ kind: 'changed', domains: ['missions', 'journal'] })
+    expect(
+      await screen.findByText(
+        /^Mission « Brancher le front sur la session Nitro » terminée par web-live/,
+      ),
+    ).toBeInTheDocument()
+    expect(seqs(await journal()).slice(0, 3)).toEqual(['#50', '#49', '#48'])
+
+    // Fin d'un prérequis : libération, prise, fin et déblocage de la mission iOS en un seul événement.
+    await finishAsSession(services, 'auth-endpoint-session')
+    services.live.emit({ kind: 'changed', domains: ['missions', 'journal'] })
+    expect(
+      await screen.findByText('Mission « Passer l’app iOS au cookie de session » débloquée', {
+        exact: false,
+      }),
+    ).toBeInTheDocument()
+
+    const list = await journal()
+    const numbers = seqs(list)
+    expect(numbers.slice(0, 7)).toEqual(['#54', '#53', '#52', '#51', '#50', '#49', '#48'])
+    expect(new Set(numbers).size).toBe(numbers.length)
+    const recent = system()
+    expect(recent[0]).toMatch(/^#54Systèmecontext-hubmission.*iOS.*débloquée/)
+    expect(recent[1]).toMatch(/^#53.*Implémenter POST \/auth\/session.*terminée par test-live/)
+    expect(recent[2]).toMatch(/^#52.*Implémenter POST \/auth\/session.*prise par test-live/)
+    expect(recent[3]).toMatch(/^#51.*Implémenter POST \/auth\/session.*libérée/)
+
+    // Jamais de relecture de la première page : uniquement le `tail` incrémental.
+    expect(readEntries.mock.calls.filter(([, query]) => 'before' in query)).toHaveLength(1)
+  })
+
+  it('claims et participants : une libération et une fermeture venues d’ailleurs mettent l’aside à jour', async () => {
+    const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
+    renderApp(URL, { services })
+    await journal()
+    const claims = screen.getByRole('region', { name: 'Zones réservées (claims)' })
+    const participants = screen.getByRole('region', { name: 'Participants' })
+    expect(claims).toHaveTextContent('apps/web/src/auth/**')
+    expect(participants).toHaveTextContent('3 actives / 4')
+
+    // Une autre personne libère un claim : le trigger émet `workspaces` et `journal`.
+    const detail = await services.workspaces.get('migration-auth')
+    const released = detail.claims.find((claim) => claim.area === 'apps/web/src/auth/**')
+    if (released === undefined) throw new Error('claim attendu')
+    await services.workspaces.forceReleaseClaim('migration-auth', released.id)
+    services.live.emit({ kind: 'changed', domains: ['workspaces', 'journal'] })
+    await waitFor(() => {
+      expect(claims).not.toHaveTextContent('apps/web/src/auth/**')
+    })
+    expect(claims).toHaveTextContent('server/api/auth/**')
+
+    // Fermeture ailleurs : claims libérés, sessions déconnectées, composer retiré.
+    await services.workspaces.close('migration-auth')
+    services.live.emit({ kind: 'changed', domains: ['workspaces', 'journal'] })
+    expect(await screen.findByText(/lecture seule\. Claims libérés/)).toBeInTheDocument()
+    expect(screen.getByText('Aucune zone réservée.')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Participants' })).toHaveTextContent('déconnecté')
+    expect(screen.queryByRole('form', { name: 'Publier dans le journal' })).not.toBeInTheDocument()
   })
 
   it('composer : publie comme brice · ui, le secret est masqué par le serveur', async () => {
