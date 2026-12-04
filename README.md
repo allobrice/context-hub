@@ -16,6 +16,7 @@ sessions ouvrières après validation humaine.
 
 - [À quoi ça sert](#à-quoi-ça-sert)
 - [Fonctionnalités](#fonctionnalités)
+- [Garder l'UI lisible](#garder-lui-lisible)
 - [Architecture](#architecture)
 - [Technologies](#technologies)
 - [Prérequis](#prérequis)
@@ -131,6 +132,27 @@ Applique @context-hub:context://nuxt/conventions-nuxt-4 à ce composant.
   déroule les missions validées de sa plateforme avec ce seul accord (PR sans fusion).
 
 Détails : [`packages/claude-plugin/README.md`](packages/claude-plugin/README.md).
+
+## Garder l'UI lisible
+
+Rien ne se supprime automatiquement, ni rôle ni rétention : l'UI se nettoie à la main, et **rien de
+vivant ne disparaît** (une mission à valider, prête ou en cours, le journal d'un workspace ouvert).
+
+- **Les menus suivent l'onglet** : Lot, Repo et Tags de la file des missions ne proposent que ce qui
+  a une mission dans l'onglet affiché (« À traiter » n'offre plus un lot clos ; « Archivées » ou
+  « Toutes » le montrent).
+- **Purger un lot clos** : « Supprimer le lot », dans l'en-tête « Origine » d'un lot dont toutes les
+  missions sont terminées, abandonnées ou expirées (bouton désactivé tant qu'une mission est vivante ;
+  l'API répond alors 409). Les missions disparaissent de la file ; leur historique reste conservé.
+  Action humaine, absente du MCP.
+- **Supprimer un workspace fermé** : « Supprimer le workspace », sur un workspace fermé sans mission
+  à valider, prête ou en cours rattachée ; confirmation en retapant son slug. Journal, claims,
+  participants, membres et contextes liés sont supprimés ; les missions closes sont détachées.
+  Un workspace ouvert ne se supprime pas : fermez-le d'abord.
+- **Archiver un brouillon de contexte** : la bibliothèque masque les contextes archivés par défaut
+  (filtre « Actifs » : publiés et brouillons ; « Tous » ou « Archivé » pour les revoir), et le
+  compteur « Bibliothèque » les exclut. Un contexte ne se supprime pas : un brouillon devenu inutile
+  (ex. « propositions/… ») s'archive avec « Archiver ».
 
 ## Architecture
 
