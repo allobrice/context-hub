@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { CONTEXT_FIXTURES } from '@context-hub/domain/fixtures/contexts.ts'
 import { WorkspaceOverviewSchema } from '@context-hub/domain/schemas/workspace.ts'
 
 import { CAMILLE_TOKEN, createTestApp, type TestApp } from '../../../test/testApp.ts'
@@ -20,7 +21,8 @@ describe('GET /api/workspace', () => {
     expect(overview).toMatchObject({
       workspaceName: 'Espace AlloVoisins',
       currentUser: { name: 'Brice' },
-      contextCount: 42,
+      // 42 contextes, dont 3 archivés (non comptés).
+      contextCount: 39,
       scopeCounts: { personal: 5, project: 12, team: 25 },
       mcpServer: { status: 'online', transport: 'HTTP' },
       openWorkspaceCount: 3,
@@ -32,7 +34,13 @@ describe('GET /api/workspace', () => {
   it('ne compte pas les contextes personnels des autres', async () => {
     const response = await api.request('/api/workspace', { token: CAMILLE_TOKEN })
     const overview = WorkspaceOverviewSchema.parse(await response.json())
-    expect(overview).toMatchObject({ currentUser: { name: 'Camille' }, contextCount: 37 })
+    const visible = CONTEXT_FIXTURES.map((record) => record.context).filter(
+      (context) => context.scope.kind !== 'personal' && context.status !== 'archived',
+    )
+    expect(overview).toMatchObject({
+      currentUser: { name: 'Camille' },
+      contextCount: visible.length,
+    })
     expect(overview.scopeCounts.personal).toBe(0)
   })
 

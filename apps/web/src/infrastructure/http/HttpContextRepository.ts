@@ -22,7 +22,7 @@ export class HttpContextRepository implements ContextRepository {
       page: criteria.page,
       ...(criteria.collectionId === null ? {} : { collection: criteria.collectionId }),
       ...(criteria.scope === null ? {} : { scope: criteria.scope }),
-      ...(criteria.status === null ? {} : { status: criteria.status }),
+      status: criteria.status,
     }
     return toSearchResult(await unwrap(this.api.GET('/api/contexts', { params: { query } })))
   }

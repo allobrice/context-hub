@@ -24,7 +24,7 @@ describe('seedEmptyWorkspace', () => {
       tags: [],
       collectionId: null,
       scope: null,
-      status: null,
+      status: 'all',
       sort: 'updated-desc',
       page: 1,
     })

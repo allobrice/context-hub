@@ -8,6 +8,7 @@ import {
   countBy,
   countByStatus,
   DEFAULT_LIBRARY_CRITERIA,
+  statusesFor,
   filterContexts,
   matchesQuery,
   pageWindow,
@@ -40,7 +41,16 @@ const debug = aContext({
   tags: ['nitro', 'debug'],
   updatedAt: '2026-11-08T10:00:00Z',
 })
+const old = aContext({
+  id: toContextId('d'),
+  title: 'Ancienne convention',
+  status: 'archived',
+  scope: { kind: 'project', repo: 'demo/old' },
+  tags: ['ancien'],
+  updatedAt: '2026-10-01T10:00:00Z',
+})
 const ALL = [debug, nuxt, review]
+const WITH_ARCHIVED = [...ALL, old]
 
 describe('matchesQuery', () => {
   it('cherche dans le titre, la description, les tags et le contenu, sans casse ni accents', () => {
@@ -59,8 +69,20 @@ describe('matchesQuery', () => {
 describe('filterContexts', () => {
   const filters = DEFAULT_LIBRARY_CRITERIA
 
-  it('ne filtre rien par défaut', () => {
-    expect(filterContexts(ALL, filters)).toEqual(ALL)
+  it('masque les archivés par défaut (statut « active »)', () => {
+    expect(DEFAULT_LIBRARY_CRITERIA.status).toBe('active')
+    expect(filterContexts(WITH_ARCHIVED, filters)).toEqual(ALL)
+  })
+
+  it('« all » garde tout, « archived » ne garde que les archivés', () => {
+    expect(filterContexts(WITH_ARCHIVED, { ...filters, status: 'all' })).toEqual(WITH_ARCHIVED)
+    expect(filterContexts(WITH_ARCHIVED, { ...filters, status: 'archived' })).toEqual([old])
+  })
+
+  it('statusesFor : active = publié + brouillon', () => {
+    expect(statusesFor('active')).toEqual(['published', 'draft'])
+    expect(statusesFor('all')).toEqual(['published', 'draft', 'archived'])
+    expect(statusesFor('archived')).toEqual(['archived'])
   })
 
   it('filtre par statut, portée, tags (ET) et collection', () => {
@@ -79,6 +101,7 @@ describe('filterContexts', () => {
 describe('activeFilterCount', () => {
   it('compte chaque tag et chaque filtre, sans la recherche', () => {
     expect(activeFilterCount(DEFAULT_LIBRARY_CRITERIA)).toBe(0)
+    expect(activeFilterCount({ ...DEFAULT_LIBRARY_CRITERIA, status: 'all' })).toBe(1)
     expect(
       activeFilterCount({
         ...DEFAULT_LIBRARY_CRITERIA,

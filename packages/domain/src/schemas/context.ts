@@ -6,6 +6,7 @@
 import { z } from 'zod'
 
 import { isValidFalsePositiveReason } from '../context/editing.ts'
+import { LIBRARY_STATUS_FILTERS } from '../library/criteria.ts'
 import { CONTEXT_STATUSES, DESCRIPTION_MAX_LENGTH, SCOPE_KINDS } from '../context/types.ts'
 
 /**
@@ -18,6 +19,10 @@ export function orNull<T extends z.ZodType>(schema: T) {
 
 export const ScopeKindSchema = z.enum(SCOPE_KINDS).meta({ id: 'ScopeKind' })
 export const ContextStatusSchema = z.enum(CONTEXT_STATUSES).meta({ id: 'ContextStatus' })
+
+export const LibraryStatusFilterSchema = z
+  .enum(LIBRARY_STATUS_FILTERS)
+  .meta({ id: 'LibraryStatusFilter' })
 
 export const ScopeSchema = z
   .discriminatedUnion('kind', [

@@ -65,7 +65,7 @@ describe('DrizzleTaxonomyStore : tags', () => {
       tags: ['vue3'],
       collectionId: null,
       scope: null,
-      status: null,
+      status: 'all',
       sort: 'updated-desc',
       page: 1,
     })

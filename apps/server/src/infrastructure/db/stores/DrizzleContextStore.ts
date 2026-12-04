@@ -13,6 +13,7 @@ import {
   queryTerms,
   toPage,
   type LibraryCriteria,
+  statusesFor,
   type LibrarySort,
   type StatusCounts,
 } from '@context-hub/domain/library/criteria.ts'
@@ -69,7 +70,8 @@ function orderOf(sort: LibrarySort): SQL[] {
 /** Filtres de la Bibliothèque, hors recherche plein texte. */
 function filterConditions(criteria: LibraryCriteria): SQL[] {
   const conditions: SQL[] = []
-  if (criteria.status !== null) conditions.push(eq(contexts.status, criteria.status))
+  if (criteria.status !== 'all')
+    conditions.push(inArray(contexts.status, [...statusesFor(criteria.status)]))
   if (criteria.scope !== null) conditions.push(eq(contexts.scopeKind, criteria.scope))
   if (criteria.collectionId === UNCATEGORIZED_COLLECTION_ID)
     conditions.push(isNull(contexts.collectionId))
@@ -239,6 +241,14 @@ export class DrizzleContextStore implements ContextStore {
     const counts: Record<ScopeKind, number> = { personal: 0, project: 0, team: 0 }
     for (const kind of SCOPE_KINDS) counts[kind] = rows.find((row) => row.kind === kind)?.total ?? 0
     return counts
+  }
+
+  async countActive(viewer: Viewer): Promise<number> {
+    const rows = await this.db
+      .select({ total: count() })
+      .from(contexts)
+      .where(and(visibleTo(viewer), ne(contexts.status, 'archived')))
+    return rows[0]?.total ?? 0
   }
 
   async isAuthor(id: ContextId, userId: UserId): Promise<boolean> {

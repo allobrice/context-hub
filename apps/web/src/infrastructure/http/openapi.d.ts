@@ -111,7 +111,8 @@ export interface paths {
                     /** @description Identifiant de collection ; « none » = Sans collection. */
                     collection?: string;
                     scope?: components["schemas"]["ScopeKind"];
-                    status?: components["schemas"]["ContextStatus"];
+                    /** @description `active` = publiés et brouillons. Absent : tous les statuts. */
+                    status?: "active" | "published" | "draft" | "archived" | "all";
                     sort?: "updated-desc" | "updated-asc" | "title-asc" | "title-desc";
                     page?: number;
                 };

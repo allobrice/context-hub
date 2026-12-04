@@ -118,8 +118,19 @@ export function describeServicesContract(
       it('search : compteurs d’en-tête (42 · 31 · 8 · 3) et première page de 25', async () => {
         const { page, totals } = await services.contexts.search(criteria())
         expect(totals).toEqual({ total: 42, published: 31, draft: 8, archived: 3 })
-        expect(page).toMatchObject({ page: 1, pageCount: 2, from: 1, to: 25 })
+        expect(page).toMatchObject({ total: 39, page: 1, pageCount: 2, from: 1, to: 25 })
         expect(page.items).toHaveLength(25)
+      })
+
+      it('search : archivés masqués par défaut, « archived » et « all » les rendent', async () => {
+        const byDefault = await services.contexts.search(criteria())
+        expect(byDefault.page.total).toBe(39)
+        const archived = await services.contexts.search(criteria({ status: 'archived' }))
+        expect(archived.page.total).toBe(3)
+        expect(archived.page.items.every((c) => c.status === 'archived')).toBe(true)
+        const all = await services.contexts.search(criteria({ status: 'all' }))
+        expect(all.page.total).toBe(42)
+        expect(all.totals).toEqual(byDefault.totals)
       })
 
       it('search : filtres de statut et de tag, recherche plein texte', async () => {
@@ -267,7 +278,8 @@ export function describeServicesContract(
         expect(overview).toMatchObject({
           workspaceName: 'Espace AlloVoisins',
           currentUser: { name: 'Brice' },
-          contextCount: 42,
+          // 42 contextes dont 3 archivés, non comptés.
+          contextCount: 39,
           scopeCounts: { personal: 5, project: 12, team: 25 },
           mcpServer: { status: 'online' },
           openWorkspaceCount: 3,
