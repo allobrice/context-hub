@@ -2,13 +2,18 @@ import type { ReactNode } from 'react'
 
 import { isCollectionListed } from '@context-hub/domain/taxonomy/collections.ts'
 import type { WorkspaceOverview } from '../../../application/ports/OverviewRepository.ts'
-import { CONTEXT_STATUSES, SCOPE_KINDS } from '@context-hub/domain/context/types.ts'
-import { LIBRARY_SORTS, type LibrarySort } from '@context-hub/domain/library/criteria.ts'
+import { SCOPE_KINDS } from '@context-hub/domain/context/types.ts'
+import {
+  DEFAULT_LIBRARY_CRITERIA,
+  LIBRARY_SORTS,
+  LIBRARY_STATUS_FILTERS,
+  type LibrarySort,
+} from '@context-hub/domain/library/criteria.ts'
 import { Icon } from '../../components/Icon/Icon.tsx'
 import { Menu, type MenuItem, type MenuSelection } from '../../components/Menu/Menu.tsx'
 import { Segmented } from '../../components/Segmented/Segmented.tsx'
 import { plural } from '../../lib/format.ts'
-import { SCOPE_LABELS, STATUS_LABELS } from '../../lib/labels.ts'
+import { LIBRARY_STATUS_LABELS, SCOPE_LABELS } from '../../lib/labels.ts'
 import styles from './FilterBar.module.scss'
 import type { LibraryUrlState, LibraryView } from './libraryParams.ts'
 import type { UpdateLibraryState } from './useLibraryUrlState.ts'
@@ -128,13 +133,17 @@ export function FilterBar({ state, update, overview, resultCount }: FilterBarPro
       <Filter
         name="Statut"
         selection="single"
-        activeValue={state.status && STATUS_LABELS[state.status]}
+        activeValue={
+          state.status === DEFAULT_LIBRARY_CRITERIA.status
+            ? null
+            : LIBRARY_STATUS_LABELS[state.status]
+        }
         onClear={() => {
-          update({ status: null })
+          update({ status: DEFAULT_LIBRARY_CRITERIA.status })
         }}
-        items={CONTEXT_STATUSES.map((status) => ({
+        items={LIBRARY_STATUS_FILTERS.map((status) => ({
           id: status,
-          label: STATUS_LABELS[status],
+          label: LIBRARY_STATUS_LABELS[status],
           checked: status === state.status,
           onSelect: () => {
             update({ status })

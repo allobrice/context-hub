@@ -15,7 +15,7 @@ import { FilterBar } from './FilterBar.tsx'
 import { LibrarySkeleton } from './LibrarySkeleton.tsx'
 import { LibraryEmpty, NoResults } from './LibraryStates.tsx'
 import styles from './LibraryPage.module.scss'
-import type { LibraryUrlState } from './libraryParams.ts'
+import { DEFAULT_LIBRARY_STATE, type LibraryUrlState } from './libraryParams.ts'
 import { Pagination } from './Pagination.tsx'
 import { SearchField } from './SearchField.tsx'
 import { useLibrarySearch } from './useLibrarySearch.ts'
@@ -37,7 +37,7 @@ function activeFilterNames(state: LibraryUrlState): string[] {
     state.tags.length > 0 && 'Tags',
     state.collectionId !== null && 'Collection',
     state.scope !== null && 'Portée',
-    state.status !== null && 'Statut',
+    state.status !== DEFAULT_LIBRARY_STATE.status && 'Statut',
   ].filter((name): name is string => name !== false)
 }
 
@@ -103,7 +103,12 @@ export function LibraryPage() {
           query={state.query}
           activeFilters={filterNames}
           onClearFilters={() => {
-            update({ tags: [], collectionId: null, scope: null, status: null })
+            update({
+              tags: [],
+              collectionId: null,
+              scope: null,
+              status: DEFAULT_LIBRARY_STATE.status,
+            })
           }}
           onClearQuery={() => {
             update({ query: '' })

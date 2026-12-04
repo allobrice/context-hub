@@ -6,7 +6,7 @@ import { z } from 'zod'
 
 import {
   ContextDraftInputSchema,
-  ContextStatusSchema,
+  LibraryStatusFilterSchema,
   FalsePositiveSchema,
   ScopeKindSchema,
 } from '@context-hub/domain/schemas/context.ts'
@@ -38,7 +38,9 @@ export const LibraryQuerySchema = z.object({
     .optional()
     .meta({ description: 'Identifiant de collection ; « none » = Sans collection.' }),
   scope: ScopeKindSchema.optional(),
-  status: ContextStatusSchema.optional(),
+  status: LibraryStatusFilterSchema.optional().meta({
+    description: '`active` = publiés et brouillons. Absent : tous les statuts.',
+  }),
   sort: z.enum(LIBRARY_SORTS).default('updated-desc'),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 })

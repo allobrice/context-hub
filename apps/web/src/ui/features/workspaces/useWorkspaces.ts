@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import { useNavigate } from 'react-router'
+
 import type {
   CreateWorkspaceCommand,
   WorkspaceListFilter,
 } from '../../../application/ports/WorkspaceRepository.ts'
 import type { AuthoredEntryKind, WorkspaceDetail } from '@context-hub/domain/workspaces/types.ts'
+import { paths } from '../../app/paths.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { useLiveConnected } from '../../app/live/useLiveUpdates.ts'
 import { queryKeys } from '../../app/queries.ts'
@@ -195,6 +198,33 @@ export function useCloseWorkspace(slug: string) {
       await Promise.all([
         refreshAfterWrite(queryClient, slug),
         queryClient.invalidateQueries({ queryKey: queryKeys.overview }),
+      ])
+    },
+  })
+}
+
+/**
+ * Suppression d'un workspace fermé : ses caches (détail, journal) sont retirés plutôt que rechargés
+ * (un 404 n'a rien à montrer), puis retour à la liste ; listes, sidebar et missions (rattachement
+ * levé) sont rechargées.
+ */
+export function useDeleteWorkspace(slug: string) {
+  const { workspaces } = useServices()
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  return useMutation({
+    mutationFn: () => workspaces.delete(slug),
+    onSuccess: async () => {
+      // Avant la navigation : la page du workspace ne doit pas relire un détail disparu.
+      await navigate(paths.workspaces('closed'))
+      queryClient.removeQueries({ queryKey: workspaceKeys.detail(slug) })
+      queryClient.removeQueries({ queryKey: workspaceKeys.journal(slug) })
+      queryClient.removeQueries({ queryKey: workspaceKeys.tail(slug) })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['workspaces', 'list'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.overview }),
+        // Les missions closes sont détachées : leur rattachement affiché change.
+        queryClient.invalidateQueries({ queryKey: ['missions'] }),
       ])
     },
   })

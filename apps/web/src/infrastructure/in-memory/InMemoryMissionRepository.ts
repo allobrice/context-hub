@@ -28,6 +28,7 @@ import {
 import {
   MISSION_FILTER_STATUSES,
   toMissionSummary,
+  type MissionBatchFacet,
   type Mission,
   type MissionBatch,
   type MissionDetail,
@@ -43,6 +44,7 @@ import {
   type MissionEventActor,
   type MissionView,
 } from '@context-hub/domain/missions/types.ts'
+import { canPurgeBatch } from '@context-hub/domain/missions/purge.ts'
 import { toMissionView } from '@context-hub/domain/missions/view.ts'
 import type { SessionRef } from '@context-hub/domain/sessions/session.ts'
 import {
@@ -145,6 +147,9 @@ export class InMemoryMissionRepository implements MissionRepository {
       const inBatch = this.visible().filter(
         ({ mission }) => query.batchId === null || mission.origin.batchId === query.batchId,
       )
+      const inTab = ({ mission }: { readonly mission: Mission }) =>
+        MISSION_FILTER_STATUSES[query.filter].includes(mission.status)
+      const inTabAndBatch = inBatch.filter(inTab)
       const matching = inBatch.filter(
         ({ mission }) =>
           query.tags.every((tag) => mission.tags.includes(tag)) &&
@@ -152,16 +157,30 @@ export class InMemoryMissionRepository implements MissionRepository {
       )
       return {
         items: matching
-          .filter(({ mission }) => MISSION_FILTER_STATUSES[query.filter].includes(mission.status))
+          .filter(inTab)
           .sort(byQueueOrder)
           .map((record) => toMissionSummary(this.view(record))),
         counts: toFilterCounts(countStatuses(matching.map(({ mission }) => mission))),
         facets: toMissionFacets(
-          inBatch.flatMap(({ mission }) => mission.tags),
-          inBatch.map(({ mission }) => mission.codeRef.repo),
-          toMissionBatchFacets(this.visible().map(({ mission }) => mission)),
+          inTabAndBatch.flatMap(({ mission }) => mission.tags),
+          inTabAndBatch.map(({ mission }) => mission.codeRef.repo),
+          this.batchFacets(this.visible().filter(inTab)),
         ),
       }
+    })
+  }
+
+  /**
+   * Lots des missions de l'onglet (membres, ordre, borne). Libellé : première mission visible du lot,
+   * tous statuts, stable d'un onglet à l'autre (comme `batch` et le serveur).
+   */
+  private batchFacets(inTab: readonly MissionRecord[]): readonly MissionBatchFacet[] {
+    const everyone = this.visible().map(({ mission }) => mission)
+    return toMissionBatchFacets(inTab.map(({ mission }) => mission)).map(({ batchId }) => {
+      const first = everyone
+        .filter((mission) => mission.origin.batchId === batchId)
+        .sort(compareMissionCreation)[0]
+      return { batchId, label: first?.origin.label ?? batchId }
     })
   }
 
@@ -314,6 +333,25 @@ export class InMemoryMissionRepository implements MissionRepository {
         type: 'reject',
         reason: reason === null ? null : redactReason(reason),
         dependents: dependentsOf(this.state, record.mission.id).length,
+      })
+    })
+  }
+
+  async purgeBatch(batchId: string): Promise<number> {
+    return simulateMutation(this.simulation, () => {
+      const records = this.visible().filter(({ mission }) => mission.origin.batchId === batchId)
+      const verdict = canPurgeBatch(records.map(({ mission }) => mission))
+      if (verdict.ok) {
+        // Comme le serveur : l'historique reste (le journal d'un workspace n'en dit rien).
+        const purged = new Set(records)
+        this.state.missions = this.state.missions.filter((record) => !purged.has(record))
+        return purged.size
+      }
+      if (verdict.reason === 'batch-empty') throw new MissionBatchNotFoundError(batchId)
+      throw new MissionTransitionError({
+        rejection: 'batch-not-closed',
+        status: verdict.status,
+        command: 'purge',
       })
     })
   }

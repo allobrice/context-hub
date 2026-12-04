@@ -64,6 +64,12 @@ export class HttpWorkspaceRepository implements WorkspaceRepository {
     )
   }
 
+  delete(slug: string): Promise<void> {
+    return workspaceCall(slug, async () => {
+      await unwrap(this.api.DELETE('/api/workspaces/{slug}', { params: { path: { slug } } }))
+    })
+  }
+
   readEntries(slug: string, query: EntryQuery): Promise<EntryPage> {
     return workspaceCall(slug, () =>
       unwrap(this.api.GET('/api/workspaces/{slug}/entries', { params: { path: { slug }, query } })),

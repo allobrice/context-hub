@@ -33,17 +33,19 @@ export class OverviewService {
 
   async overview(user: User): Promise<WorkspaceOverview> {
     const viewer = { userId: user.id }
-    const [scopeCounts, collections, tags, workspaces, missionTodoCount] = await Promise.all([
-      this.contexts.countByScope(viewer),
-      this.taxonomy.listCollections(viewer),
-      this.taxonomy.listTags(viewer),
-      this.workspaces.list(viewer, 'open'),
-      this.missions.todoCount(viewer),
-    ])
+    const [scopeCounts, contextCount, collections, tags, workspaces, missionTodoCount] =
+      await Promise.all([
+        this.contexts.countByScope(viewer),
+        this.contexts.countActive(viewer),
+        this.taxonomy.listCollections(viewer),
+        this.taxonomy.listTags(viewer),
+        this.workspaces.list(viewer, 'open'),
+        this.missions.todoCount(viewer),
+      ])
     return {
       workspaceName: this.workspaceName,
       currentUser: { name: user.name },
-      contextCount: scopeCounts.personal + scopeCounts.project + scopeCounts.team,
+      contextCount,
       collections,
       scopeCounts,
       tagNames: tags.map((tag) => tag.name).sort((a, b) => a.localeCompare(b, 'fr')),

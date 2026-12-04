@@ -105,6 +105,8 @@ export type TransitionRejection =
   | 'prerequisites-pending'
   /** D'autres missions dépendent de celle-ci : la rejeter les priverait d'un prérequis (`reject`). */
   | 'has-dependents'
+  /** Purge d'un lot dont une mission est encore vivante (à valider, prête ou en cours). */
+  | 'batch-not-closed'
   | 'reason-required'
   | 'summary-required'
 
@@ -116,6 +118,7 @@ export const TRANSITION_REJECTIONS = [
   'not-due',
   'prerequisites-pending',
   'has-dependents',
+  'batch-not-closed',
   'reason-required',
   'summary-required',
 ] as const satisfies readonly TransitionRejection[]
@@ -124,7 +127,7 @@ export interface TransitionError {
   readonly rejection: TransitionRejection
   readonly status: MissionStatus
   /** `renew` : prolongation (heartbeat) ; `edit` : « Modifier », hors du cycle de vie. */
-  readonly command: MissionCommandType | 'renew' | 'edit'
+  readonly command: MissionCommandType | 'renew' | 'edit' | 'purge'
 }
 
 export type Transition =

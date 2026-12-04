@@ -53,12 +53,14 @@ import {
   type MissionEventActor,
   type MissionBatchFacet,
   type MissionFacets,
+  type MissionStatus,
   type MissionStatusCounts,
   type MissionStatusFields,
   type MissionSummary,
   type ReadyMission,
   type Validation,
 } from '@context-hub/domain/missions/types.ts'
+import { canPurgeBatch, purgedEvent } from '@context-hub/domain/missions/purge.ts'
 import { toMissionView } from '@context-hub/domain/missions/view.ts'
 import { MissionResultSchema } from '@context-hub/domain/schemas/missions.ts'
 import { isSameSession, type SessionRef } from '@context-hub/domain/sessions/session.ts'
@@ -77,6 +79,8 @@ import type {
   RenewResult,
   RenewWrite,
   NextFilters,
+  PurgeBatchResult,
+  PurgeBatchWrite,
   SweepResult,
   TakeOutcome,
   TakeResult,
@@ -87,7 +91,7 @@ import type {
 import type { Viewer } from '../../../application/viewer.ts'
 import type { Db } from '../connection.ts'
 import { isoDate } from '../dates.ts'
-import { missionEvents, missions, missionTags, users } from '../schema.ts'
+import { missionDependencies, missionEvents, missions, missionTags, users } from '../schema.ts'
 import {
   dependenciesIn,
   dependentCountOf,
@@ -466,13 +470,21 @@ function queueConditions(
 }
 
 /**
- * Lots de toutes les missions visibles, quels que soient les filtres : même règle que
- * `toMissionBatchFacets` (au plus `MISSION_BATCH_FACET_LIMIT`, création la plus récente en tête,
- * libellé de la première mission). Deux lectures : les lots retenus (agrégat borné), puis la
- * première mission de chacun (`DISTINCT ON`).
+ * Lots des missions visibles dont le statut est dans `statuses` (l'onglet affiché), quels que
+ * soient les autres filtres : même règle que `toMissionBatchFacets` (au plus
+ * `MISSION_BATCH_FACET_LIMIT`, création la plus récente en tête). Le statut ne sert qu'à choisir
+ * les lots (et leur ordre) : le libellé est celui de la première mission visible du lot, tous
+ * statuts, donc stable d'un onglet à l'autre (comme `batchOrigin`). Deux lectures : les lots
+ * retenus (agrégat borné), puis la première mission de chacun (`DISTINCT ON`).
  */
-async function batchFacetsIn(db: Db, viewer: Viewer): Promise<readonly MissionBatchFacet[]> {
-  const visibleInBatch = and(visibleTo(viewer), isNotNull(missions.originBatchId))
+async function batchFacetsIn(
+  db: Db,
+  viewer: Viewer,
+  statuses: readonly MissionStatus[],
+): Promise<readonly MissionBatchFacet[]> {
+  if (statuses.length === 0) return []
+  const inTab = inArray(missions.status, [...statuses])
+  const visibleInBatch = and(visibleTo(viewer), inTab, isNotNull(missions.originBatchId))
   const lots = await db
     .select({ batchId: missions.originBatchId })
     .from(missions)
@@ -824,8 +836,16 @@ export class DrizzleMissionStore implements MissionStore {
     return (await prerequisitesIn(this.db, [missionId])).get(missionId) ?? []
   }
 
-  async facets(viewer: Viewer, batchId: string | null): Promise<MissionFacets> {
-    const conditions = queueConditions(this.db, viewer, { tags: [], repo: null, batchId })
+  async facets(
+    viewer: Viewer,
+    batchId: string | null,
+    statuses: readonly MissionStatus[],
+  ): Promise<MissionFacets> {
+    if (statuses.length === 0) return toMissionFacets([], [], [])
+    const conditions = [
+      inArray(missions.status, [...statuses]),
+      ...queueConditions(this.db, viewer, { tags: [], repo: null, batchId }),
+    ]
     const tags = await this.db
       .selectDistinct({ tag: missionTags.tag })
       .from(missionTags)
@@ -838,7 +858,7 @@ export class DrizzleMissionStore implements MissionStore {
     return toMissionFacets(
       tags.map(({ tag }) => tag),
       repos.map(({ repo }) => repo),
-      await batchFacetsIn(this.db, viewer),
+      await batchFacetsIn(this.db, viewer, statuses),
     )
   }
 
@@ -1010,6 +1030,33 @@ export class DrizzleMissionStore implements MissionStore {
         .set({ claimExpiresAt: result.value.claim.expiresAt })
         .where(eq(missions.id, row.id))
       return { kind: 'renewed', mission: result.value }
+    })
+  }
+
+  purgeBatch(write: PurgeBatchWrite): Promise<PurgeBatchResult> {
+    const { viewer, batchId, userId, at } = write
+    return this.db.transaction(async (tx): Promise<PurgeBatchResult> => {
+      // Missions visibles du lot, verrouillées : aucune transition concurrente ne les change entre
+      // la règle et la suppression (un `take` attend, puis ne trouve plus la mission).
+      const rows = await tx
+        .select()
+        .from(missions)
+        .where(and(eq(missions.originBatchId, batchId), visibleTo(viewer)))
+        .orderBy(...CREATION_ORDER)
+        .for('update')
+      const verdict = canPurgeBatch(rows)
+      if (verdict.ok) {
+        const ids = rows.map((row) => row.id)
+        const events = rows.map((row) => purgedEvent(row, userId, at))
+        // L'historique reste (append-only, sans clé étrangère) ; les dépendances d'abord :
+        // `prerequisite_id` est en `ON DELETE RESTRICT`. Les tags partent en cascade.
+        for (const event of events) await appendEvent(tx, event)
+        await tx.delete(missionDependencies).where(inArray(missionDependencies.missionId, ids))
+        await tx.delete(missions).where(inArray(missions.id, ids))
+        return { kind: 'purged', events }
+      }
+      if (verdict.reason === 'batch-empty') return { kind: 'not-found' }
+      return { kind: 'refused', verdict }
     })
   }
 

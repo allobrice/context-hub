@@ -120,7 +120,10 @@ export function knownErrorResponse(error: unknown, requestId: string): ErrorResp
   return null
 }
 
-/** Erreurs des Workspaces : 404, 403 (non membre), 410 (fermé), 409 (claim), 422 (règle). */
+/** Refus de la suppression d'un workspace : un conflit d'état (409), pas une entrée invalide (422). */
+const WORKSPACE_DELETE_REFUSALS = ['workspace-open', 'workspace-has-live-missions'] as const
+
+/** Erreurs des Workspaces : 404, 403 (non membre), 410 (fermé), 409 (claim, suppression refusée), 422 (règle). */
 function workspaceErrorResponse(error: unknown, requestId: string): ErrorResponse | null {
   if (error instanceof WorkspaceNotFoundError) {
     return {
@@ -152,7 +155,9 @@ function workspaceErrorResponse(error: unknown, requestId: string): ErrorRespons
   }
   if (error instanceof WorkspaceRuleError) {
     return {
-      status: 422,
+      status: WORKSPACE_DELETE_REFUSALS.some((violation) => violation === error.violation)
+        ? 409
+        : 422,
       body: {
         code: 'WORKSPACE_RULE',
         message: error.message,

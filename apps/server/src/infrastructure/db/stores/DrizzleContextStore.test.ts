@@ -77,9 +77,35 @@ describe('DrizzleContextStore : lecture', () => {
     expect(totals).toEqual(countByStatus(FIXTURES))
   })
 
-  it('reprend les compteurs de portées des fixtures', async () => {
+  it('compteurs de portées : archivés exclus, comme la liste par défaut', async () => {
     expect(await database.contexts.countByScope(BRICE)).toEqual(
-      Object.fromEntries(countBy(FIXTURES, (context) => context.scope.kind)),
+      Object.fromEntries(
+        countBy(
+          FIXTURES.filter((context) => context.status !== 'archived'),
+          (context) => context.scope.kind,
+        ),
+      ),
+    )
+  })
+
+  it('masque les archivés par défaut, « all » et « archived » les rendent', async () => {
+    const archived = FIXTURES.filter((c) => c.status === 'archived').length
+    const byDefault = await database.contexts.search(BRICE, criteria())
+    expect(byDefault.page.total).toBe(FIXTURES.length - archived)
+    expect(byDefault.page.items.every((c) => c.status !== 'archived')).toBe(true)
+    // Les compteurs d'en-tête restent ceux de tous les statuts.
+    expect(byDefault.totals).toEqual(countByStatus(FIXTURES))
+    const all = await database.contexts.search(BRICE, criteria({ status: 'all' }))
+    expect(all.page.total).toBe(FIXTURES.length)
+    const only = await database.contexts.search(BRICE, criteria({ status: 'archived' }))
+    expect(only.page.total).toBe(archived)
+  })
+
+  it('countActive : contextes visibles non archivés', async () => {
+    const active = (list: readonly Context[]) => list.filter((c) => c.status !== 'archived').length
+    expect(await database.contexts.countActive(BRICE)).toBe(active(FIXTURES))
+    expect(await database.contexts.countActive(CAMILLE)).toBe(
+      active(FIXTURES.filter((c) => c.scope.kind !== 'personal')),
     )
   })
 
@@ -94,12 +120,12 @@ describe('DrizzleContextStore : lecture', () => {
   })
 
   it('pagine par 25 et trie par mise à jour décroissante (les 8 contextes des maquettes en tête)', async () => {
-    const first = await database.contexts.search(BRICE, criteria())
+    const first = await database.contexts.search(BRICE, criteria({ status: 'all' }))
     expect(first.page).toMatchObject({ total: 42, page: 1, pageCount: 2, from: 1, to: 25 })
     expect(first.page.items.slice(0, 8).map((c) => c.slug)).toEqual(
       FIXTURES.slice(0, 8).map((c) => c.slug),
     )
-    const second = await database.contexts.search(BRICE, criteria({ page: 9 }))
+    const second = await database.contexts.search(BRICE, criteria({ status: 'all', page: 9 }))
     expect(second.page).toMatchObject({ page: 2, from: 26, to: 42 })
     expect(second.page.items).toHaveLength(17)
   })
@@ -114,7 +140,10 @@ describe('DrizzleContextStore : lecture', () => {
 
   it('filtre par statut, portée, collection (dont « Sans collection ») et tags (ET)', async () => {
     const expect_ = async (overrides: Partial<LibraryCriteria>, expected: readonly Context[]) => {
-      const { page } = await database.contexts.search(BRICE, criteria(overrides))
+      const { page } = await database.contexts.search(
+        BRICE,
+        criteria({ status: 'all', ...overrides }),
+      )
       expect(page.total).toBe(expected.length)
     }
     await expect_(

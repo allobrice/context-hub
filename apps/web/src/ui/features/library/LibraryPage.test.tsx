@@ -83,7 +83,7 @@ describe('Bibliothèque — résultats', () => {
     expect(
       screen.getByText('42 contextes · 31 publiés · 8 brouillons · 3 archivés'),
     ).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('42 résultats')
+    expect(screen.getByRole('status')).toHaveTextContent('39 résultats')
     expect(within(table).getAllByRole('row')).toHaveLength(26)
     expect(within(table).getByRole('link', { name: TITLE_NUXT })).toHaveAttribute(
       'href',
@@ -93,14 +93,14 @@ describe('Bibliothèque — résultats', () => {
       'aria-sort',
       'descending',
     )
-    expect(screen.getByText('1–25 sur 42', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('1–25 sur 39', { exact: false })).toBeInTheDocument()
   })
 
   it('pagine et synchronise la page dans l’URL', async () => {
     const view = renderApp('/')
     await findTable()
     await userEvent.click(screen.getByRole('button', { name: 'Suivant' }))
-    expect(await screen.findByText('26–42 sur 42', { exact: false })).toBeInTheDocument()
+    expect(await screen.findByText('26–39 sur 39', { exact: false })).toBeInTheDocument()
     expect(view.location().search).toBe('?page=2')
     expect(screen.getByRole('button', { name: 'Suivant' })).toBeDisabled()
   })
@@ -126,6 +126,27 @@ describe('Bibliothèque — résultats', () => {
     expect(screen.getByRole('searchbox', { name: 'Rechercher dans les contextes' })).toHaveFocus()
   })
 
+  it('masque les archivés par défaut : menu « Statut » sans chip, URL propre', async () => {
+    const view = renderApp('/')
+    const table = await findTable()
+    expect(view.location().search).toBe('')
+    expect(screen.getByRole('button', { name: 'Statut' })).toBeInTheDocument()
+    expect(within(table).queryAllByText('Archivé')).toHaveLength(0)
+    // L'en-tête reste informatif : les archivés existent.
+    expect(
+      screen.getByText('42 contextes · 31 publiés · 8 brouillons · 3 archivés'),
+    ).toBeInTheDocument()
+  })
+
+  it('propose Actifs, Publié, Brouillon, Archivé et Tous dans le menu de statut', async () => {
+    renderApp('/')
+    await findTable()
+    await userEvent.click(screen.getByRole('button', { name: 'Statut' }))
+    const items = screen.getAllByRole('menuitemradio').map((item) => item.textContent)
+    expect(items).toEqual(['Actifs', 'Publié', 'Brouillon', 'Archivé', 'Tous'])
+    expect(screen.getByRole('menuitemradio', { name: 'Actifs' })).toBeChecked()
+  })
+
   it('filtre par statut via le menu, avec un chip retirable', async () => {
     const view = renderApp('/')
     await findTable()
@@ -136,7 +157,19 @@ describe('Bibliothèque — résultats', () => {
     expect(screen.getByRole('button', { name: 'Statut : Brouillon' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Retirer le filtre Statut' }))
+    expect(await screen.findByText('39 résultats')).toBeInTheDocument()
+    expect(view.location().search).toBe('')
+  })
+
+  it('« Archivé » liste les archivés ; « Tous » les remet avec les autres (status=all)', async () => {
+    const view = renderApp('/?status=archived')
+    expect(await screen.findByText('3 résultats')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Statut : Archivé' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Statut : Archivé' }))
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Tous' }))
     expect(await screen.findByText('42 résultats')).toBeInTheDocument()
+    expect(view.location().search).toBe('?status=all')
   })
 
   it('bascule en vue cartes (maquette 02) et la garde dans l’URL', async () => {
@@ -149,10 +182,11 @@ describe('Bibliothèque — résultats', () => {
   })
 
   it('trie par titre', async () => {
-    const view = renderApp('/')
+    // « Tous » : l'« Ancienne configuration de build » est archivée, donc masquée par défaut.
+    const view = renderApp('/?status=all')
     await findTable()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Trier' }), 'Titre A → Z')
-    expect(view.location().search).toBe('?sort=title-asc')
+    expect(view.location().search).toBe('?status=all&sort=title-asc')
     const table = await findTable()
     await waitFor(() => {
       expect(within(table).getAllByRole('link')[0]).toHaveTextContent(
@@ -166,7 +200,7 @@ describe('Sidebar', () => {
   it('compte les contextes et filtre par collection ou portée', async () => {
     const view = renderApp('/')
     const nav = await screen.findByRole('navigation', { name: 'Navigation principale' })
-    expect(await within(nav).findByRole('link', { name: /Bibliothèque\s*42/ })).toHaveAttribute(
+    expect(await within(nav).findByRole('link', { name: /Bibliothèque\s*39/ })).toHaveAttribute(
       'aria-current',
       'page',
     )
@@ -179,7 +213,7 @@ describe('Sidebar', () => {
   it('garde ses compteurs pendant le chargement de la liste (maquette 05)', async () => {
     renderApp('/', { mode: 'loading' })
     const nav = await screen.findByRole('navigation', { name: 'Navigation principale' })
-    expect(await within(nav).findByRole('link', { name: /Équipe\s*25/ })).toBeInTheDocument()
+    expect(await within(nav).findByRole('link', { name: /Équipe\s*23/ })).toBeInTheDocument()
   })
 })
 

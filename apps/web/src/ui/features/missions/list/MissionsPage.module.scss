@@ -68,6 +68,10 @@ $columns: 44px minmax(0, 3fr) 150px 170px 190px 130px;
   padding: var(--space-3) 14px;
 }
 
+.originActions {
+  margin-left: auto;
+}
+
 .originLoading {
   min-height: 74px;
 }

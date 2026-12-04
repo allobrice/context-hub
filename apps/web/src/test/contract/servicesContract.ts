@@ -118,8 +118,19 @@ export function describeServicesContract(
       it('search : compteurs d’en-tête (42 · 31 · 8 · 3) et première page de 25', async () => {
         const { page, totals } = await services.contexts.search(criteria())
         expect(totals).toEqual({ total: 42, published: 31, draft: 8, archived: 3 })
-        expect(page).toMatchObject({ page: 1, pageCount: 2, from: 1, to: 25 })
+        expect(page).toMatchObject({ total: 39, page: 1, pageCount: 2, from: 1, to: 25 })
         expect(page.items).toHaveLength(25)
+      })
+
+      it('search : archivés masqués par défaut, « archived » et « all » les rendent', async () => {
+        const byDefault = await services.contexts.search(criteria())
+        expect(byDefault.page.total).toBe(39)
+        const archived = await services.contexts.search(criteria({ status: 'archived' }))
+        expect(archived.page.total).toBe(3)
+        expect(archived.page.items.every((c) => c.status === 'archived')).toBe(true)
+        const all = await services.contexts.search(criteria({ status: 'all' }))
+        expect(all.page.total).toBe(42)
+        expect(all.totals).toEqual(byDefault.totals)
       })
 
       it('search : filtres de statut et de tag, recherche plein texte', async () => {
@@ -267,8 +278,9 @@ export function describeServicesContract(
         expect(overview).toMatchObject({
           workspaceName: 'Espace AlloVoisins',
           currentUser: { name: 'Brice' },
-          contextCount: 42,
-          scopeCounts: { personal: 5, project: 12, team: 25 },
+          // 42 contextes dont 3 archivés, non comptés (total comme portées).
+          contextCount: 39,
+          scopeCounts: { personal: 5, project: 11, team: 23 },
           mcpServer: { status: 'online' },
           openWorkspaceCount: 3,
           missionTodoCount: 7,
@@ -384,6 +396,44 @@ export function describeServicesContract(
           services.workspaces.postEntry('contrat-adapters', { kind: 'note', body: 'x' }),
         ).rejects.toBeInstanceOf(WorkspaceClosedError)
       })
+
+      it('delete : un workspace ouvert est refusé (workspace-open), il reste lisible', async () => {
+        await expect(services.workspaces.delete(SLUG)).rejects.toMatchObject({
+          violation: 'workspace-open',
+        })
+        expect((await services.workspaces.get(SLUG)).workspace.status).toBe('open')
+      })
+
+      it('delete : un workspace fermé disparaît (détail 404, liste), les autres restent', async () => {
+        await services.workspaces.delete('upgrade-node-24')
+        await expect(services.workspaces.get('upgrade-node-24')).rejects.toBeInstanceOf(
+          WorkspaceNotFoundError,
+        )
+        expect((await services.workspaces.list('closed')).items).toEqual([])
+        expect((await services.workspaces.list('all')).counts.all).toBe(3)
+        await expect(services.workspaces.delete('upgrade-node-24')).rejects.toBeInstanceOf(
+          WorkspaceNotFoundError,
+        )
+      })
+
+      it('delete : refusé tant qu’une mission vivante est rattachée, puis les missions closes sont détachées', async () => {
+        await services.workspaces.create({ ...DRAFT_WORKSPACE, slug: 'a-supprimer' })
+        const created = await services.missions.create(
+          newMission('Rattachée à supprimer', { workspace: 'a-supprimer' }),
+        )
+        await services.workspaces.close('a-supprimer')
+        await expect(services.workspaces.delete('a-supprimer')).rejects.toMatchObject({
+          violation: 'workspace-has-live-missions',
+        })
+        await services.missions.drop(created.mission.slug, 'Obsolète')
+        await services.workspaces.delete('a-supprimer')
+        await expect(services.workspaces.get('a-supprimer')).rejects.toBeInstanceOf(
+          WorkspaceNotFoundError,
+        )
+        const detached = await services.missions.get(created.mission.slug)
+        expect(detached.mission.workspaceId).toBeNull()
+        expect(detached.mission.status).toBe('dropped')
+      })
     })
 
     describe('missions', () => {
@@ -420,13 +470,16 @@ export function describeServicesContract(
         expect(batch.counts.all).toBe(6)
       })
 
-      it('list : facettes Tags et Repo indépendantes du filtre de statut et des tags choisis', async () => {
+      it('list : facettes Tags et Repo limitées aux missions de l’onglet, indépendantes des tags choisis', async () => {
         const ready = await services.missions.list({ ...TODO_QUERY, filter: 'ready' })
         const all = await services.missions.list({ ...TODO_QUERY, filter: 'all', tags: ['lcp'] })
-        expect(ready.facets).toEqual(all.facets)
-        expect(ready.facets.tags).toContain('fonts')
-        expect(ready.items.flatMap((item) => item.tags)).not.toContain('fonts')
-        expect(ready.facets.repos).toEqual([
+        const everyone = await services.missions.list({ ...TODO_QUERY, filter: 'all' })
+        expect(all.facets).toEqual(everyone.facets)
+        expect(all.facets.tags).toContain('fonts')
+        expect(ready.facets.tags).not.toContain('fonts')
+        expect(ready.facets.tags.length).toBeGreaterThan(0)
+        expect(ready.facets.tags.every((tag) => everyone.facets.tags.includes(tag))).toBe(true)
+        expect(all.facets.repos).toEqual([
           'allovoisins/api',
           'allovoisins/front',
           'allovoisins/ios',
@@ -476,6 +529,36 @@ export function describeServicesContract(
 
       it('batch : un lot inconnu lève MissionBatchNotFoundError', async () => {
         await expect(services.missions.batch('lot-inconnu')).rejects.toBeInstanceOf(
+          MissionBatchNotFoundError,
+        )
+      })
+
+      it('purgeBatch : refusé tant qu’une mission du lot est vivante (batch-not-closed), rien n’est supprimé', async () => {
+        const purge = services.missions.purgeBatch(AUDIT_BATCH_ID)
+        await expect(purge).rejects.toBeInstanceOf(MissionTransitionError)
+        await expect(purge).rejects.toMatchObject({
+          refusal: { rejection: 'batch-not-closed', command: 'purge' },
+        })
+        expect((await services.missions.batch(AUDIT_BATCH_ID)).total).toBe(6)
+      })
+
+      it('purgeBatch : un lot clos est supprimé, les autres lots restent', async () => {
+        const first = await services.missions.create(newMission('Lot à purger 1'))
+        const second = await services.missions.create(newMission('Lot à purger 2'))
+        await services.missions.drop(first.mission.slug, 'Obsolète')
+        await services.missions.drop(second.mission.slug, 'Obsolète')
+        expect(await services.missions.purgeBatch(CONTRACT_BATCH)).toBe(2)
+        await expect(services.missions.get(first.mission.slug)).rejects.toBeInstanceOf(
+          MissionNotFoundError,
+        )
+        await expect(services.missions.batch(CONTRACT_BATCH)).rejects.toBeInstanceOf(
+          MissionBatchNotFoundError,
+        )
+        expect((await services.missions.batch(AUDIT_BATCH_ID)).total).toBe(6)
+      })
+
+      it('purgeBatch : un lot inconnu lève MissionBatchNotFoundError', async () => {
+        await expect(services.missions.purgeBatch('lot-inconnu')).rejects.toBeInstanceOf(
           MissionBatchNotFoundError,
         )
       })

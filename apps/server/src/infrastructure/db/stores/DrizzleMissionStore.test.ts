@@ -570,6 +570,8 @@ describe('DrizzleMissionStore : balayage et modification', () => {
   })
 })
 
+const ALL_STATUSES = MISSION_FILTER_STATUSES.all
+
 describe('DrizzleMissionStore : facets', () => {
   it('tags et repos de toutes les missions visibles, tous statuts, triés ; filtre de lot seul', async () => {
     await seed('prete', { tags: ['perf', 'lcp'] })
@@ -598,17 +600,100 @@ describe('DrizzleMissionStore : facets', () => {
       { batchId: 'batch-perf', label: 'Audit perf · page d’accueil Nuxt' },
       { batchId: 'batch-seo', label: 'Audit perf · page d’accueil Nuxt' },
     ]
-    expect(await store.facets(BRICE, null)).toEqual({
+    expect(await store.facets(BRICE, null, ALL_STATUSES)).toEqual({
       tags: ['fonts', 'lcp', 'perf', 'seo'],
       repos: ['allovoisins/api', 'allovoisins/front'],
       batches,
     })
-    expect(await store.facets(BRICE, 'batch-perf')).toEqual({
+    expect(await store.facets(BRICE, 'batch-perf', ALL_STATUSES)).toEqual({
       tags: ['fonts', 'lcp', 'perf'],
       repos: ['allovoisins/api', 'allovoisins/front'],
       batches,
     })
-    expect(await store.facets(BRICE, 'inconnu')).toEqual({ tags: [], repos: [], batches })
+    expect(await store.facets(BRICE, 'inconnu', ALL_STATUSES)).toEqual({
+      tags: [],
+      repos: [],
+      batches,
+    })
+  })
+
+  it('facettes limitées aux statuts de l’onglet : lot clos absent de « À traiter », lot mixte partout', async () => {
+    const origin = newMission('x').origin
+    const drop = (slug: string) =>
+      store.apply({
+        viewer: BRICE,
+        slug,
+        command: { type: 'drop', reason: 'Obsolète' },
+        actor: { kind: 'human', userId: 'brice' },
+        tokenHash: null,
+        at: later(1),
+      })
+    await seed('clos-1', {
+      tags: ['ancien'],
+      codeRef: { repo: 'demo/clos', commit: 'abc1234', files: [] },
+      origin: { ...origin, batchId: 'lot-clos', label: 'Lot clos' },
+    })
+    await seed('clos-2', { origin: { ...origin, batchId: 'lot-clos', label: 'Lot clos' } })
+    await seed('mixte-clos', {
+      tags: ['mixte-clos'],
+      origin: { ...origin, batchId: 'lot-mixte', label: 'Lot mixte' },
+    })
+    await seed('mixte-vivante', {
+      tags: ['mixte-vivante'],
+      origin: { ...origin, batchId: 'lot-mixte', label: 'Lot mixte' },
+    })
+    await drop('clos-1')
+    await drop('clos-2')
+    await drop('mixte-clos')
+
+    const todo = await store.facets(BRICE, null, MISSION_FILTER_STATUSES.todo)
+    expect(todo.batches.map(({ batchId }) => batchId)).toEqual(['lot-mixte'])
+    expect(todo.repos).not.toContain('demo/clos')
+    expect(todo.tags).toEqual(['mixte-vivante'])
+
+    const archived = await store.facets(BRICE, null, MISSION_FILTER_STATUSES.archived)
+    expect(archived.batches.map(({ batchId }) => batchId).sort()).toEqual(['lot-clos', 'lot-mixte'])
+    expect(archived.repos).toContain('demo/clos')
+    expect(archived.tags).toEqual(['ancien', 'mixte-clos', 'perf'])
+
+    const all = await store.facets(BRICE, null, ALL_STATUSES)
+    expect(all.batches.map(({ batchId }) => batchId).sort()).toEqual(['lot-clos', 'lot-mixte'])
+    expect(all.tags).toEqual(['ancien', 'mixte-clos', 'mixte-vivante', 'perf'])
+  })
+
+  it('libellé de lot stable d’un onglet à l’autre : celui de la première mission, même close', async () => {
+    const origin = newMission('x').origin
+    await seed(
+      'premiere',
+      { origin: { ...origin, batchId: 'lot-x', label: 'Premier libellé' } },
+      later(-20),
+    )
+    await seed(
+      'suivante',
+      { origin: { ...origin, batchId: 'lot-x', label: 'Libellé suivant' } },
+      later(-10),
+    )
+    await store.apply({
+      viewer: BRICE,
+      slug: 'premiere',
+      command: { type: 'drop', reason: 'Obsolète' },
+      actor: { kind: 'human', userId: 'brice' },
+      tokenHash: null,
+      at: later(1),
+    })
+    const labels = async (statuses: typeof ALL_STATUSES) =>
+      (await store.facets(BRICE, null, statuses)).batches
+        .filter(({ batchId }) => batchId === 'lot-x')
+        .map(({ label }) => label)
+    expect(await labels(MISSION_FILTER_STATUSES.todo)).toEqual(['Premier libellé'])
+    expect(await labels(MISSION_FILTER_STATUSES.archived)).toEqual(['Premier libellé'])
+    expect(await labels(ALL_STATUSES)).toEqual(['Premier libellé'])
+    expect((await store.batchOrigin(BRICE, 'lot-x'))?.label).toBe('Premier libellé')
+  })
+
+  it('aucun statut : aucune facette', async () => {
+    await seed('prete', { tags: ['perf'] })
+    expect(await store.facets(BRICE, null, [])).toEqual({ tags: [], repos: [], batches: [] })
   })
 
   it('lots visibles, création la plus récente en tête, libellé de la première mission', async () => {
@@ -621,7 +706,7 @@ describe('DrizzleMissionStore : facets', () => {
       scope: { kind: 'personal', owner: 'camille' },
       origin: { ...origin, batchId: 'batch-camille' },
     })
-    expect((await store.facets(BRICE, null)).batches).toEqual([
+    expect((await store.facets(BRICE, null, ALL_STATUSES)).batches).toEqual([
       { batchId: 'batch-perf', label: 'Perf' },
       { batchId: 'batch-seo', label: 'SEO' },
     ])
@@ -636,7 +721,7 @@ describe('DrizzleMissionStore : facets', () => {
       at: later(1),
     })
     const ids = async (viewer = BRICE) =>
-      (await store.facets(viewer, 'batch-perf')).batches.map(({ batchId }) => batchId)
+      (await store.facets(viewer, 'batch-perf', ALL_STATUSES)).batches.map(({ batchId }) => batchId)
     expect(await ids()).toEqual(['batch-perf', 'batch-seo'])
     await seed('seo-2', { origin: { ...origin, batchId: 'batch-seo', label: 'SEO 2' } }, later(2))
     expect(await ids()).toEqual(['batch-seo', 'batch-perf'])
@@ -647,7 +732,7 @@ describe('DrizzleMissionStore : facets', () => {
     const origin = newMission('x').origin
     await seed('b-mission', { id: 'mission-b', origin: { ...origin, label: 'Second' } })
     await seed('a-mission', { id: 'mission-a', origin: { ...origin, label: 'Premier' } })
-    expect((await store.facets(BRICE, null)).batches).toEqual([
+    expect((await store.facets(BRICE, null, ALL_STATUSES)).batches).toEqual([
       { batchId: 'batch-perf', label: 'Premier' },
     ])
     expect((await store.batchOrigin(BRICE, 'batch-perf'))?.label).toBe('Premier')
@@ -659,7 +744,7 @@ describe('DrizzleMissionStore : facets', () => {
       const batchId = `lot-${String(index).padStart(3, '0')}`
       await seed(batchId, { origin: { ...origin, batchId } }, later(index))
     }
-    const batches = (await store.facets(BRICE, null)).batches
+    const batches = (await store.facets(BRICE, null, ALL_STATUSES)).batches
     expect(batches).toHaveLength(MISSION_BATCH_FACET_LIMIT)
     expect(batches[0]?.batchId).toBe(`lot-${String(MISSION_BATCH_FACET_LIMIT).padStart(3, '0')}`)
     expect(batches.map(({ batchId }) => batchId)).not.toContain('lot-000')

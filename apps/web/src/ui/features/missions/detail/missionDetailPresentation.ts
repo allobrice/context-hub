@@ -128,6 +128,8 @@ function eventLabel(
       return event.detail === null ? `Modifiée par ${who}` : `Modifiée par ${who} · ${event.detail}`
     case 'unblocked':
       return 'Débloquée : prérequis terminés'
+    case 'purged':
+      return `Supprimée avec son lot par ${who}`
   }
 }
 

@@ -66,6 +66,8 @@ export function missionJournalLine(
       return `${subject} modifiée${detail}`
     case 'unblocked':
       return `${subject} débloquée${detail}`
+    case 'purged':
+      return `${subject} supprimée avec son lot`
   }
 }
 

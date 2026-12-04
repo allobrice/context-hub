@@ -13,7 +13,8 @@ const servicesIn = (mode: MockMode) =>
 describe('InMemoryContextRepository.search', () => {
   it('pagine par 25, trié du plus récent au plus ancien, avec les totaux', async () => {
     const { page, totals } = await servicesIn('normal').contexts.search(DEFAULT_LIBRARY_CRITERIA)
-    expect(page).toMatchObject({ total: 42, from: 1, to: 25, pageCount: 2 })
+    // Les archivés sont masqués par défaut (3 sur 42) ; les totaux d'en-tête les comptent.
+    expect(page).toMatchObject({ total: 39, from: 1, to: 25, pageCount: 2 })
     expect(page.items[0]?.title).toBe('Conventions Nuxt 4 — composables & auto-imports')
     expect(totals).toEqual({ total: 42, published: 31, draft: 8, archived: 3 })
   })
@@ -61,7 +62,7 @@ describe('InMemoryOverviewRepository.getOverview', () => {
   it('reste disponible en mode error et loading (sidebar des maquettes 05/06)', async () => {
     for (const mode of ['error', 'loading'] as const) {
       const overview = await servicesIn(mode).overview.getOverview()
-      expect(overview.contextCount).toBe(42)
+      expect(overview.contextCount).toBe(39)
     }
   })
 
@@ -75,7 +76,7 @@ describe('InMemoryOverviewRepository.getOverview', () => {
       ['CI/CD', 4],
       ['Sans collection', 8],
     ])
-    expect(overview.scopeCounts).toEqual({ personal: 5, project: 12, team: 25 })
+    expect(overview.scopeCounts).toEqual({ personal: 5, project: 11, team: 23 })
     expect(overview.tagNames).toHaveLength(34)
   })
 

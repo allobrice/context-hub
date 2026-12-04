@@ -8,6 +8,8 @@ import { and, asc, count, desc, eq, gt, inArray, lt, lte, gte, ne, or, type SQL 
 
 import { leaseUntil } from '@context-hub/domain/sessions/lease.ts'
 import { isSameSession, type SessionRef } from '@context-hub/domain/sessions/session.ts'
+import { LIVING_STATUSES, PURGEABLE_STATUSES } from '@context-hub/domain/missions/purge.ts'
+import { canDeleteWorkspace } from '@context-hub/domain/workspaces/delete.ts'
 import { claimsOverlap } from '@context-hub/domain/workspaces/claims.ts'
 import {
   ENTRY_KINDS,
@@ -27,6 +29,7 @@ import type {
   AcquireClaimWrite,
   AppendResult,
   CreateWorkspaceWrite,
+  DeleteWorkspaceResult,
   EntryQuery,
   EntrySlice,
   NewEntry,
@@ -43,6 +46,7 @@ import { toUserId, type UserId } from '../../../application/viewer.ts'
 import type { Db } from '../connection.ts'
 import { isoDate } from '../dates.ts'
 import {
+  missions,
   users,
   workspaceClaims,
   workspaceEntries,
@@ -498,6 +502,52 @@ export class DrizzleWorkspaceStore implements WorkspaceStore {
         .set({ status: 'closed', closedAt: isoDate(at), closedBy: by })
         .where(eq(workspaces.id, workspaceId))
       return appended
+    })
+  }
+
+  delete(workspaceId: string): Promise<DeleteWorkspaceResult> {
+    return this.db.transaction(async (tx): Promise<DeleteWorkspaceResult> => {
+      const status = await lockWorkspace(tx, workspaceId)
+      if (status === null) return { kind: 'not-found' }
+      // Les missions rattachées sont verrouillées AVANT le décompte : une mission créée en parallèle
+      // attend le verrou de la ligne du workspace (clé étrangère) puis échoue, mais un `reopen`
+      // (simple UPDATE du statut) ne touche pas à `workspace_id` et ne prend aucun verrou sur cette
+      // ligne. Verrouillée ici, la mission attend ce `reopen` et son statut est relu à jour
+      // (READ COMMITTED) ; un `reopen` qui arrive après trouve la mission détachée, et son
+      // écriture au journal du workspace supprimé est absorbée par le journal (journalisée en erreur).
+      const attached = await tx
+        .select({ id: missions.id, status: missions.status })
+        .from(missions)
+        .where(eq(missions.workspaceId, workspaceId))
+        .for('update')
+      const live = attached.filter((mission) =>
+        LIVING_STATUSES.some((status) => status === mission.status),
+      ).length
+      const verdict = canDeleteWorkspace({ status }, live)
+      if (!verdict.ok) return { kind: 'refused', verdict }
+      // Clés étrangères sans cascade : tout ce qui référence la ligne part d'abord ; les missions
+      // closes (verrouillées, donc inchangées depuis le décompte) survivent, détachées.
+      const detached = await tx
+        .update(missions)
+        .set({ workspaceId: null })
+        .where(
+          and(eq(missions.workspaceId, workspaceId), inArray(missions.status, PURGEABLE_STATUSES)),
+        )
+        .returning({ id: missions.id })
+      if (detached.length !== attached.length) {
+        throw new Error(`suppression du workspace ${workspaceId} : missions rattachées modifiées`)
+      }
+      await tx.delete(workspaceEntries).where(eq(workspaceEntries.workspaceId, workspaceId))
+      await tx.delete(workspaceClaims).where(eq(workspaceClaims.workspaceId, workspaceId))
+      await tx
+        .delete(workspaceParticipants)
+        .where(eq(workspaceParticipants.workspaceId, workspaceId))
+      await tx.delete(workspaceMembers).where(eq(workspaceMembers.workspaceId, workspaceId))
+      await tx
+        .delete(workspaceLinkedContexts)
+        .where(eq(workspaceLinkedContexts.workspaceId, workspaceId))
+      await tx.delete(workspaces).where(eq(workspaces.id, workspaceId))
+      return { kind: 'deleted' }
     })
   }
 

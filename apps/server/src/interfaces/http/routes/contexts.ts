@@ -168,7 +168,7 @@ export function registerContextRoutes(app: OpenAPIHono<AppEnv>, contexts: Contex
       tags: query.tags,
       collectionId: query.collection ?? null,
       scope: query.scope ?? null,
-      status: query.status ?? null,
+      status: query.status ?? 'all',
       sort: query.sort,
       page: query.page,
     }

@@ -2,6 +2,9 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
+import { LCP_PROMPT } from '@context-hub/domain/fixtures/missions.ts'
+import { MissionTransitionError } from '@context-hub/domain/missions/errors.ts'
+
 import { RepositoryUnavailableError } from '../../../../application/errors.ts'
 import { finishAsSession } from '../../../../test/missionSession.ts'
 import { createTestServices, renderApp } from '../../../../test/renderApp.tsx'
@@ -145,12 +148,13 @@ describe('Missions : file (maquette 31 et lot Migration auth)', () => {
     })
   })
 
-  it('menus Tags et Repo : toutes les valeurs de la file, quel que soit le statut filtré', async () => {
+  it('menus Tags et Repo : seulement les valeurs des missions de l’onglet affiché', async () => {
     renderApp('/missions?filter=ready')
     expect(await rows()).toHaveLength(4)
     await userEvent.click(screen.getByRole('button', { name: 'Tags' }))
     // `fonts` n'est porté que par une mission en cours, absente du filtre « Prêtes ».
-    expect(screen.getByRole('menuitemcheckbox', { name: 'fonts' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitemcheckbox', { name: 'fonts' })).not.toBeInTheDocument()
+    expect(screen.getByRole('menuitemcheckbox', { name: 'perf' })).toBeInTheDocument()
   })
 
   it('filtre par repo', async () => {
@@ -293,6 +297,156 @@ describe('Missions : bloc Origine', () => {
     expect(origin).toHaveTextContent(
       'Attente non vérifiée : des missions prêtes attendent peut-être un prérequis.',
     )
+  })
+
+  describe('Supprimer le lot', () => {
+    const CLOSED_BATCH = 'lot-clos'
+
+    /** Lot de deux missions abandonnées, à côté des lots des fixtures. */
+    async function withClosedBatch() {
+      const services = createTestServices()
+      for (const title of ['Lot clos 1', 'Lot clos 2']) {
+        const created = await services.missions.create({
+          title,
+          summary: 'Mission de test',
+          prompt: LCP_PROMPT,
+          priority: 'P3',
+          tags: [],
+          scope: { kind: 'team', team: 'allovoisins' },
+          origin: { label: 'Lot clos de test', batchId: CLOSED_BATCH },
+          codeRef: { repo: 'allovoisins/front', commit: 'a41c9e2', files: [] },
+          linkedContextIds: [],
+          dependsOn: [],
+          workspace: null,
+        })
+        await services.missions.drop(created.mission.slug, 'Obsolète')
+      }
+      return services
+    }
+
+    it('désactivé avec une explication tant qu’une mission du lot est vivante', async () => {
+      const services = createTestServices()
+      const purge = vi.spyOn(services.missions, 'purgeBatch')
+      renderApp('/missions?batch=audit-perf-home-2026-11', { services })
+      const origin = await screen.findByRole('region', { name: 'Origine des missions' })
+      const button = within(origin).getByRole('button', { name: 'Supprimer le lot' })
+      expect(button).toHaveAttribute('aria-disabled', 'true')
+      await userEvent.click(button)
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      await userEvent.hover(button)
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        '4 missions sont encore à valider, prêtes ou en cours',
+      )
+      expect(purge).not.toHaveBeenCalled()
+    })
+
+    it('actif sur un lot clos : confirmation avec le nombre de missions et l’historique conservé', async () => {
+      const services = await withClosedBatch()
+      renderApp(`/missions?batch=${CLOSED_BATCH}&filter=all`, { services })
+      const origin = await screen.findByRole('region', { name: 'Origine des missions' })
+      const button = within(origin).getByRole('button', { name: 'Supprimer le lot' })
+      expect(button).not.toHaveAttribute('aria-disabled')
+      await userEvent.click(button)
+      const dialog = await screen.findByRole('alertdialog', { name: 'Supprimer le lot ?' })
+      expect(dialog).toHaveTextContent('2 missions seront supprimées')
+      expect(dialog).toHaveTextContent(
+        'Leur historique est conservé en base (non consultable dans l’UI).',
+      )
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }))
+      await waitFor(() => {
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      })
+      expect(await services.missions.batch(CLOSED_BATCH)).toMatchObject({ total: 2 })
+    })
+
+    it('confirmer purge le lot, retire le filtre de lot et le lot du menu', async () => {
+      const services = await withClosedBatch()
+      const batchRead = vi.spyOn(services.missions, 'batch')
+      const { location } = renderApp(`/missions?batch=${CLOSED_BATCH}&filter=archived`, {
+        services,
+      })
+      const origin = await screen.findByRole('region', { name: 'Origine des missions' })
+      await userEvent.click(within(origin).getByRole('button', { name: 'Supprimer le lot' }))
+      const dialog = await screen.findByRole('alertdialog')
+      const readsBeforePurge = batchRead.mock.calls.length
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Supprimer le lot' }))
+      await waitFor(() => {
+        expect(location().search).not.toContain('batch=')
+      })
+      expect(screen.queryByRole('region', { name: 'Origine des missions' })).not.toBeInTheDocument()
+      // Aucune relecture du lot purgé après la purge (le 404 démonterait le bloc trop tôt).
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(batchRead).toHaveBeenCalledTimes(readsBeforePurge)
+      await expect(services.missions.batch(CLOSED_BATCH)).rejects.toThrow()
+      await userEvent.click(await screen.findByRole('button', { name: /^Lot/ }))
+      expect(screen.queryByRole('menuitemcheckbox', { name: /Lot clos de test/ })).toBeNull()
+      expect(screen.queryByRole('menuitemradio', { name: /Lot clos de test/ })).toBeNull()
+    })
+
+    it('revenir sur ?batch= d’un lot purgé n’affiche plus l’ancien lot ni son bouton', async () => {
+      const services = await withClosedBatch()
+      const { router } = renderApp(`/missions?batch=${CLOSED_BATCH}&filter=archived`, { services })
+      const origin = await screen.findByRole('region', { name: 'Origine des missions' })
+      await userEvent.click(within(origin).getByRole('button', { name: 'Supprimer le lot' }))
+      const dialog = await screen.findByRole('alertdialog')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Supprimer le lot' }))
+      await waitFor(() => {
+        expect(router.state.location.search).not.toContain('batch=')
+        expect(screen.queryByRole('region', { name: 'Origine des missions' })).toBeNull()
+      })
+      // Le temps d'un retour de l'utilisateur : le cache du lot, sans observateur, est vidé.
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      await act(async () => {
+        await router.navigate(`/missions?batch=${CLOSED_BATCH}&filter=archived`)
+      })
+      expect(await screen.findByRole('alert')).toHaveTextContent('Lot de missions introuvable')
+      expect(screen.queryByRole('region', { name: 'Origine des missions' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Supprimer le lot' })).toBeNull()
+    })
+
+    it('un refus du serveur reste affiché dans la confirmation', async () => {
+      const services = await withClosedBatch()
+      vi.spyOn(services.missions, 'purgeBatch').mockRejectedValue(
+        new MissionTransitionError({
+          rejection: 'batch-not-closed',
+          status: 'ready',
+          command: 'purge',
+        }),
+      )
+      renderApp(`/missions?batch=${CLOSED_BATCH}&filter=all`, { services })
+      const origin = await screen.findByRole('region', { name: 'Origine des missions' })
+      await userEvent.click(within(origin).getByRole('button', { name: 'Supprimer le lot' }))
+      const dialog = await screen.findByRole('alertdialog')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Supprimer le lot' }))
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Le lot compte encore des missions',
+      )
+    })
+  })
+
+  it('une relecture du lot en erreur (hors 404) garde le panneau déjà affiché', async () => {
+    const services = createTestServices()
+    const real = services.missions.batch.bind(services.missions)
+    let failNext = false
+    const batch = vi
+      .spyOn(services.missions, 'batch')
+      .mockImplementation((id) =>
+        failNext
+          ? Promise.reject(new RepositoryUnavailableError('HTTP_503', 'indisponible', 'req-1'))
+          : real(id),
+      )
+    renderApp('/missions?batch=auth-sessions-2026-11', { services })
+    await screen.findByRole('region', { name: 'Origine des missions' })
+    failNext = true
+    act(() => {
+      services.live.emit({ kind: 'changed', domains: ['missions'] })
+    })
+    await waitFor(() => {
+      expect(batch).toHaveBeenCalledTimes(2)
+    })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.getByRole('region', { name: 'Origine des missions' })).toBeVisible()
+    expect(screen.queryByText('Lot de missions introuvable')).toBeNull()
   })
 
   it('chargement du bloc : annoncé (role status)', async () => {

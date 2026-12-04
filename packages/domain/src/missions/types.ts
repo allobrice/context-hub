@@ -268,6 +268,8 @@ export type MissionEventType =
   | 'edited'
   /** Fin de l'attente (job) : le dernier prérequis est terminé, l'échéance est repoussée. */
   | 'unblocked'
+  /** Purge de son lot clos par un humain : la mission est supprimée, l'événement reste. */
+  | 'purged'
 export const MISSION_EVENT_TYPES = [
   'created',
   'validated',
@@ -281,6 +283,7 @@ export const MISSION_EVENT_TYPES = [
   'reopened',
   'edited',
   'unblocked',
+  'purged',
 ] as const satisfies readonly MissionEventType[]
 
 /** Auteur d'un événement : SPEC §8.1, plus le job de maintenance (expirations). */
@@ -383,10 +386,11 @@ export interface MissionBatchFacet {
 export const MISSION_BATCH_FACET_LIMIT = 50
 
 /**
- * Valeurs proposées par les menus de la file. Tags et Repo : celles de toutes les missions visibles
- * (du lot s'il est filtré), quels que soient le statut et les tags / repo déjà choisis. Lot : les lots
- * de toutes les missions visibles, quels que soient le statut, les tags, le repo et le lot choisis
- * (le menu doit pouvoir changer de lot), bornés et triés par `toMissionBatchFacets`.
+ * Valeurs proposées par les menus de la file, limitées aux missions dont le statut est celui de
+ * l'onglet affiché (`MISSION_FILTER_STATUSES`). Tags et Repo : celles des missions visibles (du lot
+ * s'il est filtré), quels que soient les tags / repo déjà choisis. Lot : les lots des missions
+ * visibles, quels que soient les tags, le repo et le lot choisis (le menu doit pouvoir changer de
+ * lot), bornés et triés par `toMissionBatchFacets`.
  */
 export interface MissionFacets {
   readonly tags: readonly string[]
@@ -494,6 +498,12 @@ export function missionUserIds(mission: Mission, events: readonly MissionEvent[]
     ...events.map((event) => ('userId' in event.actor ? event.actor.userId : undefined)),
   ]
   return [...new Set(ids.filter((id): id is string => id !== undefined))]
+}
+
+/** Résultat de la purge d'un lot clos : missions supprimées (leur historique reste). */
+export interface MissionBatchPurge {
+  readonly batchId: string
+  readonly purged: number
 }
 
 /** Bloc « Origine » de la file filtrée par lot. */

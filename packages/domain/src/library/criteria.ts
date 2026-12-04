@@ -7,6 +7,27 @@ export const PAGE_SIZE = 25
 export const LIBRARY_SORTS = ['updated-desc', 'updated-asc', 'title-asc', 'title-desc'] as const
 export type LibrarySort = (typeof LIBRARY_SORTS)[number]
 
+/**
+ * Filtre de statut de la Bibliothèque : un statut, `active` (publiés et brouillons : le défaut,
+ * les archivés sont masqués) ou `all` (explicitement tous).
+ */
+export const LIBRARY_STATUS_FILTERS = ['active', 'published', 'draft', 'archived', 'all'] as const
+export type LibraryStatusFilter = (typeof LIBRARY_STATUS_FILTERS)[number]
+
+/** Statuts couverts par un filtre. */
+export function statusesFor(filter: LibraryStatusFilter): readonly ContextStatus[] {
+  switch (filter) {
+    case 'active':
+      return ['published', 'draft']
+    case 'all':
+      return ['published', 'draft', 'archived']
+    case 'published':
+    case 'draft':
+    case 'archived':
+      return [filter]
+  }
+}
+
 export interface LibraryFilters {
   readonly query: string
   /** Tous les tags demandés doivent être présents (ET). */
@@ -14,7 +35,8 @@ export interface LibraryFilters {
   /** null = toutes ; UNCATEGORIZED_COLLECTION_ID = « Sans collection ». */
   readonly collectionId: string | null
   readonly scope: ScopeKind | null
-  readonly status: ContextStatus | null
+  /** `active` par défaut : les archivés sont masqués. */
+  readonly status: LibraryStatusFilter
 }
 
 export interface LibraryCriteria extends LibraryFilters {
@@ -28,7 +50,7 @@ export const DEFAULT_LIBRARY_CRITERIA: LibraryCriteria = {
   tags: [],
   collectionId: null,
   scope: null,
-  status: null,
+  status: 'active',
   sort: 'updated-desc',
   page: 1,
 }
@@ -82,13 +104,13 @@ export function activeFilterCount(filters: LibraryFilters): number {
     filters.tags.length +
     (filters.collectionId === null ? 0 : 1) +
     (filters.scope === null ? 0 : 1) +
-    (filters.status === null ? 0 : 1)
+    (filters.status === DEFAULT_LIBRARY_CRITERIA.status ? 0 : 1)
   )
 }
 
 export function filterContexts(contexts: readonly Context[], filters: LibraryFilters): Context[] {
   return contexts.filter((context) => {
-    if (filters.status !== null && context.status !== filters.status) return false
+    if (!statusesFor(filters.status).includes(context.status)) return false
     if (filters.scope !== null && context.scope.kind !== filters.scope) return false
     if (filters.collectionId !== null) {
       const effective = context.collectionId ?? UNCATEGORIZED_COLLECTION_ID

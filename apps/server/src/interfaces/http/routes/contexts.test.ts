@@ -73,6 +73,15 @@ describe('GET /api/contexts', () => {
     expect(none.page.page).toBe(1)
   })
 
+  it('status=active masque les archivés ; sans status ou status=all, tout est servi', async () => {
+    const search = async (query: string) =>
+      LibrarySearchResultSchema.parse(await (await api.request(`/api/contexts${query}`)).json())
+    expect((await search('?status=active')).page.total).toBe(39)
+    expect((await search('?status=all')).page.total).toBe(42)
+    expect((await search('')).page.total).toBe(42)
+    expect((await search('?status=archived')).page.total).toBe(3)
+  })
+
   it('refuse un paramètre invalide (400)', async () => {
     const response = await api.request('/api/contexts?sort=hasard')
     expect(response.status).toBe(400)

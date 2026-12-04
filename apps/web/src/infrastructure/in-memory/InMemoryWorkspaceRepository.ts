@@ -17,6 +17,8 @@ import {
   UI_SESSION_LABEL,
   type SessionRef,
 } from '@context-hub/domain/sessions/session.ts'
+import { LIVING_STATUSES } from '@context-hub/domain/missions/purge.ts'
+import { canDeleteWorkspace } from '@context-hub/domain/workspaces/delete.ts'
 import { deriveWorkspaceStatus } from '@context-hub/domain/workspaces/activity.ts'
 import { isClaimExpired } from '@context-hub/domain/workspaces/claims.ts'
 import { redactEntry } from '@context-hub/domain/workspaces/redaction.ts'
@@ -160,6 +162,28 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
       record.closedBy = CURRENT_USER.id
       record.claims = []
       return this.detail(record)
+    })
+  }
+
+  delete(slug: string): Promise<void> {
+    return simulateMutation(this.simulation, () => {
+      const record = this.access(slug)
+      const live = this.state.missions.filter(
+        ({ mission }) =>
+          mission.workspaceId === record.workspace.id &&
+          LIVING_STATUSES.some((status) => status === mission.status),
+      ).length
+      const verdict = canDeleteWorkspace(record.workspace, live)
+      if (!verdict.ok) throw new WorkspaceRuleError(verdict.reason)
+      // Comme le serveur : les missions closes survivent, détachées.
+      for (const missionRecord of this.state.missions) {
+        if (missionRecord.mission.workspaceId === record.workspace.id) {
+          missionRecord.mission = { ...missionRecord.mission, workspaceId: null }
+        }
+      }
+      this.state.workspaces = this.state.workspaces.filter(
+        (candidate) => candidate.workspace.id !== record.workspace.id,
+      )
     })
   }
 

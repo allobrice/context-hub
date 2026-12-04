@@ -40,6 +40,7 @@ import {
   type InProgressMission,
   type Mission,
   type MissionBatch,
+  type MissionBatchPurge,
   type MissionDetail,
   type MissionEvent,
   type MissionActor,
@@ -195,7 +196,7 @@ export class MissionService {
   async list(viewer: Viewer, query: MissionListQuery): Promise<MissionList> {
     const [queue, facets] = await Promise.all([
       this.queue(viewer, query),
-      this.store.facets(viewer, query.batchId),
+      this.store.facets(viewer, query.batchId, MISSION_FILTER_STATUSES[query.filter]),
     ])
     return { ...queue, facets }
   }
@@ -230,6 +231,39 @@ export class MissionService {
     if (origin === null) throw new MissionBatchNotFoundError(batchId)
     const total = Object.values(origin.counts).reduce((sum, count) => sum + count, 0)
     return { batchId, ...origin, total }
+  }
+
+  /**
+   * Purge d'un lot clos : ses missions visibles sont supprimées, l'historique reste.
+   *
+   * Contrairement à `reject`, aucune entrée n'est écrite au journal d'un workspace rattaché : le lot
+   * est clos, ses sessions ont fini, et `mission_events` (un `purged` par mission) garde la trace.
+   *
+   * Course rare : une création concurrente avec `dependsOn` vers une mission du lot, validée entre
+   * la lecture et la suppression, fait échouer le DELETE (clé étrangère `RESTRICT`, 500). La
+   * transaction est annulée en entier : rien n'est perdu, la purge peut être rejouée.
+   * @throws MissionBatchNotFoundError lot sans mission visible
+   * @throws MissionTransitionError `batch-not-closed` : une mission est encore vivante
+   */
+  async purgeBatch(viewer: Viewer, batchId: string): Promise<MissionBatchPurge> {
+    const result = await this.store.purgeBatch({
+      viewer,
+      batchId,
+      userId: viewer.userId,
+      at: this.clock.now(),
+    })
+    switch (result.kind) {
+      case 'purged':
+        return { batchId, purged: result.events.length }
+      case 'not-found':
+        throw new MissionBatchNotFoundError(batchId)
+      case 'refused':
+        throw new MissionTransitionError({
+          rejection: 'batch-not-closed',
+          status: result.verdict.status,
+          command: 'purge',
+        })
+    }
   }
 
   /** @throws MissionNotFoundError */

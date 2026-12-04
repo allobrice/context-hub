@@ -217,6 +217,11 @@ export const MissionBatchSchema = z
   })
   .meta({ id: 'MissionBatch' })
 
+/** Résultat de la purge d'un lot clos : nombre de missions supprimées (l'historique reste). */
+export const MissionBatchPurgeSchema = z
+  .object({ batchId: z.string(), purged: z.number().int() })
+  .meta({ id: 'MissionBatchPurge' })
+
 // ── Entrées ──────────────────────────────────────────────────────────────────
 
 /** Borne de transport d'un texte libre (la règle métier est plus stricte, voir `reviewMission`). */

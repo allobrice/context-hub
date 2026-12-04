@@ -25,6 +25,24 @@ describe('paramètres d’URL de la Bibliothèque', () => {
     })
   })
 
+  it('le statut par défaut est « active » : URL sans paramètre', () => {
+    expect(DEFAULT_LIBRARY_STATE.status).toBe('active')
+    expect(parseLibraryParams(new URLSearchParams('')).status).toBe('active')
+    expect(writeLibraryParams(DEFAULT_LIBRARY_STATE).toString()).toBe('')
+    expect(parseLibraryParams(new URLSearchParams('status=active')).status).toBe('active')
+  })
+
+  it('« Tous » s’écrit status=all ; les anciens liens archived, published, draft restent valides', () => {
+    expect(writeLibraryParams({ ...DEFAULT_LIBRARY_STATE, status: 'all' }).toString()).toBe(
+      'status=all',
+    )
+    for (const status of ['all', 'archived', 'published', 'draft'] as const) {
+      const written = writeLibraryParams({ ...DEFAULT_LIBRARY_STATE, status })
+      expect(parseLibraryParams(written).status).toBe(status)
+    }
+    expect(libraryHref({ status: 'draft' })).toBe('/?status=draft')
+  })
+
   it('ignore les valeurs invalides', () => {
     expect(
       parseLibraryParams(new URLSearchParams('scope=galaxie&status=x&sort=y&page=-3&view=z')),

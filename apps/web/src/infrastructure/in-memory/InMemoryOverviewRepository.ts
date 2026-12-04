@@ -37,11 +37,16 @@ export class InMemoryOverviewRepository implements OverviewRepository {
         tags,
       } = visibleState(this.state, this.simulation.mode())
       const contexts = records.map((record) => record.context)
-      const byScope = countBy(contexts, (context) => context.scope.kind)
+      // Comme le serveur (`countByScope`) : les archivés ne sont pas comptés.
+      const byScope = countBy(
+        contexts.filter((context) => context.status !== 'archived'),
+        (context) => context.scope.kind,
+      )
       return {
         workspaceName: 'Espace AlloVoisins',
         currentUser: { name: 'Brice' },
-        contextCount: contexts.length,
+        // Comme le serveur (`countActive`) : les archivés ne sont pas comptés.
+        contextCount: contexts.filter((context) => context.status !== 'archived').length,
         collections: collections.map((record) => toCollection(record, contexts)),
         scopeCounts: {
           personal: byScope.get('personal') ?? 0,

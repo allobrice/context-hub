@@ -18,6 +18,7 @@ out, repo by repo, by worker sessions after human validation.
 
 - [What it is for](#what-it-is-for)
 - [Features](#features)
+- [Keeping the UI readable](#keeping-the-ui-readable)
 - [Architecture](#architecture)
 - [Technologies](#technologies)
 - [Prerequisites](#prerequisites)
@@ -133,6 +134,27 @@ Apply @context-hub:context://nuxt/conventions-nuxt-4 to this component.
   carries out the validated missions of its platform with that single consent (PRs, never merged).
 
 Details (in French): [`packages/claude-plugin/README.md`](packages/claude-plugin/README.md).
+
+## Keeping the UI readable
+
+Nothing is deleted automatically (no retention, no roles): the UI is cleaned up by hand, and
+**nothing live ever disappears** (a mission to validate, ready or in progress, the log of an open
+workspace).
+
+- **Menus follow the tab**: the Batch, Repo and Tags menus of the mission queue only offer what has
+  a mission in the displayed tab ("To do" no longer offers a closed batch; "Archived" or "All" still
+  show it).
+- **Purge a closed batch**: "Supprimer le lot" in the "Origine" header of a batch whose missions are
+  all done, dropped or expired (the button is disabled while a mission is live; the API answers 409).
+  The missions leave the queue; their history is kept in the database (not viewable in the UI). Human action, not available over MCP.
+- **Delete a closed workspace**: "Supprimer le workspace" on a closed workspace with no mission to
+  validate, ready or in progress attached; confirm by retyping its slug. Log, claims, participants,
+  members and linked contexts are deleted; closed missions are detached. An open workspace cannot be
+  deleted: close it first.
+- **Archive a draft context**: the library hides archived contexts by default ("Actifs" filter:
+  published and drafts; "Tous" or "Archivé" to see them again), and the "Bibliothèque" counter
+  excludes them. A context is never deleted: a draft that is no longer useful (e.g.
+  "propositions/…") is archived with "Archiver".
 
 ## Architecture
 

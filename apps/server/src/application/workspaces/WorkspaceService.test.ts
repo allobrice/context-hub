@@ -454,3 +454,38 @@ describe('proposeContextFromEntry', () => {
     ).rejects.toBeInstanceOf(WorkspaceForbiddenError)
   })
 })
+
+describe('suppression d’un workspace fermé', () => {
+  const CLOSED = 'upgrade-node-24'
+
+  it('supprime un workspace fermé : il n’existe plus (404), le journal et les membres partent', async () => {
+    expect(await service().delete(BRICE, CLOSED)).toEqual({ slug: CLOSED })
+    await expect(service().get(BRICE, CLOSED)).rejects.toBeInstanceOf(WorkspaceNotFoundError)
+    // Une session encore rattachée reçoit 404 à sa synchronisation suivante (le plugin se détache).
+    await expect(
+      service().sync(BRICE, CLOSED, { session: 'node-1', repo: FRONT, since: 1 }),
+    ).rejects.toBeInstanceOf(WorkspaceNotFoundError)
+    expect((await service().list(BRICE, 'all')).counts).toEqual({ open: 3, closed: 0, all: 3 })
+  })
+
+  it('refuse un workspace ouvert (workspace-open), rien n’est supprimé', async () => {
+    await expect(service().delete(BRICE, SLUG)).rejects.toEqual(
+      new WorkspaceRuleError('workspace-open'),
+    )
+    expect((await service().get(BRICE, SLUG)).entryCount).toBe(48)
+  })
+
+  it('refuse un workspace fermé qui porte une mission vivante (workspace-has-live-missions)', async () => {
+    await service().close(BRICE, SLUG)
+    await expect(service().delete(BRICE, SLUG)).rejects.toEqual(
+      new WorkspaceRuleError('workspace-has-live-missions'),
+    )
+    expect((await service().get(BRICE, SLUG)).entryCount).toBeGreaterThan(48)
+  })
+
+  it('refuse un non-membre (403) et un slug inconnu (404)', async () => {
+    await expect(service().delete(CAMILLE, CLOSED)).rejects.toBeInstanceOf(WorkspaceForbiddenError)
+    await expect(service().delete(BRICE, 'inconnu')).rejects.toBeInstanceOf(WorkspaceNotFoundError)
+    expect((await service().get(BRICE, CLOSED)).workspace.status).toBe('closed')
+  })
+})

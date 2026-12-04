@@ -32,6 +32,12 @@ export interface WorkspaceRepository {
   get(slug: string): Promise<WorkspaceDetail>
   create(command: CreateWorkspaceCommand): Promise<WorkspaceDetail>
   close(slug: string): Promise<WorkspaceDetail>
+  /**
+   * Supprime un workspace fermé (journal, membres, contextes liés) ; ses missions closes sont
+   * détachées. `WorkspaceRuleError` : `workspace-open`, ou `workspace-has-live-missions` tant qu'une
+   * mission à valider, prête ou en cours y est rattachée.
+   */
+  delete(slug: string): Promise<void>
   readEntries(slug: string, query: EntryQuery): Promise<EntryPage>
   /** Entrée humaine, publiée comme `<utilisateur> · ui` ; le serveur la scanne. */
   postEntry(

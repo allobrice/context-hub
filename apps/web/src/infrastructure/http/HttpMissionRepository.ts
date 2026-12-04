@@ -119,6 +119,18 @@ export class HttpMissionRepository implements MissionRepository {
     )
   }
 
+  async purgeBatch(batchId: string): Promise<number> {
+    try {
+      const { purged } = await unwrap(
+        this.api.POST('/api/missions/batches/{id}/purge', { params: { path: { id: batchId } } }),
+      )
+      return purged
+    } catch (error) {
+      if (error instanceof ContextNotFoundError) throw new MissionBatchNotFoundError(batchId)
+      throw error
+    }
+  }
+
   release(slug: string, expectedUpdatedAt?: string): Promise<MissionDetail> {
     return this.guardedAction(slug, 'release', expectedUpdatedAt)
   }

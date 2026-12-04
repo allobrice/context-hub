@@ -13,6 +13,7 @@
  * appliquées par le job (balayage, déblocage) sont renvoyées, mission et événement, pour être
  * journalisées par l'appelant.
  */
+import type { BatchPurgeVerdict } from '@context-hub/domain/missions/purge.ts'
 import type {
   MissionCommand,
   Transition,
@@ -114,6 +115,25 @@ export type ApplyResult =
   | { readonly kind: 'token-mismatch' }
   /** La mission a changé depuis `expectedUpdatedAt`. */
   | { readonly kind: 'conflict'; readonly updatedAt: string }
+
+export interface PurgeBatchWrite {
+  readonly viewer: Viewer
+  readonly batchId: string
+  /** Humain qui purge : auteur des événements `purged`. */
+  readonly userId: string
+  readonly at: Date
+}
+
+export type PurgeBatchResult =
+  /** Missions visibles du lot supprimées ; un événement `purged` par mission, conservé. */
+  | { readonly kind: 'purged'; readonly events: readonly MissionEvent[] }
+  /** Aucune mission visible dans ce lot. */
+  | { readonly kind: 'not-found' }
+  /** Une mission du lot est encore vivante : rien n'est supprimé. */
+  | {
+      readonly kind: 'refused'
+      readonly verdict: Extract<BatchPurgeVerdict, { readonly reason: 'batch-not-closed' }>
+    }
 
 export interface RenewWrite {
   readonly viewer: Viewer
@@ -219,8 +239,15 @@ export interface MissionStore {
   findBySlug(viewer: Viewer, slug: string): Promise<Mission | null>
   /** File filtrée, avec les compteurs par statut. */
   list(viewer: Viewer, query: MissionQuery): Promise<MissionRows>
-  /** Tags et repos de toutes les missions visibles (du lot si donné), quel que soit le statut. */
-  facets(viewer: Viewer, batchId: string | null): Promise<MissionFacets>
+  /**
+   * Tags, repos et lots des missions visibles dont le statut est dans `statuses` (l'onglet
+   * affiché ; vide : aucune facette). Tags et repos : du lot si donné.
+   */
+  facets(
+    viewer: Viewer,
+    batchId: string | null,
+    statuses: readonly MissionStatus[],
+  ): Promise<MissionFacets>
   /** Origine d'un lot sans en charger les missions ; null si aucune n'est visible. */
   batchOrigin(viewer: Viewer, batchId: string): Promise<MissionBatchOrigin | null>
   /** Modifie une mission à valider ou prête, si personne ne l'a modifiée depuis. */
@@ -234,6 +261,12 @@ export interface MissionStore {
 
   take(write: TakeWrite): Promise<TakeResult>
   apply(write: ApplyWrite): Promise<ApplyResult>
+  /**
+   * Purge d'un lot clos (humain) : sous verrou des missions visibles du lot, `canPurgeBatch`, puis
+   * événements `purged`, dépendances et missions supprimées. Les missions invisibles du viewer
+   * restent intactes.
+   */
+  purgeBatch(write: PurgeBatchWrite): Promise<PurgeBatchResult>
   /** Prolonge la réservation de la session détentrice (heartbeat), sans événement. */
   renew(write: RenewWrite): Promise<RenewResult>
   /**

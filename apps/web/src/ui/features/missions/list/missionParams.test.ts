@@ -152,4 +152,19 @@ describe('toBatchOptions', () => {
       label: 'lot-inconnu',
     })
   })
+
+  it('lot choisi dans « Toutes » puis onglet « À traiter » qui ne le propose plus : option gardée, tags et repo aussi', () => {
+    const todoFacets = { tags: ['perf'], repos: ['demo/vivant'], batches: [lots[0]] }
+    expect(
+      toBatchOptions(
+        todoFacets.batches.flatMap((lot) => (lot ? [lot] : [])),
+        'lot-a',
+      ),
+    ).toEqual([
+      { value: 'lot-b', label: 'Audit B' },
+      { value: 'lot-a', label: 'lot-a' },
+    ])
+    expect(facetValues(todoFacets.tags, ['ancien'])).toEqual(['ancien', 'perf'])
+    expect(facetValues(todoFacets.repos, ['demo/clos'])).toEqual(['demo/clos', 'demo/vivant'])
+  })
 })

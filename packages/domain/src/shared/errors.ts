@@ -184,6 +184,8 @@ export type WorkspaceRuleViolation =
   | 'unknown-claim'
   | 'unknown-entry'
   | 'not-claim-holder'
+  | 'workspace-open'
+  | 'workspace-has-live-missions'
 
 export const WORKSPACE_RULE_VIOLATIONS = [
   'slug-invalid',
@@ -201,6 +203,8 @@ export const WORKSPACE_RULE_VIOLATIONS = [
   'unknown-claim',
   'unknown-entry',
   'not-claim-holder',
+  'workspace-open',
+  'workspace-has-live-missions',
 ] as const satisfies readonly WorkspaceRuleViolation[]
 
 export class WorkspaceRuleError extends DomainError {

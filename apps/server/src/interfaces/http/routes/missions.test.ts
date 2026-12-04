@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiErrorSchema } from '@context-hub/domain/schemas/errors.ts'
 import { EntryPageSchema } from '@context-hub/domain/schemas/workspaces.ts'
 import {
+  MissionBatchPurgeSchema,
   MissionBatchSchema,
   MissionDetailSchema,
   MissionEventSchema,
@@ -19,7 +20,7 @@ import { promptTokens } from '@context-hub/domain/missions/types.ts'
 import { ManualClock } from '../../../test/manualClock.ts'
 import { MISSION_NOW, PROMPT } from '../../../test/missionFixtures.ts'
 import { CAMILLE_TOKEN, createTestApp, WEB_ORIGIN, type TestApp } from '../../../test/testApp.ts'
-import { BRICE, renameUser } from '../../../test/testDatabase.ts'
+import { BRICE, CAMILLE, renameUser } from '../../../test/testDatabase.ts'
 
 type MissionInput = Parameters<TestApp['missions']['createByHuman']>[1]
 
@@ -432,6 +433,59 @@ describe('POST /api/missions/take : `next` par lot et approbation humaine', () =
       code: 'MISSION_TRANSITION',
       details: { rejection: 'prerequisites-pending' },
     })
+  })
+})
+
+describe('POST /api/missions/batches/{id}/purge', () => {
+  const batch = (label = 'Audit perf') => ({ origin: { label, batchId: 'audit-perf' } })
+
+  it('200 : un lot clos est supprimé', async () => {
+    const done = await createDone(batch())
+    const dropped = await createReady({ title: 'Seconde', ...batch() })
+    expect((await post(`/api/missions/${dropped}/drop`, { reason: 'Obsolète' })).status).toBe(200)
+    const response = await post('/api/missions/batches/audit-perf/purge')
+    expect(response.status).toBe(200)
+    expect(MissionBatchPurgeSchema.parse(await response.json())).toEqual({
+      batchId: 'audit-perf',
+      purged: 2,
+    })
+    expect((await api.request(`/api/missions/${done}`)).status).toBe(404)
+    expect((await api.request('/api/missions/batches/audit-perf')).status).toBe(404)
+  })
+
+  it('409 MISSION_TRANSITION batch-not-closed tant qu’une mission est vivante, sans rien supprimer', async () => {
+    const done = await createDone(batch())
+    const ready = await createReady({ title: 'Seconde', ...batch() })
+    const response = await post('/api/missions/batches/audit-perf/purge')
+    expect(response.status).toBe(409)
+    expect(await error(response)).toMatchObject({
+      code: 'MISSION_TRANSITION',
+      details: { rejection: 'batch-not-closed', status: 'ready', command: 'purge' },
+    })
+    expect((await getMission(done)).mission.status).toBe('done')
+    expect((await getMission(ready)).mission.status).toBe('ready')
+  })
+
+  it('404 pour un lot inconnu', async () => {
+    const response = await post('/api/missions/batches/inconnu/purge')
+    expect(response.status).toBe(404)
+    expect((await error(response)).code).toBe('NOT_FOUND')
+  })
+
+  it('404 pour un lot dont toutes les missions sont personnelles d’un autre utilisateur', async () => {
+    await api.missions.createByHuman(
+      CAMILLE,
+      missionInput({ scope: { kind: 'personal' }, ...batch() }),
+    )
+    expect((await post('/api/missions/batches/audit-perf/purge')).status).toBe(404)
+  })
+
+  it('403 depuis une origine étrangère', async () => {
+    const response = await api.request('/api/missions/batches/audit-perf/purge', {
+      method: 'POST',
+      headers: { Origin: 'https://evil.example' },
+    })
+    expect(response.status).toBe(403)
   })
 })
 

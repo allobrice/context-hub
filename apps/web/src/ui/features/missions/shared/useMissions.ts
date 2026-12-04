@@ -46,6 +46,9 @@ export function useMissionBatch(batchId: string | null) {
     queryKey: missionKeys.batch(batchId ?? ''),
     queryFn: () => missions.batch(batchId ?? ''),
     enabled: batchId !== null,
+    // Pas de cache hors affichage : un lot purgé ne doit jamais réapparaître depuis le cache.
+    gcTime: 0,
+    refetchOnMount: 'always',
   })
 }
 
@@ -166,6 +169,30 @@ export function useMissionAction(slug: string, updatedAt: string) {
       // Rejet : la mission n'existe plus, son détail n'est pas rechargé (il donnerait un 404).
       if (detail === null) queryClient.removeQueries({ queryKey: missionKeys.detail(slug) })
       return invalidate(detail ?? undefined)
+    },
+  })
+}
+
+/**
+ * Purge d'un lot clos : ses missions n'existent plus, les caches de leurs détails sont retirés
+ * plutôt que rechargés (un 404 n'a rien à montrer) ; files et sidebar sont rechargées.
+ */
+export function usePurgeBatch(batchId: string, onPurged: () => void) {
+  const { missions } = useServices()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => missions.purgeBatch(batchId),
+    onSuccess: () => {
+      // D'abord quitter le lot (filtre ?batch= retiré, bloc Origine démonté). Son cache n'est pas
+      // retiré à la main : un observateur monté le relirait (404) trop tôt. `useMissionBatch` a un
+      // `gcTime` nul (l'entrée disparaît une fois le bloc démonté) et relit à chaque montage : un retour
+      // sur ?batch= ne s'appuie jamais sur le lot purgé.
+      onPurged()
+      queryClient.removeQueries({ queryKey: missionKeys.details })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: missionKeys.lists }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.overview }),
+      ])
     },
   })
 }

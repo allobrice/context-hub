@@ -111,7 +111,8 @@ export interface paths {
                     /** @description Identifiant de collection ; « none » = Sans collection. */
                     collection?: string;
                     scope?: components["schemas"]["ScopeKind"];
-                    status?: components["schemas"]["ContextStatus"];
+                    /** @description `active` = publiés et brouillons. Absent : tous les statuts. */
+                    status?: "active" | "published" | "draft" | "archived" | "all";
                     sort?: "updated-desc" | "updated-asc" | "title-asc" | "title-desc";
                     page?: number;
                 };
@@ -1585,7 +1586,84 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /** Supprime un workspace fermé (tout membre) : journal, membres, contextes liés ; missions closes détachées */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Workspace supprimé */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceDeletion"];
+                    };
+                };
+                /** @description Requête invalide */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+                /** @description Jeton absent ou invalide */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnauthorizedError"];
+                    };
+                };
+                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                    };
+                };
+                /** @description Introuvable ou hors de portée */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotFoundError"];
+                    };
+                };
+                /** @description Suppression refusée : workspace ouvert (`workspace-open`) ou mission vivante rattachée (`workspace-has-live-missions`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceRuleError"];
+                    };
+                };
+                /** @description Erreur interne (identifiant de requête pour le support) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InternalError"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -2968,6 +3046,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/missions/batches/{id}/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Purge un lot clos (terminé, abandonné, expiré) : missions supprimées, historique conservé */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Lot : les missions d’une même analyse, ex. « audit-perf-home-2026-11-25 ». */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Lot purgé */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MissionBatchPurge"];
+                    };
+                };
+                /** @description Requête invalide */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+                /** @description Jeton absent ou invalide */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnauthorizedError"];
+                    };
+                };
+                /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"];
+                    };
+                };
+                /** @description Introuvable ou hors de portée */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotFoundError"];
+                    };
+                };
+                /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MissionTransitionError"] | components["schemas"]["MissionConflictError"];
+                    };
+                };
+                /** @description Erreur interne (identifiant de requête pour le support) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InternalError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/missions/batches/{id}": {
         parameters: {
             query?: never;
@@ -4294,7 +4465,7 @@ export interface components {
             message: string;
             details: {
                 /** @enum {string} */
-                violation: "slug-invalid" | "slug-taken" | "title-empty" | "secret-in-metadata" | "entry-empty" | "entry-too-long" | "area-invalid" | "path-invalid" | "repo-required" | "repo-not-in-workspace" | "unknown-user" | "unknown-context" | "unknown-claim" | "unknown-entry" | "not-claim-holder";
+                violation: "slug-invalid" | "slug-taken" | "title-empty" | "secret-in-metadata" | "entry-empty" | "entry-too-long" | "area-invalid" | "path-invalid" | "repo-required" | "repo-not-in-workspace" | "unknown-user" | "unknown-context" | "unknown-claim" | "unknown-entry" | "not-claim-holder" | "workspace-open" | "workspace-has-live-missions";
             };
         };
         CreateWorkspaceInput: {
@@ -4325,6 +4496,10 @@ export interface components {
             details: {
                 slug: string;
             };
+        };
+        WorkspaceDeletion: {
+            /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+            slug: string;
         };
         InviteMemberInput: {
             userId: string;
@@ -4634,7 +4809,7 @@ export interface components {
             at: string;
             actor: components["schemas"]["MissionEventActor"];
             /** @enum {string} */
-            type: "created" | "validated" | "rejected" | "taken" | "released" | "freshness" | "completed" | "dropped" | "expired" | "reopened" | "edited" | "unblocked";
+            type: "created" | "validated" | "rejected" | "taken" | "released" | "freshness" | "completed" | "dropped" | "expired" | "reopened" | "edited" | "unblocked" | "purged";
             detail: string | null;
         };
         MissionEventActor: components["schemas"]["SessionRef"] | {
@@ -4713,22 +4888,9 @@ export interface components {
             /** @default [] */
             files: string[];
         };
-        MissionBatch: {
+        MissionBatchPurge: {
             batchId: string;
-            label: string;
-            session: components["schemas"]["SessionRef"] | null;
-            repo: string;
-            commit: string;
-            createdAt: string;
-            counts: {
-                draft: number;
-                ready: number;
-                in_progress: number;
-                done: number;
-                dropped: number;
-                expired: number;
-            };
-            total: number;
+            purged: number;
         };
         /** @description Jeton de réservation absent ou invalide pour la session détentrice. */
         MissionReservationError: {
@@ -4746,10 +4908,10 @@ export interface components {
             message: string;
             details: {
                 /** @enum {string} */
-                rejection: "invalid-status" | "actor-not-allowed" | "not-holder" | "claim-expired" | "not-due" | "prerequisites-pending" | "has-dependents" | "reason-required" | "summary-required";
+                rejection: "invalid-status" | "actor-not-allowed" | "not-holder" | "claim-expired" | "not-due" | "prerequisites-pending" | "has-dependents" | "batch-not-closed" | "reason-required" | "summary-required";
                 status: components["schemas"]["MissionStatus"];
                 /** @enum {string} */
-                command: "validate" | "reject" | "take" | "release" | "expireClaim" | "freshness" | "complete" | "drop" | "expire" | "reopen" | "unblock" | "renew" | "edit";
+                command: "validate" | "reject" | "take" | "release" | "expireClaim" | "freshness" | "complete" | "drop" | "expire" | "reopen" | "unblock" | "renew" | "edit" | "purge";
             };
         };
         /** @description Mission modifiée entre-temps : recharger. */
@@ -4761,6 +4923,23 @@ export interface components {
                 slug: string;
                 updatedAt: string;
             };
+        };
+        MissionBatch: {
+            batchId: string;
+            label: string;
+            session: components["schemas"]["SessionRef"] | null;
+            repo: string;
+            commit: string;
+            createdAt: string;
+            counts: {
+                draft: number;
+                ready: number;
+                in_progress: number;
+                done: number;
+                dropped: number;
+                expired: number;
+            };
+            total: number;
         };
         UpdateMissionInput: {
             title?: string;

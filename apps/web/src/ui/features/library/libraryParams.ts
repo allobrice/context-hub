@@ -1,10 +1,12 @@
-import type { ContextStatus, ScopeKind } from '@context-hub/domain/context/types.ts'
-import { CONTEXT_STATUSES, SCOPE_KINDS } from '@context-hub/domain/context/types.ts'
+import type { ScopeKind } from '@context-hub/domain/context/types.ts'
+import { SCOPE_KINDS } from '@context-hub/domain/context/types.ts'
 import {
   DEFAULT_LIBRARY_CRITERIA,
   LIBRARY_SORTS,
+  LIBRARY_STATUS_FILTERS,
   type LibraryCriteria,
   type LibrarySort,
+  type LibraryStatusFilter,
 } from '@context-hub/domain/library/criteria.ts'
 
 /**
@@ -45,7 +47,9 @@ export function parseLibraryParams(params: URLSearchParams): LibraryUrlState {
     tags: (params.get(KEYS.tags) ?? '').split(',').filter(Boolean),
     collectionId: nonEmpty(params.get(KEYS.collectionId)),
     scope: oneOf<ScopeKind>(SCOPE_KINDS, params.get(KEYS.scope)),
-    status: oneOf<ContextStatus>(CONTEXT_STATUSES, params.get(KEYS.status)),
+    status:
+      oneOf<LibraryStatusFilter>(LIBRARY_STATUS_FILTERS, params.get(KEYS.status)) ??
+      DEFAULT_LIBRARY_STATE.status,
     sort: oneOf<LibrarySort>(LIBRARY_SORTS, params.get(KEYS.sort)) ?? DEFAULT_LIBRARY_STATE.sort,
     page: Number.isInteger(page) && page > 0 ? page : 1,
     view: params.get(KEYS.view) === 'cards' ? 'cards' : 'table',
@@ -64,9 +68,10 @@ function serialize(state: LibraryUrlState, key: keyof LibraryUrlState): string |
       return state.sort === DEFAULT_LIBRARY_STATE.sort ? null : state.sort
     case 'view':
       return state.view === DEFAULT_LIBRARY_STATE.view ? null : state.view
+    case 'status':
+      return state.status === DEFAULT_LIBRARY_STATE.status ? null : state.status
     case 'collectionId':
     case 'scope':
-    case 'status':
       return state[key]
   }
 }
