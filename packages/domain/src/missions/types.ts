@@ -268,6 +268,8 @@ export type MissionEventType =
   | 'edited'
   /** Fin de l'attente (job) : le dernier prérequis est terminé, l'échéance est repoussée. */
   | 'unblocked'
+  /** Purge de son lot clos par un humain : la mission est supprimée, l'événement reste. */
+  | 'purged'
 export const MISSION_EVENT_TYPES = [
   'created',
   'validated',
@@ -281,6 +283,7 @@ export const MISSION_EVENT_TYPES = [
   'reopened',
   'edited',
   'unblocked',
+  'purged',
 ] as const satisfies readonly MissionEventType[]
 
 /** Auteur d'un événement : SPEC §8.1, plus le job de maintenance (expirations). */

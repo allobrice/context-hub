@@ -159,7 +159,7 @@ export const MissionTransitionErrorSchema = z
     details: z.object({
       rejection: z.enum(TRANSITION_REJECTIONS),
       status: MissionStatusSchema,
-      command: z.enum([...MISSION_COMMAND_TYPES, 'renew', 'edit']),
+      command: z.enum([...MISSION_COMMAND_TYPES, 'renew', 'edit', 'purge']),
     }),
   })
   .meta({ id: 'MissionTransitionError', description: 'Commande refusée par le cycle de vie.' })
