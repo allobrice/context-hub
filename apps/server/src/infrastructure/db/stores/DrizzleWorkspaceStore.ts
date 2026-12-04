@@ -8,6 +8,8 @@ import { and, asc, count, desc, eq, gt, inArray, lt, lte, gte, ne, or, type SQL 
 
 import { leaseUntil } from '@context-hub/domain/sessions/lease.ts'
 import { isSameSession, type SessionRef } from '@context-hub/domain/sessions/session.ts'
+import { LIVING_STATUSES } from '@context-hub/domain/missions/purge.ts'
+import { canDeleteWorkspace } from '@context-hub/domain/workspaces/delete.ts'
 import { claimsOverlap } from '@context-hub/domain/workspaces/claims.ts'
 import {
   ENTRY_KINDS,
@@ -27,6 +29,7 @@ import type {
   AcquireClaimWrite,
   AppendResult,
   CreateWorkspaceWrite,
+  DeleteWorkspaceResult,
   EntryQuery,
   EntrySlice,
   NewEntry,
@@ -43,6 +46,7 @@ import { toUserId, type UserId } from '../../../application/viewer.ts'
 import type { Db } from '../connection.ts'
 import { isoDate } from '../dates.ts'
 import {
+  missions,
   users,
   workspaceClaims,
   workspaceEntries,
@@ -498,6 +502,40 @@ export class DrizzleWorkspaceStore implements WorkspaceStore {
         .set({ status: 'closed', closedAt: isoDate(at), closedBy: by })
         .where(eq(workspaces.id, workspaceId))
       return appended
+    })
+  }
+
+  delete(workspaceId: string): Promise<DeleteWorkspaceResult> {
+    return this.db.transaction(async (tx): Promise<DeleteWorkspaceResult> => {
+      const status = await lockWorkspace(tx, workspaceId)
+      if (status === null) return { kind: 'not-found' }
+      // Une mission créée en parallèle sur ce workspace attend le verrou de sa ligne (clé étrangère),
+      // puis échoue : le décompte ne peut pas être dépassé avant la suppression.
+      const [live] = await tx
+        .select({ total: count() })
+        .from(missions)
+        .where(
+          and(eq(missions.workspaceId, workspaceId), inArray(missions.status, LIVING_STATUSES)),
+        )
+      const verdict = canDeleteWorkspace({ status }, live?.total ?? 0)
+      if (!verdict.ok) return { kind: 'refused', verdict }
+      // Clés étrangères sans cascade : tout ce qui référence la ligne part d'abord ; les missions
+      // closes survivent, détachées.
+      await tx
+        .update(missions)
+        .set({ workspaceId: null })
+        .where(eq(missions.workspaceId, workspaceId))
+      await tx.delete(workspaceEntries).where(eq(workspaceEntries.workspaceId, workspaceId))
+      await tx.delete(workspaceClaims).where(eq(workspaceClaims.workspaceId, workspaceId))
+      await tx
+        .delete(workspaceParticipants)
+        .where(eq(workspaceParticipants.workspaceId, workspaceId))
+      await tx.delete(workspaceMembers).where(eq(workspaceMembers.workspaceId, workspaceId))
+      await tx
+        .delete(workspaceLinkedContexts)
+        .where(eq(workspaceLinkedContexts.workspaceId, workspaceId))
+      await tx.delete(workspaces).where(eq(workspaces.id, workspaceId))
+      return { kind: 'deleted' }
     })
   }
 

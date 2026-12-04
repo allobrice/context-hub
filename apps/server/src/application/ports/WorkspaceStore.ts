@@ -4,6 +4,7 @@
  * - `seq` attribué depuis `workspaces.next_seq` dans la transaction de l'insertion (sans trou) ;
  * - claims : purge des expirés, vérification du chevauchement et insertion dans une seule transaction.
  */
+import type { WorkspaceDeleteVerdict } from '@context-hub/domain/workspaces/delete.ts'
 import type {
   Claim,
   EntryCounts,
@@ -106,6 +107,16 @@ export type ReleaseClaimResult =
   | { readonly kind: 'released'; readonly claim: Claim; readonly entry: WorkspaceEntry }
   | { readonly kind: 'not-found' | 'not-holder' | 'closed' }
 
+export type DeleteWorkspaceResult =
+  /** Workspace et tout ce qui le référence supprimés ; missions closes détachées. */
+  | { readonly kind: 'deleted' }
+  | { readonly kind: 'not-found' }
+  /** Ouvert, ou une mission vivante y est rattachée : rien n'est supprimé. */
+  | {
+      readonly kind: 'refused'
+      readonly verdict: Extract<WorkspaceDeleteVerdict, { readonly ok: false }>
+    }
+
 export interface TouchResult {
   readonly participant: Participant
   readonly extendedClaims: number
@@ -134,6 +145,12 @@ export interface WorkspaceStore {
     at: Date,
     entry: NewEntry,
   ): Promise<WorkspaceEntry | null>
+  /**
+   * Supprime un workspace fermé (action humaine) : sous verrou de sa ligne, `canDeleteWorkspace`,
+   * puis entrées, claims, participants, membres, contextes liés et le workspace ; les missions
+   * closes rattachées sont détachées (`workspace_id = null`).
+   */
+  delete(workspaceId: string): Promise<DeleteWorkspaceResult>
   /** Workspaces ouverts sans activité depuis `before` (fermeture automatique). */
   listIdleOpen(before: Date): Promise<readonly Workspace[]>
 

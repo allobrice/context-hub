@@ -27,6 +27,7 @@ import {
   ReleaseInputSchema,
   SyncInputSchema,
   SyncResultSchema,
+  WorkspaceDeletionSchema,
   WorkspaceDetailSchema,
   WorkspaceEntrySchema,
   WorkspaceListSchema,
@@ -141,6 +142,23 @@ const closeRoute = createRoute({
   summary: 'Ferme le workspace : lecture seule, claims libérés',
   request: { params: SlugParams },
   responses: { ...writeResponses, 200: json(WorkspaceDetailSchema, 'Workspace fermé') },
+})
+
+const deleteRoute = createRoute({
+  method: 'delete',
+  path: '/api/workspaces/{slug}',
+  tags: [TAG],
+  summary:
+    'Supprime un workspace fermé (tout membre) : journal, membres, contextes liés ; missions closes détachées',
+  request: { params: SlugParams },
+  responses: {
+    ...readResponses,
+    200: json(WorkspaceDeletionSchema, 'Workspace supprimé'),
+    409: json(
+      WorkspaceRuleErrorSchema,
+      'Suppression refusée : workspace ouvert (`workspace-open`) ou mission vivante rattachée (`workspace-has-live-missions`)',
+    ),
+  },
 })
 
 const inviteRoute = createRoute({
@@ -267,6 +285,10 @@ export function registerWorkspaceRoutes(
 
   app.openapi(closeRoute, async (c) =>
     c.json(await workspaces.close(c.var.viewer, c.req.valid('param').slug), 200),
+  )
+
+  app.openapi(deleteRoute, async (c) =>
+    c.json(await workspaces.delete(c.var.viewer, c.req.valid('param').slug), 200),
   )
 
   app.openapi(inviteRoute, async (c) =>

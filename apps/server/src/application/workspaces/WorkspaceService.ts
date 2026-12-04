@@ -282,6 +282,27 @@ export class WorkspaceService {
     return this.get(viewer, slug)
   }
 
+  /**
+   * Supprime un workspace fermé (tout membre, comme la fermeture) : journal, membres et contextes liés
+   * disparaissent, les missions closes rattachées sont détachées. Une session encore rattachée reçoit
+   * 404 à sa prochaine synchronisation.
+   * @throws WorkspaceRuleError `workspace-open` | `workspace-has-live-missions`
+   */
+  async delete(viewer: Viewer, slug: string): Promise<{ readonly slug: string }> {
+    const record = await this.access(viewer, slug)
+    const memberIds = await this.store.memberIds(record.workspace.id)
+    const result = await this.store.delete(record.workspace.id)
+    switch (result.kind) {
+      case 'not-found':
+        throw new WorkspaceNotFoundError(slug)
+      case 'refused':
+        throw new WorkspaceRuleError(result.verdict.reason)
+      case 'deleted':
+        this.events.emit({ slug, memberIds })
+        return { slug }
+    }
+  }
+
   /** Tout membre peut inviter. @throws WorkspaceRuleError('unknown-user') */
   async inviteMember(viewer: Viewer, slug: string, userId: string): Promise<WorkspaceDetail> {
     const record = await this.writable(viewer, slug)

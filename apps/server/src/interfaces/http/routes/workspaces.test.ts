@@ -384,3 +384,52 @@ describe('sessions et hook', () => {
     ).toBe(200)
   })
 })
+
+describe('DELETE /api/workspaces/:slug', () => {
+  const CLOSED = '/api/workspaces/upgrade-node-24'
+
+  it('supprime un workspace fermé : 200, puis 404 partout (lecture, sync du plugin)', async () => {
+    const response = await api.request(CLOSED, { method: 'DELETE' })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ slug: 'upgrade-node-24' })
+    expect((await api.request(CLOSED)).status).toBe(404)
+    const sync = await api.request(`${CLOSED}/sync`, {
+      method: 'POST',
+      body: { session: 'node-1', repo: FRONT, since: 1 },
+    })
+    expect(sync.status).toBe(404)
+    const closed = WorkspaceListSchema.parse(
+      await (await api.request('/api/workspaces?status=closed')).json(),
+    )
+    expect(closed.items).toEqual([])
+  })
+
+  it('409 WORKSPACE_RULE workspace-open sur un workspace ouvert', async () => {
+    const response = await api.request(BASE, { method: 'DELETE' })
+    expect(response.status).toBe(409)
+    expect(await error(response)).toMatchObject({
+      code: 'WORKSPACE_RULE',
+      details: { violation: 'workspace-open' },
+    })
+    expect((await api.request(BASE)).status).toBe(200)
+  })
+
+  it('409 workspace-has-live-missions : fermé, mais une mission vivante y est rattachée', async () => {
+    await api.request(`${BASE}/close`, { method: 'POST' })
+    const response = await api.request(BASE, { method: 'DELETE' })
+    expect(response.status).toBe(409)
+    expect(await error(response)).toMatchObject({
+      code: 'WORKSPACE_RULE',
+      details: { violation: 'workspace-has-live-missions' },
+    })
+  })
+
+  it('403 pour un non-membre, 404 pour un slug inconnu, 401 sans jeton', async () => {
+    const forbidden = await api.request(CLOSED, { method: 'DELETE', token: CAMILLE_TOKEN })
+    expect(forbidden.status).toBe(403)
+    expect((await error(forbidden)).code).toBe('WORKSPACE_FORBIDDEN')
+    expect((await api.request('/api/workspaces/inconnu', { method: 'DELETE' })).status).toBe(404)
+    expect((await api.request(CLOSED, { method: 'DELETE', token: null })).status).toBe(401)
+    expect((await api.request(CLOSED)).status).toBe(200)
+  })
+})

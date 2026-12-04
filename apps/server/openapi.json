@@ -1488,7 +1488,9 @@
                   "unknown-context",
                   "unknown-claim",
                   "unknown-entry",
-                  "not-claim-holder"
+                  "not-claim-holder",
+                  "workspace-open",
+                  "workspace-has-live-missions"
                 ]
               }
             },
@@ -1609,6 +1611,21 @@
           "details"
         ],
         "description": "Workspace fermé : lecture seule."
+      },
+      "WorkspaceDeletion": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "Minuscules, chiffres et tirets, ex. « migration-auth »."
+          }
+        },
+        "required": [
+          "slug"
+        ]
       },
       "InviteMemberInput": {
         "type": "object",
@@ -5346,6 +5363,106 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NotFoundError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête pour le support)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Workspaces"
+        ],
+        "summary": "Supprime un workspace fermé (tout membre) : journal, membres, contextes liés ; missions closes détachées",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "description": "Minuscules, chiffres et tirets, ex. « migration-auth »."
+            },
+            "required": true,
+            "description": "Minuscules, chiffres et tirets, ex. « migration-auth ».",
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Workspace supprimé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceDeletion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Non membre du workspace, ou mutation depuis une origine étrangère",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WorkspaceForbiddenError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Introuvable ou hors de portée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Suppression refusée : workspace ouvert (`workspace-open`) ou mission vivante rattachée (`workspace-has-live-missions`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceRuleError"
                 }
               }
             }
