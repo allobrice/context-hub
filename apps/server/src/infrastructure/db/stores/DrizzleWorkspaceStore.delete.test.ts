@@ -157,4 +157,16 @@ describe('DrizzleWorkspaceStore : delete', () => {
       ['close-b', null],
     ])
   })
+
+  it('refuse un workspace fermé dont les missions rattachées sont vivantes à l’instant du verrou', async () => {
+    await attach('vivante', CLOSED)
+    await attach('close', CLOSED)
+    await drop('close')
+    expect(await store.delete(CLOSED)).toMatchObject({ kind: 'refused' })
+    const rows = await database.db.select().from(missions)
+    expect(rows.map((row) => [row.slug, row.workspaceId]).sort()).toEqual([
+      ['close', CLOSED],
+      ['vivante', CLOSED],
+    ])
+  })
 })

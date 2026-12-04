@@ -3,10 +3,7 @@
  * serveur (qui fait autorité, sous verrou) et par l'adapter en mémoire. Rien de vivant ne disparaît :
  * le journal d'un workspace ouvert, ou une mission vivante qui y est rattachée, bloquent la suppression.
  */
-import { LIVING_STATUSES } from '../missions/purge.ts'
 import type { Workspace } from './types.ts'
-
-export { LIVING_STATUSES as WORKSPACE_LIVE_MISSION_STATUSES }
 
 export type WorkspaceDeleteVerdict =
   | { readonly ok: true }
