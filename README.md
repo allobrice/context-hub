@@ -414,9 +414,13 @@ Le détail, et un test avec MCP Inspector, sont dans
 Dans Claude Code :
 
 ```text
-/plugin marketplace add /chemin/vers/context-hub
+/plugin marketplace add allobrice/context-hub
 /plugin install context-hub@context-hub
 ```
+
+Le plugin suit la branche `main` du dépôt (mise à jour : `/plugin marketplace update context-hub`,
+puis `/plugin`). Pour développer le plugin : `claude --plugin-dir packages/claude-plugin` (voir
+[son README](packages/claude-plugin/README.md)).
 
 Le plugin déclare lui-même le serveur MCP : retirer une éventuelle entrée manuelle
 (`claude mcp remove context-hub`). Ensuite :

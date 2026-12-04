@@ -22,11 +22,13 @@ Le blocage et le journal ont déjà été vérifiés en réel par une session no
 3. Retirer l'éventuel serveur MCP déclaré à la main, qui ferait doublon : `claude mcp remove context-hub` (scopes `local`/`user`), puis installer le plugin :
 
    ```
-   /plugin marketplace add /chemin/vers/context-hub
+   /plugin marketplace add allobrice/context-hub
    /plugin install context-hub@context-hub
    ```
 
-4. Dans une session : `/mcp` montre `context-hub` connecté, `/hooks` montre `SessionStart`, `UserPromptSubmit` et `PreToolUse` (matcher `Write|Edit|MultiEdit|NotebookEdit`).
+   Pour tester une branche non fusionnée, lancer plutôt chaque session avec `claude --plugin-dir /chemin/vers/context-hub/packages/claude-plugin`, checkout sur la branche, puisque la marketplace ne sert que `main` ; si `/plugin` montre alors deux copies de `context-hub`, désactiver la version installée le temps du test.
+
+4. Dans une session : `/mcp` montre `context-hub` connecté, `/hooks` montre `SessionStart`, `UserPromptSubmit`, `UserPromptExpansion`, `PreToolUse` (matcher `Write|Edit|MultiEdit|NotebookEdit`) et `Stop`.
 
 > Les 3 sessions peuvent utiliser le même jeton (même utilisateur) : les claims sont portés par la **session** (utilisateur + label), pas par l'utilisateur.
 

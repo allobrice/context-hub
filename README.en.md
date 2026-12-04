@@ -415,9 +415,13 @@ Details, and testing with MCP Inspector, are in [`apps/server/README.md`](apps/s
 In Claude Code:
 
 ```text
-/plugin marketplace add /path/to/context-hub
+/plugin marketplace add allobrice/context-hub
 /plugin install context-hub@context-hub
 ```
+
+The plugin tracks the repository's `main` branch (update: `/plugin marketplace update context-hub`,
+then `/plugin`). To develop the plugin: `claude --plugin-dir packages/claude-plugin` (see
+[its README](packages/claude-plugin/README.md), in French).
 
 The plugin declares the MCP server itself: remove any manual entry (`claude mcp remove context-hub`).
 Then:
