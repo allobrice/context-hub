@@ -26,13 +26,15 @@ import {
 import { clockTime, dateTime, MAX_CONTEXT_CHARS, oneLine, quoted } from './text.mjs'
 
 /**
- * Délais des appels HTTP. Le hook a 10 s en tout, appels git synchrones compris (1 s chacun au plus,
+ * Délais des appels HTTP. Le hook a 10 s en tout (15 s pour Stop), appels git synchrones compris (1 s chacun au plus,
  * git.mjs) ; pire cas, démarrage de node en sus :
  * - ouverture du mode ouvrier : git ×2 (racine, remote) + heartbeat 2 + prise 4 + git 1 (fraîcheur)
  *   = 9 s ; sans heartbeat : git ×2 + prise 4 + lecture du lot 2,5 = 8,5 s (fraîcheur et lecture du
  *   lot s'excluent : l'une suit une prise, l'autre une file vide) ;
  * - prompt ordinaire : heartbeat 2 + git 1 (racine) + prise 4 + git 1 = 8 s ; sans heartbeat :
- *   git 1 + prise 4 + lecture du lot 2,5 = 7,5 s (le delta du workspace, 3 s, est parallèle).
+ *   git 1 + prise 4 + lecture du lot 2,5 = 7,5 s (le delta du workspace, 3 s, est parallèle) ;
+ * - fin de tour (hook Stop, délai 15 s) : heartbeat 2 + git 1 (racine) + prise 4 + git 1, puis le
+ *   delta du workspace (3 s) en série, lu seulement après une prise = 11 s ; file vide jamais classée.
  * Après un heartbeat, une file vide n'est jamais classée (lecture du lot au prompt suivant).
  * Seul cas au-delà : état local impossible à écrire après une prise, qui ajoute un relâchement
  * (1 s) ; un hook tué alors laisse une réservation qui expire seule (30 min).
@@ -517,7 +519,7 @@ function activeWorker(input, deps) {
  * @param {WorkerState} worker
  */
 function workerLine(worker) {
-  return `Mode ouvrier ouvert pour le lot « ${worker.batch} », tag « ${worker.tag} » (session « ${worker.label} », ${worker.repo}) : accord de l’utilisateur donné le ${dateTime(worker.consentAt)} par la commande /context-hub:worker qu’il a tapée, pour dérouler les missions validées de ce lot, une à la fois. Le hook prend la suivante au prompt qui suit la clôture d’une mission : ne prends aucune mission toi-même. Arrêt : /context-hub:worker stop.`
+  return `Mode ouvrier ouvert pour le lot « ${worker.batch} », tag « ${worker.tag} » (session « ${worker.label} », ${worker.repo}) : accord de l’utilisateur donné le ${dateTime(worker.consentAt)} par la commande /context-hub:worker qu’il a tapée, pour dérouler les missions validées de ce lot, une à la fois. Le hook prend la suivante à la fin du tour qui clôt une mission, sinon au prompt suivant : ne prends aucune mission toi-même ; après mission_complete, termine ton tour. Arrêt : /context-hub:worker stop.`
 }
 
 /**
@@ -628,6 +630,39 @@ export async function missionStep(input, deps, rootOf) {
 }
 
 /**
+ * Fin d'un tour (hook Stop) en mode ouvrier : si la mission tenue est close (heartbeat), prend la
+ * suivante du lot, comme le prompt suivant l'aurait fait. Rend le compte rendu SEULEMENT si une
+ * mission vient d'être prise : l'appelant bloque alors l'arrêt pour que le modèle la traite. Dans
+ * tous les autres cas (pas de mode ouvrier, accord expiré, mission encore tenue, file vide, erreur),
+ * `null` : la session s'arrête, et rien n'est modifié ni consommé (l'expiration de l'accord et l'état
+ * du lot sont annoncés au prompt suivant). Ne boucle pas : une mission prise est tenue, et une
+ * mission tenue n'est jamais suivie d'une prise.
+ * @param {HookInput} input
+ * @param {Deps} deps
+ * @param {() => string} rootOf racine locale du repo (contrôle de fraîcheur)
+ * @returns {Promise<string | null>}
+ */
+export async function workerChain(input, deps, rootOf) {
+  const worker = readWorkerState(deps.config.dataDir, input.session_id)
+  if (worker === null) return null
+  const consentAt = Date.parse(worker.consentAt)
+  if (Number.isNaN(consentAt) || deps.now().getTime() - consentAt >= WORKER_CONSENT_TTL_MS) {
+    return null
+  }
+  const beat = await missionHeartbeat(input, deps)
+  if (readMissionState(deps.config.dataDir, input.session_id) !== null) return null
+  const before = [beat?.text, workerLine(worker)]
+    .filter((text) => text !== undefined)
+    .join(PART_SEPARATOR)
+  const next = await workerTake(input, deps, worker, rootOf(), {
+    classify: false,
+    reserved: before.length + PART_SEPARATOR.length,
+    opening: false,
+  })
+  return next.taken === true ? `${before}${PART_SEPARATOR}${next.text}` : null
+}
+
+/**
  * Texte de la commande `/context-hub:worker <lot> <tag>` vu par UserPromptSubmit : un tir de /loop
  * en est indiscernable, donc il n'ouvre ni ne change rien ; il prolonge la mission tenue. Si l'accord
  * vient d'être donné (`WORKER_JUST_OPENED_MS`), l'expansion de cette même commande tapée a déjà
@@ -668,7 +703,8 @@ export async function workerCommandSeen(input, deps) {
  * @param {{ classify: boolean, reserved: number, opening: boolean }} options `classify` : lire le
  *   lot si la file est vide ; `reserved` : caractères injectés avant le compte rendu (voir
  *   `takenReport`) ; `opening` : ouverture du mode par la commande tapée
- * @returns {Promise<{ text: string, open: boolean }>} `open` : mode ouvrier ouvert après cette étape
+ * @returns {Promise<{ text: string, open: boolean, taken?: true }>} `open` : mode ouvrier ouvert
+ *   après cette étape ; `taken` : une mission vient d'être prise et mémorisée
  */
 async function workerTake(input, deps, worker, root, { classify, reserved, opening }) {
   const result = await deps.api.post(
@@ -724,7 +760,7 @@ async function workerTake(input, deps, worker, root, { classify, reserved, openi
       ...(report.covered ? { batch: worker.batch, stale: report.stale } : {}),
     })
   })
-  if (lost === null) return { text: report.text, open: true }
+  if (lost === null) return { text: report.text, open: true, taken: true }
   // À l'ouverture, un échec n'ouvre rien (l'état ouvrier a pu être écrit avant l'échec).
   if (opening) closeWorker(input, deps)
   return { text: opening ? `${lost}\n${NOT_OPENED}.` : lost, open: !opening }

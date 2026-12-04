@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * Point d'entrée des hooks du plugin context-hub : `node hook.mjs <SessionStart|UserPromptSubmit|UserPromptExpansion|PreToolUse>`.
+ * Point d'entrée des hooks du plugin context-hub : `node hook.mjs <SessionStart|UserPromptSubmit|UserPromptExpansion|PreToolUse|Stop>`.
  * Lit l'entrée JSON sur stdin, écrit au plus un objet JSON sur stdout, et sort TOUJOURS en code 0 :
  * une panne du plugin ne doit jamais bloquer la session (sauf refus explicite en PreToolUse).
  */
@@ -14,6 +14,7 @@ import {
   isHookInput,
   onPreToolUse,
   onSessionStart,
+  onStop,
   onUserPromptExpansion,
   onUserPromptSubmit,
 } from './lib/handlers.mjs'
@@ -23,6 +24,7 @@ const HANDLERS = {
   UserPromptSubmit: onUserPromptSubmit,
   UserPromptExpansion: onUserPromptExpansion,
   PreToolUse: onPreToolUse,
+  Stop: onStop,
 }
 
 /**
@@ -57,6 +59,10 @@ async function main() {
     const failMode =
       config?.failMode ??
       (process.env.CONTEXT_HUB_FAIL_MODE?.trim() === 'closed' ? 'closed' : 'open')
+    if (event === 'Stop') {
+      // Fin de tour : une panne du plugin laisse la session s'arrêter, sans message.
+      return
+    }
     if (event === 'PreToolUse' && failMode === 'closed') {
       process.stdout.write(
         JSON.stringify({

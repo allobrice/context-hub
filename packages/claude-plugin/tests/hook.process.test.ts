@@ -10,7 +10,7 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { writeState } from '../scripts/lib/state.mjs'
+import { writeState, writeWorkerState } from '../scripts/lib/state.mjs'
 
 const HOOK = join(import.meta.dirname, '../scripts/hook.mjs')
 const SESSION = 'cccc3333-0000-4000-8000-000000000003'
@@ -195,6 +195,21 @@ describe('hook.mjs (processus)', () => {
 
   it('entrée illisible ou événement inconnu : code 0, aucune sortie', async () => {
     expect(await runHook('PreToolUse', 'pas du json', {})).toEqual({ code: 0, stdout: '' })
-    expect(await runHook('Stop', preToolUse('/x'), {})).toEqual({ code: 0, stdout: '' })
+    expect(await runHook('Inconnu', preToolUse('/x'), {})).toEqual({ code: 0, stdout: '' })
+  })
+
+  it('Stop sans mode ouvrier, ou en panne : code 0, aucune sortie (la session s’arrête)', async () => {
+    const stop = JSON.stringify({ session_id: SESSION, cwd: ROOT, stop_hook_active: false })
+    expect(await runHook('Stop', stop, {})).toEqual({ code: 0, stdout: '' })
+    writeWorkerState(dataDir, SESSION, {
+      version: 1,
+      batch: 'badge-verifie',
+      tag: 'web',
+      label: 'web-2',
+      repo: 'allovoisins/front',
+      consentAt: new Date().toISOString(),
+    })
+    const withoutFetch = ['--import', 'data:text/javascript,delete globalThis.fetch']
+    expect(await runHook('Stop', stop, {}, withoutFetch)).toEqual({ code: 0, stdout: '' })
   })
 })
