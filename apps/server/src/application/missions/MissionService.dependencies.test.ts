@@ -317,9 +317,9 @@ describe('file : facettes', () => {
     const counting: MissionStore = new Proxy(store, {
       get(target, property, receiver): unknown {
         if (property !== 'facets') return Reflect.get(target, property, receiver)
-        const facets: MissionStore['facets'] = (viewer, batchId) => {
+        const facets: MissionStore['facets'] = (viewer, batchId, statuses) => {
           count += 1
-          return target.facets(viewer, batchId)
+          return target.facets(viewer, batchId, statuses)
         }
         return facets
       },

@@ -195,7 +195,7 @@ export class MissionService {
   async list(viewer: Viewer, query: MissionListQuery): Promise<MissionList> {
     const [queue, facets] = await Promise.all([
       this.queue(viewer, query),
-      this.store.facets(viewer, query.batchId),
+      this.store.facets(viewer, query.batchId, MISSION_FILTER_STATUSES[query.filter]),
     ])
     return { ...queue, facets }
   }

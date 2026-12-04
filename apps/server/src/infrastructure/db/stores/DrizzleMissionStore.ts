@@ -53,6 +53,7 @@ import {
   type MissionEventActor,
   type MissionBatchFacet,
   type MissionFacets,
+  type MissionStatus,
   type MissionStatusCounts,
   type MissionStatusFields,
   type MissionSummary,
@@ -466,13 +467,20 @@ function queueConditions(
 }
 
 /**
- * Lots de toutes les missions visibles, quels que soient les filtres : même règle que
- * `toMissionBatchFacets` (au plus `MISSION_BATCH_FACET_LIMIT`, création la plus récente en tête,
- * libellé de la première mission). Deux lectures : les lots retenus (agrégat borné), puis la
- * première mission de chacun (`DISTINCT ON`).
+ * Lots des missions visibles dont le statut est dans `statuses` (l'onglet affiché), quels que
+ * soient les autres filtres : même règle que `toMissionBatchFacets` (au plus
+ * `MISSION_BATCH_FACET_LIMIT`, création la plus récente en tête, libellé de la première mission).
+ * Deux lectures : les lots retenus (agrégat borné), puis la première mission de chacun
+ * (`DISTINCT ON`).
  */
-async function batchFacetsIn(db: Db, viewer: Viewer): Promise<readonly MissionBatchFacet[]> {
-  const visibleInBatch = and(visibleTo(viewer), isNotNull(missions.originBatchId))
+async function batchFacetsIn(
+  db: Db,
+  viewer: Viewer,
+  statuses: readonly MissionStatus[],
+): Promise<readonly MissionBatchFacet[]> {
+  if (statuses.length === 0) return []
+  const inTab = inArray(missions.status, [...statuses])
+  const visibleInBatch = and(visibleTo(viewer), inTab, isNotNull(missions.originBatchId))
   const lots = await db
     .select({ batchId: missions.originBatchId })
     .from(missions)
@@ -491,7 +499,7 @@ async function batchFacetsIn(db: Db, viewer: Viewer): Promise<readonly MissionBa
       label: missions.originLabel,
     })
     .from(missions)
-    .where(and(visibleTo(viewer), inArray(missions.originBatchId, batchIds)))
+    .where(and(visibleTo(viewer), inTab, inArray(missions.originBatchId, batchIds)))
     .orderBy(missions.originBatchId, ...CREATION_ORDER)
   const labels = new Map(firsts.map(({ batchId, label }) => [batchId, label]))
   return batchIds.flatMap((batchId) => {
@@ -824,8 +832,16 @@ export class DrizzleMissionStore implements MissionStore {
     return (await prerequisitesIn(this.db, [missionId])).get(missionId) ?? []
   }
 
-  async facets(viewer: Viewer, batchId: string | null): Promise<MissionFacets> {
-    const conditions = queueConditions(this.db, viewer, { tags: [], repo: null, batchId })
+  async facets(
+    viewer: Viewer,
+    batchId: string | null,
+    statuses: readonly MissionStatus[],
+  ): Promise<MissionFacets> {
+    if (statuses.length === 0) return toMissionFacets([], [], [])
+    const conditions = [
+      inArray(missions.status, [...statuses]),
+      ...queueConditions(this.db, viewer, { tags: [], repo: null, batchId }),
+    ]
     const tags = await this.db
       .selectDistinct({ tag: missionTags.tag })
       .from(missionTags)
@@ -838,7 +854,7 @@ export class DrizzleMissionStore implements MissionStore {
     return toMissionFacets(
       tags.map(({ tag }) => tag),
       repos.map(({ repo }) => repo),
-      await batchFacetsIn(this.db, viewer),
+      await batchFacetsIn(this.db, viewer, statuses),
     )
   }
 

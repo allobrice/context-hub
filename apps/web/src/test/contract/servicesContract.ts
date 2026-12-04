@@ -420,13 +420,15 @@ export function describeServicesContract(
         expect(batch.counts.all).toBe(6)
       })
 
-      it('list : facettes Tags et Repo indépendantes du filtre de statut et des tags choisis', async () => {
+      it('list : facettes Tags et Repo limitées aux missions de l’onglet, indépendantes des tags choisis', async () => {
         const ready = await services.missions.list({ ...TODO_QUERY, filter: 'ready' })
         const all = await services.missions.list({ ...TODO_QUERY, filter: 'all', tags: ['lcp'] })
-        expect(ready.facets).toEqual(all.facets)
-        expect(ready.facets.tags).toContain('fonts')
-        expect(ready.items.flatMap((item) => item.tags)).not.toContain('fonts')
-        expect(ready.facets.repos).toEqual([
+        const everyone = await services.missions.list({ ...TODO_QUERY, filter: 'all' })
+        expect(all.facets).toEqual(everyone.facets)
+        expect(all.facets.tags).toContain('fonts')
+        expect(ready.facets.tags).not.toContain('fonts')
+        expect(ready.facets.tags.every((tag) => everyone.facets.tags.includes(tag))).toBe(true)
+        expect(all.facets.repos).toEqual([
           'allovoisins/api',
           'allovoisins/front',
           'allovoisins/ios',

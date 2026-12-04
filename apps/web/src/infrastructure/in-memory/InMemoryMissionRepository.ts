@@ -145,6 +145,12 @@ export class InMemoryMissionRepository implements MissionRepository {
       const inBatch = this.visible().filter(
         ({ mission }) => query.batchId === null || mission.origin.batchId === query.batchId,
       )
+      const inTab = this.visible().filter(({ mission }) =>
+        MISSION_FILTER_STATUSES[query.filter].includes(mission.status),
+      )
+      const inTabAndBatch = inBatch.filter(({ mission }) =>
+        MISSION_FILTER_STATUSES[query.filter].includes(mission.status),
+      )
       const matching = inBatch.filter(
         ({ mission }) =>
           query.tags.every((tag) => mission.tags.includes(tag)) &&
@@ -157,9 +163,9 @@ export class InMemoryMissionRepository implements MissionRepository {
           .map((record) => toMissionSummary(this.view(record))),
         counts: toFilterCounts(countStatuses(matching.map(({ mission }) => mission))),
         facets: toMissionFacets(
-          inBatch.flatMap(({ mission }) => mission.tags),
-          inBatch.map(({ mission }) => mission.codeRef.repo),
-          toMissionBatchFacets(this.visible().map(({ mission }) => mission)),
+          inTabAndBatch.flatMap(({ mission }) => mission.tags),
+          inTabAndBatch.map(({ mission }) => mission.codeRef.repo),
+          toMissionBatchFacets(inTab.map(({ mission }) => mission)),
         ),
       }
     })

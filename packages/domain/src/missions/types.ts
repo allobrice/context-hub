@@ -383,10 +383,11 @@ export interface MissionBatchFacet {
 export const MISSION_BATCH_FACET_LIMIT = 50
 
 /**
- * Valeurs proposées par les menus de la file. Tags et Repo : celles de toutes les missions visibles
- * (du lot s'il est filtré), quels que soient le statut et les tags / repo déjà choisis. Lot : les lots
- * de toutes les missions visibles, quels que soient le statut, les tags, le repo et le lot choisis
- * (le menu doit pouvoir changer de lot), bornés et triés par `toMissionBatchFacets`.
+ * Valeurs proposées par les menus de la file, limitées aux missions dont le statut est celui de
+ * l'onglet affiché (`MISSION_FILTER_STATUSES`). Tags et Repo : celles des missions visibles (du lot
+ * s'il est filtré), quels que soient les tags / repo déjà choisis. Lot : les lots des missions
+ * visibles, quels que soient les tags, le repo et le lot choisis (le menu doit pouvoir changer de
+ * lot), bornés et triés par `toMissionBatchFacets`.
  */
 export interface MissionFacets {
   readonly tags: readonly string[]

@@ -145,12 +145,13 @@ describe('Missions : file (maquette 31 et lot Migration auth)', () => {
     })
   })
 
-  it('menus Tags et Repo : toutes les valeurs de la file, quel que soit le statut filtré', async () => {
+  it('menus Tags et Repo : seulement les valeurs des missions de l’onglet affiché', async () => {
     renderApp('/missions?filter=ready')
     expect(await rows()).toHaveLength(4)
     await userEvent.click(screen.getByRole('button', { name: 'Tags' }))
     // `fonts` n'est porté que par une mission en cours, absente du filtre « Prêtes ».
-    expect(screen.getByRole('menuitemcheckbox', { name: 'fonts' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitemcheckbox', { name: 'fonts' })).not.toBeInTheDocument()
+    expect(screen.getByRole('menuitemcheckbox', { name: 'perf' })).toBeInTheDocument()
   })
 
   it('filtre par repo', async () => {
