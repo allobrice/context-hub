@@ -384,6 +384,44 @@ export function describeServicesContract(
           services.workspaces.postEntry('contrat-adapters', { kind: 'note', body: 'x' }),
         ).rejects.toBeInstanceOf(WorkspaceClosedError)
       })
+
+      it('delete : un workspace ouvert est refusé (workspace-open), il reste lisible', async () => {
+        await expect(services.workspaces.delete(SLUG)).rejects.toMatchObject({
+          violation: 'workspace-open',
+        })
+        expect((await services.workspaces.get(SLUG)).workspace.status).toBe('open')
+      })
+
+      it('delete : un workspace fermé disparaît (détail 404, liste), les autres restent', async () => {
+        await services.workspaces.delete('upgrade-node-24')
+        await expect(services.workspaces.get('upgrade-node-24')).rejects.toBeInstanceOf(
+          WorkspaceNotFoundError,
+        )
+        expect((await services.workspaces.list('closed')).items).toEqual([])
+        expect((await services.workspaces.list('all')).counts.all).toBe(3)
+        await expect(services.workspaces.delete('upgrade-node-24')).rejects.toBeInstanceOf(
+          WorkspaceNotFoundError,
+        )
+      })
+
+      it('delete : refusé tant qu’une mission vivante est rattachée, puis les missions closes sont détachées', async () => {
+        await services.workspaces.create({ ...DRAFT_WORKSPACE, slug: 'a-supprimer' })
+        const created = await services.missions.create(
+          newMission('Rattachée à supprimer', { workspace: 'a-supprimer' }),
+        )
+        await services.workspaces.close('a-supprimer')
+        await expect(services.workspaces.delete('a-supprimer')).rejects.toMatchObject({
+          violation: 'workspace-has-live-missions',
+        })
+        await services.missions.drop(created.mission.slug, 'Obsolète')
+        await services.workspaces.delete('a-supprimer')
+        await expect(services.workspaces.get('a-supprimer')).rejects.toBeInstanceOf(
+          WorkspaceNotFoundError,
+        )
+        const detached = await services.missions.get(created.mission.slug)
+        expect(detached.mission.workspaceId).toBeNull()
+        expect(detached.mission.status).toBe('dropped')
+      })
     })
 
     describe('missions', () => {

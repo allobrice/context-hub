@@ -50,6 +50,9 @@ const WORKSPACE_MESSAGES: Readonly<Record<WorkspaceRuleViolation, string>> = {
   'unknown-claim': 'Ce claim a déjà été libéré ou a expiré.',
   'unknown-entry': 'Cette entrée n’existe pas.',
   'not-claim-holder': 'Seule la session détentrice peut libérer ce claim.',
+  'workspace-open': 'Seul un workspace fermé peut être supprimé : fermez-le d’abord.',
+  'workspace-has-live-missions':
+    'Une mission à valider, prête ou en cours est encore rattachée à ce workspace : terminez-la ou abandonnez-la d’abord.',
 }
 
 const MISSION_RULE_MESSAGES: Readonly<Record<MissionRuleViolation, string>> = {

@@ -13,6 +13,7 @@ import { Tag } from '../../components/Tag/Tag.tsx'
 import { failureOf } from '../../lib/errors.ts'
 import { formatDateTime, formatRelativeDate, plural } from '../../lib/format.ts'
 import { libraryHref } from '../library/libraryParams.ts'
+import { DeleteWorkspaceDialog } from './DeleteWorkspaceDialog.tsx'
 import { useCloseWorkspace } from './useWorkspaces.ts'
 import {
   DISPLAY_STATUS_LABELS,
@@ -68,6 +69,7 @@ export function WorkspaceHeader({
   const { workspace, displayStatus } = detail
   const open = workspace.status === 'open'
   const [confirmClose, setConfirmClose] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const close = useCloseWorkspace(workspace.slug)
 
   return (
@@ -118,6 +120,18 @@ export function WorkspaceHeader({
             </ButtonLink>
           </div>
         )}
+        {!open && (
+          <div className={styles.actions}>
+            <Button
+              icon="trash"
+              onClick={() => {
+                setConfirmDelete(true)
+              }}
+            >
+              Supprimer le workspace
+            </Button>
+          </div>
+        )}
       </div>
 
       {!open && (
@@ -158,6 +172,14 @@ export function WorkspaceHeader({
         « {workspace.title} » passera en lecture seule : les zones réservées seront libérées et les
         sessions ne pourront plus y écrire. Le journal reste consultable.
       </ConfirmDialog>
+      <DeleteWorkspaceDialog
+        slug={workspace.slug}
+        title={workspace.title}
+        open={confirmDelete}
+        onClose={() => {
+          setConfirmDelete(false)
+        }}
+      />
     </header>
   )
 }

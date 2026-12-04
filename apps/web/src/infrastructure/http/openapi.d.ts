@@ -1585,7 +1585,84 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /** Supprime un workspace fermé (tout membre) : journal, membres, contextes liés ; missions closes détachées */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Workspace supprimé */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceDeletion"];
+                    };
+                };
+                /** @description Requête invalide */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+                /** @description Jeton absent ou invalide */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnauthorizedError"];
+                    };
+                };
+                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                    };
+                };
+                /** @description Introuvable ou hors de portée */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotFoundError"];
+                    };
+                };
+                /** @description Suppression refusée : workspace ouvert (`workspace-open`) ou mission vivante rattachée (`workspace-has-live-missions`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceRuleError"];
+                    };
+                };
+                /** @description Erreur interne (identifiant de requête pour le support) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InternalError"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -4387,7 +4464,7 @@ export interface components {
             message: string;
             details: {
                 /** @enum {string} */
-                violation: "slug-invalid" | "slug-taken" | "title-empty" | "secret-in-metadata" | "entry-empty" | "entry-too-long" | "area-invalid" | "path-invalid" | "repo-required" | "repo-not-in-workspace" | "unknown-user" | "unknown-context" | "unknown-claim" | "unknown-entry" | "not-claim-holder";
+                violation: "slug-invalid" | "slug-taken" | "title-empty" | "secret-in-metadata" | "entry-empty" | "entry-too-long" | "area-invalid" | "path-invalid" | "repo-required" | "repo-not-in-workspace" | "unknown-user" | "unknown-context" | "unknown-claim" | "unknown-entry" | "not-claim-holder" | "workspace-open" | "workspace-has-live-missions";
             };
         };
         CreateWorkspaceInput: {
@@ -4418,6 +4495,10 @@ export interface components {
             details: {
                 slug: string;
             };
+        };
+        WorkspaceDeletion: {
+            /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+            slug: string;
         };
         InviteMemberInput: {
             userId: string;

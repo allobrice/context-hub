@@ -428,6 +428,56 @@ describe('Workspace : en direct', () => {
   })
 })
 
+describe('Workspace : suppression d’un workspace fermé', () => {
+  const CLOSED_URL = '/workspaces/upgrade-node-24'
+
+  it('un workspace ouvert ne propose pas la suppression', async () => {
+    renderApp(URL)
+    await journal()
+    expect(screen.queryByRole('button', { name: 'Supprimer le workspace' })).not.toBeInTheDocument()
+  })
+
+  it('confirmation en retapant le slug, puis retour à la liste sans le workspace', async () => {
+    const { router, services } = renderApp(CLOSED_URL)
+    await userEvent.click(await screen.findByRole('button', { name: 'Supprimer le workspace' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Supprimer le workspace ?' })
+    const confirm = within(dialog).getByRole('button', { name: 'Supprimer le workspace' })
+    expect(confirm).toBeDisabled()
+    await userEvent.type(within(dialog).getByLabelText(/Retapez/), 'upgrade-node')
+    expect(confirm).toBeDisabled()
+    await userEvent.type(within(dialog).getByLabelText(/Retapez/), '-24')
+    expect(confirm).toBeEnabled()
+    await userEvent.click(confirm)
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/workspaces')
+    })
+    expect((await services.workspaces.list('all')).counts).toEqual({ open: 3, closed: 0, all: 3 })
+  })
+
+  it('annuler ne supprime rien et efface la saisie', async () => {
+    const { services } = renderApp(CLOSED_URL)
+    await userEvent.click(await screen.findByRole('button', { name: 'Supprimer le workspace' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Supprimer le workspace ?' })
+    await userEvent.type(within(dialog).getByLabelText(/Retapez/), 'upgrade-node-24')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }))
+    expect((await services.workspaces.list('closed')).counts.closed).toBe(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer le workspace' }))
+    expect(within(await screen.findByRole('alertdialog')).getByLabelText(/Retapez/)).toHaveValue('')
+  })
+
+  it('refusé par le serveur (mission vivante rattachée) : l’erreur s’affiche dans le dialog', async () => {
+    renderApp(`${URL}?mock=ws-closed`, { mode: 'ws-closed' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Supprimer le workspace' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Supprimer le workspace ?' })
+    await userEvent.type(within(dialog).getByLabelText(/Retapez/), 'migration-auth')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Supprimer le workspace' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      /mission à valider, prête ou en cours est encore rattachée/,
+    )
+  })
+})
+
 describe('Workspace : états (maquettes 28–30)', () => {
   it('fermé : bandeau, ni composer ni bloc Rejoindre, participants déconnectés, claims vides', async () => {
     renderApp(`${URL}?mock=ws-closed`, { mode: 'ws-closed' })
