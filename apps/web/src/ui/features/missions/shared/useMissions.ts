@@ -46,6 +46,9 @@ export function useMissionBatch(batchId: string | null) {
     queryKey: missionKeys.batch(batchId ?? ''),
     queryFn: () => missions.batch(batchId ?? ''),
     enabled: batchId !== null,
+    // Pas de cache hors affichage : un lot purgé ne doit jamais réapparaître depuis le cache.
+    gcTime: 0,
+    refetchOnMount: 'always',
   })
 }
 
@@ -181,13 +184,10 @@ export function usePurgeBatch(batchId: string, onPurged: () => void) {
     mutationFn: () => missions.purgeBatch(batchId),
     onSuccess: () => {
       // D'abord quitter le lot (filtre ?batch= retiré, bloc Origine démonté). Son cache n'est pas
-      // retiré ni relu : un observateur encore monté le relirait, et le 404 démonterait le bloc trop
-      // tôt. Il est seulement marqué périmé, sans relecture : un retour sur ce lot le relit (404).
+      // retiré à la main : un observateur monté le relirait (404) trop tôt. `useMissionBatch` a un
+      // `gcTime` nul (l'entrée disparaît une fois le bloc démonté) et relit à chaque montage : un retour
+      // sur ?batch= ne s'appuie jamais sur le lot purgé.
       onPurged()
-      void queryClient.invalidateQueries({
-        queryKey: missionKeys.batch(batchId),
-        refetchType: 'none',
-      })
       queryClient.removeQueries({ queryKey: missionKeys.details })
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: missionKeys.lists }),

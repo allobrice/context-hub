@@ -381,6 +381,27 @@ describe('Missions : bloc Origine', () => {
       expect(screen.queryByRole('menuitemradio', { name: /Lot clos de test/ })).toBeNull()
     })
 
+    it('revenir sur ?batch= d’un lot purgé n’affiche plus l’ancien lot ni son bouton', async () => {
+      const services = await withClosedBatch()
+      const { router } = renderApp(`/missions?batch=${CLOSED_BATCH}&filter=archived`, { services })
+      const origin = await screen.findByRole('region', { name: 'Origine des missions' })
+      await userEvent.click(within(origin).getByRole('button', { name: 'Supprimer le lot' }))
+      const dialog = await screen.findByRole('alertdialog')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Supprimer le lot' }))
+      await waitFor(() => {
+        expect(router.state.location.search).not.toContain('batch=')
+        expect(screen.queryByRole('region', { name: 'Origine des missions' })).toBeNull()
+      })
+      // Le temps d'un retour de l'utilisateur : le cache du lot, sans observateur, est vidé.
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      await act(async () => {
+        await router.navigate(`/missions?batch=${CLOSED_BATCH}&filter=archived`)
+      })
+      expect(await screen.findByRole('alert')).toHaveTextContent('Lot de missions introuvable')
+      expect(screen.queryByRole('region', { name: 'Origine des missions' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Supprimer le lot' })).toBeNull()
+    })
+
     it('un refus du serveur reste affiché dans la confirmation', async () => {
       const services = await withClosedBatch()
       vi.spyOn(services.missions, 'purgeBatch').mockRejectedValue(

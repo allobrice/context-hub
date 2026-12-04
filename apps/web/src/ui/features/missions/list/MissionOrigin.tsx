@@ -7,7 +7,7 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog/ConfirmDialog.t
 import { Skeleton } from '../../../components/Skeleton/Skeleton.tsx'
 import { Tooltip } from '../../../components/Tooltip/Tooltip.tsx'
 import { VisuallyHidden } from '../../../components/VisuallyHidden/VisuallyHidden.tsx'
-import { failureOf } from '../../../lib/errors.ts'
+import { failureMessage, failureOf } from '../../../lib/errors.ts'
 import { cx } from '../../../lib/cx.ts'
 import { plural } from '../../../lib/format.ts'
 import { batchSegments, type MissionDisplayStatus } from '../shared/missionPresentation.ts'
@@ -52,16 +52,23 @@ export function MissionOrigin({
   // parmi les prêtes. Un échec de cette lecture n'empêche pas d'afficher le lot : les prêtes ne
   // sont alors pas séparées, et le bloc le dit (`waiting` null).
   const isPending = query.isPending || waiting.isPending
+  // Une relecture en échec (lot purgé, 404) garde l'ancien `data` : ne jamais l'afficher.
+  const failed = query.isError
   return (
     <div className={styles.originWrap}>
-      {isPending && (
+      {failed && (
+        <div className={styles.origin} role="alert">
+          {failureMessage(query.error)}
+        </div>
+      )}
+      {!failed && isPending && (
         <div className={cx(styles.origin, styles.originLoading)} role="status" aria-busy="true">
           <VisuallyHidden>Chargement de l’origine des missions</VisuallyHidden>
           <Skeleton width={260} height={14} />
           <Skeleton width={360} height={8} />
         </div>
       )}
-      {query.data && !isPending && (
+      {!failed && query.data && !isPending && (
         <OriginPanel
           batch={query.data}
           waiting={waiting.isError ? null : waiting.data}
