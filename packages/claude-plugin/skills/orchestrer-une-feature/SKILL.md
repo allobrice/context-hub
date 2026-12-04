@@ -58,7 +58,7 @@ Refus `MISSION_RULE` : corrige ce qui est signalé et réessaie. `MISSION_PREREQ
 Termine par la liste des missions créées (slug, tag, repo, prérequis, statut **à valider**) et rappelle à l'utilisateur, dans cet ordre :
 
 1. **Valider le lot dans l'UI** : file des missions filtrée sur le lot, relire chaque mission, « Valider la mission ». Une mission validée puis modifiée **repasse à valider** : il faut la revalider.
-2. **Lancer une session ouvrière par repo** : dans chaque repo, une session Claude Code (de préférence membre du workspace : `/context-hub:join <slug> <label>`, pour poser ses questions), où **il tape lui-même** `/context-hub:worker <batchId> <tag>`. Facultatif : `/loop 10m continue le lot` pour faire avancer le lot sans prompt tapé.
+2. **Lancer une session ouvrière par repo** : dans chaque repo, une session Claude Code (de préférence membre du workspace : `/context-hub:join <slug> <label>`, pour poser ses questions), où **il tape lui-même** `/context-hub:worker <batchId> <tag>`. Une ouvrière enchaîne seule les missions de son lot déjà prenables à la fin d'un tour ; pour celles qui attendent un prérequis d'un autre repo, `/loop 10m continue le lot` (facultatif) fait avancer le lot sans prompt tapé.
 
 Ne promets jamais qu'une mission sera traitée avant cette validation, ni qu'elle le sera sans la commande tapée. Si cette session travaille dans le repo du contrat, la mission de contrat peut aussi être prise ici par `/context-hub:take <slug>` (tapé par l'utilisateur, avec son accord pour cette mission : skill `traiter-une-mission`) ; sinon, elle revient à une session de ce repo.
 

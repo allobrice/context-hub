@@ -19,6 +19,7 @@ import {
   openWorker,
   stopWorker,
   takeMission,
+  workerChain,
   workerCommandSeen,
 } from './missions.mjs'
 import { deleteState, readState, writeState } from './state.mjs'
@@ -41,6 +42,7 @@ const MAX_UNVERIFIED = 20
  * @property {string} [command_name] UserPromptExpansion : ex. `context-hub:worker`
  * @property {string} [command_args] UserPromptExpansion : arguments tapés
  * @property {string} [command_source] UserPromptExpansion : ex. `plugin`
+ * @property {boolean} [stop_hook_active] Stop : le tour en cours vient d'un arrêt déjà bloqué
  */
 
 /**
@@ -53,6 +55,7 @@ const WORKER_COMMAND = 'context-hub:worker'
 /**
  * @typedef {{ hookSpecificOutput: { hookEventName: ContextEvent, additionalContext: string }, systemMessage?: string }
  *   | { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: string } }
+ *   | { decision: 'block', reason: string }
  *   | { systemMessage: string }} HookOutput
  */
 
@@ -386,6 +389,31 @@ async function runCommand(command, input, deps) {
  */
 function commandReport(event, text) {
   return context(event, `Compte rendu du hook context-hub pour cette commande :\n${text}`)
+}
+
+// ── Stop ────────────────────────────────────────────────────────────────────
+
+/**
+ * Fin d'un tour : en mode ouvrier, si la mission tenue vient d'être close, le hook prend la suivante
+ * du lot et bloque l'arrêt (`reason` : compte rendu de la prise, puis delta du workspace), pour que
+ * le lot s'enchaîne sans attendre un prompt. Sinon `null` : la session s'arrête. `stop_hook_active`
+ * n'y change rien : chaque blocage suit une NOUVELLE prise, et une mission tenue n'en déclenche
+ * aucune. Le delta n'est lu qu'après une prise : lu sans blocage, il serait consommé sans être vu.
+ * @param {HookInput} input
+ * @param {Deps} deps
+ * @returns {Promise<HookOutput | null>}
+ */
+export async function onStop(input, deps) {
+  const chained = await workerChain(input, deps, () => deps.git.repoRoot(input.cwd) ?? input.cwd)
+  if (chained === null) return null
+  const synced = await workspaceSync(input, deps)
+  const text = synced === null ? chained : `${chained}\n\n${synced.text}`
+  return {
+    decision: 'block',
+    reason: wrap(
+      `Compte rendu du hook context-hub à la fin du tour (mission suivante du lot) :\n${text}`,
+    ),
+  }
 }
 
 // ── UserPromptExpansion ─────────────────────────────────────────────────────

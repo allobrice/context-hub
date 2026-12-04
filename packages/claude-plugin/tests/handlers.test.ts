@@ -10,6 +10,7 @@ import type { Git } from '../scripts/lib/git.mjs'
 import {
   onPreToolUse,
   onSessionStart,
+  onStop,
   onUserPromptExpansion,
   onUserPromptSubmit,
   type Deps,
@@ -1283,6 +1284,107 @@ describe('mode ouvrier (/context-hub:worker)', () => {
     expect(text).not.toContain('exécute sans redemander')
     expect(text.length).toBeLessThanOrEqual(10_000)
     expect(readMissionState(dataDir, SESSION_A)?.batch).toBeUndefined()
+  })
+
+  describe('fin de tour (hook Stop)', () => {
+    const stop = (extra: Partial<HookInput> = {}): HookInput =>
+      input(SESSION_A, { hook_event_name: 'Stop', stop_hook_active: false, ...extra })
+
+    function reasonOf(output: unknown): string | null {
+      return typeof output === 'object' &&
+        output !== null &&
+        'decision' in output &&
+        output.decision === 'block' &&
+        'reason' in output &&
+        typeof output.reason === 'string'
+        ? output.reason
+        : null
+    }
+
+    async function holdFirst(): Promise<void> {
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok(workerTaken()))
+      await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue le lot' }), deps())
+      calls = []
+    }
+
+    it('mission close et suivante prenable : la prend et bloque l’arrêt avec le compte rendu', async () => {
+      await holdFirst()
+      routes.set(HEARTBEAT, () => httpError(409, 'MISSION_TRANSITION'))
+      routes.set('POST /api/missions/take', () =>
+        ok(workerTaken({ slug: 'badge-web-profil', title: 'Badge : profil' })),
+      )
+      const reason = reasonOf(await onStop(stop(), deps())) ?? ''
+      expect(calls.map((call) => call.path)).toEqual([
+        '/api/missions/badge-web-ecran/heartbeat',
+        '/api/missions/take',
+      ])
+      expect(calls[1]?.body).toEqual(TAKE_BODY)
+      expect(reason).toMatch(/^<context-hub>\nCompte rendu du hook context-hub à la fin du tour/)
+      expect(reason).toContain('Mode ouvrier ouvert pour le lot')
+      expect(reason).toContain('Mission « badge-web-profil » prise')
+      expect(reason).toContain('accord donné par l’utilisateur pour le lot')
+      expect(readMissionState(dataDir, SESSION_A)?.slug).toBe('badge-web-profil')
+    })
+
+    it('stop_hook_active ne change rien : chaque blocage suit une nouvelle prise', async () => {
+      await holdFirst()
+      routes.set(HEARTBEAT, () => httpError(409, 'MISSION_TRANSITION'))
+      routes.set('POST /api/missions/take', () =>
+        ok(workerTaken({ slug: 'badge-web-profil', title: 'Badge : profil' })),
+      )
+      expect(reasonOf(await onStop(stop({ stop_hook_active: true }), deps()))).not.toBeNull()
+    })
+
+    it('ajoute les nouvelles entrées du workspace après la prise, et avance le curseur', async () => {
+      writeState(dataDir, SESSION_A, joinedState({ label: 'front-aaaa', cursor: 47 }))
+      await holdFirst()
+      routes.set(HEARTBEAT, () => httpError(409, 'MISSION_TRANSITION'))
+      routes.set('POST /api/missions/take', () =>
+        ok(workerTaken({ slug: 'badge-web-profil', title: 'Badge : profil' })),
+      )
+      routes.set('POST /api/workspaces/migration-auth/sync', () =>
+        ok({ text: 'Entrée #48 (décision), écrite par ui (Brice)…', count: 1, nextSeq: 49 }),
+      )
+      const reason = reasonOf(await onStop(stop(), deps())) ?? ''
+      expect(calls.map((call) => call.path).at(-1)).toBe('/api/workspaces/migration-auth/sync')
+      expect(reason.indexOf('Mission « badge-web-profil » prise')).toBeLessThan(
+        reason.indexOf('Entrée #48 (décision)'),
+      )
+      expect(readState(dataDir, SESSION_A)?.cursor).toBe(49)
+    })
+
+    it('mission encore tenue (question à l’utilisateur) : rien, la session s’arrête', async () => {
+      await holdFirst()
+      routes.set(HEARTBEAT, () => ok({ expiresAt: '2026-11-23T10:45:00.000Z' }))
+      expect(await onStop(stop(), deps())).toBeNull()
+      expect(calls.map((call) => call.path)).toEqual(['/api/missions/badge-web-ecran/heartbeat'])
+      expect(readMissionState(dataDir, SESSION_A)?.slug).toBe('badge-web-ecran')
+    })
+
+    it('file vide ou en attente : rien, sans lire le lot ni fermer le mode, ni consommer le delta', async () => {
+      writeState(dataDir, SESSION_A, joinedState({ label: 'front-aaaa', cursor: 47 }))
+      openWorker()
+      routes.set('POST /api/missions/take', () => ok({ taken: null }))
+      expect(await onStop(stop(), deps())).toBeNull()
+      expect(calls.map((call) => call.path)).toEqual(['/api/missions/take'])
+      expect(readWorkerState(dataDir, SESSION_A)).not.toBeNull()
+      expect(readState(dataDir, SESSION_A)?.cursor).toBe(47)
+    })
+
+    it('sans mode ouvrier, ou accord expiré : rien, aucun appel, état laissé au prompt suivant', async () => {
+      expect(await onStop(stop(), deps())).toBeNull()
+      openWorker({ consentAt: '2026-11-22T22:00:00.000Z' })
+      expect(await onStop(stop(), deps())).toBeNull()
+      expect(calls).toEqual([])
+      expect(readWorkerState(dataDir, SESSION_A)).not.toBeNull()
+    })
+
+    it('serveur injoignable : rien', async () => {
+      openWorker()
+      expect(await onStop(stop(), deps())).toBeNull()
+      expect(calls.map((call) => call.path)).toEqual(['/api/missions/take'])
+    })
   })
 
   describe('file vide pour ce lot et ce tag', () => {
