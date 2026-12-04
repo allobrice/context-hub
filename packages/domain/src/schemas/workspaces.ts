@@ -135,6 +135,11 @@ export const WorkspaceSummarySchema = z
   })
   .meta({ id: 'WorkspaceSummary' })
 
+/** Résultat de la suppression d'un workspace fermé. */
+export const WorkspaceDeletionSchema = z
+  .object({ slug: WorkspaceSlugSchema })
+  .meta({ id: 'WorkspaceDeletion' })
+
 export const WorkspaceListSchema = z
   .object({
     items: z.array(WorkspaceSummarySchema).readonly(),

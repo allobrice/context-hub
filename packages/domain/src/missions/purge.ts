@@ -13,7 +13,7 @@ export const PURGEABLE_STATUSES = [
 ] as const satisfies readonly MissionStatus[]
 
 /** Statuts vivants, dans l'ordre du cycle de vie (le premier présent est cité dans le refus). */
-const LIVING_STATUSES = [
+export const LIVING_STATUSES = [
   'draft',
   'ready',
   'in_progress',
