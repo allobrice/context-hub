@@ -40,6 +40,7 @@ import {
   type InProgressMission,
   type Mission,
   type MissionBatch,
+  type MissionBatchPurge,
   type MissionDetail,
   type MissionEvent,
   type MissionActor,
@@ -230,6 +231,32 @@ export class MissionService {
     if (origin === null) throw new MissionBatchNotFoundError(batchId)
     const total = Object.values(origin.counts).reduce((sum, count) => sum + count, 0)
     return { batchId, ...origin, total }
+  }
+
+  /**
+   * Purge d'un lot clos : ses missions visibles sont supprimées, l'historique reste.
+   * @throws MissionBatchNotFoundError lot sans mission visible
+   * @throws MissionTransitionError `batch-not-closed` : une mission est encore vivante
+   */
+  async purgeBatch(viewer: Viewer, batchId: string): Promise<MissionBatchPurge> {
+    const result = await this.store.purgeBatch({
+      viewer,
+      batchId,
+      userId: viewer.userId,
+      at: this.clock.now(),
+    })
+    switch (result.kind) {
+      case 'purged':
+        return { batchId, purged: result.events.length }
+      case 'not-found':
+        throw new MissionBatchNotFoundError(batchId)
+      case 'refused':
+        throw new MissionTransitionError({
+          rejection: 'batch-not-closed',
+          status: result.verdict.status,
+          command: 'purge',
+        })
+    }
   }
 
   /** @throws MissionNotFoundError */

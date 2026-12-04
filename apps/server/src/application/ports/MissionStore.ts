@@ -13,6 +13,7 @@
  * appliquées par le job (balayage, déblocage) sont renvoyées, mission et événement, pour être
  * journalisées par l'appelant.
  */
+import type { BatchPurgeVerdict } from '@context-hub/domain/missions/purge.ts'
 import type {
   MissionCommand,
   Transition,
@@ -114,6 +115,25 @@ export type ApplyResult =
   | { readonly kind: 'token-mismatch' }
   /** La mission a changé depuis `expectedUpdatedAt`. */
   | { readonly kind: 'conflict'; readonly updatedAt: string }
+
+export interface PurgeBatchWrite {
+  readonly viewer: Viewer
+  readonly batchId: string
+  /** Humain qui purge : auteur des événements `purged`. */
+  readonly userId: string
+  readonly at: Date
+}
+
+export type PurgeBatchResult =
+  /** Missions visibles du lot supprimées ; un événement `purged` par mission, conservé. */
+  | { readonly kind: 'purged'; readonly events: readonly MissionEvent[] }
+  /** Aucune mission visible dans ce lot. */
+  | { readonly kind: 'not-found' }
+  /** Une mission du lot est encore vivante : rien n'est supprimé. */
+  | {
+      readonly kind: 'refused'
+      readonly verdict: Extract<BatchPurgeVerdict, { readonly reason: 'batch-not-closed' }>
+    }
 
 export interface RenewWrite {
   readonly viewer: Viewer
@@ -241,6 +261,12 @@ export interface MissionStore {
 
   take(write: TakeWrite): Promise<TakeResult>
   apply(write: ApplyWrite): Promise<ApplyResult>
+  /**
+   * Purge d'un lot clos (humain) : sous verrou des missions visibles du lot, `canPurgeBatch`, puis
+   * événements `purged`, dépendances et missions supprimées. Les missions invisibles du viewer
+   * restent intactes.
+   */
+  purgeBatch(write: PurgeBatchWrite): Promise<PurgeBatchResult>
   /** Prolonge la réservation de la session détentrice (heartbeat), sans événement. */
   renew(write: RenewWrite): Promise<RenewResult>
   /**

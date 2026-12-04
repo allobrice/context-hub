@@ -60,6 +60,7 @@ import {
   type ReadyMission,
   type Validation,
 } from '@context-hub/domain/missions/types.ts'
+import { canPurgeBatch, purgedEvent } from '@context-hub/domain/missions/purge.ts'
 import { toMissionView } from '@context-hub/domain/missions/view.ts'
 import { MissionResultSchema } from '@context-hub/domain/schemas/missions.ts'
 import { isSameSession, type SessionRef } from '@context-hub/domain/sessions/session.ts'
@@ -78,6 +79,8 @@ import type {
   RenewResult,
   RenewWrite,
   NextFilters,
+  PurgeBatchResult,
+  PurgeBatchWrite,
   SweepResult,
   TakeOutcome,
   TakeResult,
@@ -88,7 +91,7 @@ import type {
 import type { Viewer } from '../../../application/viewer.ts'
 import type { Db } from '../connection.ts'
 import { isoDate } from '../dates.ts'
-import { missionEvents, missions, missionTags, users } from '../schema.ts'
+import { missionDependencies, missionEvents, missions, missionTags, users } from '../schema.ts'
 import {
   dependenciesIn,
   dependentCountOf,
@@ -1027,6 +1030,33 @@ export class DrizzleMissionStore implements MissionStore {
         .set({ claimExpiresAt: result.value.claim.expiresAt })
         .where(eq(missions.id, row.id))
       return { kind: 'renewed', mission: result.value }
+    })
+  }
+
+  purgeBatch(write: PurgeBatchWrite): Promise<PurgeBatchResult> {
+    const { viewer, batchId, userId, at } = write
+    return this.db.transaction(async (tx): Promise<PurgeBatchResult> => {
+      // Missions visibles du lot, verrouillées : aucune transition concurrente ne les change entre
+      // la règle et la suppression (un `take` attend, puis ne trouve plus la mission).
+      const rows = await tx
+        .select()
+        .from(missions)
+        .where(and(eq(missions.originBatchId, batchId), visibleTo(viewer)))
+        .orderBy(...CREATION_ORDER)
+        .for('update')
+      const verdict = canPurgeBatch(rows)
+      if (verdict.ok) {
+        const ids = rows.map((row) => row.id)
+        const events = rows.map((row) => purgedEvent(row, userId, at))
+        // L'historique reste (append-only, sans clé étrangère) ; les dépendances d'abord :
+        // `prerequisite_id` est en `ON DELETE RESTRICT`. Les tags partent en cascade.
+        for (const event of events) await appendEvent(tx, event)
+        await tx.delete(missionDependencies).where(inArray(missionDependencies.missionId, ids))
+        await tx.delete(missions).where(inArray(missions.id, ids))
+        return { kind: 'purged', events }
+      }
+      if (verdict.reason === 'batch-empty') return { kind: 'not-found' }
+      return { kind: 'refused', verdict }
     })
   }
 

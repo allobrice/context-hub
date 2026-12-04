@@ -500,6 +500,12 @@ export function missionUserIds(mission: Mission, events: readonly MissionEvent[]
   return [...new Set(ids.filter((id): id is string => id !== undefined))]
 }
 
+/** Résultat de la purge d'un lot clos : missions supprimées (leur historique reste). */
+export interface MissionBatchPurge {
+  readonly batchId: string
+  readonly purged: number
+}
+
 /** Bloc « Origine » de la file filtrée par lot. */
 export interface MissionBatch {
   readonly batchId: string

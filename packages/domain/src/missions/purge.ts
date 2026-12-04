@@ -3,7 +3,7 @@
  * serveur (qui fait autorité) et par l'adapter en mémoire. Rien de vivant ne disparaît : une mission
  * à valider, prête ou en cours bloque la purge de tout son lot.
  */
-import type { MissionStatus } from './types.ts'
+import type { Mission, MissionEvent, MissionStatus } from './types.ts'
 
 /** Statuts d'une mission close : seuls ceux-là autorisent la purge du lot. */
 export const PURGEABLE_STATUSES = [
@@ -52,4 +52,21 @@ export function canPurgeBatch(
 
 function isPurgeable(status: MissionStatus): boolean {
   return PURGEABLE_STATUSES.some((closed) => closed === status)
+}
+
+/** Événement `purged` d'une mission supprimée avec son lot : il reste, la mission non. */
+export function purgedEvent(
+  mission: Pick<Mission, 'id' | 'slug' | 'title'>,
+  userId: string,
+  at: Date,
+): MissionEvent {
+  return {
+    missionId: mission.id,
+    missionSlug: mission.slug,
+    missionTitle: mission.title,
+    at: at.toISOString(),
+    actor: { userId },
+    type: 'purged',
+    detail: null,
+  }
 }

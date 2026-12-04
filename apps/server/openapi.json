@@ -2831,7 +2831,8 @@
               "expired",
               "reopened",
               "edited",
-              "unblocked"
+              "unblocked",
+              "purged"
             ]
           },
           "detail": {
@@ -3177,6 +3178,154 @@
           "commit"
         ]
       },
+      "MissionBatchPurge": {
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "string"
+          },
+          "purged": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batchId",
+          "purged"
+        ]
+      },
+      "MissionReservationError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "MISSION_RESERVATION"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "slug"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "details"
+        ],
+        "description": "Jeton de réservation absent ou invalide pour la session détentrice."
+      },
+      "MissionTransitionError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "MISSION_TRANSITION"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "rejection": {
+                "type": "string",
+                "enum": [
+                  "invalid-status",
+                  "actor-not-allowed",
+                  "not-holder",
+                  "claim-expired",
+                  "not-due",
+                  "prerequisites-pending",
+                  "has-dependents",
+                  "batch-not-closed",
+                  "reason-required",
+                  "summary-required"
+                ]
+              },
+              "status": {
+                "$ref": "#/components/schemas/MissionStatus"
+              },
+              "command": {
+                "type": "string",
+                "enum": [
+                  "validate",
+                  "reject",
+                  "take",
+                  "release",
+                  "expireClaim",
+                  "freshness",
+                  "complete",
+                  "drop",
+                  "expire",
+                  "reopen",
+                  "unblock",
+                  "renew",
+                  "edit",
+                  "purge"
+                ]
+              }
+            },
+            "required": [
+              "rejection",
+              "status",
+              "command"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "details"
+        ],
+        "description": "Commande refusée par le cycle de vie."
+      },
+      "MissionConflictError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "MISSION_CONFLICT"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "slug",
+              "updatedAt"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "details"
+        ],
+        "description": "Mission modifiée entre-temps : recharger."
+      },
       "MissionBatch": {
         "type": "object",
         "properties": {
@@ -3250,137 +3399,6 @@
           "counts",
           "total"
         ]
-      },
-      "MissionReservationError": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "MISSION_RESERVATION"
-            ]
-          },
-          "message": {
-            "type": "string"
-          },
-          "details": {
-            "type": "object",
-            "properties": {
-              "slug": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "slug"
-            ]
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "details"
-        ],
-        "description": "Jeton de réservation absent ou invalide pour la session détentrice."
-      },
-      "MissionTransitionError": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "MISSION_TRANSITION"
-            ]
-          },
-          "message": {
-            "type": "string"
-          },
-          "details": {
-            "type": "object",
-            "properties": {
-              "rejection": {
-                "type": "string",
-                "enum": [
-                  "invalid-status",
-                  "actor-not-allowed",
-                  "not-holder",
-                  "claim-expired",
-                  "not-due",
-                  "prerequisites-pending",
-                  "has-dependents",
-                  "reason-required",
-                  "summary-required"
-                ]
-              },
-              "status": {
-                "$ref": "#/components/schemas/MissionStatus"
-              },
-              "command": {
-                "type": "string",
-                "enum": [
-                  "validate",
-                  "reject",
-                  "take",
-                  "release",
-                  "expireClaim",
-                  "freshness",
-                  "complete",
-                  "drop",
-                  "expire",
-                  "reopen",
-                  "unblock",
-                  "renew",
-                  "edit"
-                ]
-              }
-            },
-            "required": [
-              "rejection",
-              "status",
-              "command"
-            ]
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "details"
-        ],
-        "description": "Commande refusée par le cycle de vie."
-      },
-      "MissionConflictError": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "MISSION_CONFLICT"
-            ]
-          },
-          "message": {
-            "type": "string"
-          },
-          "details": {
-            "type": "object",
-            "properties": {
-              "slug": {
-                "type": "string"
-              },
-              "updatedAt": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "slug",
-              "updatedAt"
-            ]
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "details"
-        ],
-        "description": "Mission modifiée entre-temps : recharger."
       },
       "UpdateMissionInput": {
         "type": "object",
@@ -6999,6 +7017,115 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MissionRuleError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête pour le support)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/missions/batches/{id}/purge": {
+      "post": {
+        "tags": [
+          "Missions"
+        ],
+        "summary": "Purge un lot clos (terminé, abandonné, expiré) : missions supprimées, historique conservé",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "pattern": "^[\\w.-]+$",
+              "description": "Lot : les missions d’une même analyse, ex. « audit-perf-home-2026-11-25 »."
+            },
+            "required": true,
+            "description": "Lot : les missions d’une même analyse, ex. « audit-perf-home-2026-11-25 ».",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lot purgé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissionBatchPurge"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Jeton de réservation invalide, ou mutation depuis une origine étrangère",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MissionReservationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Introuvable ou hors de portée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Commande refusée par le cycle de vie, ou mission modifiée entre-temps",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/MissionTransitionError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MissionConflictError"
+                    }
+                  ]
                 }
               }
             }

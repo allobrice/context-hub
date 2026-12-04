@@ -21,6 +21,7 @@ import {
   CreateMissionInputSchema,
   DropMissionInputSchema,
   MissionActionInputSchema,
+  MissionBatchPurgeSchema,
   MissionBatchSchema,
   MissionDetailSchema,
   MissionEventSchema,
@@ -140,6 +141,19 @@ const batchRoute = createRoute({
   responses: { ...readResponses, 200: json(MissionBatchSchema, 'Synthèse du lot') },
 })
 
+const purgeBatchRoute = createRoute({
+  method: 'post',
+  path: '/api/missions/batches/{id}/purge',
+  tags: [TAG],
+  summary:
+    'Purge un lot clos (terminé, abandonné, expiré) : missions supprimées, historique conservé',
+  request: { params: BatchParams },
+  responses: {
+    ...actionResponses,
+    200: json(MissionBatchPurgeSchema, 'Lot purgé'),
+  },
+})
+
 const getRoute = createRoute({
   method: 'get',
   path: '/api/missions/{slug}',
@@ -248,6 +262,10 @@ export function registerMissionRoutes(app: OpenAPIHono<AppEnv>, missions: Missio
 
   app.openapi(createMissionRoute, async (c) =>
     c.json(await missions.createByHuman(c.var.viewer, c.req.valid('json')), 201),
+  )
+
+  app.openapi(purgeBatchRoute, async (c) =>
+    c.json(await missions.purgeBatch(c.var.viewer, c.req.valid('param').id), 200),
   )
 
   app.openapi(batchRoute, async (c) =>
