@@ -661,6 +661,36 @@ describe('DrizzleMissionStore : facets', () => {
     expect(all.tags).toEqual(['ancien', 'mixte-clos', 'mixte-vivante', 'perf'])
   })
 
+  it('libellé de lot stable d’un onglet à l’autre : celui de la première mission, même close', async () => {
+    const origin = newMission('x').origin
+    await seed(
+      'premiere',
+      { origin: { ...origin, batchId: 'lot-x', label: 'Premier libellé' } },
+      later(-20),
+    )
+    await seed(
+      'suivante',
+      { origin: { ...origin, batchId: 'lot-x', label: 'Libellé suivant' } },
+      later(-10),
+    )
+    await store.apply({
+      viewer: BRICE,
+      slug: 'premiere',
+      command: { type: 'drop', reason: 'Obsolète' },
+      actor: { kind: 'human', userId: 'brice' },
+      tokenHash: null,
+      at: later(1),
+    })
+    const labels = async (statuses: typeof ALL_STATUSES) =>
+      (await store.facets(BRICE, null, statuses)).batches
+        .filter(({ batchId }) => batchId === 'lot-x')
+        .map(({ label }) => label)
+    expect(await labels(MISSION_FILTER_STATUSES.todo)).toEqual(['Premier libellé'])
+    expect(await labels(MISSION_FILTER_STATUSES.archived)).toEqual(['Premier libellé'])
+    expect(await labels(ALL_STATUSES)).toEqual(['Premier libellé'])
+    expect((await store.batchOrigin(BRICE, 'lot-x'))?.label).toBe('Premier libellé')
+  })
+
   it('aucun statut : aucune facette', async () => {
     await seed('prete', { tags: ['perf'] })
     expect(await store.facets(BRICE, null, [])).toEqual({ tags: [], repos: [], batches: [] })

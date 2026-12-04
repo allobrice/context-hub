@@ -427,6 +427,7 @@ export function describeServicesContract(
         expect(all.facets).toEqual(everyone.facets)
         expect(all.facets.tags).toContain('fonts')
         expect(ready.facets.tags).not.toContain('fonts')
+        expect(ready.facets.tags.length).toBeGreaterThan(0)
         expect(ready.facets.tags.every((tag) => everyone.facets.tags.includes(tag))).toBe(true)
         expect(all.facets.repos).toEqual([
           'allovoisins/api',

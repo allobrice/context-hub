@@ -469,9 +469,10 @@ function queueConditions(
 /**
  * Lots des missions visibles dont le statut est dans `statuses` (l'onglet affiché), quels que
  * soient les autres filtres : même règle que `toMissionBatchFacets` (au plus
- * `MISSION_BATCH_FACET_LIMIT`, création la plus récente en tête, libellé de la première mission).
- * Deux lectures : les lots retenus (agrégat borné), puis la première mission de chacun
- * (`DISTINCT ON`).
+ * `MISSION_BATCH_FACET_LIMIT`, création la plus récente en tête). Le statut ne sert qu'à choisir
+ * les lots (et leur ordre) : le libellé est celui de la première mission visible du lot, tous
+ * statuts, donc stable d'un onglet à l'autre (comme `batchOrigin`). Deux lectures : les lots
+ * retenus (agrégat borné), puis la première mission de chacun (`DISTINCT ON`).
  */
 async function batchFacetsIn(
   db: Db,
@@ -499,7 +500,7 @@ async function batchFacetsIn(
       label: missions.originLabel,
     })
     .from(missions)
-    .where(and(visibleTo(viewer), inTab, inArray(missions.originBatchId, batchIds)))
+    .where(and(visibleTo(viewer), inArray(missions.originBatchId, batchIds)))
     .orderBy(missions.originBatchId, ...CREATION_ORDER)
   const labels = new Map(firsts.map(({ batchId, label }) => [batchId, label]))
   return batchIds.flatMap((batchId) => {
