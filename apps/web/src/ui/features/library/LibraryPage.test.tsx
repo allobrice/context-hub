@@ -213,7 +213,7 @@ describe('Sidebar', () => {
   it('garde ses compteurs pendant le chargement de la liste (maquette 05)', async () => {
     renderApp('/', { mode: 'loading' })
     const nav = await screen.findByRole('navigation', { name: 'Navigation principale' })
-    expect(await within(nav).findByRole('link', { name: /Équipe\s*25/ })).toBeInTheDocument()
+    expect(await within(nav).findByRole('link', { name: /Équipe\s*23/ })).toBeInTheDocument()
   })
 })
 

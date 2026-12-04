@@ -77,9 +77,14 @@ describe('DrizzleContextStore : lecture', () => {
     expect(totals).toEqual(countByStatus(FIXTURES))
   })
 
-  it('reprend les compteurs de portées des fixtures', async () => {
+  it('compteurs de portées : archivés exclus, comme la liste par défaut', async () => {
     expect(await database.contexts.countByScope(BRICE)).toEqual(
-      Object.fromEntries(countBy(FIXTURES, (context) => context.scope.kind)),
+      Object.fromEntries(
+        countBy(
+          FIXTURES.filter((context) => context.status !== 'archived'),
+          (context) => context.scope.kind,
+        ),
+      ),
     )
   })
 

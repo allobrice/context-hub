@@ -514,7 +514,7 @@ export class DrizzleWorkspaceStore implements WorkspaceStore {
       // (simple UPDATE du statut) ne touche pas à `workspace_id` et ne prend aucun verrou sur cette
       // ligne. Verrouillée ici, la mission attend ce `reopen` et son statut est relu à jour
       // (READ COMMITTED) ; un `reopen` qui arrive après trouve la mission détachée, et son
-      // écriture au journal du workspace supprimé est absorbée par le journal (avertissement).
+      // écriture au journal du workspace supprimé est absorbée par le journal (journalisée en erreur).
       const attached = await tx
         .select({ id: missions.id, status: missions.status })
         .from(missions)

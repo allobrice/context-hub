@@ -76,7 +76,7 @@ describe('InMemoryOverviewRepository.getOverview', () => {
       ['CI/CD', 4],
       ['Sans collection', 8],
     ])
-    expect(overview.scopeCounts).toEqual({ personal: 5, project: 12, team: 25 })
+    expect(overview.scopeCounts).toEqual({ personal: 5, project: 11, team: 23 })
     expect(overview.tagNames).toHaveLength(34)
   })
 

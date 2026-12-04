@@ -278,9 +278,9 @@ export function describeServicesContract(
         expect(overview).toMatchObject({
           workspaceName: 'Espace AlloVoisins',
           currentUser: { name: 'Brice' },
-          // 42 contextes dont 3 archivés, non comptés.
+          // 42 contextes dont 3 archivés, non comptés (total comme portées).
           contextCount: 39,
-          scopeCounts: { personal: 5, project: 12, team: 25 },
+          scopeCounts: { personal: 5, project: 11, team: 23 },
           mcpServer: { status: 'online' },
           openWorkspaceCount: 3,
           missionTodoCount: 7,

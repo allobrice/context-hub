@@ -349,7 +349,9 @@ describe('Missions : bloc Origine', () => {
       await userEvent.click(button)
       const dialog = await screen.findByRole('alertdialog', { name: 'Supprimer le lot ?' })
       expect(dialog).toHaveTextContent('2 missions seront supprimées')
-      expect(dialog).toHaveTextContent('Leur historique est conservé.')
+      expect(dialog).toHaveTextContent(
+        'Leur historique est conservé en base (non consultable dans l’UI).',
+      )
       await userEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }))
       await waitFor(() => {
         expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
@@ -420,6 +422,31 @@ describe('Missions : bloc Origine', () => {
         'Le lot compte encore des missions',
       )
     })
+  })
+
+  it('une relecture du lot en erreur (hors 404) garde le panneau déjà affiché', async () => {
+    const services = createTestServices()
+    const real = services.missions.batch.bind(services.missions)
+    let failNext = false
+    const batch = vi
+      .spyOn(services.missions, 'batch')
+      .mockImplementation((id) =>
+        failNext
+          ? Promise.reject(new RepositoryUnavailableError('HTTP_503', 'indisponible', 'req-1'))
+          : real(id),
+      )
+    renderApp('/missions?batch=auth-sessions-2026-11', { services })
+    await screen.findByRole('region', { name: 'Origine des missions' })
+    failNext = true
+    act(() => {
+      services.live.emit({ kind: 'changed', domains: ['missions'] })
+    })
+    await waitFor(() => {
+      expect(batch).toHaveBeenCalledTimes(2)
+    })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.getByRole('region', { name: 'Origine des missions' })).toBeVisible()
+    expect(screen.queryByText('Lot de missions introuvable')).toBeNull()
   })
 
   it('chargement du bloc : annoncé (role status)', async () => {

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { MissionBatchNotFoundError } from '@context-hub/domain/missions/errors.ts'
 import type { MissionBatch } from '@context-hub/domain/missions/types.ts'
 
 import { Button } from '../../../components/Button/Button.tsx'
@@ -52,8 +53,11 @@ export function MissionOrigin({
   // parmi les prêtes. Un échec de cette lecture n'empêche pas d'afficher le lot : les prêtes ne
   // sont alors pas séparées, et le bloc le dit (`waiting` null).
   const isPending = query.isPending || waiting.isPending
-  // Une relecture en échec (lot purgé, 404) garde l'ancien `data` : ne jamais l'afficher.
-  const failed = query.isError
+  // Un lot introuvable (purgé, 404) garde l'ancien `data` à la relecture : ne jamais l'afficher.
+  // Toute autre erreur (réseau, 5xx) sur une relecture garde le panneau déjà affiché ; sans
+  // donnée, l'alerte générique s'affiche.
+  const failed =
+    query.isError && (query.error instanceof MissionBatchNotFoundError || query.data === undefined)
   return (
     <div className={styles.originWrap}>
       {failed && (
@@ -204,7 +208,8 @@ function PurgeBatch({ batch, onPurged }: { batch: MissionBatch; onPurged: () => 
       >
         <p>
           {plural(batch.total, 'mission sera supprimée', 'missions seront supprimées')}{' '}
-          définitivement avec le lot « {batch.label} ». Leur historique est conservé.
+          définitivement avec le lot « {batch.label} ». Leur historique est conservé en base (non
+          consultable dans l’UI).
         </p>
       </ConfirmDialog>
     </>

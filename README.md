@@ -143,7 +143,7 @@ vivant ne disparaît** (une mission à valider, prête ou en cours, le journal d
   « Toutes » le montrent).
 - **Purger un lot clos** : « Supprimer le lot », dans l'en-tête « Origine » d'un lot dont toutes les
   missions sont terminées, abandonnées ou expirées (bouton désactivé tant qu'une mission est vivante ;
-  l'API répond alors 409). Les missions disparaissent de la file ; leur historique reste conservé.
+  l'API répond alors 409). Les missions disparaissent de la file ; leur historique est conservé en base (non consultable dans l'UI).
   Action humaine, absente du MCP.
 - **Supprimer un workspace fermé** : « Supprimer le workspace », sur un workspace fermé sans mission
   à valider, prête ou en cours rattachée ; confirmation en retapant son slug. Journal, claims,

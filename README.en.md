@@ -146,7 +146,7 @@ workspace).
   show it).
 - **Purge a closed batch**: "Supprimer le lot" in the "Origine" header of a batch whose missions are
   all done, dropped or expired (the button is disabled while a mission is live; the API answers 409).
-  The missions leave the queue; their history is kept. Human action, not available over MCP.
+  The missions leave the queue; their history is kept in the database (not viewable in the UI). Human action, not available over MCP.
 - **Delete a closed workspace**: "Supprimer le workspace" on a closed workspace with no mission to
   validate, ready or in progress attached; confirm by retyping its slug. Log, claims, participants,
   members and linked contexts are deleted; closed missions are detached. An open workspace cannot be

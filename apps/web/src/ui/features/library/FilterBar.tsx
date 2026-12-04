@@ -5,9 +5,10 @@ import type { WorkspaceOverview } from '../../../application/ports/OverviewRepos
 import { SCOPE_KINDS } from '@context-hub/domain/context/types.ts'
 import {
   DEFAULT_LIBRARY_CRITERIA,
+  LIBRARY_SORTS,
   LIBRARY_STATUS_FILTERS,
+  type LibrarySort,
 } from '@context-hub/domain/library/criteria.ts'
-import { LIBRARY_SORTS, type LibrarySort } from '@context-hub/domain/library/criteria.ts'
 import { Icon } from '../../components/Icon/Icon.tsx'
 import { Menu, type MenuItem, type MenuSelection } from '../../components/Menu/Menu.tsx'
 import { Segmented } from '../../components/Segmented/Segmented.tsx'

@@ -236,7 +236,7 @@ export class DrizzleContextStore implements ContextStore {
     const rows = await this.db
       .select({ kind: contexts.scopeKind, total: count() })
       .from(contexts)
-      .where(visibleTo(viewer))
+      .where(and(visibleTo(viewer), ne(contexts.status, 'archived')))
       .groupBy(contexts.scopeKind)
     const counts: Record<ScopeKind, number> = { personal: 0, project: 0, team: 0 }
     for (const kind of SCOPE_KINDS) counts[kind] = rows.find((row) => row.kind === kind)?.total ?? 0
