@@ -171,16 +171,23 @@ export function useMissionAction(slug: string, updatedAt: string) {
 }
 
 /**
- * Purge d'un lot clos : ses missions n'existent plus, leurs caches (lot, détails) sont retirés
+ * Purge d'un lot clos : ses missions n'existent plus, les caches de leurs détails sont retirés
  * plutôt que rechargés (un 404 n'a rien à montrer) ; files et sidebar sont rechargées.
  */
-export function usePurgeBatch(batchId: string) {
+export function usePurgeBatch(batchId: string, onPurged: () => void) {
   const { missions } = useServices()
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => missions.purgeBatch(batchId),
     onSuccess: () => {
-      queryClient.removeQueries({ queryKey: missionKeys.batch(batchId) })
+      // D'abord quitter le lot (filtre ?batch= retiré, bloc Origine démonté). Son cache n'est pas
+      // retiré ni relu : un observateur encore monté le relirait, et le 404 démonterait le bloc trop
+      // tôt. Il est seulement marqué périmé, sans relecture : un retour sur ce lot le relit (404).
+      onPurged()
+      void queryClient.invalidateQueries({
+        queryKey: missionKeys.batch(batchId),
+        refetchType: 'none',
+      })
       queryClient.removeQueries({ queryKey: missionKeys.details })
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: missionKeys.lists }),

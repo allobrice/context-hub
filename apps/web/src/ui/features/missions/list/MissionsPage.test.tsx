@@ -359,17 +359,22 @@ describe('Missions : bloc Origine', () => {
 
     it('confirmer purge le lot, retire le filtre de lot et le lot du menu', async () => {
       const services = await withClosedBatch()
+      const batchRead = vi.spyOn(services.missions, 'batch')
       const { location } = renderApp(`/missions?batch=${CLOSED_BATCH}&filter=archived`, {
         services,
       })
       const origin = await screen.findByRole('region', { name: 'Origine des missions' })
       await userEvent.click(within(origin).getByRole('button', { name: 'Supprimer le lot' }))
       const dialog = await screen.findByRole('alertdialog')
+      const readsBeforePurge = batchRead.mock.calls.length
       await userEvent.click(within(dialog).getByRole('button', { name: 'Supprimer le lot' }))
       await waitFor(() => {
         expect(location().search).not.toContain('batch=')
       })
       expect(screen.queryByRole('region', { name: 'Origine des missions' })).not.toBeInTheDocument()
+      // Aucune relecture du lot purgé après la purge (le 404 démonterait le bloc trop tôt).
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(batchRead).toHaveBeenCalledTimes(readsBeforePurge)
       await expect(services.missions.batch(CLOSED_BATCH)).rejects.toThrow()
       await userEvent.click(await screen.findByRole('button', { name: /^Lot/ }))
       expect(screen.queryByRole('menuitemcheckbox', { name: /Lot clos de test/ })).toBeNull()

@@ -148,7 +148,7 @@ function livingCount(counts: MissionBatch['counts']): number {
  */
 function PurgeBatch({ batch, onPurged }: { batch: MissionBatch; onPurged: () => void }) {
   const [open, setOpen] = useState(false)
-  const purge = usePurgeBatch(batch.batchId)
+  const purge = usePurgeBatch(batch.batchId, onPurged)
   const living = livingCount(batch.counts)
   const close = () => {
     purge.reset()
@@ -191,7 +191,6 @@ function PurgeBatch({ batch, onPurged }: { batch: MissionBatch; onPurged: () => 
           purge.mutate(undefined, {
             onSuccess: () => {
               setOpen(false)
-              onPurged()
             },
           })
         }}

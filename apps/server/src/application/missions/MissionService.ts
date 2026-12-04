@@ -235,6 +235,13 @@ export class MissionService {
 
   /**
    * Purge d'un lot clos : ses missions visibles sont supprimées, l'historique reste.
+   *
+   * Contrairement à `reject`, aucune entrée n'est écrite au journal d'un workspace rattaché : le lot
+   * est clos, ses sessions ont fini, et `mission_events` (un `purged` par mission) garde la trace.
+   *
+   * Course rare : une création concurrente avec `dependsOn` vers une mission du lot, validée entre
+   * la lecture et la suppression, fait échouer le DELETE (clé étrangère `RESTRICT`, 500). La
+   * transaction est annulée en entier : rien n'est perdu, la purge peut être rejouée.
    * @throws MissionBatchNotFoundError lot sans mission visible
    * @throws MissionTransitionError `batch-not-closed` : une mission est encore vivante
    */
