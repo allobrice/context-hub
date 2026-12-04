@@ -1,11 +1,17 @@
+import { useState } from 'react'
+
 import type { MissionBatch } from '@context-hub/domain/missions/types.ts'
 
+import { Button } from '../../../components/Button/Button.tsx'
+import { ConfirmDialog } from '../../../components/ConfirmDialog/ConfirmDialog.tsx'
 import { Skeleton } from '../../../components/Skeleton/Skeleton.tsx'
+import { Tooltip } from '../../../components/Tooltip/Tooltip.tsx'
 import { VisuallyHidden } from '../../../components/VisuallyHidden/VisuallyHidden.tsx'
+import { failureOf } from '../../../lib/errors.ts'
 import { cx } from '../../../lib/cx.ts'
 import { plural } from '../../../lib/format.ts'
 import { batchSegments, type MissionDisplayStatus } from '../shared/missionPresentation.ts'
-import { useBatchWaitingCount, useMissionBatch } from '../shared/useMissions.ts'
+import { useBatchWaitingCount, useMissionBatch, usePurgeBatch } from '../shared/useMissions.ts'
 import styles from './MissionsPage.module.scss'
 
 /** Couleur de chaque statut dans la barre d'avancement (maquette 31). */
@@ -32,7 +38,14 @@ function formatCreatedAt(iso: string): string {
 }
 
 /** Bloc « Origine » : affiché seulement quand la file est filtrée sur un lot (SPEC §8.4). */
-export function MissionOrigin({ batchId }: { batchId: string }) {
+export function MissionOrigin({
+  batchId,
+  onPurged,
+}: {
+  batchId: string
+  /** Après « Supprimer le lot » : le lot n'existe plus, la file quitte son filtre. */
+  onPurged: () => void
+}) {
   const query = useMissionBatch(batchId)
   const waiting = useBatchWaitingCount(batchId)
   // L'attente ne figure pas dans le lot : sans elle, la légende compterait les missions en attente
@@ -49,7 +62,11 @@ export function MissionOrigin({ batchId }: { batchId: string }) {
         </div>
       )}
       {query.data && !isPending && (
-        <OriginPanel batch={query.data} waiting={waiting.isError ? null : waiting.data} />
+        <OriginPanel
+          batch={query.data}
+          waiting={waiting.isError ? null : waiting.data}
+          onPurged={onPurged}
+        />
       )}
     </div>
   )
@@ -59,7 +76,15 @@ const WAITING_UNKNOWN =
   'Attente non vérifiée : des missions prêtes attendent peut-être un prérequis.'
 
 /** `waiting` : missions en attente parmi les prêtes ; null si leur lecture a échoué. */
-function OriginPanel({ batch, waiting }: { batch: MissionBatch; waiting: number | null }) {
+function OriginPanel({
+  batch,
+  waiting,
+  onPurged,
+}: {
+  batch: MissionBatch
+  waiting: number | null
+  onPurged: () => void
+}) {
   const segments = batchSegments(batch.counts, waiting ?? 0)
   const counted = `${plural(batch.total, 'mission', 'missions')} : ${segments
     .map((segment) => segment.label)
@@ -105,6 +130,77 @@ function OriginPanel({ batch, waiting }: { batch: MissionBatch; waiting: number 
           </span>
         )}
       </div>
+      <div className={styles.originActions}>
+        <PurgeBatch batch={batch} onPurged={onPurged} />
+      </div>
     </section>
+  )
+}
+
+/** Missions du lot encore vivantes (à valider, prêtes, en cours) : elles interdisent la purge. */
+function livingCount(counts: MissionBatch['counts']): number {
+  return counts.draft + counts.ready + counts.in_progress
+}
+
+/**
+ * « Supprimer le lot » : actif seulement quand toutes les missions sont closes (terminées,
+ * abandonnées, expirées). Le serveur refuse de toute façon un lot qui a une mission vivante.
+ */
+function PurgeBatch({ batch, onPurged }: { batch: MissionBatch; onPurged: () => void }) {
+  const [open, setOpen] = useState(false)
+  const purge = usePurgeBatch(batch.batchId)
+  const living = livingCount(batch.counts)
+  const close = () => {
+    purge.reset()
+    setOpen(false)
+  }
+  return (
+    <>
+      <Tooltip
+        content={
+          living === 0
+            ? null
+            : `${plural(living, 'mission est encore', 'missions sont encore')} à valider, prêtes ou en cours : le lot ne peut être supprimé que lorsqu’elles sont toutes closes.`
+        }
+      >
+        {(trigger) => (
+          <Button
+            aria-disabled={living === 0 ? undefined : 'true'}
+            onClick={
+              living === 0
+                ? () => {
+                    setOpen(true)
+                  }
+                : undefined
+            }
+            {...trigger}
+          >
+            Supprimer le lot
+          </Button>
+        )}
+      </Tooltip>
+      <ConfirmDialog
+        open={open}
+        tone="danger"
+        title="Supprimer le lot ?"
+        confirmLabel="Supprimer le lot"
+        pending={purge.isPending}
+        error={failureOf(purge.error)}
+        onCancel={close}
+        onConfirm={() => {
+          purge.mutate(undefined, {
+            onSuccess: () => {
+              setOpen(false)
+              onPurged()
+            },
+          })
+        }}
+      >
+        <p>
+          {plural(batch.total, 'mission sera supprimée', 'missions seront supprimées')}{' '}
+          définitivement avec le lot « {batch.label} ». Leur historique est conservé.
+        </p>
+      </ConfirmDialog>
+    </>
   )
 }

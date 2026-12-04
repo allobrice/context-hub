@@ -44,6 +44,7 @@ import {
   type MissionEventActor,
   type MissionView,
 } from '@context-hub/domain/missions/types.ts'
+import { canPurgeBatch } from '@context-hub/domain/missions/purge.ts'
 import { toMissionView } from '@context-hub/domain/missions/view.ts'
 import type { SessionRef } from '@context-hub/domain/sessions/session.ts'
 import {
@@ -332,6 +333,25 @@ export class InMemoryMissionRepository implements MissionRepository {
         type: 'reject',
         reason: reason === null ? null : redactReason(reason),
         dependents: dependentsOf(this.state, record.mission.id).length,
+      })
+    })
+  }
+
+  async purgeBatch(batchId: string): Promise<number> {
+    return simulateMutation(this.simulation, () => {
+      const records = this.visible().filter(({ mission }) => mission.origin.batchId === batchId)
+      const verdict = canPurgeBatch(records.map(({ mission }) => mission))
+      if (verdict.ok) {
+        // Comme le serveur : l'historique reste (le journal d'un workspace n'en dit rien).
+        const purged = new Set(records)
+        this.state.missions = this.state.missions.filter((record) => !purged.has(record))
+        return purged.size
+      }
+      if (verdict.reason === 'batch-empty') throw new MissionBatchNotFoundError(batchId)
+      throw new MissionTransitionError({
+        rejection: 'batch-not-closed',
+        status: verdict.status,
+        command: 'purge',
       })
     })
   }

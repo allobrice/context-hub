@@ -89,6 +89,8 @@ const TRANSITION_MESSAGES: Readonly<Record<TransitionRejection, string>> = {
   'not-due': 'L’échéance n’est pas atteinte.',
   'prerequisites-pending': 'La mission attend qu’un prérequis soit terminé.',
   'has-dependents': 'D’autres missions dépendent de celle-ci : elle ne peut pas être rejetée.',
+  'batch-not-closed':
+    'Le lot compte encore des missions à valider, prêtes ou en cours : il ne peut pas être supprimé.',
   'reason-required': 'Une raison est obligatoire.',
   'summary-required': 'Un résumé du résultat est obligatoire.',
 }

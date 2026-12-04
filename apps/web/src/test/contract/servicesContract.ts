@@ -483,6 +483,36 @@ export function describeServicesContract(
         )
       })
 
+      it('purgeBatch : refusé tant qu’une mission du lot est vivante (batch-not-closed), rien n’est supprimé', async () => {
+        const purge = services.missions.purgeBatch(AUDIT_BATCH_ID)
+        await expect(purge).rejects.toBeInstanceOf(MissionTransitionError)
+        await expect(purge).rejects.toMatchObject({
+          refusal: { rejection: 'batch-not-closed', command: 'purge' },
+        })
+        expect((await services.missions.batch(AUDIT_BATCH_ID)).total).toBe(6)
+      })
+
+      it('purgeBatch : un lot clos est supprimé, les autres lots restent', async () => {
+        const first = await services.missions.create(newMission('Lot à purger 1'))
+        const second = await services.missions.create(newMission('Lot à purger 2'))
+        await services.missions.drop(first.mission.slug, 'Obsolète')
+        await services.missions.drop(second.mission.slug, 'Obsolète')
+        expect(await services.missions.purgeBatch(CONTRACT_BATCH)).toBe(2)
+        await expect(services.missions.get(first.mission.slug)).rejects.toBeInstanceOf(
+          MissionNotFoundError,
+        )
+        await expect(services.missions.batch(CONTRACT_BATCH)).rejects.toBeInstanceOf(
+          MissionBatchNotFoundError,
+        )
+        expect((await services.missions.batch(AUDIT_BATCH_ID)).total).toBe(6)
+      })
+
+      it('purgeBatch : un lot inconnu lève MissionBatchNotFoundError', async () => {
+        await expect(services.missions.purgeBatch('lot-inconnu')).rejects.toBeInstanceOf(
+          MissionBatchNotFoundError,
+        )
+      })
+
       it('get : prompt, contexte lié publié, historique (maquette 35)', async () => {
         const detail = await services.missions.get('perf-lcp-carrousel')
         expect(detail.mission.prompt).toContain('## Critères d’acceptation')

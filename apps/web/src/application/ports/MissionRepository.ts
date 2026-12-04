@@ -80,6 +80,12 @@ export interface MissionRepository {
    * mission en dépend.
    */
   reject(slug: string, reason: string | null): Promise<void>
+  /**
+   * Purge d'un lot clos : ses missions visibles sont supprimées (l'historique reste) ; renvoie leur
+   * nombre. Refusé (`batch-not-closed`, MissionTransitionError) tant qu'une mission est à valider,
+   * prête ou en cours ; MissionBatchNotFoundError si le lot n'a aucune mission visible.
+   */
+  purgeBatch(batchId: string): Promise<number>
   /** Libération forcée d'une mission en cours : elle redevient prête. */
   release(slug: string, expectedUpdatedAt?: string): Promise<MissionDetail>
   drop(slug: string, reason: string, expectedUpdatedAt?: string): Promise<MissionDetail>

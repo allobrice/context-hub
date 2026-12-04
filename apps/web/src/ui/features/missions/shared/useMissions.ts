@@ -169,3 +169,23 @@ export function useMissionAction(slug: string, updatedAt: string) {
     },
   })
 }
+
+/**
+ * Purge d'un lot clos : ses missions n'existent plus, leurs caches (lot, détails) sont retirés
+ * plutôt que rechargés (un 404 n'a rien à montrer) ; files et sidebar sont rechargées.
+ */
+export function usePurgeBatch(batchId: string) {
+  const { missions } = useServices()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => missions.purgeBatch(batchId),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: missionKeys.batch(batchId) })
+      queryClient.removeQueries({ queryKey: missionKeys.details })
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: missionKeys.lists }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.overview }),
+      ])
+    },
+  })
+}

@@ -98,7 +98,14 @@ export function MissionsPage() {
         </Button>
       </header>
 
-      {query.batchId !== null && <MissionOrigin batchId={query.batchId} />}
+      {query.batchId !== null && (
+        <MissionOrigin
+          batchId={query.batchId}
+          onPurged={() => {
+            update({ batchId: null })
+          }}
+        />
+      )}
 
       {!isEmpty && (
         <div className={styles.toolbar}>
