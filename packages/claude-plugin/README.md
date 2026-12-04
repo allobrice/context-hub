@@ -31,14 +31,18 @@ Prérequis : un serveur Context Hub qui tourne sur le port `8787` (`docker compo
    export CONTEXT_HUB_URL=http://127.0.0.1:8787   # défaut
    ```
 
-2. Ajouter la marketplace du monorepo, puis installer le plugin (dans Claude Code) :
+2. Ajouter la marketplace du dépôt GitHub, puis installer le plugin (dans Claude Code) :
 
    ```
-   /plugin marketplace add /chemin/vers/context-hub
+   /plugin marketplace add allobrice/context-hub
    /plugin install context-hub@context-hub
    ```
 
-   Pour un essai sans installation : `claude --plugin-dir /chemin/vers/context-hub/packages/claude-plugin`.
+   Le plugin installé suit la branche `main` du dépôt. Mise à jour : `/plugin marketplace update context-hub`, puis `/plugin` (ou mise à jour automatique au démarrage, à activer dans `/plugin`). Le plugin est servi depuis un cache rangé par version : une évolution du plugin s'accompagne d'une nouvelle `version` dans `.claude-plugin/plugin.json`, sinon la mise à jour ne la charge pas. Les hooks sont lus au démarrage d'une session : relancer les sessions après une mise à jour.
+
+   **Développer le plugin** : pour essayer une modification non fusionnée, lancer une session avec `claude --plugin-dir /chemin/vers/context-hub/packages/claude-plugin`, sans installation ; si `/plugin` montre alors deux copies de `context-hub`, désactiver la version installée le temps du test. Une marketplace sur le dossier local (`/plugin marketplace add /chemin/vers/context-hub`) suit l'état du checkout (branche courante, modifications non commitées) : à éviter pour l'usage courant.
+
+   Passer d'une marketplace locale à celle du dépôt : `/plugin marketplace remove context-hub`, puis les deux commandes ci-dessus. Retirer la marketplace désinstalle le plugin et peut effacer son état local (sessions rattachées, mode ouvrier) : le faire entre deux sessions de travail, puis refaire `/context-hub:join`.
 
 3. Si vous aviez déjà déclaré le serveur à la main (`claude mcp add … context-hub …`), retirez cette entrée (`claude mcp remove context-hub`) : le plugin déclare le sien, et deux serveurs exposeraient les mêmes outils.
 
