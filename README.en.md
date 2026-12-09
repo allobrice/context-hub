@@ -494,14 +494,14 @@ in the UI, switch the scope to `project` if needed, then publish (the secret sca
 Postgres 18 through Drizzle (`drizzle-orm/node-postgres`), in the `db` service of `docker compose`
 (named volume `context-hub_pgdata`, `C.UTF-8` collation, port published on `127.0.0.1:5432`).
 
-| Command (prefix `pnpm --filter @context-hub/server`) | Role                                                                                                                       |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `db:init`                                            | Migrates then prepares an **empty** database and prints a token. Refuses a database that already holds data.               |
-| `db:seed`                                            | Migrates then loads the mockup demo data and prints a token. Empty database only.                                          |
-| `db:token`                                           | Issues a **new** token for a user of an existing database (`--user`, default `brice`; `--label`). Other tokens stay valid. |
-| `db:migrate`                                         | Applies migrations (`apps/server/drizzle/`).                                                                               |
-| `db:generate`                                        | Generates a migration after a Drizzle schema change.                                                                       |
-| `db:import-sqlite`                                   | Imports a Context Hub SQLite database (see [Migrating from SQLite](#migrating-from-sqlite)).                               |
+| Command (prefix `pnpm --filter @context-hub/server`) | Role                                                                                                                                                                    |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db:init`                                            | Migrates then prepares an **empty** database and prints a token. Refuses a database that already holds data.                                                            |
+| `db:seed`                                            | Migrates then loads the mockup demo data and prints a token. Empty database only.                                                                                       |
+| `db:token`                                           | Issues a **new** token for a user of an existing database (`--user`, default `brice`; `--label`; `--expires 90d` or `never`, default `never`). Other tokens stay valid. |
+| `db:migrate`                                         | Applies migrations (`apps/server/drizzle/`).                                                                                                                            |
+| `db:generate`                                        | Generates a migration after a Drizzle schema change.                                                                                                                    |
+| `db:import-sqlite`                                   | Imports a Context Hub SQLite database (see [Migrating from SQLite](#migrating-from-sqlite)).                                                                            |
 
 - These scripts target `DATABASE_URL` (the root `.env`). Inside the server container:
   `docker compose exec server node --import tsx src/infrastructure/db/cli/<init|seed|token|migrate>.ts`.

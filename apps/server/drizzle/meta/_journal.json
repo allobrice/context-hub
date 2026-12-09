@@ -36,6 +36,13 @@
       "when": 1796304246995,
       "tag": "0004_live_events",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796809745613,
+      "tag": "0005_auth_sessions",
+      "breakpoints": true
     }
   ]
 }

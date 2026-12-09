@@ -6,7 +6,17 @@
  * JSON sérialisé en `text`, booléens en `boolean`. Le SQL propre au moteur (plein texte, triggers
  * d'immuabilité) vit dans les migrations custom et dans `search/PgSearchIndex.ts`.
  */
-import { boolean, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+} from 'drizzle-orm/pg-core'
 
 import { SCOPE_KINDS } from '@context-hub/domain/context/types.ts'
 import {
@@ -15,9 +25,20 @@ import {
   PRIORITIES,
 } from '@context-hub/domain/missions/types.ts'
 
+import { API_TOKEN_SCOPES } from '../../application/auth/apiToken.ts'
+
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
+  /** Identifiant numérique GitHub (stable, contrairement au login) ; null tant que jamais connecté. */
+  githubId: bigint('github_id', { mode: 'number' }).unique(),
+  githubLogin: text('github_login'),
+  /** Refresh token GitHub chiffré (AES-256-GCM) ; jamais en clair. */
+  githubRefreshTokenEnc: text('github_refresh_token_enc'),
+  /** Dernière vérification de l'appartenance à l'org GitHub. */
+  membershipCheckedAt: text('membership_checked_at'),
+  /** Utilisateur désactivé : ses sessions et ses jetons sont refusés. */
+  disabledAt: text('disabled_at'),
 })
 
 /** Jetons d'API : seul le hash sha-256 est stocké, jamais le jeton. */
@@ -25,14 +46,49 @@ export const apiTokens = pgTable(
   'api_tokens',
   {
     tokenHash: text('token_hash').primaryKey(),
+    /** Identifiant public (lister, révoquer) : le hash n'est jamais exposé. */
+    id: text('id')
+      .notNull()
+      .unique()
+      .default(sql`gen_random_uuid()::text`),
     userId: text('user_id')
       .notNull()
       .references(() => users.id),
     label: text('label').notNull(),
+    scope: text('scope', { enum: API_TOKEN_SCOPES }).notNull().default('agent'),
     createdAt: text('created_at').notNull(),
     lastUsedAt: text('last_used_at'),
+    /** null : sans expiration. */
+    expiresAt: text('expires_at'),
+    revokedAt: text('revoked_at'),
   },
-  (table) => [index('api_tokens_user_idx').on(table.userId)],
+  (table) => [
+    index('api_tokens_user_idx').on(table.userId),
+    check('api_tokens_scope_check', sql`${table.scope} IN ('agent')`),
+  ],
+)
+
+/**
+ * Sessions de l'UI (cookie) : seul le sha-256 de l'identifiant du cookie est stocké. Expiration
+ * glissante (`idle_expires_at`) bornée par `absolute_expires_at`.
+ */
+export const uiSessions = pgTable(
+  'ui_sessions',
+  {
+    idHash: text('id_hash').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Jeton anti-CSRF renvoyé par `/api/auth/me` et exigé en en-tête sur les mutations. */
+    csrfToken: text('csrf_token').notNull(),
+    createdAt: text('created_at').notNull(),
+    lastSeenAt: text('last_seen_at').notNull(),
+    idleExpiresAt: text('idle_expires_at').notNull(),
+    absoluteExpiresAt: text('absolute_expires_at').notNull(),
+    userAgent: text('user_agent'),
+    ip: text('ip'),
+  },
+  (table) => [index('ui_sessions_user_idx').on(table.userId)],
 )
 
 export const collections = pgTable('collections', {

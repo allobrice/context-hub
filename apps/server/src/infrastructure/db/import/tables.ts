@@ -30,6 +30,7 @@ export interface TableSpec {
 const COLUMN_KINDS: Readonly<Record<string, ColumnKind>> = {
   PgText: 'text',
   PgInteger: 'integer',
+  PgBigInt53: 'integer',
   PgBoolean: 'boolean',
 }
 
@@ -37,9 +38,28 @@ function isPgTable(value: unknown): value is PgTable {
   return is(value, PgTable)
 }
 
+/**
+ * Colonnes nées après la bascule vers Postgres : absentes de toute base SQLite, laissées à leur
+ * valeur par défaut à l'import (identifiant de jeton généré, portée `agent`, le reste à null).
+ */
+const POSTGRES_ONLY_COLUMNS: ReadonlySet<string> = new Set([
+  'users.github_id',
+  'users.github_login',
+  'users.github_refresh_token_enc',
+  'users.membership_checked_at',
+  'users.disabled_at',
+  'api_tokens.id',
+  'api_tokens.scope',
+  'api_tokens.expires_at',
+  'api_tokens.revoked_at',
+])
+
 function specOf(table: PgTable): TableSpec {
   const config = getTableConfig(table)
-  const columns = config.columns.map((column) => {
+  const imported = config.columns.filter(
+    (column) => !POSTGRES_ONLY_COLUMNS.has(`${config.name}.${column.name}`),
+  )
+  const columns = imported.map((column) => {
     const kind = COLUMN_KINDS[column.columnType]
     if (kind === undefined) {
       throw new Error(
@@ -85,7 +105,7 @@ function insertionOrder(specs: readonly TableSpec[]): TableSpec[] {
  * Tables nées après la bascule vers Postgres : absentes de toute base SQLite, donc vides après un
  * import (et vidées avec les missions par `TRUNCATE … CASCADE`).
  */
-const POSTGRES_ONLY_TABLES: ReadonlySet<string> = new Set(['mission_dependencies'])
+const POSTGRES_ONLY_TABLES: ReadonlySet<string> = new Set(['mission_dependencies', 'ui_sessions'])
 
 /** Les tables du schéma présentes dans une base SQLite, dans un ordre d'insertion sûr. */
 export const APP_TABLES: readonly TableSpec[] = insertionOrder(
