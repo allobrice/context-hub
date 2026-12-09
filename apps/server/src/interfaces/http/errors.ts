@@ -12,6 +12,7 @@ import type { z } from 'zod'
 import type { ApiError } from '@context-hub/domain/schemas/errors.ts'
 import {
   ClaimConflictError,
+  ApiTokenNotFoundError,
   ContextNotFoundError,
   DraftRejectedError,
   TaxonomyRuleError,
@@ -180,6 +181,16 @@ function missionErrorResponse(error: unknown, requestId: string): ErrorResponse 
         code: 'NOT_FOUND',
         message: error.message,
         details: { reference: error.reference, requestId },
+      },
+    }
+  }
+  if (error instanceof ApiTokenNotFoundError) {
+    return {
+      status: 404,
+      body: {
+        code: 'NOT_FOUND',
+        message: error.message,
+        details: { reference: error.tokenId, requestId },
       },
     }
   }

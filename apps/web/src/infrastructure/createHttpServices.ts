@@ -3,6 +3,7 @@ import type { AppConfig, AppServices } from '../application/services.ts'
 import { createApiClient, type ApiClientOptions } from './http/apiClient.ts'
 import { CsrfToken, csrfMiddleware } from './http/csrf.ts'
 import { HttpSessionRepository } from './http/HttpSessionRepository.ts'
+import { HttpTokenRepository } from './http/HttpTokenRepository.ts'
 import { HttpContextRepository } from './http/HttpContextRepository.ts'
 import { HttpTaxonomyRepository } from './http/HttpTaxonomyRepository.ts'
 import { HttpMissionRepository } from './http/HttpMissionRepository.ts'
@@ -22,6 +23,7 @@ export function createHttpServices(api: ApiClientOptions, config: AppConfig): Ap
   client.use(csrfMiddleware(csrf))
   return {
     session: new HttpSessionRepository(client, api.baseUrl, csrf),
+    tokens: new HttpTokenRepository(client),
     contexts: new HttpContextRepository(client),
     overview: new HttpOverviewRepository(client),
     workspaces: new HttpWorkspaceRepository(client),

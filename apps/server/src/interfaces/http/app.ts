@@ -11,6 +11,7 @@ import type { LiveChanges } from '../../application/ports/LiveChanges.ts'
 import type { Logger } from '../../application/ports/Logger.ts'
 import type { TaxonomyService } from '../../application/taxonomy/TaxonomyService.ts'
 import type { OverviewService } from '../../application/overview/OverviewService.ts'
+import type { ApiTokenService } from '../../application/auth/ApiTokenService.ts'
 import type { MissionService } from '../../application/missions/MissionService.ts'
 import type { WorkspaceService } from '../../application/workspaces/WorkspaceService.ts'
 import { authCookies } from './authCookies.ts'
@@ -25,6 +26,7 @@ import { DEFAULT_HEARTBEAT_MS, registerEventsRoutes } from './routes/events.ts'
 import { registerContextRoutes } from './routes/contexts.ts'
 import { registerTaxonomyRoutes } from './routes/taxonomy.ts'
 import { registerMissionRoutes } from './routes/missions.ts'
+import { registerTokenRoutes } from './routes/tokens.ts'
 import { registerWorkspaceRoutes } from './routes/workspaces.ts'
 import { HEALTH_PATH, registerOverviewRoutes } from './routes/overview.ts'
 
@@ -43,6 +45,7 @@ export interface HttpAppDependencies {
   readonly overview: OverviewService
   readonly workspaces: WorkspaceService
   readonly missions: MissionService
+  readonly tokens: ApiTokenService
   readonly live: LiveChanges
   /** Silence maximal du flux SSE avant un ping (ms) ; défaut 25 s. */
   readonly heartbeatMs?: number
@@ -102,6 +105,7 @@ export function createHttpApp(deps: HttpAppDependencies): OpenAPIHono<AppEnv> {
   registerTaxonomyRoutes(app, deps.taxonomy)
   registerWorkspaceRoutes(app, deps.workspaces)
   registerMissionRoutes(app, deps.missions)
+  registerTokenRoutes(app, deps.tokens)
   registerEventsRoutes(
     app,
     deps.live,

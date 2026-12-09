@@ -373,8 +373,9 @@ Vite ne lit ces variables qu'au démarrage : relancer `pnpm dev` après une modi
 
 ## Brancher Claude Code
 
-Exporter le jeton dans le shell qui lance Claude Code (ex. `~/.zshrc`), jamais dans un fichier
-versionné :
+Créer un jeton d'agent dans l'UI, page **Connexion MCP** (« Mes jetons d'agent » : nom, validité,
+affiché une seule fois, révocable à tout moment). En local, `db:token` en émet aussi un. L'exporter
+ensuite dans le shell qui lance Claude Code (ex. `~/.zshrc`), jamais dans un fichier versionné :
 
 ```sh
 export CONTEXT_HUB_TOKEN=chub_…

@@ -272,6 +272,39 @@ export function describeServicesContract(
       })
     })
 
+    describe('jetons d’agent', () => {
+      it('issue : jeton chub_ affiché une fois, en tête de liste, actif, 90 jours par défaut', async () => {
+        const { token, apiToken } = await services.tokens.issue({
+          label: 'Contrat',
+          lifetimeDays: 90,
+        })
+        expect(token).toMatch(/^chub_/)
+        expect(apiToken).toMatchObject({ label: 'Contrat', status: 'active', revokedAt: null })
+        expect(apiToken.expiresAt).not.toBeNull()
+        const [first] = await services.tokens.list()
+        expect(first?.id).toBe(apiToken.id)
+        expect(JSON.stringify(await services.tokens.list())).not.toContain(token)
+      })
+
+      it('issue sans expiration', async () => {
+        const { apiToken } = await services.tokens.issue({ label: 'CI', lifetimeDays: null })
+        expect(apiToken.expiresAt).toBeNull()
+      })
+
+      it('revoke : statut révoqué, toujours listé', async () => {
+        const { apiToken } = await services.tokens.issue({ label: 'À révoquer', lifetimeDays: 30 })
+        const revoked = await services.tokens.revoke(apiToken.id)
+        expect(revoked).toMatchObject({ id: apiToken.id, status: 'revoked' })
+        expect(revoked.revokedAt).not.toBeNull()
+        const listed = (await services.tokens.list()).find((token) => token.id === apiToken.id)
+        expect(listed?.status).toBe('revoked')
+      })
+
+      it('revoke d’un jeton inconnu : ContextNotFoundError', async () => {
+        await expect(services.tokens.revoke('inconnu')).rejects.toBeInstanceOf(ContextNotFoundError)
+      })
+    })
+
     describe('navigation', () => {
       it('getOverview : utilisateur, compteurs de portées et tags', async () => {
         const overview = await services.overview.getOverview()
