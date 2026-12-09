@@ -9,7 +9,7 @@ import type { LiveChanges } from '../application/ports/LiveChanges.ts'
 import type { Clock } from '../application/ports/Clock.ts'
 import type { LogFields, Logger } from '../application/ports/Logger.ts'
 import { toUserId } from '../application/viewer.ts'
-import { composeServer } from '../composition.ts'
+import { composeServer, type UiAuthOptions } from '../composition.ts'
 import { createLiveRelay } from '../infrastructure/events/LiveRelay.ts'
 import { PgliteListenSource } from '../infrastructure/events/PgliteListenSource.ts'
 import { createTestDatabase, TEST_TOKEN, type TestDatabase } from './testDatabase.ts'
@@ -79,6 +79,8 @@ export interface TestAppOptions {
   readonly heartbeatMs?: number
   /** Signal d'arrêt du serveur (termine les flux SSE). */
   readonly shutdownSignal?: AbortSignal
+  /** Connexion de l'UI (faux GitHub, connexion de dev) ; défaut : Bearer seulement. */
+  readonly uiAuth?: UiAuthOptions
 }
 
 let workspaceSequence = 0
@@ -115,6 +117,7 @@ export async function createTestApp({
   live: injectedLive,
   heartbeatMs,
   shutdownSignal,
+  uiAuth,
 }: TestAppOptions = {}): Promise<TestApp> {
   const database = await createTestDatabase({ demoMissions, ...(clock ? { clock } : {}) })
   await database.users.createToken({
@@ -141,6 +144,7 @@ export async function createTestApp({
     newWorkspaceId: sequentialWorkspaceId,
     newMissionId: sequentialMissionId,
     newReservationToken: reservationTokens(),
+    ...(uiAuth ? { uiAuth } : {}),
   })
   return {
     database,

@@ -6,7 +6,7 @@ import { hashApiToken } from './apiToken.ts'
 /** Authentifie un jeton Bearer : il est comparé à son hash sha-256 en base, jamais stocké en clair. */
 export class AuthService {
   constructor(
-    private readonly users: UserStore,
+    private readonly users: Pick<UserStore, 'authenticate'>,
     private readonly clock: Clock,
   ) {}
 

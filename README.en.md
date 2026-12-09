@@ -335,14 +335,20 @@ from the host (`pnpm dev`, `db:*`).
 > Outside a container, the server reads the root `.env` then `apps/server/.env.local` (which takes
 > precedence). In the container, `docker-compose.yml` provides these variables.
 
-| Variable                     | Default                     | Role                                                                      |
-| ---------------------------- | --------------------------- | ------------------------------------------------------------------------- |
-| `DATABASE_URL`               | (required)                  | Postgres database (`postgres://user:password@host:port/database`).        |
-| `CONTEXT_HUB_HOST`           | `127.0.0.1`                 | Listening interface (local only by default).                              |
-| `CONTEXT_HUB_PORT`           | `8787`                      | HTTP port.                                                                |
-| `CONTEXT_HUB_WEB_ORIGIN`     | `http://localhost:5173`     | Only origin allowed by CORS on `/api`.                                    |
-| `CONTEXT_HUB_WORKSPACE_NAME` | `Espace AlloVoisins`        | Space name displayed in the UI.                                           |
-| `CONTEXT_HUB_ALLOWED_HOSTS`  | `localhost,127.0.0.1,[::1]` | Hosts accepted in the `Host` header on `/mcp` (DNS rebinding protection). |
+| Variable                                                           | Default                     | Role                                                                                                            |
+| ------------------------------------------------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                     | (required)                  | Postgres database (`postgres://user:password@host:port/database`).                                              |
+| `CONTEXT_HUB_HOST`                                                 | `127.0.0.1`                 | Listening interface (local only by default).                                                                    |
+| `CONTEXT_HUB_PORT`                                                 | `8787`                      | HTTP port.                                                                                                      |
+| `CONTEXT_HUB_WEB_ORIGIN`                                           | `http://localhost:5173`     | Only origin allowed by CORS on `/api`.                                                                          |
+| `CONTEXT_HUB_WORKSPACE_NAME`                                       | `Espace AlloVoisins`        | Space name displayed in the UI.                                                                                 |
+| `CONTEXT_HUB_ALLOWED_HOSTS`                                        | `localhost,127.0.0.1,[::1]` | Hosts accepted in the `Host` header on `/mcp` (DNS rebinding protection).                                       |
+| `CONTEXT_HUB_GITHUB_CLIENT_ID`, `CONTEXT_HUB_GITHUB_CLIENT_SECRET` | (none)                      | GitHub App for UI sign-in. Together with `CONTEXT_HUB_GITHUB_ORG` and `CONTEXT_HUB_ENCRYPTION_KEY`.             |
+| `CONTEXT_HUB_GITHUB_ORG`                                           | (none)                      | Org the user must be an active member of (e.g. `AlloVoisins`).                                                  |
+| `CONTEXT_HUB_GITHUB_TEAM`                                          | (none)                      | Slug of a team of the org to restrict access to (optional).                                                     |
+| `CONTEXT_HUB_GITHUB_LINKS`                                         | (empty)                     | Existing accounts to link on first sign-in: `brice=allobrice,…` (id=GitHub login).                              |
+| `CONTEXT_HUB_ENCRYPTION_KEY`                                       | (none)                      | AES-256 key for stored GitHub refresh tokens (`openssl rand -base64 32`), kept out of the database and backups. |
+| `CONTEXT_HUB_AUTH_DEV_LOGIN`                                       | (empty)                     | `1`: dev sign-in without GitHub (`POST /api/auth/dev-login`), refused unless the front is plain-http loopback.  |
 
 ### Web: `apps/web/.env.local`
 

@@ -1,3 +1,4 @@
+import type { ExternalIdentity } from './IdentityProvider.ts'
 import type { User, UserId } from '../viewer.ts'
 
 export interface NewApiToken {
@@ -10,6 +11,24 @@ export interface NewApiToken {
   readonly expiresAt?: Date | null
 }
 
+export interface UserAccount {
+  readonly user: User
+  readonly githubId: number | null
+  readonly disabled: boolean
+}
+
+/** Connexion GitHub réussie (appartenance vérifiée) : identité et refresh token chiffré. */
+export interface GitHubLogin {
+  readonly identity: ExternalIdentity
+  readonly refreshTokenEnc: string | null
+  readonly at: Date
+}
+
+export interface MembershipCheck {
+  readonly userId: UserId
+  readonly refreshTokenEnc: string
+}
+
 export interface UserStore {
   /**
    * Utilisateur porteur du jeton dont c'est le hash, ou null si le jeton est inconnu, révoqué ou
@@ -17,4 +36,18 @@ export interface UserStore {
    */
   authenticate(tokenHash: string, at: Date): Promise<User | null>
   createToken(token: NewApiToken): Promise<void>
+  find(userId: UserId): Promise<UserAccount | null>
+  findByGitHubId(githubId: number): Promise<UserAccount | null>
+  /**
+   * Enregistre une connexion GitHub sur `userId` : crée le compte s'il n'existe pas, sinon met à jour
+   * login, refresh token et date de vérification, et réactive le compte. `false` (conflit) si le
+   * compte existe déjà avec une autre identité GitHub, ou s'il existe sans identité et que
+   * `linkExisting` est faux : jamais de rattachement implicite par homonymie.
+   */
+  recordGitHubLogin(userId: UserId, login: GitHubLogin, linkExisting: boolean): Promise<boolean>
+  /** Utilisateurs actifs à revérifier : rattachés à GitHub, avec refresh token, vérifiés avant `before`. */
+  listMembershipChecks(before: Date): Promise<readonly MembershipCheck[]>
+  recordMembership(userId: UserId, refreshTokenEnc: string | null, at: Date): Promise<void>
+  /** Désactive le compte : ses sessions et ses jetons sont refusés. */
+  disable(userId: UserId, at: Date): Promise<void>
 }
