@@ -1,0 +1,75 @@
+name: Sauvegardes
+
+# Chaîne complète sur une base de démo : dump, rotation, restauration vérifiée dans un Postgres
+# jetable (migrations du serveur comprises), puis restauration réelle. Chaque semaine aussi : une
+# nouvelle version de Postgres ou des migrations ne doit pas casser la restauration.
+on:
+  push:
+    branches: [main]
+    paths:
+      - deploy/backup/**
+      - apps/server/drizzle/**
+      - apps/server/Dockerfile
+      - docker-compose.yml
+      - .github/workflows/backup.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - deploy/backup/**
+      - apps/server/drizzle/**
+      - apps/server/Dockerfile
+      - docker-compose.yml
+      - .github/workflows/backup.yml
+  schedule:
+    - cron: '30 4 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  restore:
+    name: Sauvegarde et restauration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      POSTGRES_PASSWORD: ci-backup
+      CONTEXT_HUB_BACKUP_DIR: ${{ github.workspace }}/.backups
+      CONTEXT_HUB_SERVER_IMAGE: context-hub-server:local
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: shellcheck
+        # Le glob est développé par le shell de l'étape : lancer depuis le dossier des scripts.
+        working-directory: deploy/backup
+        run: docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable -s bash *.sh
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Base de démo
+        run: |
+          docker compose up -d --wait db
+          pnpm --filter @context-hub/server exec tsx src/infrastructure/db/cli/seed.ts > /dev/null
+          deploy/backup/counts.sh | tee "$RUNNER_TEMP/expected.txt"
+        env:
+          DATABASE_URL: postgres://context_hub:ci-backup@127.0.0.1:5432/context_hub
+      - name: Image du serveur (migrations)
+        run: docker compose build server
+      - name: Sauvegarde
+        run: deploy/backup/backup.sh
+      - name: Restauration vérifiée (Postgres jetable)
+        run: deploy/backup/restore-check.sh "$CONTEXT_HUB_BACKUP_DIR" "$RUNNER_TEMP/expected.txt"
+      - name: Restauration réelle
+        run: |
+          docker compose exec -T db psql -U context_hub -d context_hub -c 'DELETE FROM context_drafts'
+          deploy/backup/restore.sh --yes --no-backup "$(ls "$CONTEXT_HUB_BACKUP_DIR"/weekly/*.dump)"
+          deploy/backup/counts.sh | diff "$RUNNER_TEMP/expected.txt" -

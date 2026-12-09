@@ -1,0 +1,5 @@
+# Les commandes passées à `sh -c` dans le conteneur db citent volontairement $POSTGRES_USER et
+# $POSTGRES_DB entre apostrophes : elles s'étendent dans le conteneur, pas sur l'hôte.
+disable=SC2016
+source-path=SCRIPTDIR
+external-sources=true
