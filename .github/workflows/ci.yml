@@ -89,7 +89,11 @@ jobs:
           docker compose -f docker-compose.prod.yml config -q
           docker compose -f docker-compose.prod.yml up -d --build --wait db server
           ! docker compose -f docker-compose.prod.yml exec -T server env | grep -E '^CONTEXT_HUB_(GITHUB_CLIENT_SECRET|ENCRYPTION_KEY|DATABASE_PASSWORD)='
-          sudo --preserve-env deploy/secrets/rotate-postgres-password.sh
+          sudo env CONTEXT_HUB_SECRETS_DIR="$secrets" CONTEXT_HUB_COMPOSE_ARGS="$CONTEXT_HUB_COMPOSE_ARGS" \
+            CONTEXT_HUB_DOMAIN="$CONTEXT_HUB_DOMAIN" CONTEXT_HUB_BIND_IP="$CONTEXT_HUB_BIND_IP" \
+            CONTEXT_HUB_GITHUB_CLIENT_ID="$CONTEXT_HUB_GITHUB_CLIENT_ID" CONTEXT_HUB_GITHUB_ORG="$CONTEXT_HUB_GITHUB_ORG" \
+            CONTEXT_HUB_ACMEDNS_FILE="$CONTEXT_HUB_ACMEDNS_FILE" \
+            deploy/secrets/rotate-postgres-password.sh
           docker compose -f docker-compose.prod.yml exec -T server node --import tsx src/infrastructure/db/cli/migrate.ts
         env:
           CONTEXT_HUB_DOMAIN: mnemosyne.example.com

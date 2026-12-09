@@ -8,7 +8,7 @@
 # Les connexions déjà ouvertes restent valides jusqu'au redémarrage (Postgres ne vérifie le mot de
 # passe qu'à la connexion).
 #
-#   sudo CONTEXT_HUB_SECRETS_DIR=/etc/context-hub/secrets \
+#   sudo env CONTEXT_HUB_SECRETS_DIR=/etc/context-hub/secrets \
 #     CONTEXT_HUB_COMPOSE_ARGS="-f docker-compose.prod.yml --env-file .env.prod" \
 #     deploy/secrets/rotate-postgres-password.sh
 set -euo pipefail

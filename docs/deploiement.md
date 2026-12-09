@@ -218,7 +218,8 @@ alias dc="docker compose $CONTEXT_HUB_COMPOSE_ARGS"
 **Mot de passe Postgres** (tiré au hasard, `ALTER ROLE`, fichier réécrit en place, serveur relancé) :
 
 ```sh
-sudo --preserve-env CONTEXT_HUB_SECRETS_DIR=/etc/context-hub/secrets \
+sudo env CONTEXT_HUB_SECRETS_DIR=/etc/context-hub/secrets \
+  CONTEXT_HUB_COMPOSE_ARGS="$CONTEXT_HUB_COMPOSE_ARGS" \
   deploy/secrets/rotate-postgres-password.sh
 ```
 
