@@ -374,7 +374,9 @@ Vite only reads these variables at startup: restart `pnpm dev` after a change.
 
 ## Connecting Claude Code
 
-Export the token in the shell that starts Claude Code (e.g. `~/.zshrc`), never in a versioned file:
+Create an agent token in the UI, **Connexion MCP** page (“Mes jetons d'agent”: name, lifetime, shown
+only once, revocable at any time). Locally, `db:token` issues one too. Then export it in the shell
+that starts Claude Code (e.g. `~/.zshrc`), never in a versioned file:
 
 ```sh
 export CONTEXT_HUB_TOKEN=chub_…

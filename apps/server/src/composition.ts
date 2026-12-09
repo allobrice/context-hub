@@ -27,6 +27,8 @@ import { DrizzleContextStore } from './infrastructure/db/stores/DrizzleContextSt
 import { DrizzleMissionStore } from './infrastructure/db/stores/DrizzleMissionStore.ts'
 import { DrizzleMcpReadLog } from './infrastructure/db/stores/DrizzleMcpReadLog.ts'
 import { DrizzleTaxonomyStore } from './infrastructure/db/stores/DrizzleTaxonomyStore.ts'
+import { ApiTokenService } from './application/auth/ApiTokenService.ts'
+import { DrizzleApiTokenStore } from './infrastructure/db/stores/DrizzleApiTokenStore.ts'
 import { DrizzleUiSessionStore } from './infrastructure/db/stores/DrizzleUiSessionStore.ts'
 import { DrizzleUserStore } from './infrastructure/db/stores/DrizzleUserStore.ts'
 import { DrizzleWorkspaceStore } from './infrastructure/db/stores/DrizzleWorkspaceStore.ts'
@@ -147,6 +149,11 @@ export function composeServer(db: Db, options: CompositionOptions) {
     ),
     workspaces,
     missions,
+    tokens: new ApiTokenService({
+      store: new DrizzleApiTokenStore(db),
+      clock: options.clock,
+      logger: options.logger,
+    }),
     live: options.live ?? noLiveChanges,
     ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
     ...(options.shutdownSignal ? { shutdownSignal: options.shutdownSignal } : {}),

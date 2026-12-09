@@ -21,6 +21,7 @@ export type DomainErrorCode =
   | 'MISSION_CONFLICT'
   | 'MISSION_RESERVATION'
   | 'MISSION_PREREQUISITES_UNSTABLE'
+  | 'API_TOKEN_NOT_FOUND'
 
 export abstract class DomainError extends Error {
   abstract readonly code: DomainErrorCode
@@ -217,4 +218,13 @@ export class WorkspaceRuleError extends DomainError {
 
 export function isDomainError(error: unknown): error is DomainError {
   return error instanceof DomainError
+}
+
+/** Jeton d'agent inconnu, ou d'un autre utilisateur (jamais distingué : pas de fuite d'existence). */
+export class ApiTokenNotFoundError extends DomainError {
+  readonly code = 'API_TOKEN_NOT_FOUND'
+  constructor(readonly tokenId: string) {
+    super(`Jeton introuvable : ${tokenId}`)
+    this.name = 'ApiTokenNotFoundError'
+  }
 }
