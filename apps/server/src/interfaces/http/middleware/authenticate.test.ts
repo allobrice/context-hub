@@ -28,7 +28,7 @@ async function setTestToken(column: 'revoked_at' | 'expires_at'): Promise<void> 
 
 describe('authenticate', () => {
   it('accepte un jeton valide', async () => {
-    expect((await api.request('/api/contexts')).status).toBe(200)
+    expect((await api.request('/api/contexts', { channel: 'agent' })).status).toBe(200)
   })
 
   it.each([
@@ -36,7 +36,7 @@ describe('authenticate', () => {
     ['expiré', 'expires_at'],
   ] as const)('refuse un jeton %s sur l’API (401)', async (_label, column) => {
     await setTestToken(column)
-    const response = await api.request('/api/contexts')
+    const response = await api.request('/api/contexts', { channel: 'agent' })
     expect(response.status).toBe(401)
     expect(response.headers.get('WWW-Authenticate')).toContain('Bearer')
   })

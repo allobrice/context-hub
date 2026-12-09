@@ -93,13 +93,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Erreur interne (identifiant de requête pour le support) */
@@ -203,13 +203,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -436,13 +436,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Règle métier refusée (scan, slug, taxonomie…) */
@@ -589,13 +589,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -696,13 +696,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -789,13 +789,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -864,13 +864,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -949,13 +949,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -1076,13 +1076,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Règle métier refusée (scan, slug, taxonomie…) */
@@ -1148,13 +1148,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Règle métier refusée (scan, slug, taxonomie…) */
@@ -1227,13 +1227,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Règle métier refusée (scan, slug, taxonomie…) */
@@ -1312,13 +1312,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Erreur interne (identifiant de requête pour le support) */
@@ -1426,13 +1426,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Erreur interne (identifiant de requête pour le support) */
@@ -1503,13 +1503,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Règle métier refusée (scan, slug, taxonomie…) */
@@ -1577,13 +1577,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Règle métier refusée (scan, slug, taxonomie…) */
@@ -1707,13 +1707,13 @@ export interface paths {
                         "application/json": components["schemas"]["UnauthorizedError"];
                     };
                 };
-                /** @description Mutation depuis une origine étrangère (CSRF) */
+                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Règle métier refusée */
@@ -1795,7 +1795,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -1866,7 +1866,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -1958,7 +1958,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -2064,7 +2064,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -2170,7 +2170,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -2244,7 +2244,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -2344,7 +2344,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -2418,7 +2418,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -2536,7 +2536,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -2641,7 +2641,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -2747,7 +2747,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -2853,7 +2853,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -2959,7 +2959,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -3065,7 +3065,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -3224,7 +3224,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -3335,7 +3335,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -3570,7 +3570,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -3672,7 +3672,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -3769,7 +3769,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -3816,7 +3816,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Libère une mission en cours : elle redevient prête (garde `expectedUpdatedAt` facultative) */
+        /** Libère une mission en cours : elle redevient prête. UI : garde `expectedUpdatedAt` facultative ; jeton d’agent : `session` et `token` de la prise obligatoires */
         post: {
             parameters: {
                 query?: never;
@@ -3829,7 +3829,7 @@ export interface paths {
             };
             requestBody?: {
                 content: {
-                    "application/json": components["schemas"]["MissionActionInput"];
+                    "application/json": components["schemas"]["ReleaseMissionInput"];
                 };
             };
             responses: {
@@ -3866,7 +3866,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -3963,7 +3963,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -4056,7 +4056,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -4150,7 +4150,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -4247,7 +4247,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"];
+                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
                     };
                 };
                 /** @description Introuvable ou hors de portée */
@@ -4373,6 +4373,12 @@ export interface components {
         ForbiddenOriginError: {
             /** @enum {string} */
             code: "FORBIDDEN_ORIGIN";
+            message: string;
+        };
+        /** @description Action humaine (valider, créer, éditer, administrer) refusée à un jeton d’agent : réservée à l’UI connectée. */
+        HumanChannelRequiredError: {
+            /** @enum {string} */
+            code: "HUMAN_CHANNEL_REQUIRED";
             message: string;
         };
         AuthProviders: {
@@ -5208,6 +5214,15 @@ export interface components {
         RejectMissionInput: {
             /** @default null */
             reason: string | null;
+        };
+        ReleaseMissionInput: {
+            /** @description `updatedAt` de la mission affichée : 409 MISSION_CONFLICT si elle a changé depuis (facultatif). */
+            expectedUpdatedAt?: string;
+            /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
+            session?: string;
+            /** @description `owner/name`, ex. « allovoisins/front ». */
+            repo?: string | null;
+            token?: string;
         };
         DropMissionInput: {
             reason: string;

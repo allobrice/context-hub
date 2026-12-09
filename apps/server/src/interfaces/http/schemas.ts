@@ -13,6 +13,7 @@ import {
 import {
   DraftRejectedErrorSchema,
   ForbiddenOriginErrorSchema,
+  HumanChannelRequiredErrorSchema,
   InternalErrorSchema,
   NoDraftErrorSchema,
   NotFoundErrorSchema,
@@ -101,7 +102,10 @@ export const json = <T extends z.ZodType>(schema: T, description: string) => ({
 export const ERROR_RESPONSES = {
   400: json(ValidationErrorSchema, 'Requête invalide'),
   401: json(UnauthorizedErrorSchema, 'Jeton absent ou invalide'),
-  403: json(ForbiddenOriginErrorSchema, 'Mutation depuis une origine étrangère (CSRF)'),
+  403: json(
+    z.union([ForbiddenOriginErrorSchema, HumanChannelRequiredErrorSchema]),
+    'Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent',
+  ),
   404: json(NotFoundErrorSchema, 'Introuvable ou hors de portée'),
   409: json(
     z.union([VersionConflictErrorSchema, NoDraftErrorSchema]),

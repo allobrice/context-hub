@@ -948,3 +948,70 @@ describe('réservation expirée', () => {
     expect((await getMission(slug)).mission).toMatchObject({ status: 'ready', claim: null })
   })
 })
+
+describe('canal : actions humaines réservées à l’UI', () => {
+  it('un jeton d’agent ne valide pas une mission à valider (403, mission inchangée)', async () => {
+    const slug = await createDraft()
+    const response = await api.request(`/api/missions/${slug}/validate`, {
+      method: 'POST',
+      body: {},
+      channel: 'agent',
+    })
+    expect(response.status).toBe(403)
+    expect((await error(response)).code).toBe('HUMAN_CHANNEL_REQUIRED')
+    expect((await getMission(slug)).mission.status).toBe('draft')
+  })
+
+  it('un jeton d’agent ne crée pas de mission « humaine » (prête d’emblée)', async () => {
+    const response = await api.request('/api/missions', {
+      method: 'POST',
+      body: missionInput(),
+      channel: 'agent',
+    })
+    expect(response.status).toBe(403)
+    expect((await error(response)).code).toBe('HUMAN_CHANNEL_REQUIRED')
+  })
+
+  it('release par un jeton d’agent sans preuve de détention : 403, mission toujours prise', async () => {
+    const slug = await createInProgress()
+    const response = await api.request(`/api/missions/${slug}/release`, {
+      method: 'POST',
+      body: {},
+      channel: 'agent',
+    })
+    expect(response.status).toBe(403)
+    expect((await error(response)).code).toBe('HUMAN_CHANNEL_REQUIRED')
+    expect((await getMission(slug)).mission.status).toBe('in_progress')
+  })
+
+  it('release par un jeton d’agent avec un mauvais jeton de réservation : refusé', async () => {
+    const slug = await createInProgress()
+    const response = await api.request(`/api/missions/${slug}/release`, {
+      method: 'POST',
+      body: { ...WEB_1, token: 'chmr_faux' },
+      channel: 'agent',
+    })
+    expect(response.status).toBe(403)
+    expect((await error(response)).code).toBe('MISSION_RESERVATION')
+    expect((await getMission(slug)).mission.status).toBe('in_progress')
+  })
+
+  it('release par la session détentrice (jeton d’agent) : la mission redevient prête', async () => {
+    const slug = await createReady()
+    const taken = await take(slug)
+    const response = await api.request(`/api/missions/${slug}/release`, {
+      method: 'POST',
+      body: { ...WEB_1, token: taken?.token },
+      channel: 'agent',
+    })
+    expect(response.status).toBe(200)
+    expect((await detail(response)).mission.status).toBe('ready')
+  })
+
+  it('release depuis l’UI : sans jeton de réservation', async () => {
+    const slug = await createInProgress()
+    const response = await post(`/api/missions/${slug}/release`, {})
+    expect(response.status).toBe(200)
+    expect((await detail(response)).mission.status).toBe('ready')
+  })
+})

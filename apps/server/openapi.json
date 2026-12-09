@@ -127,6 +127,25 @@
         ],
         "description": "Mutation envoyée depuis une autre origine que le front (protection CSRF)."
       },
+      "HumanChannelRequiredError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "HUMAN_CHANNEL_REQUIRED"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "description": "Action humaine (valider, créer, éditer, administrer) refusée à un jeton d’agent : réservée à l’UI connectée."
+      },
       "AuthProviders": {
         "type": "object",
         "properties": {
@@ -3544,6 +3563,35 @@
           }
         }
       },
+      "ReleaseMissionInput": {
+        "type": "object",
+        "properties": {
+          "expectedUpdatedAt": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "`updatedAt` de la mission affichée : 409 MISSION_CONFLICT si elle a changé depuis (facultatif)."
+          },
+          "session": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
+            "description": "Label de la session Claude Code, ex. « web-1 » (unique par utilisateur)."
+          },
+          "repo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "pattern": "^[\\w.-]+\\/[\\w.-]+$",
+            "description": "`owner/name`, ex. « allovoisins/front »."
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
       "DropMissionInput": {
         "type": "object",
         "properties": {
@@ -3785,11 +3833,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -3869,11 +3924,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -4146,11 +4208,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -4309,11 +4378,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -4436,11 +4512,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -4543,11 +4626,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -4616,11 +4706,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -4708,11 +4805,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -4832,11 +4936,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -4901,11 +5012,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -4981,11 +5099,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -5068,11 +5193,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -5176,11 +5308,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -5257,11 +5396,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -5360,11 +5506,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -5511,11 +5664,18 @@
             }
           },
           "403": {
-            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "description": "Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
                 }
               }
             }
@@ -5606,6 +5766,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -5696,6 +5859,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -5798,6 +5964,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -5920,6 +6089,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -6065,6 +6237,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -6165,6 +6340,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -6277,6 +6455,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -6377,6 +6558,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -6535,6 +6719,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -6657,6 +6844,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -6779,6 +6969,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -6901,6 +7094,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -7023,6 +7219,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -7145,6 +7344,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -7347,6 +7549,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -7469,6 +7674,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -7736,6 +7944,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -7865,6 +8076,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -7984,6 +8198,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -8035,7 +8252,7 @@
         "tags": [
           "Missions"
         ],
-        "summary": "Libère une mission en cours : elle redevient prête (garde `expectedUpdatedAt` facultative)",
+        "summary": "Libère une mission en cours : elle redevient prête. UI : garde `expectedUpdatedAt` facultative ; jeton d’agent : `session` et `token` de la prise obligatoires",
         "parameters": [
           {
             "schema": {
@@ -8056,7 +8273,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MissionActionInput"
+                "$ref": "#/components/schemas/ReleaseMissionInput"
               }
             }
           }
@@ -8103,6 +8320,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -8222,6 +8442,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -8331,6 +8554,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -8435,6 +8661,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }
@@ -8554,6 +8783,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
                     }
                   ]
                 }

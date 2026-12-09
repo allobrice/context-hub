@@ -19,6 +19,7 @@ import { ClaimSchema } from './workspaces.ts'
 export const API_ERROR_CODES = [
   'UNAUTHORIZED',
   'FORBIDDEN_ORIGIN',
+  'HUMAN_CHANNEL_REQUIRED',
   'NOT_FOUND',
   'VERSION_CONFLICT',
   'NO_DRAFT',
@@ -50,6 +51,14 @@ export const ForbiddenOriginErrorSchema = z
   .meta({
     id: 'ForbiddenOriginError',
     description: 'Mutation envoyée depuis une autre origine que le front (protection CSRF).',
+  })
+
+export const HumanChannelRequiredErrorSchema = z
+  .object({ code: z.literal('HUMAN_CHANNEL_REQUIRED'), message })
+  .meta({
+    id: 'HumanChannelRequiredError',
+    description:
+      'Action humaine (valider, créer, éditer, administrer) refusée à un jeton d’agent : réservée à l’UI connectée.',
   })
 
 export const NotFoundErrorSchema = z
@@ -212,6 +221,7 @@ export const ApiErrorSchema = z
   .discriminatedUnion('code', [
     UnauthorizedErrorSchema,
     ForbiddenOriginErrorSchema,
+    HumanChannelRequiredErrorSchema,
     NotFoundErrorSchema,
     VersionConflictErrorSchema,
     NoDraftErrorSchema,

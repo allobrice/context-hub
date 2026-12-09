@@ -1,14 +1,22 @@
 // @vitest-environment node
 /**
  * La suite de contrat, contre l'adapter HTTP branché sur un vrai serveur (processus enfant,
- * base Postgres seedée neuve par test). Mêmes scénarios que `inMemory.contract.test.ts`.
+ * base Postgres seedée neuve par test), connecté comme le front (session cookie de la connexion de
+ * dev). Mêmes scénarios que `inMemory.contract.test.ts`.
  */
 import { afterAll, beforeAll } from 'vitest'
 
 import { createHttpServices } from '../../src/infrastructure/createHttpServices.ts'
 import { describeServicesContract } from '../../src/test/contract/servicesContract.ts'
 import { createHttpMissionSessions } from './missionSessions.ts'
-import { removeTemplate, seedTemplate, startServer, type SeededTemplate } from './testServer.ts'
+import {
+  browserFetch,
+  DEV_LOGIN_ENV,
+  removeTemplate,
+  seedTemplate,
+  startServer,
+  type SeededTemplate,
+} from './testServer.ts'
 
 let template: SeededTemplate
 
@@ -21,11 +29,15 @@ afterAll(() => removeTemplate(template))
 describeServicesContract(
   'HTTP (serveur réel)',
   async () => {
-    const server = await startServer(template)
+    const server = await startServer(template, DEV_LOGIN_ENV)
+    // L'UI agit en session cookie (actions humaines réservées à ce canal) ; les sessions Claude
+    // Code (`sessions`) gardent le jeton d'agent.
     const services = createHttpServices(
-      { baseUrl: server.baseUrl, headers: { Authorization: `Bearer ${template.token}` } },
+      { baseUrl: server.baseUrl, fetch: browserFetch() },
       { mcpUrl: null },
     )
+    await services.session.devLogin('brice')
+    await services.session.current()
     return {
       services,
       sessions: createHttpMissionSessions(server.baseUrl, template.token),

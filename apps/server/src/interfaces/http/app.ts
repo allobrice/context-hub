@@ -18,6 +18,7 @@ import type { AppEnv } from './env.ts'
 import { handleError, notFound, validationHook } from './errors.ts'
 import { authenticate, CSRF_HEADER } from './middleware/authenticate.ts'
 import { rejectCrossOriginMutations } from './middleware/rejectCrossOriginMutations.ts'
+import { requireHumanChannel } from './channelPolicy.ts'
 import { requestLogging } from './middleware/requestLogging.ts'
 import { PUBLIC_AUTH_PATHS, registerAuthRoutes } from './routes/auth.ts'
 import { DEFAULT_HEARTBEAT_MS, registerEventsRoutes } from './routes/events.ts'
@@ -88,6 +89,7 @@ export function createHttpApp(deps: HttpAppDependencies): OpenAPIHono<AppEnv> {
       ui: { service: deps.uiAuth, cookies, webOrigin: deps.webOrigin },
     }),
   )
+  app.use('/api/*', requireHumanChannel())
 
   registerAuthRoutes(app, {
     service: deps.uiAuth,

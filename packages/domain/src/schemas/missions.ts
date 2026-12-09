@@ -335,6 +335,19 @@ export const MissionActionInputSchema = z
   .object({ expectedUpdatedAt })
   .meta({ id: 'MissionActionInput' })
 
+/**
+ * Libération : l'UI n'envoie que la garde `expectedUpdatedAt` ; une session (jeton d'agent) prouve
+ * qu'elle tient la mission par `session` et `token` (ceux de `take`).
+ */
+export const ReleaseMissionInputSchema = z
+  .object({
+    expectedUpdatedAt,
+    session: SessionLabelSchema.optional(),
+    repo: RepoSchema.nullable().optional(),
+    token: z.string().min(1).max(200).optional(),
+  })
+  .meta({ id: 'ReleaseMissionInput' })
+
 export const DropMissionInputSchema = z
   .object({ reason: z.string().min(1).max(MISSION_REASON_MAX_LENGTH), expectedUpdatedAt })
   .meta({ id: 'DropMissionInput' })

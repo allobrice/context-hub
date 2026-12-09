@@ -5,12 +5,20 @@
 import { toContextId, type ContextId } from '@context-hub/domain/context/types.ts'
 
 import { hashApiToken } from '../application/auth/apiToken.ts'
+import type { AuthChannel } from '../application/auth/channel.ts'
+import {
+  hashSessionId,
+  SESSION_ABSOLUTE_MS,
+  SESSION_IDLE_MS,
+} from '../application/auth/UiAuthService.ts'
 import type { LiveChanges } from '../application/ports/LiveChanges.ts'
 import type { Clock } from '../application/ports/Clock.ts'
 import type { LogFields, Logger } from '../application/ports/Logger.ts'
-import { toUserId } from '../application/viewer.ts'
+import { toUserId, type UserId } from '../application/viewer.ts'
 import { composeServer, type UiAuthOptions } from '../composition.ts'
 import { createLiveRelay } from '../infrastructure/events/LiveRelay.ts'
+import { authCookies } from '../interfaces/http/authCookies.ts'
+import { CSRF_HEADER } from '../interfaces/http/middleware/authenticate.ts'
 import { PgliteListenSource } from '../infrastructure/events/PgliteListenSource.ts'
 import { createTestDatabase, TEST_TOKEN, type TestDatabase } from './testDatabase.ts'
 
@@ -42,6 +50,12 @@ export interface RequestOptions {
   readonly rawBody?: string
   /** Jeton Bearer ; null pour une requête anonyme. Défaut : jeton de Brice. */
   readonly token?: string | null
+  /**
+   * Canal de la requête, pour Brice et Camille (`TEST_TOKEN`, `CAMILLE_TOKEN`). `ui` (défaut) : la
+   * session cookie de l'utilisateur du jeton, avec `Origin` et jeton CSRF, comme le front ; `agent` :
+   * le jeton en Bearer, comme une session Claude Code. Tout autre jeton part toujours en Bearer.
+   */
+  readonly channel?: AuthChannel
   readonly headers?: Record<string, string>
 }
 
@@ -111,6 +125,12 @@ function reservationTokens(): () => string {
   }
 }
 
+/** Utilisateurs de test dont `request` sait ouvrir une session cookie (canal `ui`). */
+const SESSION_USERS: ReadonlyMap<string, UserId> = new Map([
+  [TEST_TOKEN, toUserId('brice')],
+  [CAMILLE_TOKEN, toUserId('camille')],
+])
+
 export async function createTestApp({
   clock,
   demoMissions = true,
@@ -146,22 +166,68 @@ export async function createTestApp({
     newReservationToken: reservationTokens(),
     ...(uiAuth ? { uiAuth } : {}),
   })
+  const cookies = authCookies(WEB_ORIGIN)
+  /**
+   * En-têtes d'une requête du front pour `userId` : sa session cookie, rouverte si elle a expiré ou
+   * disparu (horloge avancée, déconnexion). Ouvertures sérialisées : des requêtes concurrentes ne
+   * créent pas deux fois la même session.
+   */
+  let opening: Promise<unknown> = Promise.resolve()
+  const sessionHeaders = (userId: UserId): Promise<Record<string, string>> => {
+    const run = opening.then(() => ensureSession(userId))
+    opening = run.catch(() => undefined)
+    return run
+  }
+  const ensureSession = async (userId: UserId): Promise<Record<string, string>> => {
+    const sessionId = `test-session-${userId}`
+    const csrfToken = `test-csrf-${userId}`
+    const idHash = hashSessionId(sessionId)
+    const at = database.clock.now()
+    const headers = {
+      Cookie: `${cookies.session}=${sessionId}`,
+      Origin: WEB_ORIGIN,
+      [CSRF_HEADER]: csrfToken,
+    }
+    if ((await database.uiSessions.find(idHash, at)) !== null) return headers
+    await database.uiSessions.delete(idHash)
+    await database.uiSessions.create({
+      idHash,
+      userId,
+      csrfToken,
+      at,
+      idleExpiresAt: new Date(at.getTime() + SESSION_IDLE_MS),
+      absoluteExpiresAt: new Date(at.getTime() + SESSION_ABSOLUTE_MS),
+      userAgent: null,
+      ip: null,
+    })
+    return headers
+  }
   return {
     database,
     logs,
     maintenance,
-    request: (path, { method = 'GET', body, rawBody, token = TEST_TOKEN, headers = {} } = {}) => {
+    request: async (
+      path,
+      { method = 'GET', body, rawBody, token = TEST_TOKEN, channel = 'ui', headers = {} } = {},
+    ) => {
       const payload = rawBody ?? (body === undefined ? undefined : JSON.stringify(body))
+      const sessionUser = token === null ? undefined : SESSION_USERS.get(token)
+      const auth =
+        token === null
+          ? {}
+          : channel === 'ui' && sessionUser !== undefined
+            ? await sessionHeaders(sessionUser)
+            : { Authorization: `Bearer ${token}` }
       const init: RequestInit = {
         method,
         headers: {
-          ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
+          ...auth,
           ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }),
           ...headers,
         },
         ...(payload === undefined ? {} : { body: payload }),
       }
-      return Promise.resolve(app.request(path, init))
+      return app.request(path, init)
     },
     fetch: (input, init) => {
       const url = new URL(input)

@@ -715,6 +715,12 @@ describe('missions', () => {
         '/api/missions/take',
         '/api/missions/perf-lcp-carrousel/release',
       ])
+      // Preuve de détention : la libération par un jeton d'agent exige la session et son jeton.
+      expect(calls[1]?.body).toEqual({
+        session: 'front-aaaa',
+        repo: 'allovoisins/front',
+        token: 'chmr_secret-token',
+      })
       expect(text).toContain('état local n’a pas pu être écrit')
       expect(text).toContain('relâchée')
       expect(text).not.toContain('│ ## Objectif')
@@ -1768,6 +1774,8 @@ describe('mode ouvrier (/context-hub:worker)', () => {
       '/api/missions/take',
       '/api/missions/badge-web-ecran/release',
     ])
+    expect(calls[1]?.body).toHaveProperty('session')
+    expect(calls[1]?.body).toMatchObject({ token: 'chmr_worker-token' })
     expect(text).toContain('état local n’a pas pu être écrit')
     expect(text).toContain('Le mode ouvrier n’est PAS ouvert')
     expect(text).not.toContain('exécute sans redemander')
