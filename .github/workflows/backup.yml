@@ -46,7 +46,9 @@ jobs:
         with:
           persist-credentials: false
       - name: shellcheck
-        run: docker run --rm -v "$PWD/deploy/backup:/mnt" -w /mnt koalaman/shellcheck:stable -s bash *.sh
+        # Le glob est développé par le shell de l'étape : lancer depuis le dossier des scripts.
+        working-directory: deploy/backup
+        run: docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable -s bash *.sh
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
