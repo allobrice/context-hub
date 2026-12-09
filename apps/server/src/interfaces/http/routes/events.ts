@@ -36,6 +36,12 @@ function documentEventsRoute(app: OpenAPIHono<AppEnv>): void {
   })
 }
 
+/** En-têtes du flux, en plus de ceux de `streamSSE`. */
+const SSE_HEADERS = [
+  ['Cache-Control', 'no-cache, no-transform'],
+  ['X-Accel-Buffering', 'no'],
+] as const
+
 export function registerEventsRoutes(
   app: OpenAPIHono<AppEnv>,
   live: LiveChanges,
@@ -97,9 +103,12 @@ export function registerEventsRoutes(
         unsubscribe()
       }
     })
-    // `streamSSE` impose `Cache-Control: no-cache` : on y ajoute `no-transform` (proxys).
-    response.headers.set('Cache-Control', 'no-cache, no-transform')
-    response.headers.set('X-Accel-Buffering', 'no')
+    // `streamSSE` impose `Cache-Control: no-cache` : on y ajoute `no-transform` (proxys). Posé aussi
+    // sur le contexte : Hono y recopie ses en-têtes sur la réponse finale (session cookie de l'UI).
+    for (const [name, value] of SSE_HEADERS) {
+      response.headers.set(name, value)
+      c.header(name, value)
+    }
     return response
   })
 }

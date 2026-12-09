@@ -144,7 +144,7 @@ function freshnessLine(commit, files, changed) {
  * dossier de données absent), la session tiendrait côté serveur une mission dont elle a perdu le
  * jeton : elle est relâchée par l'API, sinon slug et jeton sont donnés pour `mission_release`.
  * @param {Deps} deps
- * @param {{ slug: string, token: string, label: string }} mission
+ * @param {{ slug: string, token: string, label: string, repo: string }} mission
  * @param {() => void} write
  * @returns {Promise<string | null>} null si tout est écrit, sinon le compte rendu de l'échec
  */
@@ -162,7 +162,8 @@ async function rememberTaken(deps, mission, write) {
     const lost = `Échec : la mission « ${mission.slug} » a été prise, mais son état local n’a pas pu être écrit (${why}, dossier ${deps.config.dataDir})`
     const released = await deps.api.post(
       `/api/missions/${encodeURIComponent(mission.slug)}/release`,
-      {},
+      // Preuve de détention : une session ne relâche que la mission qu'elle tient.
+      { session: mission.label, repo: mission.repo, token: mission.token },
       TIMEOUT_MS.release,
     )
     return released.kind === 'ok'
@@ -372,16 +373,20 @@ export async function takeMission(input, deps, target, location) {
   }
   const report = isRecord(taken) ? takenReport(taken, session, deps, location.root, null) : null
   if (report === null) return 'Échec : réponse inattendue du serveur.'
-  const lost = await rememberTaken(deps, { ...report, label: session.label }, () => {
-    writeMissionState(deps.config.dataDir, input.session_id, {
-      version: 1,
-      slug: report.slug,
-      token: report.token,
-      label: session.label,
-      repo: session.repo,
-      takenAt: deps.now().toISOString(),
-    })
-  })
+  const lost = await rememberTaken(
+    deps,
+    { ...report, label: session.label, repo: session.repo },
+    () => {
+      writeMissionState(deps.config.dataDir, input.session_id, {
+        version: 1,
+        slug: report.slug,
+        token: report.token,
+        label: session.label,
+        repo: session.repo,
+        takenAt: deps.now().toISOString(),
+      })
+    },
+  )
   return lost ?? report.text
 }
 
@@ -748,18 +753,22 @@ async function workerTake(input, deps, worker, root, { classify, reserved, openi
       ? { text: `${NOT_OPENED} : réponse inattendue du serveur à la prise.`, open: false }
       : { text: 'Mode ouvrier : réponse inattendue du serveur à la prise.', open: true }
   }
-  const lost = await rememberTaken(deps, { ...report, label: worker.label }, () => {
-    if (opening) writeWorkerState(deps.config.dataDir, input.session_id, worker)
-    writeMissionState(deps.config.dataDir, input.session_id, {
-      version: 1,
-      slug: report.slug,
-      token: report.token,
-      label: worker.label,
-      repo: worker.repo,
-      takenAt: deps.now().toISOString(),
-      ...(report.covered ? { batch: worker.batch, stale: report.stale } : {}),
-    })
-  })
+  const lost = await rememberTaken(
+    deps,
+    { ...report, label: worker.label, repo: worker.repo },
+    () => {
+      if (opening) writeWorkerState(deps.config.dataDir, input.session_id, worker)
+      writeMissionState(deps.config.dataDir, input.session_id, {
+        version: 1,
+        slug: report.slug,
+        token: report.token,
+        label: worker.label,
+        repo: worker.repo,
+        takenAt: deps.now().toISOString(),
+        ...(report.covered ? { batch: worker.batch, stale: report.stale } : {}),
+      })
+    },
+  )
   if (lost === null) return { text: report.text, open: true, taken: true }
   // À l'ouverture, un échec n'ouvre rien (l'état ouvrier a pu être écrit avant l'échec).
   if (opening) closeWorker(input, deps)

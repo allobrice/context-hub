@@ -8,6 +8,7 @@ import { z } from 'zod'
 import {
   ClaimConflictErrorSchema,
   ForbiddenOriginErrorSchema,
+  HumanChannelRequiredErrorSchema,
   WorkspaceClosedErrorSchema,
   WorkspaceForbiddenErrorSchema,
   WorkspaceRuleErrorSchema,
@@ -43,7 +44,11 @@ const TAG = 'Workspaces'
 const { 400: invalid, 401: unauthorized, 404: notFound } = ERROR_RESPONSES
 
 const forbidden = json(
-  z.union([WorkspaceForbiddenErrorSchema, ForbiddenOriginErrorSchema]),
+  z.union([
+    WorkspaceForbiddenErrorSchema,
+    ForbiddenOriginErrorSchema,
+    HumanChannelRequiredErrorSchema,
+  ]),
   'Non membre du workspace, ou mutation depuis une origine étrangère',
 )
 const gone = json(WorkspaceClosedErrorSchema, 'Workspace fermé : lecture seule')
@@ -121,7 +126,7 @@ const createWorkspaceRoute = createRoute({
     201: json(WorkspaceDetailSchema, 'Workspace créé'),
     400: invalid,
     401: unauthorized,
-    403: json(ForbiddenOriginErrorSchema, 'Mutation depuis une origine étrangère (CSRF)'),
+    403: ERROR_RESPONSES[403],
     422: rejected,
   },
 })

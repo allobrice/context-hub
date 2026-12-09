@@ -8,6 +8,7 @@ import { z } from 'zod'
 
 import {
   ForbiddenOriginErrorSchema,
+  HumanChannelRequiredErrorSchema,
   MissionConflictErrorSchema,
   MissionPrerequisitesUnstableErrorSchema,
   MissionReservationErrorSchema,
@@ -21,6 +22,7 @@ import {
   CreateMissionInputSchema,
   DropMissionInputSchema,
   MissionActionInputSchema,
+  ReleaseMissionInputSchema,
   MissionBatchPurgeSchema,
   MissionBatchSchema,
   MissionDetailSchema,
@@ -38,6 +40,7 @@ import {
 import { RepoSchema } from '@context-hub/domain/schemas/sessions.ts'
 
 import type { MissionService } from '../../../application/missions/MissionService.ts'
+import { HUMAN_CHANNEL_REQUIRED } from '../channelPolicy.ts'
 import type { AppEnv } from '../env.ts'
 import { ERROR_RESPONSES, json } from '../schemas.ts'
 
@@ -45,7 +48,11 @@ const TAG = 'Missions'
 const { 400: invalid, 401: unauthorized, 404: notFound } = ERROR_RESPONSES
 
 const forbidden = json(
-  z.union([MissionReservationErrorSchema, ForbiddenOriginErrorSchema]),
+  z.union([
+    MissionReservationErrorSchema,
+    ForbiddenOriginErrorSchema,
+    HumanChannelRequiredErrorSchema,
+  ]),
   'Jeton de réservation invalide, ou mutation depuis une origine étrangère',
 )
 const conflict = json(
@@ -58,7 +65,11 @@ const rejected = json(
 )
 /** Création rattachée à un workspace : mêmes codes que les routes `/api/workspaces`. */
 const createForbidden = json(
-  z.union([WorkspaceForbiddenErrorSchema, ForbiddenOriginErrorSchema]),
+  z.union([
+    WorkspaceForbiddenErrorSchema,
+    ForbiddenOriginErrorSchema,
+    HumanChannelRequiredErrorSchema,
+  ]),
   'Créateur non membre du workspace de rattachement, ou mutation depuis une origine étrangère',
 )
 const prerequisitesUnstable = json(
@@ -203,10 +214,15 @@ const validateRoute = guardedActionRoute(
   'validate',
   'Valide une mission à valider : elle devient prête',
 )
-const releaseRoute = guardedActionRoute(
-  'release',
-  'Libère une mission en cours : elle redevient prête',
-)
+const releaseRoute = createRoute({
+  method: 'post',
+  path: '/api/missions/{slug}/release',
+  tags: [TAG],
+  summary:
+    'Libère une mission en cours : elle redevient prête. UI : garde `expectedUpdatedAt` facultative ; jeton d’agent : `session` et `token` de la prise obligatoires',
+  request: { params: SlugParams, ...optionalBody(ReleaseMissionInputSchema) },
+  responses: { ...actionResponses, 200: json(MissionDetailSchema, 'Mission après l’action') },
+})
 const dropRoute = createRoute({
   method: 'post',
   path: '/api/missions/{slug}/drop',
@@ -301,16 +317,23 @@ export function registerMissionRoutes(app: OpenAPIHono<AppEnv>, missions: Missio
     ),
   )
 
-  app.openapi(releaseRoute, async (c) =>
-    c.json(
-      await missions.release(
-        c.var.viewer,
-        c.req.valid('param').slug,
-        c.req.valid('json').expectedUpdatedAt,
-      ),
-      200,
-    ),
-  )
+  app.openapi(releaseRoute, async (c) => {
+    const { slug } = c.req.valid('param')
+    const input = c.req.valid('json')
+    if (c.var.channel === 'ui') {
+      return c.json(await missions.release(c.var.viewer, slug, input.expectedUpdatedAt), 200)
+    }
+    // Jeton d'agent : seule la session qui tient la mission la relâche, jamais « en humain ».
+    if (input.session === undefined || input.token === undefined) {
+      return c.json(HUMAN_CHANNEL_REQUIRED, 403)
+    }
+    await missions.releaseBySession(c.var.viewer, slug, {
+      session: input.session,
+      repo: input.repo ?? null,
+      token: input.token,
+    })
+    return c.json(await missions.get(c.var.viewer, slug), 200)
+  })
 
   app.openapi(dropRoute, async (c) =>
     c.json(

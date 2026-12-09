@@ -631,7 +631,11 @@ La CI GitHub Actions (`.github/workflows/ci.yml`) lance sur chaque PR et chaque 
 ## Sécurité
 
 - **Jetons** : 256 bits aléatoires, préfixe `chub_`. Seul leur hash sha-256 est stocké. Toutes les
-  routes exigent `Authorization: Bearer`, sauf `/api/health`.
+  routes exigent une authentification (jeton Bearer ou session cookie de l'UI), sauf `/api/health`
+  et la connexion.
+- **Humain ou agent** : un jeton d'API est celui d'une session Claude Code. Il ne fait pas les
+  actions humaines (valider ou créer une mission prête, écrire un contexte, la taxonomie, administrer
+  un workspace) : 403 `HUMAN_CHANNEL_REQUIRED`. Elles exigent l'UI connectée.
 - **Le contenu est une donnée non fiable**, partout. Le Markdown est rendu assaini
   (`rehype-sanitize`). Le serveur MCP présente contextes et entrées de journal comme des données
   attribuées, jamais comme des instructions.

@@ -154,6 +154,7 @@ describe('session cookie', () => {
   it('donne la priorité au jeton Bearer sur le cookie (canal agent)', async () => {
     const { session } = await githubLogin()
     const response = await api.request('/api/auth/me', {
+      channel: 'agent',
       headers: { Cookie: `chub_session=${session}` },
     })
     expect(await response.json()).toMatchObject({

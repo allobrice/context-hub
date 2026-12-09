@@ -12,6 +12,8 @@ import { CsrfToken, csrfMiddleware } from '../../src/infrastructure/http/csrf.ts
 import { HttpSessionRepository } from '../../src/infrastructure/http/HttpSessionRepository.ts'
 import { HttpTaxonomyRepository } from '../../src/infrastructure/http/HttpTaxonomyRepository.ts'
 import {
+  browserFetch,
+  DEV_LOGIN_ENV,
   removeTemplate,
   seedTemplate,
   startServer,
@@ -19,17 +21,12 @@ import {
   type SeededTemplate,
 } from './testServer.ts'
 
-const WEB_ORIGIN = 'http://localhost:5173'
-
 let template: SeededTemplate
 let server: RunningServer
 
 beforeAll(async () => {
   template = await seedTemplate()
-  server = await startServer(template, {
-    CONTEXT_HUB_AUTH_DEV_LOGIN: '1',
-    CONTEXT_HUB_WEB_ORIGIN: WEB_ORIGIN,
-  })
+  server = await startServer(template, DEV_LOGIN_ENV)
 }, 60_000)
 
 afterAll(async () => {
@@ -39,21 +36,7 @@ afterAll(async () => {
 
 /** Navigateur simulé : un cookie de session, l'Origin du front. */
 function browser(withCsrf = true) {
-  let cookie: string | null = null
-  const fetch = async (info: RequestInfo | URL): Promise<Response> => {
-    const request = info instanceof Request ? info : new Request(info)
-    const headers = new Headers(request.headers)
-    headers.set('Origin', WEB_ORIGIN)
-    headers.set('Sec-Fetch-Site', 'same-origin')
-    if (cookie !== null) headers.set('Cookie', cookie)
-    const response = await globalThis.fetch(new Request(request, { headers }))
-    const setCookie = response.headers.get('Set-Cookie')
-    if (setCookie !== null) {
-      const pair = setCookie.split(';')[0] ?? ''
-      cookie = pair.endsWith('=') ? null : pair
-    }
-    return response
-  }
+  const fetch = browserFetch()
   const client = createApiClient({ baseUrl: server.baseUrl, fetch })
   const csrf = new CsrfToken()
   if (withCsrf) client.use(csrfMiddleware(csrf))

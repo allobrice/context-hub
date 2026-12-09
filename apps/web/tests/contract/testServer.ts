@@ -130,3 +130,34 @@ export async function startServer(
 export function removeTemplate(template: SeededTemplate): Promise<void> {
   return asAdmin(`DROP DATABASE IF EXISTS ${template.database} WITH (FORCE)`)
 }
+
+/** Origine du front attendue par le serveur de test (défaut de `CONTEXT_HUB_WEB_ORIGIN`). */
+export const WEB_ORIGIN = 'http://localhost:5173'
+
+/** Variables d'un serveur qui accepte la connexion de dev (session cookie de l'UI). */
+export const DEV_LOGIN_ENV = {
+  CONTEXT_HUB_AUTH_DEV_LOGIN: '1',
+  CONTEXT_HUB_WEB_ORIGIN: WEB_ORIGIN,
+} as const
+
+/**
+ * `fetch` d'un navigateur sur le front : garde le cookie de session et envoie l'`Origin` du front,
+ * comme pour une requête de même origine.
+ */
+export function browserFetch(): typeof globalThis.fetch {
+  let cookie: string | null = null
+  return async (info, init) => {
+    const request = new Request(info, init)
+    const headers = new Headers(request.headers)
+    headers.set('Origin', WEB_ORIGIN)
+    headers.set('Sec-Fetch-Site', 'same-origin')
+    if (cookie !== null) headers.set('Cookie', cookie)
+    const response = await globalThis.fetch(new Request(request, { headers }))
+    const setCookie = response.headers.get('Set-Cookie')
+    if (setCookie !== null) {
+      const pair = setCookie.split(';')[0] ?? ''
+      cookie = pair.endsWith('=') ? null : pair
+    }
+    return response
+  }
+}

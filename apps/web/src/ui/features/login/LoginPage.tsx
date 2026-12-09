@@ -10,7 +10,7 @@ import { Field, TextInput } from '../../components/Field/Field.tsx'
 import { failureMessage } from '../../lib/errors.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { queryKeys, useCurrentSession } from '../../app/queries.ts'
-import { loginErrorMessage } from './loginMessages.ts'
+import { loginErrorMessage, providersErrorMessage } from './loginMessages.ts'
 import styles from './LoginPage.module.scss'
 
 /** Page où revenir : jamais l'écran de connexion lui-même (boucle). */
@@ -65,7 +65,7 @@ export function LoginPage() {
         )}
         {providers.isError && (
           <p role="alert" className={styles.error}>
-            Le serveur Context Hub ne répond pas. {failureMessage(providers.error)}
+            {providersErrorMessage(providers.error)}
           </p>
         )}
         {offered?.github === true && (

@@ -34,6 +34,7 @@ type Schemas = components['schemas']
 export type ApiErrorBody =
   | Schemas['UnauthorizedError']
   | Schemas['ForbiddenOriginError']
+  | Schemas['HumanChannelRequiredError']
   | Schemas['NotFoundError']
   | Schemas['VersionConflictError']
   | Schemas['NoDraftError']
@@ -58,6 +59,7 @@ export type ApiErrorBody =
 const API_ERROR_CODES: ReadonlySet<string> = new Set<ApiErrorBody['code']>([
   'UNAUTHORIZED',
   'FORBIDDEN_ORIGIN',
+  'HUMAN_CHANNEL_REQUIRED',
   'NOT_FOUND',
   'VERSION_CONFLICT',
   'NO_DRAFT',
@@ -135,6 +137,7 @@ export function toError(body: ApiErrorBody, response: Response): Error {
     case 'MISSION_PREREQUISITES_UNSTABLE':
       return new MissionPrerequisitesUnstableError(body.details.rereads)
     case 'FORBIDDEN_ORIGIN':
+    case 'HUMAN_CHANNEL_REQUIRED':
     case 'NO_DRAFT':
     case 'VALIDATION_FAILED':
     case 'INTERNAL':

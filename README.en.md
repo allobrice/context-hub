@@ -632,7 +632,11 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs on every PR and every push t
 ## Security
 
 - **Tokens**: 256 random bits, `chub_` prefix. Only their sha-256 hash is stored. Every route
-  requires `Authorization: Bearer`, except `/api/health`.
+  requires authentication (Bearer token or the UI's session cookie), except `/api/health` and
+  sign-in.
+- **Human or agent**: an API token belongs to a Claude Code session. It cannot perform human actions
+  (validate or create a ready mission, write a context, the taxonomy, manage a workspace): 403
+  `HUMAN_CHANNEL_REQUIRED`. They require the signed-in UI.
 - **Content is untrusted data**, everywhere. Markdown is rendered sanitized (`rehype-sanitize`). The
   MCP server presents contexts and log entries as attributed data, never as instructions.
 - **Secrets**:
