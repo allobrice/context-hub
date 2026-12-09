@@ -24,8 +24,11 @@ const EnvSchema = z.object({
   /** Seule origine autorisée par CORS : le front. */
   CONTEXT_HUB_WEB_ORIGIN: z.url().default('http://localhost:5173'),
   CONTEXT_HUB_WORKSPACE_NAME: z.string().min(1).default('Espace AlloVoisins'),
-  /** Noms d'hôte acceptés dans `Host` sur /mcp, séparés par des virgules (DNS rebinding). */
-  CONTEXT_HUB_ALLOWED_HOSTS: z.string().default('localhost,127.0.0.1,[::1]'),
+  /**
+   * Noms d'hôte acceptés dans `Host` sur `/api` et `/mcp`, séparés par des virgules (DNS rebinding,
+   * requêtes adressées à un autre nom). Défaut : celui du front, ou les noms loopback en local.
+   */
+  CONTEXT_HUB_ALLOWED_HOSTS: optional,
   /** GitHub App de connexion de l'UI : les trois ensemble, avec la clé de chiffrement. */
   CONTEXT_HUB_GITHUB_CLIENT_ID: optional,
   CONTEXT_HUB_GITHUB_CLIENT_SECRET: optional,
@@ -141,6 +144,21 @@ export function readServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
       'CONTEXT_HUB_AUTH_DEV_LOGIN : réservé au dev, avec CONTEXT_HUB_WEB_ORIGIN en http loopback',
     )
   }
+  const loopback = LOOPBACK.has(web.hostname)
+  if (web.protocol !== 'https:' && !loopback) {
+    issues.push(
+      'CONTEXT_HUB_WEB_ORIGIN : HTTPS obligatoire hors de la machine locale (cookies Secure, jetons en clair sinon)',
+    )
+  }
+  const allowedHosts =
+    data.CONTEXT_HUB_ALLOWED_HOSTS?.split(',')
+      .map((host) => host.trim().toLowerCase())
+      .filter(Boolean) ?? (loopback ? [...LOOPBACK] : [web.hostname])
+  if (!allowedHosts.includes(web.hostname)) {
+    issues.push(
+      `CONTEXT_HUB_ALLOWED_HOSTS : doit contenir ${web.hostname}, l'hôte du front (CONTEXT_HUB_WEB_ORIGIN)`,
+    )
+  }
   if (issues.length > 0) throw new Error(`Configuration invalide\n${issues.join('\n')}`)
   return {
     databaseUrl: data.DATABASE_URL,
@@ -148,9 +166,7 @@ export function readServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     port: data.CONTEXT_HUB_PORT,
     webOrigin: web.origin,
     workspaceName: data.CONTEXT_HUB_WORKSPACE_NAME,
-    allowedHosts: data.CONTEXT_HUB_ALLOWED_HOSTS.split(',')
-      .map((host) => host.trim())
-      .filter(Boolean),
+    allowedHosts,
     github,
     githubLinks,
     encryptionKey,

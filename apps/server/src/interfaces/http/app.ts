@@ -19,6 +19,7 @@ import type { AppEnv } from './env.ts'
 import { handleError, notFound, validationHook } from './errors.ts'
 import { authenticate, CSRF_HEADER } from './middleware/authenticate.ts'
 import { rejectCrossOriginMutations } from './middleware/rejectCrossOriginMutations.ts'
+import { rejectForeignHost } from './middleware/rejectForeignHost.ts'
 import { requireHumanChannel } from './channelPolicy.ts'
 import { requestLogging } from './middleware/requestLogging.ts'
 import { PUBLIC_AUTH_PATHS, registerAuthRoutes } from './routes/auth.ts'
@@ -54,6 +55,8 @@ export interface HttpAppDependencies {
   readonly logger: Logger
   /** Seule origine autorisée par CORS (le front). */
   readonly webOrigin: string
+  /** Noms d'hôte acceptés dans `Host` sur `/api` (sauf la sonde de santé). */
+  readonly allowedHosts: readonly string[]
 }
 
 export const OPENAPI_DOCUMENT = {
@@ -73,6 +76,7 @@ export function createHttpApp(deps: HttpAppDependencies): OpenAPIHono<AppEnv> {
 
   app.use('*', requestId())
   app.use('*', requestLogging(deps.logger))
+  app.use('/api/*', rejectForeignHost(deps.allowedHosts, new Set([HEALTH_PATH])))
   app.use(
     '/api/*',
     cors({

@@ -9,12 +9,21 @@ import { composeServer } from './composition.ts'
 import { readServerConfig } from './infrastructure/config/env.ts'
 import { AesGcmCipher } from './infrastructure/crypto/AesGcmCipher.ts'
 import { openDatabase } from './infrastructure/db/connection.ts'
+import { acquireInstanceLock } from './infrastructure/db/instanceLock.ts'
 import { createLiveRelay } from './infrastructure/events/LiveRelay.ts'
 import { PgListenSource } from './infrastructure/events/PgListenSource.ts'
 import { GitHubIdentityProvider } from './infrastructure/identity/GitHubIdentityProvider.ts'
 import { consoleLogger } from './infrastructure/logging/jsonLogger.ts'
 
 const config = readServerConfig()
+// Une seule instance par base, prise avant les migrations ; perdue (connexion coupée), le serveur
+// s'arrête : le superviseur (Docker `restart`) le relance, qui reprend le verrou s'il est libre.
+const instanceLock = await acquireInstanceLock(config.databaseUrl, {
+  onLost: (error) => {
+    consoleLogger.error('instance_lock.lost', { error: error.message })
+    process.exit(1)
+  },
+})
 const database = await openDatabase(config.databaseUrl, {
   // Connexion inactive perdue (Postgres redémarré) : le pool en rouvre une à la requête suivante.
   onPoolError: (error) => {
@@ -76,7 +85,7 @@ function shutdown(): void {
   void Promise.allSettled([mcp.close(), live.close()]).then(async () => {
     shutdownController.abort()
     await closeHttpServer(server, SHUTDOWN_GRACE_MS)
-    await database.close().finally(() => process.exit(0))
+    await database.close().finally(() => instanceLock.release().finally(() => process.exit(0)))
   })
 }
 

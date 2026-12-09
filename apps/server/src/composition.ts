@@ -78,8 +78,15 @@ export interface CompositionOptions {
 }
 
 /** Origines locales, plus celle du front : les autres sont refusées sur /mcp (403). */
+const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]']
+
+/**
+ * Origines acceptées sur `/mcp` : l'hôte du front ; en local, aussi les noms loopback (inspecteur
+ * MCP). Un serveur déployé n'accepte que son propre nom.
+ */
 function allowedOrigins(webOrigin: string): string[] {
-  return ['localhost', '127.0.0.1', '[::1]', new URL(webOrigin).hostname]
+  const { hostname } = new URL(webOrigin)
+  return LOOPBACK_HOSTS.includes(hostname) ? [...LOOPBACK_HOSTS] : [hostname]
 }
 
 const newContextId = (): ContextId => toContextId(`ctx-${randomUUID()}`)
@@ -159,6 +166,7 @@ export function composeServer(db: Db, options: CompositionOptions) {
     ...(options.shutdownSignal ? { shutdownSignal: options.shutdownSignal } : {}),
     logger: options.logger,
     webOrigin: options.webOrigin,
+    allowedHosts: options.allowedHosts,
   })
   const mcp = mountMcp(app, {
     auth,

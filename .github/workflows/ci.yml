@@ -61,7 +61,7 @@ jobs:
   images:
     name: Images Docker
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -72,3 +72,25 @@ jobs:
       - run: docker compose build
         env:
           POSTGRES_PASSWORD: ci-build-only
+      # Compose de production : syntaxe et variables obligatoires (valeurs factices).
+      - name: Compose de production (config)
+        run: |
+          printf '{}' > "$RUNNER_TEMP/acmedns.json"
+          docker compose -f docker-compose.prod.yml config -q
+        env:
+          POSTGRES_PASSWORD: ci
+          CONTEXT_HUB_DOMAIN: mnemosyne.example.com
+          CONTEXT_HUB_BIND_IP: 127.0.0.1
+          CONTEXT_HUB_GITHUB_CLIENT_ID: ci
+          CONTEXT_HUB_GITHUB_CLIENT_SECRET: ci
+          CONTEXT_HUB_GITHUB_ORG: ci
+          CONTEXT_HUB_ENCRYPTION_KEY: ci
+          CONTEXT_HUB_ACMEDNS_FILE: ${{ runner.temp }}/acmedns.json
+      # Frontal de production : Caddy avec le module acme-dns, Caddyfile validé (modules compris).
+      - name: Frontal de production (build + caddy validate)
+        run: |
+          docker build -f deploy/proxy/Dockerfile --build-arg CONTEXT_HUB_DOMAIN=mnemosyne.example.com -t context-hub-proxy:ci .
+          printf '{"username":"u","password":"p","subdomain":"s","server_url":"https://acme.example.com"}' > "$RUNNER_TEMP/acmedns.json"
+          docker run --rm -e CONTEXT_HUB_DOMAIN=mnemosyne.example.com \
+            -v "$RUNNER_TEMP/acmedns.json:/run/secrets/acmedns:ro" \
+            context-hub-proxy:ci caddy validate --config /etc/caddy/Caddyfile

@@ -221,6 +221,7 @@ export async function createTestApp({
       const init: RequestInit = {
         method,
         headers: {
+          Host: 'localhost',
           ...auth,
           ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }),
           ...headers,

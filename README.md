@@ -337,20 +337,20 @@ depuis l'hôte (`pnpm dev`, `db:*`).
 > Hors conteneur, le serveur lit le `.env` racine puis `apps/server/.env.local` (qui l'emporte). Dans le
 > conteneur, `docker-compose.yml` fournit ces variables.
 
-| Variable                                                           | Défaut                      | Rôle                                                                                                      |
-| ------------------------------------------------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                     | (obligatoire)               | Base Postgres (`postgres://utilisateur:mot-de-passe@hôte:port/base`).                                     |
-| `CONTEXT_HUB_HOST`                                                 | `127.0.0.1`                 | Interface d'écoute (locale uniquement par défaut).                                                        |
-| `CONTEXT_HUB_PORT`                                                 | `8787`                      | Port HTTP.                                                                                                |
-| `CONTEXT_HUB_WEB_ORIGIN`                                           | `http://localhost:5173`     | Seule origine autorisée par CORS sur `/api`.                                                              |
-| `CONTEXT_HUB_WORKSPACE_NAME`                                       | `Espace AlloVoisins`        | Nom de l'espace affiché dans l'UI.                                                                        |
-| `CONTEXT_HUB_ALLOWED_HOSTS`                                        | `localhost,127.0.0.1,[::1]` | Hôtes acceptés dans le header `Host` sur `/mcp` (protection DNS rebinding).                               |
-| `CONTEXT_HUB_GITHUB_CLIENT_ID`, `CONTEXT_HUB_GITHUB_CLIENT_SECRET` | (aucun)                     | GitHub App de connexion de l'UI. Avec `CONTEXT_HUB_GITHUB_ORG` et `CONTEXT_HUB_ENCRYPTION_KEY`.           |
-| `CONTEXT_HUB_GITHUB_ORG`                                           | (aucun)                     | Org dont il faut être membre actif (ex. `AlloVoisins`).                                                   |
-| `CONTEXT_HUB_GITHUB_TEAM`                                          | (aucun)                     | Slug d'une team de l'org pour restreindre l'accès (facultatif).                                           |
-| `CONTEXT_HUB_GITHUB_LINKS`                                         | (vide)                      | Comptes existants à rattacher au premier login : `brice=allobrice,…` (identifiant=login GitHub).          |
-| `CONTEXT_HUB_ENCRYPTION_KEY`                                       | (aucun)                     | Clé AES-256 des refresh tokens GitHub stockés (`openssl rand -base64 32`), hors base et hors sauvegardes. |
-| `CONTEXT_HUB_AUTH_DEV_LOGIN`                                       | (vide)                      | `1` : connexion de dev sans GitHub (`POST /api/auth/dev-login`), refusée hors front http loopback.        |
+| Variable                                                           | Défaut                  | Rôle                                                                                                      |
+| ------------------------------------------------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                     | (obligatoire)           | Base Postgres (`postgres://utilisateur:mot-de-passe@hôte:port/base`).                                     |
+| `CONTEXT_HUB_HOST`                                                 | `127.0.0.1`             | Interface d'écoute (locale uniquement par défaut).                                                        |
+| `CONTEXT_HUB_PORT`                                                 | `8787`                  | Port HTTP.                                                                                                |
+| `CONTEXT_HUB_WEB_ORIGIN`                                           | `http://localhost:5173` | Seule origine autorisée par CORS sur `/api`. `https://` obligatoire hors de la machine locale.            |
+| `CONTEXT_HUB_WORKSPACE_NAME`                                       | `Espace AlloVoisins`    | Nom de l'espace affiché dans l'UI.                                                                        |
+| `CONTEXT_HUB_ALLOWED_HOSTS`                                        | hôte du front           | Hôtes acceptés dans le header `Host` sur `/api` et `/mcp` (DNS rebinding). Local : noms loopback.         |
+| `CONTEXT_HUB_GITHUB_CLIENT_ID`, `CONTEXT_HUB_GITHUB_CLIENT_SECRET` | (aucun)                 | GitHub App de connexion de l'UI. Avec `CONTEXT_HUB_GITHUB_ORG` et `CONTEXT_HUB_ENCRYPTION_KEY`.           |
+| `CONTEXT_HUB_GITHUB_ORG`                                           | (aucun)                 | Org dont il faut être membre actif (ex. `AlloVoisins`).                                                   |
+| `CONTEXT_HUB_GITHUB_TEAM`                                          | (aucun)                 | Slug d'une team de l'org pour restreindre l'accès (facultatif).                                           |
+| `CONTEXT_HUB_GITHUB_LINKS`                                         | (vide)                  | Comptes existants à rattacher au premier login : `brice=allobrice,…` (identifiant=login GitHub).          |
+| `CONTEXT_HUB_ENCRYPTION_KEY`                                       | (aucun)                 | Clé AES-256 des refresh tokens GitHub stockés (`openssl rand -base64 32`), hors base et hors sauvegardes. |
+| `CONTEXT_HUB_AUTH_DEV_LOGIN`                                       | (vide)                  | `1` : connexion de dev sans GitHub (`POST /api/auth/dev-login`), refusée hors front http loopback.        |
 
 ### Front : `apps/web/.env.local`
 
@@ -644,10 +644,11 @@ La CI GitHub Actions (`.github/workflows/ci.yml`) lance sur chaque PR et chaque 
   - scan à l'édition ;
   - **rescan par le serveur** à la publication (refus 422) ;
   - dans les workspaces, les secrets sont remplacés par `[secret masqué]` avant stockage.
-- **`/mcp`** : validation du `Host` (DNS rebinding) et de l'`Origin`. Une session MCP est liée à
-  l'utilisateur qui l'a ouverte.
+- **`Host` validé sur `/api` et `/mcp`** (DNS rebinding), `Origin` sur `/mcp`. Une session MCP est
+  liée à l'utilisateur qui l'a ouverte.
 - **Réseau** : écoute sur `127.0.0.1` par défaut ; en conteneurs, ports publiés sur `127.0.0.1`
-  seulement. CORS limité à l'origine du front. L'UI s'authentifie par session cookie (connexion GitHub
+  seulement. Déployé : HTTPS obligatoire, CSP stricte, frontal seul publié (voir
+  [`docs/deploiement.md`](docs/deploiement.md)). CORS limité à l'origine du front. L'UI s'authentifie par session cookie (connexion GitHub
   ou de dev) : aucun proxy n'injecte de jeton.
 - **Journaux** : jamais de contenu de contexte, de corps d'entrée, de corps de requête ni de jeton.
 
@@ -746,15 +747,16 @@ context-hub/
 | [`apps/server/README.md`](apps/server/README.md)                       | Serveur : surface MCP, connexion à Claude Code, MCP Inspector.     |
 | [`packages/claude-plugin/README.md`](packages/claude-plugin/README.md) | Plugin : installation, identité de session, hooks, limites.        |
 | [`CLAUDE.md`](CLAUDE.md), `apps/*/CLAUDE.md`                           | Conventions de code, règles de dépendance, interdits.              |
+| [`docs/deploiement.md`](docs/deploiement.md)                           | Déploiement sur un VPS : TLS, GitHub App, compose de production.   |
 | [`ROADMAP.md`](ROADMAP.md)                                             | Hors périmètre de la v1 et risques résiduels acceptés.             |
 
 Principales limites de la v1 :
 
 - **Authentification** : jetons Bearer pour les sessions Claude Code (pas d'OAuth MCP) ; session
   cookie pour l'UI (GitHub App de l'org, ou connexion de dev).
-- **Une seule instance** de serveur et une seule équipe.
-- **Local seulement** : `docker compose` pour un poste, pas de déploiement (TLS, sauvegardes,
-  multi-utilisateurs : voir `ROADMAP.md`).
+- **Une seule instance** de serveur (verrou au démarrage) et une seule équipe.
+- **Déploiement** : compose de production et TLS ([`docs/deploiement.md`](docs/deploiement.md)) ;
+  sauvegardes planifiées et rotation des secrets à venir (voir `ROADMAP.md`).
 - **Temps réel de l'UI** (SSE) : chaque changement fait relire tous les abonnés, sans filtrage par
   portée ; la présence (vu il y a, échéances) est relue toutes les 30 s (voir `ROADMAP.md`).
 - **Plugin** : une écriture par Bash (`sed -i`, `>`) n'est pas bloquée.

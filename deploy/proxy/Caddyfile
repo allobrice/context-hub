@@ -1,0 +1,74 @@
+# Frontal de production de Context Hub. Un seul nom ({$CONTEXT_HUB_DOMAIN}), servi en HTTPS :
+#   /mcp        → serveur (sessions Claude Code, jeton d'agent en Bearer)
+#   /api/*      → serveur (UI : session cookie ; plugin : Bearer)
+#   le reste    → UI (fichiers du build Vite)
+# Certificat Let's Encrypt par challenge DNS-01 : le serveur est derrière le VPN, aucun challenge
+# HTTP ne peut l'atteindre. Le TXT est publié via acme-dns (CNAME `_acme-challenge` délégué), donc
+# aucun jeton capable de modifier la zone DNS de l'entreprise n'est présent ici.
+{
+	admin off
+	persist_config off
+	# Staging Let's Encrypt pour une première recette (limites de débit) :
+	# CONTEXT_HUB_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory
+	acme_ca {$CONTEXT_HUB_ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
+	servers {
+		# Pas d'HTTP/3 : UDP/443 n'est pas publié.
+		protocols h1 h2
+	}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		# Aucun script ni style inline (le thème initial est dans /theme-init.js), aucune ressource
+		# tierce ; images distantes jamais chargées (MarkdownView), d'où img-src sans https:.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		X-Frame-Options DENY
+		Cross-Origin-Opener-Policy same-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		-Server
+	}
+}
+
+{$CONTEXT_HUB_DOMAIN} {
+	tls {
+		# Identifiants acme-dns (username, password, subdomain, server_url) : secret monté par compose.
+		dns acmedns /run/secrets/acmedns
+	}
+
+	import security_headers
+
+	# MCP (Streamable HTTP) : réponses en flux SSE, transmises sans tampon ni compression.
+	handle /mcp {
+		reverse_proxy server:8787 {
+			flush_interval -1
+		}
+	}
+
+	# Flux SSE de l'UI : déclaré avant /api/*, même raison.
+	handle /api/events {
+		reverse_proxy server:8787 {
+			flush_interval -1
+		}
+	}
+
+	handle /api/* {
+		encode zstd gzip
+		reverse_proxy server:8787
+	}
+
+	handle {
+		encode zstd gzip
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# Sonde de santé du conteneur (HEALTHCHECK), en loopback seulement, jamais publiée.
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	respond /healthz "ok" 200
+}
