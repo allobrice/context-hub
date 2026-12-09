@@ -519,7 +519,8 @@ Postgres 18 via Drizzle (`drizzle-orm/node-postgres`), dans le service `db` du `
 - **Repartir de zéro** : `docker compose down -v` (supprime le volume, donc **toutes** les données),
   `docker compose up -d`, puis `db:init` ou `db:seed`, et reporter le nouveau jeton dans
   `CONTEXT_HUB_TOKEN`.
-- **Sauvegarder** : `docker compose exec db pg_dump -U context_hub context_hub > sauvegarde.sql`.
+- **Sauvegarder** : `CONTEXT_HUB_BACKUP_DIR=~/context-hub-backups deploy/backup/backup.sh` (dump vérifié,
+  rotation) ; restauration et planification : [`docs/deploiement.md`](docs/deploiement.md).
 
 ## Migrer depuis SQLite
 
@@ -747,7 +748,7 @@ context-hub/
 | [`apps/server/README.md`](apps/server/README.md)                       | Serveur : surface MCP, connexion à Claude Code, MCP Inspector.     |
 | [`packages/claude-plugin/README.md`](packages/claude-plugin/README.md) | Plugin : installation, identité de session, hooks, limites.        |
 | [`CLAUDE.md`](CLAUDE.md), `apps/*/CLAUDE.md`                           | Conventions de code, règles de dépendance, interdits.              |
-| [`docs/deploiement.md`](docs/deploiement.md)                           | Déploiement sur un VPS : TLS, GitHub App, compose de production.   |
+| [`docs/deploiement.md`](docs/deploiement.md)                           | Déploiement sur un VPS : TLS, GitHub App, compose, sauvegardes.    |
 | [`ROADMAP.md`](ROADMAP.md)                                             | Hors périmètre de la v1 et risques résiduels acceptés.             |
 
 Principales limites de la v1 :
@@ -755,8 +756,9 @@ Principales limites de la v1 :
 - **Authentification** : jetons Bearer pour les sessions Claude Code (pas d'OAuth MCP) ; session
   cookie pour l'UI (GitHub App de l'org, ou connexion de dev).
 - **Une seule instance** de serveur (verrou au démarrage) et une seule équipe.
-- **Déploiement** : compose de production et TLS ([`docs/deploiement.md`](docs/deploiement.md)) ;
-  sauvegardes planifiées et rotation des secrets à venir (voir `ROADMAP.md`).
+- **Déploiement** : compose de production, TLS et sauvegardes vérifiées
+  ([`docs/deploiement.md`](docs/deploiement.md)) ; copie hors site et rotation des secrets à venir
+  (voir `ROADMAP.md`).
 - **Temps réel de l'UI** (SSE) : chaque changement fait relire tous les abonnés, sans filtrage par
   portée ; la présence (vu il y a, échéances) est relue toutes les 30 s (voir `ROADMAP.md`).
 - **Plugin** : une écriture par Bash (`sed -i`, `>`) n'est pas bloquée.

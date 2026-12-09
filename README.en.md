@@ -520,7 +520,8 @@ Postgres 18 through Drizzle (`drizzle-orm/node-postgres`), in the `db` service o
 - **Start from scratch**: `docker compose down -v` (deletes the volume, and therefore **all** the
   data), `docker compose up -d`, then `db:init` or `db:seed`, and copy the new token into
   `CONTEXT_HUB_TOKEN`.
-- **Back up**: `docker compose exec db pg_dump -U context_hub context_hub > sauvegarde.sql`.
+- **Back up**: `CONTEXT_HUB_BACKUP_DIR=~/context-hub-backups deploy/backup/backup.sh` (verified dump,
+  rotation); restore and scheduling: [`docs/deploiement.md`](docs/deploiement.md) (French).
 
 ## Migrating from SQLite
 
@@ -758,8 +759,9 @@ Main v1 limitations:
 - **Authentication**: Bearer tokens for Claude Code sessions (no MCP OAuth); session cookie for the
   UI (GitHub App of the org, or dev login).
 - **A single server instance** (lock taken at startup) and a single team.
-- **Deployment**: production compose and TLS ([`docs/deploiement.md`](docs/deploiement.md)); scheduled
-  backups and secret rotation still to come (see `ROADMAP.md`).
+- **Deployment**: production compose, TLS and verified backups
+  ([`docs/deploiement.md`](docs/deploiement.md)); off-site copy and secret rotation still to come (see
+  `ROADMAP.md`).
 - **Live UI updates** (SSE): every change makes all subscribers refetch, with no scope filtering;
   presence (last seen, claim deadlines) is refetched every 30 s (see `ROADMAP.md`).
 - **Plugin**: a write through Bash (`sed -i`, `>`) is not blocked.

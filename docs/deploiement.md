@@ -9,8 +9,8 @@ Une instance partagée par les devs, derrière le VPN de l'entreprise, en HTTPS.
 | `server` | API REST et MCP, une seule instance.                                 | non (réseau interne)                        |
 | `db`     | Postgres 18.                                                         | non (réseau interne, sans route sortante)   |
 
-Pas encore couvert ici : sauvegardes planifiées et secrets en fichiers avec procédure de rotation
-(chantiers suivants, voir [`ROADMAP.md`](../ROADMAP.md)).
+Pas encore couvert ici : secrets en fichiers et procédure de rotation (chantier suivant, voir
+[`ROADMAP.md`](../ROADMAP.md)).
 
 ## 1. Prérequis
 
@@ -124,7 +124,68 @@ d'un poste) et rattacher un compte à son login GitHub, voir `CONTEXT_HUB_GITHUB
 processus. Le serveur prend un verrou consultatif Postgres au démarrage ; s'il le perd (Postgres
 redémarré), il s'arrête et Docker le relance. Ne jamais ajouter de `replicas`.
 
-## 7. Ce que le déploiement garantit
+## 7. Sauvegardes et restauration
+
+Objectifs : perte de données au plus **24 h** (RPO), remise en service en moins d'**1 h** (RTO ;
+une restauration de la base de démo prend une dizaine de secondes).
+
+| Élément                           | Où                                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------------- |
+| Dumps quotidiens (14)             | `/var/backups/context-hub/daily/`, chaque nuit vers 3 h 15 (`pg_dump`, format custom) |
+| Dumps hebdomadaires (8)           | `/var/backups/context-hub/weekly/`, le dimanche                                       |
+| Copie hors du VPS                 | `CONTEXT_HUB_BACKUP_POST_HOOK` (destination à choisir avec l'IT, chiffrée)            |
+| Clé `ENCRYPTION_KEY`, `.env.prod` | **À part** des dumps (gestionnaire de secrets) : un dump seul ne la contient pas      |
+| Vérification                      | Chaque dimanche sur le VPS (dernier dump) et en CI (`.github/workflows/backup.yml`)   |
+
+Les scripts (`deploy/backup/`) visent l'instance donnée par `CONTEXT_HUB_COMPOSE_ARGS`
+(`-f docker-compose.prod.yml --env-file .env.prod` en production, vide pour le compose local).
+
+**Installer les timers** (une fois) :
+
+```sh
+sudo install -d -m 0700 /var/backups/context-hub
+sudo cp deploy/backup/context-hub-*.service deploy/backup/context-hub-*.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now context-hub-backup.timer context-hub-restore-check.timer
+sudo systemctl start context-hub-backup.service   # première sauvegarde, tout de suite
+systemctl list-timers 'context-hub-*'             # prochaines exécutions
+journalctl -u context-hub-backup -u context-hub-restore-check   # résultats
+```
+
+**Copie hors du VPS** : un script à vous, appelé avec le chemin du dump, qui le chiffre et l'envoie
+(ex. `restic backup`, `rclone copy` vers un remote `crypt`). Le déclarer dans
+`/etc/context-hub/backup.env` (droits 0600) :
+
+```sh
+CONTEXT_HUB_BACKUP_POST_HOOK=/usr/local/bin/context-hub-offsite
+```
+
+Son échec fait échouer la sauvegarde (visible dans `systemctl --failed`) ; le dump local reste.
+
+**Vérifier un dump** sans toucher à l'instance (Postgres jetable, migrations, comptes par table) :
+
+```sh
+deploy/backup/restore-check.sh /var/backups/context-hub              # le plus récent
+deploy/backup/restore-check.sh /var/backups/context-hub/weekly/context-hub-….dump
+```
+
+**Restaurer** (remplace la base ; une sauvegarde de la base actuelle est faite avant) :
+
+```sh
+export CONTEXT_HUB_COMPOSE_ARGS="-f docker-compose.prod.yml --env-file .env.prod"
+export CONTEXT_HUB_BACKUP_DIR=/var/backups/context-hub
+deploy/backup/restore.sh --yes /var/backups/context-hub/daily/context-hub-….dump
+```
+
+Le serveur est arrêté pendant l'opération puis relancé (migrations au démarrage). Avec un autre
+`.env.prod` (VPS reconstruit), reprendre **la même** `CONTEXT_HUB_ENCRYPTION_KEY` : sinon les
+refresh tokens GitHub stockés sont illisibles, et chacun doit se reconnecter.
+
+**Sur un poste** (compose local) : `CONTEXT_HUB_BACKUP_DIR=~/context-hub-backups
+deploy/backup/backup.sh` ; la vérification demande l'image locale
+(`CONTEXT_HUB_SERVER_IMAGE=context-hub-server:local`).
+
+## 8. Ce que le déploiement garantit
 
 - **HTTPS seulement** : le serveur refuse de démarrer si `CONTEXT_HUB_WEB_ORIGIN` n'est pas en
   `https://` hors de la machine locale. HSTS sur le frontal.

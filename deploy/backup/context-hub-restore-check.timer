@@ -1,0 +1,9 @@
+[Unit]
+Description=Vérification hebdomadaire de restauration Context Hub
+
+[Timer]
+OnCalendar=Sun *-*-* 04:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
