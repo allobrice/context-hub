@@ -3,6 +3,7 @@ dist/
 coverage/
 .env
 .env.local
+.env.prod
 *.local
 .vite/
 

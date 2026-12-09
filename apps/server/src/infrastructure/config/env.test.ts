@@ -80,3 +80,38 @@ describe('readServerConfig : connexion de l’UI', () => {
     }
   })
 })
+
+describe('readServerConfig : déploiement', () => {
+  it('en local : hôtes loopback par défaut', () => {
+    expect(readServerConfig(BASE).allowedHosts).toEqual(['localhost', '127.0.0.1', '[::1]'])
+  })
+
+  it('déployé : l’hôte du front seul, en HTTPS', () => {
+    const config = readServerConfig({
+      ...BASE,
+      CONTEXT_HUB_WEB_ORIGIN: 'https://mnemosyne.allovoisins.com',
+    })
+    expect(config.allowedHosts).toEqual(['mnemosyne.allovoisins.com'])
+    expect(config.webOrigin).toBe('https://mnemosyne.allovoisins.com')
+  })
+
+  it('refuse un front en http hors de la machine locale', () => {
+    expect(() =>
+      readServerConfig({ ...BASE, CONTEXT_HUB_WEB_ORIGIN: 'http://mnemosyne.allovoisins.com' }),
+    ).toThrow('HTTPS obligatoire')
+  })
+
+  it('hôtes explicites : en minuscules, et doivent inclure celui du front', () => {
+    const origin = { CONTEXT_HUB_WEB_ORIGIN: 'https://mnemosyne.allovoisins.com' }
+    expect(
+      readServerConfig({
+        ...BASE,
+        ...origin,
+        CONTEXT_HUB_ALLOWED_HOSTS: 'Mnemosyne.AlloVoisins.com, hub.internal',
+      }).allowedHosts,
+    ).toEqual(['mnemosyne.allovoisins.com', 'hub.internal'])
+    expect(() =>
+      readServerConfig({ ...BASE, ...origin, CONTEXT_HUB_ALLOWED_HOSTS: 'localhost' }),
+    ).toThrow('doit contenir mnemosyne.allovoisins.com')
+  })
+})

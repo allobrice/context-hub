@@ -49,7 +49,7 @@ export async function createPostgresLiveApp(): Promise<PostgresLiveApp> {
     request: (path, init = {}) =>
       Promise.resolve(
         app.request(path, {
-          headers: { Authorization: `Bearer ${TOKEN}` },
+          headers: { Host: 'localhost', Authorization: `Bearer ${TOKEN}` },
           ...(init.signal ? { signal: init.signal } : {}),
         }),
       ),

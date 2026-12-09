@@ -135,7 +135,7 @@ Sans jeton, le 401 (`WWW-Authenticate: Bearer`) pousse l'Inspector vers un flux 
 ## Sécurité, en bref
 
 - Jetons comparés à leur hash sha-256 en base ; toutes les routes exigent `Authorization: Bearer`, sauf `/api/health`.
-- `/mcp` : validation du `Host` (protection contre le DNS rebinding : `CONTEXT_HUB_ALLOWED_HOSTS`) et de l'`Origin`. Une session MCP est liée à l'utilisateur qui l'a ouverte.
+- `/api` et `/mcp` : validation du `Host` (protection contre le DNS rebinding : `CONTEXT_HUB_ALLOWED_HOSTS`, par défaut l'hôte du front), et de l'`Origin` sur `/mcp`. Une session MCP est liée à l'utilisateur qui l'a ouverte.
 - CORS de `/api` limité à l'origine du front ; écoute sur `127.0.0.1` par défaut.
 - Le serveur rescanne le contenu à la publication et refuse un secret (422).
 - Aucun contenu de contexte, corps de requête ni jeton dans les journaux.

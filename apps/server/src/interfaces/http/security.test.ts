@@ -184,3 +184,22 @@ describe('P2 : CSRF via le proxy de dev', () => {
     ).toBe(200)
   })
 })
+
+describe('Host validé sur /api (DNS rebinding, déploiement)', () => {
+  it('refuse un Host inconnu (403), même avec un jeton valide ; accepte les noms autorisés', async () => {
+    for (const host of ['evil.example', 'evil.example:8787', '']) {
+      const response = await api.request('/api/workspace', { headers: { Host: host } })
+      expect(response.status).toBe(403)
+      expect(ApiErrorSchema.parse(await response.json()).code).toBe('FORBIDDEN_ORIGIN')
+    }
+    for (const host of ['localhost', 'LOCALHOST:8787', '127.0.0.1:8787']) {
+      const response = await api.request('/api/workspace', { headers: { Host: host } })
+      expect(response.status).toBe(200)
+    }
+  })
+
+  it('laisse la sonde de santé répondre sous tout Host', async () => {
+    const response = await api.request('/api/health', { token: null, headers: { Host: 'server' } })
+    expect(response.status).toBe(200)
+  })
+})

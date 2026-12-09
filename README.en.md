@@ -338,20 +338,20 @@ from the host (`pnpm dev`, `db:*`).
 > Outside a container, the server reads the root `.env` then `apps/server/.env.local` (which takes
 > precedence). In the container, `docker-compose.yml` provides these variables.
 
-| Variable                                                           | Default                     | Role                                                                                                            |
-| ------------------------------------------------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                     | (required)                  | Postgres database (`postgres://user:password@host:port/database`).                                              |
-| `CONTEXT_HUB_HOST`                                                 | `127.0.0.1`                 | Listening interface (local only by default).                                                                    |
-| `CONTEXT_HUB_PORT`                                                 | `8787`                      | HTTP port.                                                                                                      |
-| `CONTEXT_HUB_WEB_ORIGIN`                                           | `http://localhost:5173`     | Only origin allowed by CORS on `/api`.                                                                          |
-| `CONTEXT_HUB_WORKSPACE_NAME`                                       | `Espace AlloVoisins`        | Space name displayed in the UI.                                                                                 |
-| `CONTEXT_HUB_ALLOWED_HOSTS`                                        | `localhost,127.0.0.1,[::1]` | Hosts accepted in the `Host` header on `/mcp` (DNS rebinding protection).                                       |
-| `CONTEXT_HUB_GITHUB_CLIENT_ID`, `CONTEXT_HUB_GITHUB_CLIENT_SECRET` | (none)                      | GitHub App for UI sign-in. Together with `CONTEXT_HUB_GITHUB_ORG` and `CONTEXT_HUB_ENCRYPTION_KEY`.             |
-| `CONTEXT_HUB_GITHUB_ORG`                                           | (none)                      | Org the user must be an active member of (e.g. `AlloVoisins`).                                                  |
-| `CONTEXT_HUB_GITHUB_TEAM`                                          | (none)                      | Slug of a team of the org to restrict access to (optional).                                                     |
-| `CONTEXT_HUB_GITHUB_LINKS`                                         | (empty)                     | Existing accounts to link on first sign-in: `brice=allobrice,…` (id=GitHub login).                              |
-| `CONTEXT_HUB_ENCRYPTION_KEY`                                       | (none)                      | AES-256 key for stored GitHub refresh tokens (`openssl rand -base64 32`), kept out of the database and backups. |
-| `CONTEXT_HUB_AUTH_DEV_LOGIN`                                       | (empty)                     | `1`: dev sign-in without GitHub (`POST /api/auth/dev-login`), refused unless the front is plain-http loopback.  |
+| Variable                                                           | Default                 | Role                                                                                                            |
+| ------------------------------------------------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                     | (required)              | Postgres database (`postgres://user:password@host:port/database`).                                              |
+| `CONTEXT_HUB_HOST`                                                 | `127.0.0.1`             | Listening interface (local only by default).                                                                    |
+| `CONTEXT_HUB_PORT`                                                 | `8787`                  | HTTP port.                                                                                                      |
+| `CONTEXT_HUB_WEB_ORIGIN`                                           | `http://localhost:5173` | Only origin allowed by CORS on `/api`. `https://` required outside the local machine.                           |
+| `CONTEXT_HUB_WORKSPACE_NAME`                                       | `Espace AlloVoisins`    | Space name displayed in the UI.                                                                                 |
+| `CONTEXT_HUB_ALLOWED_HOSTS`                                        | web app host            | Hosts accepted in the `Host` header on `/api` and `/mcp` (DNS rebinding). Locally: loopback names.              |
+| `CONTEXT_HUB_GITHUB_CLIENT_ID`, `CONTEXT_HUB_GITHUB_CLIENT_SECRET` | (none)                  | GitHub App for UI sign-in. Together with `CONTEXT_HUB_GITHUB_ORG` and `CONTEXT_HUB_ENCRYPTION_KEY`.             |
+| `CONTEXT_HUB_GITHUB_ORG`                                           | (none)                  | Org the user must be an active member of (e.g. `AlloVoisins`).                                                  |
+| `CONTEXT_HUB_GITHUB_TEAM`                                          | (none)                  | Slug of a team of the org to restrict access to (optional).                                                     |
+| `CONTEXT_HUB_GITHUB_LINKS`                                         | (empty)                 | Existing accounts to link on first sign-in: `brice=allobrice,…` (id=GitHub login).                              |
+| `CONTEXT_HUB_ENCRYPTION_KEY`                                       | (none)                  | AES-256 key for stored GitHub refresh tokens (`openssl rand -base64 32`), kept out of the database and backups. |
+| `CONTEXT_HUB_AUTH_DEV_LOGIN`                                       | (empty)                 | `1`: dev sign-in without GitHub (`POST /api/auth/dev-login`), refused unless the front is plain-http loopback.  |
 
 ### Web: `apps/web/.env.local`
 
@@ -645,10 +645,11 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs on every PR and every push t
   - scanned while editing;
   - **rescanned by the server** on publication (rejected with 422);
   - in workspaces, secrets are replaced by `[secret masqué]` (secret masked) before storage.
-- **`/mcp`**: `Host` (DNS rebinding) and `Origin` validation. An MCP session is bound to the user who
-  opened it.
+- **`Host` validated on `/api` and `/mcp`** (DNS rebinding), `Origin` on `/mcp`. An MCP session is
+  bound to the user who opened it.
 - **Network**: listens on `127.0.0.1` by default; in containers, ports are published on `127.0.0.1`
-  only. CORS limited to the web app's origin. The UI authenticates with a session cookie (GitHub or
+  only. Deployed: HTTPS required, strict CSP, only the front proxy published (see
+  [`docs/deploiement.md`](docs/deploiement.md), in French). CORS limited to the web app's origin. The UI authenticates with a session cookie (GitHub or
   dev login): no proxy injects a token.
 - **Logs**: never any context content, entry body, request body or token.
 
@@ -749,15 +750,16 @@ All the documents below are in French.
 | [`apps/server/README.md`](apps/server/README.md)                       | Server: MCP surface, connecting Claude Code, MCP Inspector.      |
 | [`packages/claude-plugin/README.md`](packages/claude-plugin/README.md) | Plugin: installation, session identity, hooks, limitations.      |
 | [`CLAUDE.md`](CLAUDE.md), `apps/*/CLAUDE.md`                           | Coding conventions, dependency rules, prohibitions.              |
+| [`docs/deploiement.md`](docs/deploiement.md)                           | VPS deployment: TLS, GitHub App, production compose (French).    |
 | [`ROADMAP.md`](ROADMAP.md)                                             | Out of scope for v1 and accepted residual risks.                 |
 
 Main v1 limitations:
 
 - **Authentication**: Bearer tokens for Claude Code sessions (no MCP OAuth); session cookie for the
   UI (GitHub App of the org, or dev login).
-- **A single server instance** and a single team.
-- **Local only**: `docker compose` for a workstation, no deployment (TLS, backups, multi-user: see
-  `ROADMAP.md`).
+- **A single server instance** (lock taken at startup) and a single team.
+- **Deployment**: production compose and TLS ([`docs/deploiement.md`](docs/deploiement.md)); scheduled
+  backups and secret rotation still to come (see `ROADMAP.md`).
 - **Live UI updates** (SSE): every change makes all subscribers refetch, with no scope filtering;
   presence (last seen, claim deadlines) is refetched every 30 s (see `ROADMAP.md`).
 - **Plugin**: a write through Bash (`sed -i`, `>`) is not blocked.

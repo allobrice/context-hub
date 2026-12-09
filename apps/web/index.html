@@ -10,19 +10,7 @@
     />
     <meta name="robots" content="noindex" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <script>
-      // Applique le thème avant le premier rendu (pas de flash). Même clé que ThemeProvider.
-      ;(function () {
-        var theme = null
-        try {
-          theme = localStorage.getItem('context-hub:theme')
-        } catch (e) {}
-        if (theme !== 'light' && theme !== 'dark') {
-          theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-        }
-        document.documentElement.dataset.theme = theme
-      })()
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

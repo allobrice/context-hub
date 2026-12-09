@@ -2,14 +2,12 @@
 
 Volontairement exclus de la v1 (mission « serveur + MCP + branchement de l'UI ») :
 
-- **Déploiement** (hébergement, TLS, nom de domaine, sauvegardes de la base). Postgres et `docker compose` sont en place pour un usage **local** (ports publiés sur `127.0.0.1`) : voir « Avant un déploiement multi-utilisateurs » ci-dessous.
-- **OAuth** : la v1 authentifie par jeton Bearer (hash sha-256 en base). L'UI ne s'authentifie que par un proxy qui injecte le jeton (Vite en dev, Caddy dans le conteneur `web`).
+- **Déploiement** : compose de production, TLS et validation du `Host` en place ([`docs/deploiement.md`](docs/deploiement.md)) ; restent les sauvegardes et les secrets, voir « Avant un déploiement multi-utilisateurs » ci-dessous.
+- **OAuth MCP** : les sessions Claude Code s'authentifient par jeton d'agent Bearer (hash sha-256 en base, émis depuis l'UI) ; l'UI, par session cookie (GitHub App de l'org).
 - **Multi-équipes** : une seule équipe en v1 ; la portée `team` est visible par tout utilisateur authentifié.
 - **Diff entre versions** (« Comparer… » reste désactivé avec tooltip).
 - **Plusieurs instances du serveur** : le bus `ContextEvents` et les sessions MCP 2025 vivent en mémoire d'un processus. Au-delà d'une instance : pub/sub partagé (`ServerEventBus` du SDK) et sessions collantes, ou clients 2026-07-28 uniquement (sans état).
 - **Expiration des sessions MCP inactives** : v1 = plafond de sessions et fermeture par le client (`DELETE`).
-- **Validation du Host sur `/api/*`** : appliquée sur `/mcp` (DNS rebinding) ; l'API est protégée par le jeton Bearer et CORS.
-- **Authentification de l'UI hors dev** : en v1 le jeton n'est injecté que par un proxy (Vite, ou Caddy dans le conteneur `web`) ; une UI déployée demandera une session (OAuth / cookie) côté serveur.
 
 ## Postgres : chantiers ultérieurs
 
@@ -19,10 +17,9 @@ Volontairement exclus de la v1 (mission « serveur + MCP + branchement de l'UI �
 
 ## Avant un déploiement multi-utilisateurs (VPS) : bloquants
 
-- **TLS et nom de domaine** ; `CONTEXT_HUB_ALLOWED_HOSTS` et `CONTEXT_HUB_WEB_ORIGIN` à régler sur le domaine public.
 - **Sauvegardes Postgres** (`pg_dump` planifié ou sauvegarde du volume) et procédure de restauration testée.
 - **Secrets** : `.env` local aujourd'hui ; un déploiement demande un gestionnaire de secrets et la rotation du mot de passe Postgres et des jetons.
-- **Une seule instance** du serveur (bus d'évènements et sessions MCP en mémoire, voir plus haut). Les migrations au démarrage sont sérialisées par un verrou consultatif.
+- **Une seule instance** du serveur (bus d'évènements et sessions MCP en mémoire, voir plus haut) : garantie par un verrou consultatif pris au démarrage (une deuxième instance s'arrête).
 - **Multi-équipes** : la portée `team` est visible de tout utilisateur authentifié.
 
 ## Temps réel : chantiers ultérieurs
