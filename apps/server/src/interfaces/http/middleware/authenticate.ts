@@ -12,8 +12,9 @@ export function bearerToken(header: string | undefined): string | null {
 }
 
 /**
- * Exige `Authorization: Bearer <jeton>` ; le jeton est comparé à son hash en base. Pose `user` et
- * `viewer` (portées appliquées par les cas d'usage). Les chemins de `publicPaths` sont exemptés.
+ * Exige `Authorization: Bearer <jeton>` ; le jeton est comparé à son hash en base. Pose `user`,
+ * `viewer` (portées appliquées par les cas d'usage) et `channel` (`agent` : un jeton Bearer est
+ * toujours celui d'une session Claude Code). Les chemins de `publicPaths` sont exemptés.
  */
 export function authenticate(
   auth: AuthService,
@@ -29,6 +30,7 @@ export function authenticate(
     }
     c.set('user', user)
     c.set('viewer', { userId: user.id })
+    c.set('channel', 'agent')
     return next()
   }
 }

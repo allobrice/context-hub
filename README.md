@@ -494,14 +494,14 @@ moment-là).
 Postgres 18 via Drizzle (`drizzle-orm/node-postgres`), dans le service `db` du `docker compose`
 (volume nommé `context-hub_pgdata`, collation `C.UTF-8`, port publié sur `127.0.0.1:5432`).
 
-| Commande (préfixe `pnpm --filter @context-hub/server`) | Rôle                                                                                                                                          |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `db:init`                                              | Migre puis prépare une base **vide** et affiche un jeton. Refuse une base qui contient déjà des données.                                      |
-| `db:seed`                                              | Migre puis charge les données de démo des maquettes et affiche un jeton. Base vide uniquement.                                                |
-| `db:token`                                             | Émet un **nouveau** jeton pour un utilisateur d'une base existante (`--user`, défaut `brice` ; `--label`). Les autres jetons restent valides. |
-| `db:migrate`                                           | Applique les migrations (`apps/server/drizzle/`).                                                                                             |
-| `db:generate`                                          | Génère une migration après modification du schéma Drizzle.                                                                                    |
-| `db:import-sqlite`                                     | Importe une base SQLite de Context Hub (voir [Migrer depuis SQLite](#migrer-depuis-sqlite)).                                                  |
+| Commande (préfixe `pnpm --filter @context-hub/server`) | Rôle                                                                                                                                                                                       |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `db:init`                                              | Migre puis prépare une base **vide** et affiche un jeton. Refuse une base qui contient déjà des données.                                                                                   |
+| `db:seed`                                              | Migre puis charge les données de démo des maquettes et affiche un jeton. Base vide uniquement.                                                                                             |
+| `db:token`                                             | Émet un **nouveau** jeton pour un utilisateur d'une base existante (`--user`, défaut `brice` ; `--label` ; `--expires 90d` ou `never`, défaut `never`). Les autres jetons restent valides. |
+| `db:migrate`                                           | Applique les migrations (`apps/server/drizzle/`).                                                                                                                                          |
+| `db:generate`                                          | Génère une migration après modification du schéma Drizzle.                                                                                                                                 |
+| `db:import-sqlite`                                     | Importe une base SQLite de Context Hub (voir [Migrer depuis SQLite](#migrer-depuis-sqlite)).                                                                                               |
 
 - Ces scripts visent `DATABASE_URL` (le `.env` racine). Dans le conteneur du serveur :
   `docker compose exec server node --import tsx src/infrastructure/db/cli/<init|seed|token|migrate>.ts`.

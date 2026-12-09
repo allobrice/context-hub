@@ -27,4 +27,10 @@ export const LIVE_TABLES: Readonly<Record<string, readonly LiveDomain[]>> = {
 }
 
 /** Sans effet visible dans l'UI : jamais notifiées (`context_search` est réécrite avec `contexts`). */
-export const UNWATCHED_TABLES = ['users', 'api_tokens', 'mcp_reads', 'context_search'] as const
+export const UNWATCHED_TABLES = [
+  'users',
+  'api_tokens',
+  'ui_sessions',
+  'mcp_reads',
+  'context_search',
+] as const

@@ -8,20 +8,20 @@ Serveur Node (Hono) : API REST `/api/*` pour l'UI, serveur MCP Streamable HTTP `
 
 Depuis `apps/server` (ou `pnpm --filter @context-hub/server <script>` depuis la racine) :
 
-| Commande                | Rôle                                                                                     |
-| ----------------------- | ---------------------------------------------------------------------------------------- |
-| `pnpm dev`              | Serveur en watch (`tsx watch`), lit `../../.env` puis `.env.local` (voir `.env.example`) |
-| `pnpm start`            | Serveur sans watch                                                                       |
-| `pnpm openapi:export`   | Réécrit `openapi.json` (contrat commité, source des types du front)                      |
-| `pnpm typecheck`        | `tsc` sur `src` (`tsconfig.app.json`) et l'outillage (`tsconfig.node.json`)              |
-| `pnpm lint`             | ESLint (config racine)                                                                   |
-| `pnpm test`             | Vitest : projet `unit` (PGlite), puis `postgres` (Postgres 18 : Testcontainers)          |
-| `pnpm db:generate`      | `drizzle-kit generate` : migration SQL depuis `schema.ts`, à commiter dans `drizzle/`    |
-| `pnpm db:migrate`       | Applique les migrations à la base de `DATABASE_URL`                                      |
-| `pnpm db:seed`          | Migre puis seede une base **vide** ; affiche le jeton de dev une seule fois              |
-| `pnpm db:init`          | Migre puis prépare une base **vide** (utilisateur, jeton, collection système), sans démo |
-| `pnpm db:token`         | Émet un nouveau jeton (`--user`, défaut `brice` ; `--label`) sur une base existante      |
-| `pnpm db:import-sqlite` | Importe une base SQLite d'avant la bascule (`-- --from <f.db> [--dry-run] [--force]`)    |
+| Commande                | Rôle                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `pnpm dev`              | Serveur en watch (`tsx watch`), lit `../../.env` puis `.env.local` (voir `.env.example`)                     |
+| `pnpm start`            | Serveur sans watch                                                                                           |
+| `pnpm openapi:export`   | Réécrit `openapi.json` (contrat commité, source des types du front)                                          |
+| `pnpm typecheck`        | `tsc` sur `src` (`tsconfig.app.json`) et l'outillage (`tsconfig.node.json`)                                  |
+| `pnpm lint`             | ESLint (config racine)                                                                                       |
+| `pnpm test`             | Vitest : projet `unit` (PGlite), puis `postgres` (Postgres 18 : Testcontainers)                              |
+| `pnpm db:generate`      | `drizzle-kit generate` : migration SQL depuis `schema.ts`, à commiter dans `drizzle/`                        |
+| `pnpm db:migrate`       | Applique les migrations à la base de `DATABASE_URL`                                                          |
+| `pnpm db:seed`          | Migre puis seede une base **vide** ; affiche le jeton de dev une seule fois                                  |
+| `pnpm db:init`          | Migre puis prépare une base **vide** (utilisateur, jeton, collection système), sans démo                     |
+| `pnpm db:token`         | Émet un nouveau jeton (`--user`, défaut `brice` ; `--label` ; `--expires 90d\|never`) sur une base existante |
+| `pnpm db:import-sqlite` | Importe une base SQLite d'avant la bascule (`-- --from <f.db> [--dry-run] [--force]`)                        |
 
 Les scripts `db:*` visent `DATABASE_URL` (le Postgres du `docker compose`, publié sur `127.0.0.1:5432`). Le code est exécuté par `tsx` (pas d'étape de build, y compris dans l'image Docker : `node --import tsx`) : le domaine partagé est consommé en sources TS. Dans le conteneur, les scripts se lancent par `docker compose exec server node --import tsx src/infrastructure/db/cli/<script>.ts`.
 
@@ -84,7 +84,7 @@ tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal 
 - **Portées** : `visibleTo(viewer)` sur toutes les lectures. `personal` réservé à son propriétaire (`scope_value` = id utilisateur), `team` et `project` visibles de tout utilisateur authentifié. Un contexte hors portée est introuvable (null, donc 404), pas interdit.
 - **Concurrence optimiste** : `saveDraft` et `publish` vérifient `expectedPublishedVersion` dans la transaction de l'écriture, sous verrou de la ligne `contexts`, et lèvent `VersionConflictError` avec la version publiée entre-temps (`DrizzleContextStore.concurrency.test.ts`).
 - **Recherche** (`PgSearchIndex`) : `tsvector` + GIN, config `simple` + `unaccent`. Texte indexé réduit à ses mots (`indexableText`, comme `unicode61`) ; termes du domaine découpés en mots (`searchTerms`), chacun **paramètre** cité par `quote_literal` puis `:*` (préfixe), tous requis (`&&`), tri par `ts_rank`. Aucun opérateur `tsquery` injectable, jamais de concaténation SQL. Deux vecteurs : `library_tsv` (courant + publié, UI) et `published_tsv` (publié seulement, MCP : aucun terme de brouillon). L'index est mis à jour dans la transaction de chaque écriture (`reindex`) et reconstruit au démarrage s'il est vide.
-- **Jetons** : `generateApiToken` (`chub_` + 256 bits), seul le sha-256 est stocké (`hashApiToken`). Le jeton n'est affiché qu'une fois, par `db:seed`, `db:init` ou `db:token` (`issueApiToken`, qui n'en révoque aucun autre).
+- **Jetons** : `generateApiToken` (`chub_` + 256 bits), seul le sha-256 est stocké (`hashApiToken`). Le jeton n'est affiché qu'une fois, par `db:seed`, `db:init` ou `db:token` (`issueApiToken`, qui n'en révoque aucun autre). Un jeton a une portée (`agent` seulement, pour l'instant), une expiration et une révocation facultatives ; `authenticate` refuse un jeton révoqué ou expiré et tout jeton d'un utilisateur désactivé (`users.disabled_at`). Le middleware pose `channel` : `agent` pour un Bearer (`ui` viendra avec la session cookie de l'UI). Table `ui_sessions` créée par `0005_auth_sessions`, encore inutilisée.
 - `mcpReads7d` = nombre de lignes `mcp_reads` des 7 derniers jours (horloge injectée).
 - **Tests** : projet Vitest `unit` sur **PGlite** (Postgres en processus, avec `unaccent`) : migrations appliquées une fois (`pgliteGlobalSetup.ts`), pool d'instances par fichier vidé par `TRUNCATE`, seed de démo restauré depuis un instantané. PGlite n'a qu'une connexion : la concurrence se teste dans le projet `postgres` (`*.concurrency.test.ts`, `*.postgres.test.ts`) sur un vrai Postgres 18 (Testcontainers, ou `TEST_DATABASE_URL` : rôle autorisé à créer des bases), une base neuve par test, lancé après `unit`, un fichier à la fois. `captureQueries()` compte les requêtes émises.
 - **Tables surveillées** : chaque table de `schema.ts` figure dans `LIVE_TABLES` (domaines invalidés) ou dans `UNWATCHED_TABLES` (`infrastructure/events/liveTables.ts`) ; `tests/architecture/live-tables.test.ts` échoue sinon. Une nouvelle table impose donc de la classer ET de poser ses triggers dans une migration (voir « Temps réel de l'UI »).
