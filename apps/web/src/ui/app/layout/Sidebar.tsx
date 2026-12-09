@@ -1,4 +1,5 @@
-import { Link, NavLink, useLocation } from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 
 import { isCollectionListed } from '@context-hub/domain/taxonomy/collections.ts'
 import type { ScopeKind } from '@context-hub/domain/context/types.ts'
@@ -8,6 +9,8 @@ import { Icon } from '../../components/Icon/Icon.tsx'
 import type { IconName } from '../../components/Icon/icons.ts'
 import { cx } from '../../lib/cx.ts'
 import { SCOPE_LABELS } from '../../lib/labels.ts'
+import { paths } from '../paths.ts'
+import { useServices } from '../providers/servicesContext.ts'
 import { useWorkspaceOverview } from '../queries.ts'
 import { useTheme } from '../theme/themeContext.ts'
 import { libraryHref } from '../../features/library/libraryParams.ts'
@@ -31,6 +34,19 @@ export function Sidebar() {
   const { data: overview } = useWorkspaceOverview()
   const { theme, toggleTheme } = useTheme()
   const { pathname } = useLocation()
+  const { session } = useServices()
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  /** Ferme la session puis vide le cache : aucune donnée de l'utilisateur ne reste en mémoire. */
+  const logout = () => {
+    void session
+      .logout()
+      .catch(() => undefined)
+      .finally(() => {
+        queryClient.clear()
+        void navigate(paths.login(), { replace: true })
+      })
+  }
   const onLibrary = pathname === '/'
   /** La Bibliothèque reste l'entrée active sur le Détail et l'Éditeur d'un contexte (maquettes 08, 12). */
   const inLibrary = onLibrary || pathname.startsWith('/contexts/')
@@ -140,6 +156,12 @@ export function Sidebar() {
             title={theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre'}
             aria-pressed={theme === 'dark'}
             onClick={toggleTheme}
+          />
+          <IconButton
+            icon="log-out"
+            label="Se déconnecter"
+            title="Se déconnecter"
+            onClick={logout}
           />
         </div>
       </div>

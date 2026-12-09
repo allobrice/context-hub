@@ -8,24 +8,14 @@ import { defineConfig } from 'vitest/config'
 const DEFAULT_API_TARGET = 'http://127.0.0.1:8787'
 
 /**
- * Proxy `/api` vers le serveur. Le jeton de dev est lu dans l'environnement Node (`.env.local`,
- * sans préfixe `VITE_`) et injecté ici : il n'entre jamais dans le bundle ni dans le navigateur.
+ * Proxy `/api` vers le serveur, sans rien injecter : le navigateur s'authentifie par la session
+ * cookie de l'UI (même origine). `changeOrigin` ne touche que `Host` : l'en-tête `Origin` du
+ * navigateur, vérifié par le serveur sur les mutations, passe tel quel.
  */
 function apiProxy(env: Record<string, string>): Record<string, ProxyOptions> {
-  const token = env.CONTEXT_HUB_DEV_TOKEN?.trim() ?? ''
   const target = env.CONTEXT_HUB_API_TARGET?.trim() ?? ''
   return {
-    '/api': {
-      target: target === '' ? DEFAULT_API_TARGET : target,
-      changeOrigin: true,
-      // Posé sur la requête sortante (l'option `headers` du proxy n'est pas appliquée par Vite 8).
-      configure: (proxy) => {
-        if (token === '') return
-        proxy.on('proxyReq', (proxyReq) => {
-          proxyReq.setHeader('Authorization', `Bearer ${token}`)
-        })
-      },
-    },
+    '/api': { target: target === '' ? DEFAULT_API_TARGET : target, changeOrigin: true },
   }
 }
 

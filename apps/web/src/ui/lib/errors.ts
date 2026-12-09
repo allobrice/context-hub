@@ -109,11 +109,11 @@ function missionRuleMessage(error: MissionRuleError): string {
   return error.violations.map((violation) => MISSION_RULE_MESSAGES[violation]).join(' ') + missing
 }
 
-export const UNAUTHORIZED_TITLE = 'Accès refusé par le serveur Context Hub'
+export const UNAUTHORIZED_TITLE = 'Session expirée'
 
-/** Message du 401 : jeton absent, invalide ou révoqué. */
+/** Message du 401 : session fermée, expirée ou compte désactivé. */
 export const UNAUTHORIZED_MESSAGE =
-  'Le jeton d’API est absent, invalide ou révoqué. En local, vérifiez CONTEXT_HUB_DEV_TOKEN dans apps/web/.env.local puis relancez le serveur Vite.'
+  'Votre session Context Hub a expiré ou a été fermée. Reconnectez-vous pour continuer.'
 
 /** Code technique à afficher en mono sous une erreur (stockage), ou undefined. */
 export function technicalCode(error: unknown): string | undefined {

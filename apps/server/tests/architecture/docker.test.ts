@@ -59,13 +59,19 @@ describe('conteneurisation', () => {
     expect(Number(stop) * 1_000).toBeGreaterThan(Number(grace?.replaceAll('_', '')))
   })
 
+  it('le proxy de l’UI n’injecte aucun jeton (session cookie du navigateur)', () => {
+    expect(read('apps/web/Caddyfile')).not.toMatch(/header_up\s+Authorization/)
+    expect(read('apps/web/vite.config.ts')).not.toContain('Authorization')
+    expect(read('docker-compose.yml')).not.toContain('CONTEXT_HUB_DEV_TOKEN')
+  })
+
   it('le proxy de l’UI ne relaie jamais /mcp', () => {
     const caddyfile = read('apps/web/Caddyfile')
     expect(caddyfile).toContain('handle /api/*')
     expect(caddyfile).not.toMatch(/handle\s+\/mcp/)
   })
 
-  it('le proxy de l’UI relaie /api/events sans compression ni tampon, avec le même jeton', () => {
+  it('le proxy de l’UI relaie /api/events sans compression ni tampon', () => {
     const caddyfile = read('apps/web/Caddyfile')
     const events = caddyfile.indexOf('handle /api/events {')
     const api = caddyfile.indexOf('handle /api/* {')
@@ -73,7 +79,6 @@ describe('conteneurisation', () => {
     expect(events).toBeLessThan(api)
     const block = caddyfile.slice(events, api)
     expect(block).toContain('reverse_proxy server:8787')
-    expect(block).toContain('header_up Authorization "Bearer {env.CONTEXT_HUB_DEV_TOKEN}"')
     expect(block).toContain('flush_interval -1')
     expect(block).not.toMatch(/\bencode\b/)
     // la compression n'est plus globale : seuls les autres handle la posent

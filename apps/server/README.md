@@ -23,7 +23,7 @@ Tout en conteneurs (Postgres, serveur, UI) : `docker compose up -d` (voir le REA
 
 Le seed n'écrit que dans une base vide (celle de `DATABASE_URL`). Pour repartir des données de démo, utiliser une base vide (par exemple `docker compose down -v`, qui supprime le volume et donc **toutes** les données) puis relancer `db:seed`. Seul le hash sha-256 du jeton est stocké : un jeton perdu ne se retrouve pas, mais `pnpm --filter @context-hub/server db:token [--user <id>] [--label <libellé>] [--expires 90d|never]` en émet un nouveau sur la base existante, sans toucher aux données ni aux autres jetons.
 
-Pour l'UI branchée sur ce serveur : dans `apps/web/.env.local`, `VITE_DATA_SOURCE=http` et `CONTEXT_HUB_DEV_TOKEN=<jeton>` (injecté par le proxy Vite, jamais envoyé par le navigateur), puis `pnpm dev` à la racine.
+Pour l'UI branchée sur ce serveur : dans `apps/web/.env.local`, `VITE_DATA_SOURCE=http`, puis `pnpm dev` à la racine et « Connexion de dev » (`CONTEXT_HUB_AUTH_DEV_LOGIN=1` dans `.env`). Le jeton sert aux sessions Claude Code (`CONTEXT_HUB_TOKEN`), pas à l'UI.
 
 Configuration : `DATABASE_URL` (obligatoire, dans le `.env` racine ou `apps/server/.env.local`) ; facultatifs dans `apps/server/.env.local` (voir `.env.example`) : hôte, port, origine du front pour CORS, hôtes acceptés sur `/mcp`.
 

@@ -98,7 +98,8 @@ tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal 
 - **Canaux** (`middleware/authenticate.ts`) : un en-tête `Authorization` l'emporte toujours (canal `agent`, sans repli sur le cookie) ; sinon cookie (canal `ui`). `/mcp` n'accepte **que** le Bearer.
 - **CSRF** (canal `ui`) : toute mutation exige `Origin` = front (présent), `Sec-Fetch-Site` même origine s'il est envoyé, et `X-Chub-CSRF` = jeton de la session (donné par `GET /api/auth/me`). Refus : 403 `FORBIDDEN_ORIGIN`.
 - **Refresh token GitHub** chiffré (AES-256-GCM, `CONTEXT_HUB_ENCRYPTION_KEY`, jamais en base ni dans les dumps). La maintenance horaire (`auth`) le fait tourner et revérifie l'org : refus ou non-membre → compte désactivé (`disabled_at`), sessions **et jetons d'agent** refusés ; réactivé à la prochaine connexion réussie. GitHub injoignable → rien n'est désactivé, mais les sessions non revérifiées depuis 24 h sont fermées.
-- **Connexion de dev** : `POST /api/auth/dev-login { userId }` (compte existant), montée seulement si `CONTEXT_HUB_AUTH_DEV_LOGIN=1` ; refusée au démarrage hors front http loopback.
+- **Connexion de dev** : `POST /api/auth/dev-login { userId }` (compte existant, `Origin` du front exigée), 404 si `CONTEXT_HUB_AUTH_DEV_LOGIN` n'est pas `1` ; démarrage refusé hors front http loopback.
+- **Moyens offerts** : `GET /api/auth/providers` (public, `{ github, devLogin }`) pour l'écran de connexion de l'UI. `providers`, `me`, `logout` et `dev-login` sont au contrat OpenAPI ; `login` et `callback` (redirections) n'y sont pas.
 - Tests : faux GitHub en mémoire (`src/test/fakeIdentityProvider.ts`, PKCE vérifié, refresh tokens à usage unique), `createTestApp({ uiAuth })`.
 
 ## API REST : règles

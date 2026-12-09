@@ -79,7 +79,7 @@ const API_ERROR_CODES: ReadonlySet<string> = new Set<ApiErrorBody['code']>([
 export interface ApiClientOptions {
   /** '' en dev (même origine, proxy Vite `/api`), URL complète sinon. */
   readonly baseUrl: string
-  /** En-têtes ajoutés à chaque requête (tests : jeton). Le front n'en envoie pas : le proxy s'en charge. */
+  /** En-têtes ajoutés à chaque requête (tests : jeton Bearer). Le front s'authentifie par cookie. */
   readonly headers?: Readonly<Record<string, string>>
   readonly fetch?: typeof globalThis.fetch
 }

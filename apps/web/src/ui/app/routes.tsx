@@ -1,14 +1,22 @@
 import type { RouteObject } from 'react-router'
 
-import { AppLayout } from './layout/AppLayout.tsx'
+import { AuthenticatedLayout } from './auth/AuthenticatedLayout.tsx'
 import { NotFoundPage } from './pages/NotFoundPage.tsx'
 import { RouteErrorPage } from './pages/RouteErrorPage.tsx'
 
 /** Routes de l'application (SPEC §1). Chaque écran est chargé à la demande. */
 export const appRoutes: RouteObject[] = [
   {
+    path: '/login',
+    ErrorBoundary: RouteErrorPage,
+    HydrateFallback: () => null,
+    lazy: async () => ({
+      Component: (await import('../features/login/LoginPage.tsx')).LoginPage,
+    }),
+  },
+  {
     path: '/',
-    Component: AppLayout,
+    Component: AuthenticatedLayout,
     ErrorBoundary: RouteErrorPage,
     // Affiché le temps de charger le module de la première route (lazy) ; rien plutôt qu'un flash.
     HydrateFallback: () => null,

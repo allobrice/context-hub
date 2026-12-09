@@ -6,6 +6,7 @@ import { InMemoryTaxonomyRepository } from './in-memory/InMemoryTaxonomyReposito
 import { InMemoryOverviewRepository } from './in-memory/InMemoryOverviewRepository.ts'
 import { InMemoryMissionRepository } from './in-memory/InMemoryMissionRepository.ts'
 import { InMemoryWorkspaceRepository } from './in-memory/InMemoryWorkspaceRepository.ts'
+import { InMemorySessionRepository } from './in-memory/InMemorySessionRepository.ts'
 import { InMemoryLiveUpdates } from './live/InMemoryLiveUpdates.ts'
 import { DEFAULT_SIMULATION, type SimulationOptions } from './in-memory/simulation.ts'
 import { LocalDraftStorage } from './storage/LocalDraftStorage.ts'
@@ -26,6 +27,7 @@ export function createInMemoryServices(
     workspaces: new InMemoryWorkspaceRepository(state, options, demoClock),
     missions: new InMemoryMissionRepository(state, options, demoClock),
     taxonomy: new InMemoryTaxonomyRepository(state, options, demoClock),
+    session: new InMemorySessionRepository(options),
     drafts: new LocalDraftStorage(),
     clock: demoClock,
     live: new InMemoryLiveUpdates(),

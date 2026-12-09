@@ -11,6 +11,8 @@ export const MOCK_MODES = [
   'ws-forbidden',
   // Missions (maquette 32) : file vide.
   'missions-empty',
+  // Connexion : aucune session ouverte (écran de connexion).
+  'signed-out',
 ] as const
 export type MockMode = (typeof MOCK_MODES)[number] | 'normal'
 

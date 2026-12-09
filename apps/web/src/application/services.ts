@@ -5,6 +5,7 @@ import type { LiveUpdates } from './ports/LiveUpdates.ts'
 import type { MissionRepository } from './ports/MissionRepository.ts'
 import type { TaxonomyRepository } from './ports/TaxonomyRepository.ts'
 import type { OverviewRepository } from './ports/OverviewRepository.ts'
+import type { SessionRepository } from './ports/SessionRepository.ts'
 import type { WorkspaceRepository } from './ports/WorkspaceRepository.ts'
 
 /** Dépendances injectées dans l'UI par le point d'assemblage (src/main.tsx). */
@@ -20,6 +21,8 @@ export interface AppConfig {
 }
 
 export interface AppServices {
+  /** Connexion de l'UI (session cookie en mode http). */
+  readonly session: SessionRepository
   readonly contexts: ContextRepository
   readonly overview: OverviewRepository
   readonly workspaces: WorkspaceRepository

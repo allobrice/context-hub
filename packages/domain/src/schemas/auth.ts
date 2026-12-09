@@ -15,3 +15,17 @@ export const AuthMeSchema = z
     csrfToken: z.string().nullable(),
   })
   .meta({ id: 'AuthMe' })
+
+/** Moyens de connexion offerts par le serveur (écran de connexion de l'UI). */
+export const AuthProvidersSchema = z
+  .object({
+    /** Connexion par la GitHub App de l'org. */
+    github: z.boolean(),
+    /** Connexion de dev sans GitHub (front en http loopback seulement). */
+    devLogin: z.boolean(),
+  })
+  .meta({ id: 'AuthProviders' })
+
+export const DevLoginInputSchema = z
+  .object({ userId: z.string().min(1).max(100) })
+  .meta({ id: 'DevLoginInput' })
