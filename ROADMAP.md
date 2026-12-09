@@ -2,7 +2,7 @@
 
 Volontairement exclus de la v1 (mission « serveur + MCP + branchement de l'UI ») :
 
-- **Déploiement** : compose de production, TLS, validation du `Host` et sauvegardes en place ([`docs/deploiement.md`](docs/deploiement.md)) ; restent la copie hors site et les secrets, voir « Avant un déploiement multi-utilisateurs » ci-dessous.
+- **Déploiement** : compose de production, TLS, validation du `Host` et sauvegardes en place ([`docs/deploiement.md`](docs/deploiement.md)) ; secrets en fichiers et rotation aussi ; reste la copie hors site des sauvegardes, voir « Avant un déploiement multi-utilisateurs » ci-dessous.
 - **OAuth MCP** : les sessions Claude Code s'authentifient par jeton d'agent Bearer (hash sha-256 en base, émis depuis l'UI) ; l'UI, par session cookie (GitHub App de l'org).
 - **Multi-équipes** : une seule équipe en v1 ; la portée `team` est visible par tout utilisateur authentifié.
 - **Diff entre versions** (« Comparer… » reste désactivé avec tooltip).
@@ -18,7 +18,6 @@ Volontairement exclus de la v1 (mission « serveur + MCP + branchement de l'UI �
 ## Avant un déploiement multi-utilisateurs (VPS) : bloquants
 
 - **Copie des sauvegardes hors du VPS** : dumps planifiés, rotation et restauration vérifiée en place (`deploy/backup/`) ; la destination hors site (chiffrée) reste à choisir.
-- **Secrets** : `.env` local aujourd'hui ; un déploiement demande un gestionnaire de secrets et la rotation du mot de passe Postgres et des jetons.
 - **Une seule instance** du serveur (bus d'évènements et sessions MCP en mémoire, voir plus haut) : garantie par un verrou consultatif pris au démarrage (une deuxième instance s'arrête).
 - **Multi-équipes** : la portée `team` est visible de tout utilisateur authentifié.
 

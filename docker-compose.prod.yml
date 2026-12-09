@@ -20,11 +20,14 @@ services:
     networks: [backend]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-context_hub}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant (voir .env.prod.example)}
+      # Lu par l'entrypoint (root) à l'initialisation de la base seulement : changer le mot de
+      # passe ensuite, c'est `ALTER ROLE` (deploy/secrets/rotate-postgres-password.sh).
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
       POSTGRES_DB: ${POSTGRES_DB:-context_hub}
       POSTGRES_INITDB_ARGS: --locale-provider=builtin --builtin-locale=C.UTF-8
     volumes:
       - pgdata:/var/lib/postgresql
+      - ${CONTEXT_HUB_SECRETS_DIR:?CONTEXT_HUB_SECRETS_DIR manquant (voir .env.prod.example)}/postgres_password:/run/secrets/postgres_password:ro
     healthcheck:
       test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
       interval: 5s
@@ -50,19 +53,26 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # Secrets : fichiers d'un dossier hors dépôt, en lecture seule (jamais dans l'environnement).
+    volumes:
+      - ${CONTEXT_HUB_SECRETS_DIR}:/run/context-hub-secrets:ro
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-context_hub}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-context_hub}
+      DATABASE_URL: postgres://${POSTGRES_USER:-context_hub}@db:5432/${POSTGRES_DB:-context_hub}
+      CONTEXT_HUB_DATABASE_PASSWORD_FILE: /run/context-hub-secrets/postgres_password
       CONTEXT_HUB_HOST: 0.0.0.0
       CONTEXT_HUB_PORT: 8787
       # HTTPS obligatoire hors loopback. `Host` accepté sur /api et /mcp : ce nom seul.
       CONTEXT_HUB_WEB_ORIGIN: https://${CONTEXT_HUB_DOMAIN:?CONTEXT_HUB_DOMAIN manquant}
       CONTEXT_HUB_WORKSPACE_NAME: ${CONTEXT_HUB_WORKSPACE_NAME:-Espace AlloVoisins}
       CONTEXT_HUB_GITHUB_CLIENT_ID: ${CONTEXT_HUB_GITHUB_CLIENT_ID:?GitHub App requise}
-      CONTEXT_HUB_GITHUB_CLIENT_SECRET: ${CONTEXT_HUB_GITHUB_CLIENT_SECRET:?GitHub App requise}
+      CONTEXT_HUB_GITHUB_CLIENT_SECRET_FILE: /run/context-hub-secrets/github_client_secret
       CONTEXT_HUB_GITHUB_ORG: ${CONTEXT_HUB_GITHUB_ORG:?CONTEXT_HUB_GITHUB_ORG manquant}
       CONTEXT_HUB_GITHUB_TEAM: ${CONTEXT_HUB_GITHUB_TEAM:-}
       CONTEXT_HUB_GITHUB_LINKS: ${CONTEXT_HUB_GITHUB_LINKS:-}
-      CONTEXT_HUB_ENCRYPTION_KEY: ${CONTEXT_HUB_ENCRYPTION_KEY:?CONTEXT_HUB_ENCRYPTION_KEY manquante}
+      CONTEXT_HUB_ENCRYPTION_KEY_FILE: /run/context-hub-secrets/encryption_key
+      # Rotation de la clé seulement (docs/deploiement.md) :
+      # /run/context-hub-secrets/encryption_key_previous, retiré une fois les jetons rechiffrés.
+      CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS_FILE: ${CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS_FILE:-}
       # Pas de connexion de dev en production (le serveur la refuse hors loopback).
 
   proxy:

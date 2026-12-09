@@ -352,6 +352,9 @@ from the host (`pnpm dev`, `db:*`).
 | `CONTEXT_HUB_GITHUB_LINKS`                                         | (empty)                 | Existing accounts to link on first sign-in: `brice=allobrice,…` (id=GitHub login).                              |
 | `CONTEXT_HUB_ENCRYPTION_KEY`                                       | (none)                  | AES-256 key for stored GitHub refresh tokens (`openssl rand -base64 32`), kept out of the database and backups. |
 | `CONTEXT_HUB_AUTH_DEV_LOGIN`                                       | (empty)                 | `1`: dev sign-in without GitHub (`POST /api/auth/dev-login`), refused unless the front is plain-http loopback.  |
+| `CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS`                              | (none)                  | Rotation: previous keys (base64, comma-separated), read-only while re-encrypting.                               |
+| `…_FILE`                                                           | (none)                  | Secret read from a file: `CONTEXT_HUB_GITHUB_CLIENT_SECRET`, `CONTEXT_HUB_ENCRYPTION_KEY(_PREVIOUS)`.           |
+| `CONTEXT_HUB_DATABASE_PASSWORD_FILE`                               | (none)                  | `DATABASE_URL` password read from a file (the URL then carries none).                                           |
 
 ### Web: `apps/web/.env.local`
 
@@ -759,8 +762,8 @@ Main v1 limitations:
 - **Authentication**: Bearer tokens for Claude Code sessions (no MCP OAuth); session cookie for the
   UI (GitHub App of the org, or dev login).
 - **A single server instance** (lock taken at startup) and a single team.
-- **Deployment**: production compose, TLS and verified backups
-  ([`docs/deploiement.md`](docs/deploiement.md)); off-site copy and secret rotation still to come (see
+- **Deployment**: production compose, TLS, verified backups, file-based secrets and rotation
+  ([`docs/deploiement.md`](docs/deploiement.md)); off-site backup copy still to be wired (see
   `ROADMAP.md`).
 - **Live UI updates** (SSE): every change makes all subscribers refetch, with no scope filtering;
   presence (last seen, claim deadlines) is refetched every 30 s (see `ROADMAP.md`).

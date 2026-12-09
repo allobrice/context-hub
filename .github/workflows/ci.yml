@@ -73,19 +73,31 @@ jobs:
         env:
           POSTGRES_PASSWORD: ci-build-only
       # Compose de production : syntaxe et variables obligatoires (valeurs factices).
-      - name: Compose de production (config)
+      # Compose de production : base et serveur démarrés avec des secrets en fichiers, droits du VPS
+      # (root:1000 0440, dossier 0750) ; aucun secret dans l'environnement du conteneur ; rotation
+      # du mot de passe Postgres.
+      - name: Compose de production (secrets en fichiers)
         run: |
+          secrets="$RUNNER_TEMP/secrets"
+          sudo install -d -o root -g 1000 -m 0750 "$secrets"
+          openssl rand -hex 24 | sudo tee "$secrets/postgres_password" > /dev/null
+          echo ci-client-secret | sudo tee "$secrets/github_client_secret" > /dev/null
+          openssl rand -base64 32 | sudo tee "$secrets/encryption_key" > /dev/null
+          sudo chown root:1000 "$secrets"/* && sudo chmod 0440 "$secrets"/*
           printf '{}' > "$RUNNER_TEMP/acmedns.json"
+          export CONTEXT_HUB_SECRETS_DIR="$secrets"
           docker compose -f docker-compose.prod.yml config -q
+          docker compose -f docker-compose.prod.yml up -d --build --wait db server
+          ! docker compose -f docker-compose.prod.yml exec -T server env | grep -E '^CONTEXT_HUB_(GITHUB_CLIENT_SECRET|ENCRYPTION_KEY|DATABASE_PASSWORD)='
+          sudo --preserve-env deploy/secrets/rotate-postgres-password.sh
+          docker compose -f docker-compose.prod.yml exec -T server node --import tsx src/infrastructure/db/cli/migrate.ts
         env:
-          POSTGRES_PASSWORD: ci
           CONTEXT_HUB_DOMAIN: mnemosyne.example.com
           CONTEXT_HUB_BIND_IP: 127.0.0.1
           CONTEXT_HUB_GITHUB_CLIENT_ID: ci
-          CONTEXT_HUB_GITHUB_CLIENT_SECRET: ci
           CONTEXT_HUB_GITHUB_ORG: ci
-          CONTEXT_HUB_ENCRYPTION_KEY: ci
           CONTEXT_HUB_ACMEDNS_FILE: ${{ runner.temp }}/acmedns.json
+          CONTEXT_HUB_COMPOSE_ARGS: -f docker-compose.prod.yml
       # Frontal de production : Caddy avec le module acme-dns, Caddyfile validé (modules compris).
       - name: Frontal de production (build + caddy validate)
         run: |

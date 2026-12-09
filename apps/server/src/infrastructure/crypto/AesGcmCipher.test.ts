@@ -28,4 +28,16 @@ describe('AesGcmCipher', () => {
   it('exige une clé de 32 octets', () => {
     expect(() => new AesGcmCipher(Buffer.alloc(16))).toThrow('32 octets')
   })
+
+  it('rotation : déchiffre avec une ancienne clé, chiffre toujours avec la nouvelle', () => {
+    const oldKey = Buffer.alloc(32, 1)
+    const newKey = Buffer.alloc(32, 9)
+    const before = new AesGcmCipher(oldKey).encrypt('ghr_avant')
+    const rotating = new AesGcmCipher(newKey, [oldKey])
+    expect(rotating.decrypt(before)).toBe('ghr_avant')
+    const after = rotating.encrypt('ghr_apres')
+    expect(new AesGcmCipher(newKey).decrypt(after)).toBe('ghr_apres')
+    expect(() => new AesGcmCipher(oldKey).decrypt(after)).toThrow('aucune clé')
+    expect(() => new AesGcmCipher(newKey, [Buffer.alloc(16)])).toThrow('32 octets')
+  })
 })

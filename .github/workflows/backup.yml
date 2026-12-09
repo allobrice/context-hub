@@ -8,6 +8,8 @@ on:
     branches: [main]
     paths:
       - deploy/backup/**
+      - deploy/secrets/**
+      - deploy/.shellcheckrc
       - apps/server/drizzle/**
       - apps/server/Dockerfile
       - docker-compose.yml
@@ -16,6 +18,8 @@ on:
     branches: [main]
     paths:
       - deploy/backup/**
+      - deploy/secrets/**
+      - deploy/.shellcheckrc
       - apps/server/drizzle/**
       - apps/server/Dockerfile
       - docker-compose.yml
@@ -47,8 +51,8 @@ jobs:
           persist-credentials: false
       - name: shellcheck
         # Le glob est développé par le shell de l'étape : lancer depuis le dossier des scripts.
-        working-directory: deploy/backup
-        run: docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable -s bash *.sh
+        working-directory: deploy
+        run: docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable -s bash backup/*.sh secrets/*.sh
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:

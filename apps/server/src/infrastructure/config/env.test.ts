@@ -115,3 +115,89 @@ describe('readServerConfig : déploiement', () => {
     ).toThrow('doit contenir mnemosyne.allovoisins.com')
   })
 })
+
+describe('readServerConfig : secrets en fichiers', () => {
+  const files: Record<string, string> = {
+    '/run/secrets/client_secret': 'gh-secret-from-file\n',
+    '/run/secrets/key': `${KEY}\n`,
+    '/run/secrets/db': 'p@ss/w:rd#1\n',
+    '/run/secrets/empty': '\n',
+  }
+  const read = (path: string): string => {
+    const content = files[path]
+    if (content === undefined) throw new Error(`ENOENT: ${path}`)
+    return content
+  }
+  const fromFiles = {
+    ...BASE,
+    CONTEXT_HUB_GITHUB_CLIENT_ID: 'Iv1.x',
+    CONTEXT_HUB_GITHUB_CLIENT_SECRET_FILE: '/run/secrets/client_secret',
+    CONTEXT_HUB_GITHUB_ORG: 'AlloVoisins',
+    CONTEXT_HUB_ENCRYPTION_KEY_FILE: '/run/secrets/key',
+  }
+
+  it('lit les secrets dans leurs fichiers (fin de ligne retirée)', () => {
+    const config = readServerConfig(fromFiles, read)
+    expect(config.github?.clientSecret).toBe('gh-secret-from-file')
+    expect(config.encryptionKey?.equals(Buffer.alloc(32, 3))).toBe(true)
+  })
+
+  it('complète DATABASE_URL par le fichier de mot de passe, caractères réservés encodés', () => {
+    const config = readServerConfig(
+      {
+        DATABASE_URL: 'postgres://context_hub@db:5432/context_hub',
+        CONTEXT_HUB_DATABASE_PASSWORD_FILE: '/run/secrets/db',
+      },
+      read,
+    )
+    const url = new URL(config.databaseUrl)
+    expect(decodeURIComponent(url.password)).toBe('p@ss/w:rd#1')
+    expect(url.host).toBe('db:5432')
+    expect(url.pathname).toBe('/context_hub')
+  })
+
+  it('refuse les deux formes à la fois, un fichier absent ou vide, sans jamais citer un secret', () => {
+    const cases: [Record<string, string>, string][] = [
+      [{ ...fromFiles, CONTEXT_HUB_GITHUB_CLIENT_SECRET: 'inline-secret' }, 'un seul des deux'],
+      [
+        { ...fromFiles, CONTEXT_HUB_ENCRYPTION_KEY_FILE: '/run/secrets/absent' },
+        'fichier illisible (/run/secrets/absent)',
+      ],
+      [{ ...fromFiles, CONTEXT_HUB_ENCRYPTION_KEY_FILE: '/run/secrets/empty' }, 'fichier vide'],
+      [
+        {
+          DATABASE_URL: 'postgres://u:inline@db/x',
+          CONTEXT_HUB_DATABASE_PASSWORD_FILE: '/run/secrets/db',
+        },
+        'porte déjà un mot de passe',
+      ],
+    ]
+    for (const [env, message] of cases) {
+      let thrown = ''
+      try {
+        readServerConfig(env, read)
+      } catch (error) {
+        thrown = error instanceof Error ? error.message : String(error)
+      }
+      expect(thrown).toContain(message)
+      for (const secret of ['gh-secret-from-file', 'inline-secret', KEY, 'p@ss', 'inline@']) {
+        expect(thrown).not.toContain(secret)
+      }
+    }
+  })
+
+  it('rotation de la clé : anciennes clés en lecture, jamais sans la nouvelle', () => {
+    const previous = Buffer.alloc(32, 4).toString('base64')
+    const config = readServerConfig(
+      { ...BASE, ...GITHUB, CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS: previous },
+      read,
+    )
+    expect(config.previousEncryptionKeys.map((key) => key[0])).toEqual([4])
+    expect(() =>
+      readServerConfig({ ...BASE, CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS: previous }, read),
+    ).toThrow('sans CONTEXT_HUB_ENCRYPTION_KEY')
+    expect(() =>
+      readServerConfig({ ...BASE, ...GITHUB, CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS: 'court' }, read),
+    ).toThrow('CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS : 32 octets')
+  })
+})

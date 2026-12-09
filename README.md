@@ -351,6 +351,9 @@ depuis l'hôte (`pnpm dev`, `db:*`).
 | `CONTEXT_HUB_GITHUB_LINKS`                                         | (vide)                  | Comptes existants à rattacher au premier login : `brice=allobrice,…` (identifiant=login GitHub).          |
 | `CONTEXT_HUB_ENCRYPTION_KEY`                                       | (aucun)                 | Clé AES-256 des refresh tokens GitHub stockés (`openssl rand -base64 32`), hors base et hors sauvegardes. |
 | `CONTEXT_HUB_AUTH_DEV_LOGIN`                                       | (vide)                  | `1` : connexion de dev sans GitHub (`POST /api/auth/dev-login`), refusée hors front http loopback.        |
+| `CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS`                              | (aucun)                 | Rotation : anciennes clés (base64, virgules), en lecture seule le temps du rechiffrement.                 |
+| `…_FILE`                                                           | (aucun)                 | Secret lu dans un fichier : `CONTEXT_HUB_GITHUB_CLIENT_SECRET`, `CONTEXT_HUB_ENCRYPTION_KEY(_PREVIOUS)`.  |
+| `CONTEXT_HUB_DATABASE_PASSWORD_FILE`                               | (aucun)                 | Mot de passe de `DATABASE_URL` lu dans un fichier (l'URL n'en porte alors pas).                           |
 
 ### Front : `apps/web/.env.local`
 
@@ -756,9 +759,9 @@ Principales limites de la v1 :
 - **Authentification** : jetons Bearer pour les sessions Claude Code (pas d'OAuth MCP) ; session
   cookie pour l'UI (GitHub App de l'org, ou connexion de dev).
 - **Une seule instance** de serveur (verrou au démarrage) et une seule équipe.
-- **Déploiement** : compose de production, TLS et sauvegardes vérifiées
-  ([`docs/deploiement.md`](docs/deploiement.md)) ; copie hors site et rotation des secrets à venir
-  (voir `ROADMAP.md`).
+- **Déploiement** : compose de production, TLS, sauvegardes vérifiées, secrets en fichiers et
+  rotation ([`docs/deploiement.md`](docs/deploiement.md)) ; copie hors site des sauvegardes à
+  brancher (voir `ROADMAP.md`).
 - **Temps réel de l'UI** (SSE) : chaque changement fait relire tous les abonnés, sans filtrage par
   portée ; la présence (vu il y a, échéances) est relue toutes les 30 s (voir `ROADMAP.md`).
 - **Plugin** : une écriture par Bash (`sed -i`, `>`) n'est pas bloquée.
