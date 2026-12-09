@@ -1,9 +1,6 @@
-# UI Context Hub en conteneur : fichiers du build Vite, et /api relayé vers le serveur avec le jeton
-# injecté ICI (comme le proxy de `vite dev`) : il n'entre ni dans le bundle ni dans le navigateur.
-#
-# ⚠️ Mono-utilisateur par construction : toute requête qui atteint ce port agit avec le jeton de
-# CONTEXT_HUB_DEV_TOKEN. Port publié sur 127.0.0.1 seulement (docker-compose.yml). Bloquant avant tout
-# déploiement exposé (voir ROADMAP.md).
+# UI Context Hub en conteneur : fichiers du build Vite, et /api relayé vers le serveur tel quel. Aucun
+# jeton n'est injecté : le navigateur s'authentifie par la session cookie de l'UI (connexion GitHub
+# ou connexion de dev), vérifiée par le serveur.
 {
 	admin off
 	auto_https off
@@ -18,24 +15,21 @@
 		-Server
 	}
 
-	# /mcp n'est PAS relayé : les sessions Claude Code parlent au serveur (127.0.0.1:8787) avec leur
-	# propre jeton ; relayer /mcp ici offrirait un MCP authentifié à tout processus local.
+	# /mcp n'est pas relayé ici : les sessions Claude Code parlent au serveur (127.0.0.1:8787) avec leur
+	# propre jeton. Le frontal de production (TLS) le relaiera.
 
 	# Flux SSE (/api/events) : déclaré AVANT /api/*, sans `encode` (la compression tamponne et retarde
 	# les évènements) et avec `flush_interval -1` (chaque écriture est transmise immédiatement).
-	# Même jeton injecté que pour le reste de /api.
+	# Le cookie de session suit, comme pour le reste de /api.
 	handle /api/events {
 		reverse_proxy server:8787 {
-			header_up Authorization "Bearer {env.CONTEXT_HUB_DEV_TOKEN}"
 			flush_interval -1
 		}
 	}
 
 	handle /api/* {
 		encode zstd gzip
-		reverse_proxy server:8787 {
-			header_up Authorization "Bearer {env.CONTEXT_HUB_DEV_TOKEN}"
-		}
+		reverse_proxy server:8787
 	}
 
 	handle {

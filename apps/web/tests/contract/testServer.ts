@@ -99,13 +99,17 @@ export async function seedTemplate(): Promise<SeededTemplate> {
 }
 
 /** Un serveur sur une copie neuve de la base modèle (état identique à chaque test). */
-export async function startServer(template: SeededTemplate): Promise<RunningServer> {
+export async function startServer(
+  template: SeededTemplate,
+  env: NodeJS.ProcessEnv = {},
+): Promise<RunningServer> {
   const database = newDatabaseName('contract_run')
   await asAdmin(`CREATE DATABASE ${database} TEMPLATE ${template.database}`)
   const child = run(['src/main.ts'], {
     DATABASE_URL: databaseUrl(database),
     CONTEXT_HUB_HOST: '127.0.0.1',
     CONTEXT_HUB_PORT: '0',
+    ...env,
   })
   const baseUrl = await waitForOutput(child, (output) => {
     const listening = /"event":"server\.listening","url":"(http:\/\/[^"]+)"/.exec(output)

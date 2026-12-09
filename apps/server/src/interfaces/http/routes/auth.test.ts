@@ -221,6 +221,11 @@ describe('CSRF des mutations par cookie', () => {
   })
 })
 
+it('annonce les moyens de connexion sans authentification', async () => {
+  const response = await api.request('/api/auth/providers', { token: null })
+  expect(await response.json()).toEqual({ github: true, devLogin: true })
+})
+
 describe('connexion de dev', () => {
   async function devLogin(body: unknown, origin = WEB_ORIGIN) {
     return api.request('/api/auth/dev-login', {
@@ -257,6 +262,8 @@ describe('connexion de dev', () => {
         headers: { Origin: WEB_ORIGIN },
       })
       expect(response.status).toBe(404)
+      const providers = await plain.request('/api/auth/providers', { token: null })
+      expect(await providers.json()).toEqual({ github: false, devLogin: false })
       const login = await plain.request('/api/auth/login', { token: null })
       expect(login.headers.get('Location')).toBe('/login?error=unavailable')
     } finally {

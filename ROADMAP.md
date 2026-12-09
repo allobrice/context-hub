@@ -19,7 +19,7 @@ Volontairement exclus de la v1 (mission « serveur + MCP + branchement de l'UI �
 
 ## Avant un déploiement multi-utilisateurs (VPS) : bloquants
 
-- **Proxy de l'UI mono-utilisateur** : le conteneur `web` (Caddy) injecte UN jeton (`CONTEXT_HUB_DEV_TOKEN`) sur toute requête `/api` qui l'atteint. Exposé au réseau, il donnerait ce compte à quiconque joint le port. Il faut une authentification de l'UI côté serveur (OAuth / session) et retirer l'injection.
+- **Actions humaines réservées à l'UI** : l'UI s'authentifie désormais par session cookie (connexion GitHub), mais un jeton d'agent peut encore appeler les routes humaines (validation de mission, création « humaine », écriture de contextes). Il faut les réserver au canal `ui`.
 - **TLS et nom de domaine** ; `CONTEXT_HUB_ALLOWED_HOSTS` et `CONTEXT_HUB_WEB_ORIGIN` à régler sur le domaine public.
 - **Sauvegardes Postgres** (`pg_dump` planifié ou sauvegarde du volume) et procédure de restauration testée.
 - **Secrets** : `.env` local aujourd'hui ; un déploiement demande un gestionnaire de secrets et la rotation du mot de passe Postgres et des jetons.

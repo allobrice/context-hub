@@ -19,7 +19,9 @@ try {
     console.info(`Base de démo créée : ${describeDatabase(url)}`)
     console.info(`Jeton de dev pour « ${DEV_USER.id} » (affiché une seule fois, non récupérable) :`)
     console.info(`\n  ${token}\n`)
-    console.info('À placer dans .env (CONTEXT_HUB_DEV_TOKEN) ou dans CONTEXT_HUB_TOKEN.')
+    console.info(
+      'Jeton d’agent (sessions Claude Code) : à placer dans CONTEXT_HUB_TOKEN. L’UI, elle, demande une connexion.',
+    )
   }
 } finally {
   await close()

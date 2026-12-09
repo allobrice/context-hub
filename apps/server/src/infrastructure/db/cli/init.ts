@@ -22,7 +22,7 @@ try {
     console.info(`Jeton de dev pour « ${DEV_USER.id} » (affiché une seule fois, non récupérable) :`)
     console.info(`\n  ${token}\n`)
     console.info(
-      'À placer dans .env (CONTEXT_HUB_DEV_TOKEN), apps/web/.env.local et dans CONTEXT_HUB_TOKEN.',
+      'Jeton d’agent (sessions Claude Code) : à placer dans CONTEXT_HUB_TOKEN. L’UI, elle, demande une connexion.',
     )
   }
 } finally {

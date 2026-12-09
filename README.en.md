@@ -279,8 +279,11 @@ on `127.0.0.1`.
    issues a new one without touching the data. Coming from a SQLite database? See
    [Migrating from SQLite](#migrating-from-sqlite) instead of this step.
 
-4. **Connect the UI**: put the token in `CONTEXT_HUB_DEV_TOKEN` (`.env`), then
-   `docker compose up -d web`.
+4. **Open the UI**: `docker compose up -d web`, then sign in. Locally, the dev login
+   (`CONTEXT_HUB_AUTH_DEV_LOGIN=1`, set in `.env.example`) opens a session on an account of the
+   database (`brice` after `db:seed` or `db:init`); for a team, the GitHub login (see
+   `CONTEXT_HUB_GITHUB_*`). The token printed in step 3 is for Claude Code sessions
+   (`CONTEXT_HUB_TOKEN`), not for the UI.
 
    - UI: <http://127.0.0.1:8080> (use `127.0.0.1`, not `localhost`: it is the origin allowed for
      changes)
@@ -302,10 +305,11 @@ Postgres in a container, server and web app started by `pnpm dev`:
 
 1. `pnpm install`, then `cp .env.example .env` (Postgres password, as in option B).
 2. `docker compose up -d db`: Postgres only, published on `127.0.0.1:5432`.
-3. `pnpm --filter @context-hub/server db:seed` (or `db:init`): the token is printed once.
-4. Web app: `cp apps/web/.env.example apps/web/.env.local`, then `VITE_DATA_SOURCE=http` and
-   `CONTEXT_HUB_DEV_TOKEN=chub_…` in `apps/web/.env.local`.
-5. `pnpm dev`: UI on <http://localhost:5173>, API and MCP on `:8787`.
+3. `pnpm --filter @context-hub/server db:seed` (or `db:init`): the agent token is printed once
+   (`CONTEXT_HUB_TOKEN`, for Claude Code).
+4. Web app: `cp apps/web/.env.example apps/web/.env.local`, then `VITE_DATA_SOURCE=http`.
+5. `pnpm dev`: UI on <http://localhost:5173> (“Connexion de dev” with `brice`, thanks to
+   `CONTEXT_HUB_AUTH_DEV_LOGIN=1` in `.env`), API and MCP on `:8787`.
 
 The `server` container and `pnpm dev` use the same port (8787): stop one before starting the other
 (`docker compose stop server web`).
@@ -326,7 +330,6 @@ from the host (`pnpm dev`, `db:*`).
 | `POSTGRES_DB`                | `context_hub`        | Postgres database.                                                             |
 | `POSTGRES_PORT`              | `5432`               | Port published on the host's `127.0.0.1`.                                      |
 | `DATABASE_URL`               | (required)           | Database as seen from the host (`…@127.0.0.1:5432/…`), for the `pnpm` scripts. |
-| `CONTEXT_HUB_DEV_TOKEN`      | (none)               | Token injected on `/api` by the proxy of the containerized UI.                 |
 | `CONTEXT_HUB_WEB_PORT`       | `8080`               | Port of the containerized UI (and origin allowed by the server).               |
 | `CONTEXT_HUB_WORKSPACE_NAME` | `Espace AlloVoisins` | Space name displayed in the UI.                                                |
 
@@ -352,12 +355,11 @@ from the host (`pnpm dev`, `db:*`).
 
 ### Web: `apps/web/.env.local`
 
-| Variable                 | Default                 | Role                                                                                                     |
-| ------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| `VITE_DATA_SOURCE`       | `memory`                | `memory` (fixtures, `?mock=*`) or `http` (server API through the `/api` proxy).                          |
-| `VITE_MCP_URL`           | (placeholder `[HÔTE]`)  | MCP server URL shown in “Utiliser dans Claude Code”.                                                     |
-| `CONTEXT_HUB_DEV_TOKEN`  | (none)                  | Token injected by the **Vite proxy** on the Node side. Never exposed to the browser (no `VITE_` prefix). |
-| `CONTEXT_HUB_API_TARGET` | `http://127.0.0.1:8787` | Target of the `/api` proxy.                                                                              |
+| Variable                 | Default                 | Role                                                                            |
+| ------------------------ | ----------------------- | ------------------------------------------------------------------------------- |
+| `VITE_DATA_SOURCE`       | `memory`                | `memory` (fixtures, `?mock=*`) or `http` (server API through the `/api` proxy). |
+| `VITE_MCP_URL`           | (placeholder `[HÔTE]`)  | MCP server URL shown in “Utiliser dans Claude Code”.                            |
+| `CONTEXT_HUB_API_TARGET` | `http://127.0.0.1:8787` | Target of the `/api` proxy.                                                     |
 
 Vite only reads these variables at startup: restart `pnpm dev` after a change.
 
@@ -514,8 +516,8 @@ Postgres 18 through Drizzle (`drizzle-orm/node-postgres`), in the `db` service o
 - The server applies migrations at startup.
 - An hourly job closes workspaces inactive for 30 days and purges expired claims.
 - **Start from scratch**: `docker compose down -v` (deletes the volume, and therefore **all** the
-  data), `docker compose up -d`, then `db:init` or `db:seed`, and copy the new token into `.env`
-  (`CONTEXT_HUB_DEV_TOKEN`), `apps/web/.env.local` and `CONTEXT_HUB_TOKEN`.
+  data), `docker compose up -d`, then `db:init` or `db:seed`, and copy the new token into
+  `CONTEXT_HUB_TOKEN`.
 - **Back up**: `docker compose exec db pg_dump -U context_hub context_hub > sauvegarde.sql`.
 
 ## Migrating from SQLite
@@ -559,8 +561,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $CONTEXT_HUB_
   http://127.0.0.1:8787/api/workspaces
 ```
 
-Then: put the token in `CONTEXT_HUB_DEV_TOKEN` (`.env`) for the UI (`docker compose up -d web`,
-<http://127.0.0.1:8080>). In Claude Code, `/mcp` must show `context-hub` connected (same URL
+Then: `docker compose up -d web` and sign in to the UI (<http://127.0.0.1:8080>). In Claude Code, `/mcp` must show `context-hub` connected (same URL
 `http://127.0.0.1:8787/mcp`, same `CONTEXT_HUB_TOKEN`).
 
 Relative paths are resolved from the folder where the command is run. `--backup-dir <dossier>`
@@ -641,33 +642,32 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs on every PR and every push t
 - **`/mcp`**: `Host` (DNS rebinding) and `Origin` validation. An MCP session is bound to the user who
   opened it.
 - **Network**: listens on `127.0.0.1` by default; in containers, ports are published on `127.0.0.1`
-  only. CORS limited to the web app's origin. The containerized UI's proxy injects a single token:
-  single-user, never to be exposed (see `ROADMAP.md`).
+  only. CORS limited to the web app's origin. The UI authenticates with a session cookie (GitHub or
+  dev login): no proxy injects a token.
 - **Logs**: never any context content, entry body, request body or token.
 
 ## Troubleshooting
 
-**“Accès refusé par le serveur Context Hub” (access denied by the Context Hub server) in the UI (401)**
+**The UI keeps sending you back to the sign-in screen**
 
-The `CONTEXT_HUB_DEV_TOKEN` token (`.env` for the containerized UI, `apps/web/.env.local` for Vite)
-does not exist in the database used by the server. This happens, for example, after recreating the
-database or changing `DATABASE_URL`. Check:
+The server refuses the session. Possible causes: expired session (8 h of inactivity, 7 days at most),
+disabled account (left the GitHub org), or recreated database (sessions live in the database). Sign in
+again. If the screen offers no sign-in method, the server has none: set `CONTEXT_HUB_AUTH_DEV_LOGIN=1`
+(local) or the `CONTEXT_HUB_GITHUB_*` variables, then restart the server. The dev login refuses an id
+missing from the database (“Compte inconnu”).
+
+**401 on `/mcp` or in the plugin**
+
+The `CONTEXT_HUB_TOKEN` token does not exist in the server's database (recreated database, changed
+`DATABASE_URL`), or it is expired or revoked. Issue a new one, without losing any data:
 
 ```sh
-grep CONTEXT_HUB_DEV_TOKEN apps/web/.env.local
+pnpm --filter @context-hub/server db:token   # prints the new token only once
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer <token>" \
   http://127.0.0.1:8787/api/workspaces      # expect 200
 ```
 
-A lost token cannot be recovered, but a new one can be issued without losing any data:
-
-```sh
-pnpm --filter @context-hub/server db:token   # prints the new token only once
-```
-
-Copy it into `CONTEXT_HUB_DEV_TOKEN` (and `CONTEXT_HUB_TOKEN`), then restart the UI
-(`docker compose up -d web`, or `pnpm dev`: Vite does not reload `.env.local` on the fly). The command
-must target the same database as the server (`DATABASE_URL`).
+The command must target the same database as the server (`DATABASE_URL`).
 
 **403 `FORBIDDEN_ORIGIN` on a change in the containerized UI**
 
@@ -747,8 +747,8 @@ All the documents below are in French.
 
 Main v1 limitations:
 
-- **Authentication**: Bearer tokens only, no OAuth. The UI only authenticates through a proxy that
-  injects a single token (Vite in dev, Caddy in a container): single-user.
+- **Authentication**: Bearer tokens for Claude Code sessions (no MCP OAuth); session cookie for the
+  UI (GitHub App of the org, or dev login).
 - **A single server instance** and a single team.
 - **Local only**: `docker compose` for a workstation, no deployment (TLS, backups, multi-user: see
   `ROADMAP.md`).

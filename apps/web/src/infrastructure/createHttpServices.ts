@@ -1,6 +1,8 @@
 import { systemClock } from '../application/ports/Clock.ts'
 import type { AppConfig, AppServices } from '../application/services.ts'
 import { createApiClient, type ApiClientOptions } from './http/apiClient.ts'
+import { CsrfToken, csrfMiddleware } from './http/csrf.ts'
+import { HttpSessionRepository } from './http/HttpSessionRepository.ts'
 import { HttpContextRepository } from './http/HttpContextRepository.ts'
 import { HttpTaxonomyRepository } from './http/HttpTaxonomyRepository.ts'
 import { HttpMissionRepository } from './http/HttpMissionRepository.ts'
@@ -10,13 +12,16 @@ import { createSharedLiveUpdates } from './live/SharedLiveUpdates.ts'
 import { LocalDraftStorage } from './storage/LocalDraftStorage.ts'
 
 /**
- * Assemble les adapters HTTP sur l'API Context Hub. En dev, le navigateur n'envoie pas de jeton :
- * le proxy Vite l'ajoute côté Node (`CONTEXT_HUB_DEV_TOKEN`), il n'entre donc jamais dans le bundle.
- * Il en va de même pour le flux temps réel `/api/events` (un `EventSource` n'envoie pas d'en-tête).
+ * Assemble les adapters HTTP sur l'API Context Hub. Authentification par la session cookie de l'UI
+ * (HttpOnly, même origine : le navigateur l'envoie seul, flux `/api/events` compris) ; le jeton
+ * anti-CSRF, lu sur `/api/auth/me`, est ajouté aux mutations.
  */
 export function createHttpServices(api: ApiClientOptions, config: AppConfig): AppServices {
   const client = createApiClient(api)
+  const csrf = new CsrfToken()
+  client.use(csrfMiddleware(csrf))
   return {
+    session: new HttpSessionRepository(client, api.baseUrl, csrf),
     contexts: new HttpContextRepository(client),
     overview: new HttpOverviewRepository(client),
     workspaces: new HttpWorkspaceRepository(client),

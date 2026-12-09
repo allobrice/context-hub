@@ -119,6 +119,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Moyens de connexion offerts (sans authentification) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Moyens de connexion */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthProviders"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/dev-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Connexion de dev sans GitHub (404 si elle n’est pas activée) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DevLoginInput"];
+                };
+            };
+            responses: {
+                /** @description Session ouverte (cookie) */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Requête invalide */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+                /** @description Jeton absent ou invalide */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnauthorizedError"];
+                    };
+                };
+                /** @description Mutation depuis une origine étrangère (CSRF) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                    };
+                };
+                /** @description Introuvable ou hors de portée */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotFoundError"];
+                    };
+                };
+                /** @description Erreur interne (identifiant de requête pour le support) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InternalError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -4256,6 +4375,33 @@ export interface components {
             code: "FORBIDDEN_ORIGIN";
             message: string;
         };
+        AuthProviders: {
+            github: boolean;
+            devLogin: boolean;
+        };
+        ValidationError: {
+            /** @enum {string} */
+            code: "VALIDATION_FAILED";
+            message: string;
+            details: {
+                issues: {
+                    path: string;
+                    message: string;
+                }[];
+            };
+        };
+        NotFoundError: {
+            /** @enum {string} */
+            code: "NOT_FOUND";
+            message: string;
+            details: {
+                reference: string;
+                requestId: string;
+            };
+        };
+        DevLoginInput: {
+            userId: string;
+        };
         Health: {
             /** @enum {string} */
             status: "ok";
@@ -4352,32 +4498,12 @@ export interface components {
             archived: number;
             total: number;
         };
-        ValidationError: {
-            /** @enum {string} */
-            code: "VALIDATION_FAILED";
-            message: string;
-            details: {
-                issues: {
-                    path: string;
-                    message: string;
-                }[];
-            };
-        };
         /** @enum {string} */
         ScopeKind: "personal" | "project" | "team";
         ContextDetail: {
             context: components["schemas"]["Context"];
             history: components["schemas"]["ContextVersion"][];
             collectionName: string | null;
-        };
-        NotFoundError: {
-            /** @enum {string} */
-            code: "NOT_FOUND";
-            message: string;
-            details: {
-                reference: string;
-                requestId: string;
-            };
         };
         DraftRejectedError: {
             /** @enum {string} */

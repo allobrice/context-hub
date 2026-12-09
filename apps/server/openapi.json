@@ -127,6 +127,113 @@
         ],
         "description": "Mutation envoyée depuis une autre origine que le front (protection CSRF)."
       },
+      "AuthProviders": {
+        "type": "object",
+        "properties": {
+          "github": {
+            "type": "boolean"
+          },
+          "devLogin": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "github",
+          "devLogin"
+        ]
+      },
+      "ValidationError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_FAILED"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "issues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "message"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "issues"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "details"
+        ]
+      },
+      "NotFoundError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "NOT_FOUND"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "reference": {
+                "type": "string"
+              },
+              "requestId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "reference",
+              "requestId"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "details"
+        ]
+      },
+      "DevLoginInput": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "userId"
+        ]
+      },
       "Health": {
         "type": "object",
         "properties": {
@@ -528,51 +635,6 @@
           "total"
         ]
       },
-      "ValidationError": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "VALIDATION_FAILED"
-            ]
-          },
-          "message": {
-            "type": "string"
-          },
-          "details": {
-            "type": "object",
-            "properties": {
-              "issues": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "path": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "path",
-                    "message"
-                  ]
-                }
-              }
-            },
-            "required": [
-              "issues"
-            ]
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "details"
-        ]
-      },
       "ScopeKind": {
         "type": "string",
         "enum": [
@@ -604,40 +666,6 @@
           "context",
           "history",
           "collectionName"
-        ]
-      },
-      "NotFoundError": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "NOT_FOUND"
-            ]
-          },
-          "message": {
-            "type": "string"
-          },
-          "details": {
-            "type": "object",
-            "properties": {
-              "reference": {
-                "type": "string"
-              },
-              "requestId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "reference",
-              "requestId"
-            ]
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "details"
         ]
       },
       "DraftRejectedError": {
@@ -3762,6 +3790,100 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ForbiddenOriginError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête pour le support)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/providers": {
+      "get": {
+        "tags": [
+          "Connexion"
+        ],
+        "summary": "Moyens de connexion offerts (sans authentification)",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Moyens de connexion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthProviders"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/dev-login": {
+      "post": {
+        "tags": [
+          "Connexion"
+        ],
+        "summary": "Connexion de dev sans GitHub (404 si elle n’est pas activée)",
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevLoginInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Session ouverte (cookie)"
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Introuvable ou hors de portée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundError"
                 }
               }
             }

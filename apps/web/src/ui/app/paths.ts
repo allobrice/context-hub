@@ -3,6 +3,11 @@ import type { ContextId } from '@context-hub/domain/context/types.ts'
 /** Chemins de l'application (SPEC §1), en un seul endroit. */
 export const paths = {
   library: '/',
+  /** Écran de connexion ; `returnTo` : page où revenir une fois connecté. */
+  login: (returnTo?: string) =>
+    returnTo === undefined || returnTo === '/'
+      ? '/login'
+      : `/login?${new URLSearchParams({ returnTo }).toString()}`,
   taxonomy: '/taxonomy',
   mcp: '/mcp',
   newContext: (title?: string) =>

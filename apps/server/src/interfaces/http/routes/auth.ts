@@ -1,8 +1,10 @@
 import { createRoute, type OpenAPIHono } from '@hono/zod-openapi'
 import type { Context } from 'hono'
-import { z } from 'zod'
-
-import { AuthMeSchema } from '@context-hub/domain/schemas/auth.ts'
+import {
+  AuthMeSchema,
+  AuthProvidersSchema,
+  DevLoginInputSchema,
+} from '@context-hub/domain/schemas/auth.ts'
 
 import {
   LoginRefusedError,
@@ -26,8 +28,14 @@ import { ERROR_RESPONSES, json } from '../schemas.ts'
 export const LOGIN_PATH = '/api/auth/login'
 export const CALLBACK_PATH = '/api/auth/callback'
 export const DEV_LOGIN_PATH = '/api/auth/dev-login'
+export const PROVIDERS_PATH = '/api/auth/providers'
 /** Routes de connexion : sans authentification préalable. */
-export const PUBLIC_AUTH_PATHS = [LOGIN_PATH, CALLBACK_PATH, DEV_LOGIN_PATH] as const
+export const PUBLIC_AUTH_PATHS = [
+  LOGIN_PATH,
+  CALLBACK_PATH,
+  DEV_LOGIN_PATH,
+  PROVIDERS_PATH,
+] as const
 /** Page de l'UI qui affiche une connexion refusée (`?error=<raison>`). */
 const LOGIN_PAGE = '/login'
 
@@ -56,7 +64,31 @@ const logoutRoute = createRoute({
   },
 })
 
-const DevLoginSchema = z.object({ userId: z.string().min(1).max(100) })
+const providersRoute = createRoute({
+  method: 'get',
+  path: PROVIDERS_PATH,
+  tags: ['Connexion'],
+  summary: 'Moyens de connexion offerts (sans authentification)',
+  security: [],
+  responses: { 200: json(AuthProvidersSchema, 'Moyens de connexion') },
+})
+
+const devLoginRoute = createRoute({
+  method: 'post',
+  path: DEV_LOGIN_PATH,
+  tags: ['Connexion'],
+  summary: 'Connexion de dev sans GitHub (404 si elle n’est pas activée)',
+  security: [],
+  request: { body: { content: { 'application/json': { schema: DevLoginInputSchema } } } },
+  responses: {
+    204: { description: 'Session ouverte (cookie)' },
+    400: ERROR_RESPONSES[400],
+    401: ERROR_RESPONSES[401],
+    403: ERROR_RESPONSES[403],
+    404: ERROR_RESPONSES[404],
+    500: ERROR_RESPONSES[500],
+  },
+})
 
 export interface AuthRoutesDependencies {
   readonly service: UiAuthService
@@ -135,28 +167,22 @@ export function registerAuthRoutes(app: OpenAPIHono<AppEnv>, deps: AuthRoutesDep
     return c.body(null, 204)
   })
 
-  if (!service.devLoginEnabled) return
-  app.post(DEV_LOGIN_PATH, async (c) => {
+  app.openapi(providersRoute, (c) =>
+    c.json({ github: service.githubEnabled, devLogin: service.devLoginEnabled }, 200),
+  )
+
+  app.openapi(devLoginRoute, async (c) => {
+    if (!service.devLoginEnabled) return c.notFound()
     // Route publique : la mutation doit venir du front lui-même (pas de CSRF de connexion).
     if (c.req.header('Origin') !== webOrigin) {
-      return c.json({ code: 'FORBIDDEN_ORIGIN', message: 'Origine non autorisée.' }, 403)
-    }
-    const body = DevLoginSchema.safeParse(await c.req.json().catch(() => null))
-    if (!body.success) {
-      const issues = [{ path: 'userId', message: 'requis' }]
-      return c.json(
-        { code: 'VALIDATION_FAILED', message: 'userId requis.', details: { issues } },
-        400,
-      )
+      return c.json({ code: 'FORBIDDEN_ORIGIN' as const, message: 'Origine non autorisée.' }, 403)
     }
     try {
-      const session = await service.devLoginAs(toUserId(body.data.userId), meta(c))
+      const session = await service.devLoginAs(toUserId(c.req.valid('json').userId), meta(c))
       setSessionCookie(c, cookies, session.id, session.absoluteExpiresAt, clock.now())
       return c.body(null, 204)
     } catch (error) {
-      if (error instanceof LoginRefusedError) {
-        return c.json(UNAUTHORIZED.body, UNAUTHORIZED.status)
-      }
+      if (error instanceof LoginRefusedError) return c.json(UNAUTHORIZED.body, 401)
       throw error
     }
   })

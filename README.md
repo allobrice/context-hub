@@ -277,8 +277,11 @@ que sur `127.0.0.1`.
    en émet un nouveau, sans toucher aux données. Vous venez d'une base SQLite ? Voir
    [Migrer depuis SQLite](#migrer-depuis-sqlite) au lieu de cette étape.
 
-4. **Brancher l'UI** : mettre le jeton dans `CONTEXT_HUB_DEV_TOKEN` (`.env`), puis
-   `docker compose up -d web`.
+4. **Ouvrir l'UI** : `docker compose up -d web`, puis se connecter. En local, la connexion de dev
+   (`CONTEXT_HUB_AUTH_DEV_LOGIN=1`, présente dans `.env.example`) ouvre une session sur un compte de
+   la base (`brice` après `db:seed` ou `db:init`) ; en équipe, la connexion GitHub (voir
+   `CONTEXT_HUB_GITHUB_*`). Le jeton affiché à l'étape 3 sert aux sessions Claude Code
+   (`CONTEXT_HUB_TOKEN`), pas à l'UI.
 
    - UI : <http://127.0.0.1:8080> (utiliser `127.0.0.1`, pas `localhost` : c'est l'origine autorisée
      pour les modifications)
@@ -300,10 +303,11 @@ Postgres en conteneur, serveur et front lancés par `pnpm dev` :
 
 1. `pnpm install`, puis `cp .env.example .env` (mot de passe Postgres, comme en option B).
 2. `docker compose up -d db` : Postgres seul, publié sur `127.0.0.1:5432`.
-3. `pnpm --filter @context-hub/server db:seed` (ou `db:init`) : le jeton s'affiche une fois.
-4. Front : `cp apps/web/.env.example apps/web/.env.local`, puis `VITE_DATA_SOURCE=http` et
-   `CONTEXT_HUB_DEV_TOKEN=chub_…` dans `apps/web/.env.local`.
-5. `pnpm dev` : UI sur <http://localhost:5173>, API et MCP sur `:8787`.
+3. `pnpm --filter @context-hub/server db:seed` (ou `db:init`) : le jeton d'agent s'affiche une fois
+   (`CONTEXT_HUB_TOKEN`, pour Claude Code).
+4. Front : `cp apps/web/.env.example apps/web/.env.local`, puis `VITE_DATA_SOURCE=http`.
+5. `pnpm dev` : UI sur <http://localhost:5173> (« Connexion de dev » avec `brice`, grâce à
+   `CONTEXT_HUB_AUTH_DEV_LOGIN=1` dans `.env`), API et MCP sur `:8787`.
 
 Le conteneur `server` et `pnpm dev` utilisent le même port (8787) : arrêter l'un avant
 de lancer l'autre (`docker compose stop server web`).
@@ -325,7 +329,6 @@ depuis l'hôte (`pnpm dev`, `db:*`).
 | `POSTGRES_DB`                | `context_hub`        | Base Postgres.                                                                |
 | `POSTGRES_PORT`              | `5432`               | Port publié sur `127.0.0.1` de l'hôte.                                        |
 | `DATABASE_URL`               | (obligatoire)        | Base vue depuis l'hôte (`…@127.0.0.1:5432/…`), pour les scripts `pnpm`.       |
-| `CONTEXT_HUB_DEV_TOKEN`      | (aucun)              | Jeton injecté par le proxy de l'UI conteneurisée sur `/api`.                  |
 | `CONTEXT_HUB_WEB_PORT`       | `8080`               | Port de l'UI conteneurisée (et origine autorisée par le serveur).             |
 | `CONTEXT_HUB_WORKSPACE_NAME` | `Espace AlloVoisins` | Nom de l'espace affiché dans l'UI.                                            |
 
@@ -351,12 +354,11 @@ depuis l'hôte (`pnpm dev`, `db:*`).
 
 ### Front : `apps/web/.env.local`
 
-| Variable                 | Défaut                  | Rôle                                                                                                          |
-| ------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `VITE_DATA_SOURCE`       | `memory`                | `memory` (fixtures, `?mock=*`) ou `http` (API du serveur via le proxy `/api`).                                |
-| `VITE_MCP_URL`           | (placeholder `[HÔTE]`)  | URL du serveur MCP affichée dans « Utiliser dans Claude Code ».                                               |
-| `CONTEXT_HUB_DEV_TOKEN`  | (aucun)                 | Jeton injecté par le **proxy Vite** côté Node. Il n'est jamais exposé au navigateur (pas de préfixe `VITE_`). |
-| `CONTEXT_HUB_API_TARGET` | `http://127.0.0.1:8787` | Cible du proxy `/api`.                                                                                        |
+| Variable                 | Défaut                  | Rôle                                                                           |
+| ------------------------ | ----------------------- | ------------------------------------------------------------------------------ |
+| `VITE_DATA_SOURCE`       | `memory`                | `memory` (fixtures, `?mock=*`) ou `http` (API du serveur via le proxy `/api`). |
+| `VITE_MCP_URL`           | (placeholder `[HÔTE]`)  | URL du serveur MCP affichée dans « Utiliser dans Claude Code ».                |
+| `CONTEXT_HUB_API_TARGET` | `http://127.0.0.1:8787` | Cible du proxy `/api`.                                                         |
 
 Vite ne lit ces variables qu'au démarrage : relancer `pnpm dev` après une modification.
 
@@ -514,8 +516,8 @@ Postgres 18 via Drizzle (`drizzle-orm/node-postgres`), dans le service `db` du `
 - Le serveur applique les migrations au démarrage.
 - Une tâche horaire ferme les workspaces inactifs depuis 30 jours et purge les claims expirés.
 - **Repartir de zéro** : `docker compose down -v` (supprime le volume, donc **toutes** les données),
-  `docker compose up -d`, puis `db:init` ou `db:seed`, et reporter le nouveau jeton dans `.env`
-  (`CONTEXT_HUB_DEV_TOKEN`), `apps/web/.env.local` et `CONTEXT_HUB_TOKEN`.
+  `docker compose up -d`, puis `db:init` ou `db:seed`, et reporter le nouveau jeton dans
+  `CONTEXT_HUB_TOKEN`.
 - **Sauvegarder** : `docker compose exec db pg_dump -U context_hub context_hub > sauvegarde.sql`.
 
 ## Migrer depuis SQLite
@@ -559,8 +561,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $CONTEXT_HUB_
   http://127.0.0.1:8787/api/workspaces
 ```
 
-Ensuite : mettre le jeton dans `CONTEXT_HUB_DEV_TOKEN` (`.env`) pour l'UI (`docker compose up -d web`,
-<http://127.0.0.1:8080>). Dans Claude Code, `/mcp` doit montrer `context-hub` connecté (même URL
+Ensuite : `docker compose up -d web` et se connecter à l'UI (<http://127.0.0.1:8080>). Dans Claude Code, `/mcp` doit montrer `context-hub` connecté (même URL
 `http://127.0.0.1:8787/mcp`, même `CONTEXT_HUB_TOKEN`).
 
 Les chemins relatifs sont résolus depuis le dossier où la commande est lancée. `--backup-dir <dossier>`
@@ -641,33 +642,32 @@ La CI GitHub Actions (`.github/workflows/ci.yml`) lance sur chaque PR et chaque 
 - **`/mcp`** : validation du `Host` (DNS rebinding) et de l'`Origin`. Une session MCP est liée à
   l'utilisateur qui l'a ouverte.
 - **Réseau** : écoute sur `127.0.0.1` par défaut ; en conteneurs, ports publiés sur `127.0.0.1`
-  seulement. CORS limité à l'origine du front. Le proxy de l'UI conteneurisée injecte un jeton unique :
-  mono-utilisateur, à ne jamais exposer (voir `ROADMAP.md`).
+  seulement. CORS limité à l'origine du front. L'UI s'authentifie par session cookie (connexion GitHub
+  ou de dev) : aucun proxy n'injecte de jeton.
 - **Journaux** : jamais de contenu de contexte, de corps d'entrée, de corps de requête ni de jeton.
 
 ## Dépannage
 
-**« Accès refusé par le serveur Context Hub » dans l'UI (401)**
+**L'UI renvoie sans cesse vers l'écran de connexion**
 
-Le jeton de `CONTEXT_HUB_DEV_TOKEN` (`.env` pour l'UI conteneurisée, `apps/web/.env.local` pour
-Vite) n'existe pas dans la base utilisée par le serveur. C'est le cas, par exemple, après avoir recréé
-la base ou changé `DATABASE_URL`. Vérifier :
+La session est refusée par le serveur. Causes possibles : session expirée (8 h d'inactivité, 7 jours
+au plus), compte désactivé (départ de l'org GitHub), ou base recréée (les sessions vivent en base).
+Se reconnecter. Si l'écran n'offre aucun moyen de connexion, le serveur n'en a pas : définir
+`CONTEXT_HUB_AUTH_DEV_LOGIN=1` (local) ou les variables `CONTEXT_HUB_GITHUB_*`, puis relancer le
+serveur. La connexion de dev refuse un identifiant absent de la base (« Compte inconnu »).
+
+**401 sur `/mcp` ou dans le plugin**
+
+Le jeton de `CONTEXT_HUB_TOKEN` n'existe pas dans la base du serveur (base recréée, `DATABASE_URL`
+changée), ou il est expiré ou révoqué. En émettre un nouveau, sans perdre de données :
 
 ```sh
-grep CONTEXT_HUB_DEV_TOKEN apps/web/.env.local
+pnpm --filter @context-hub/server db:token   # affiche le nouveau jeton une seule fois
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer <jeton>" \
   http://127.0.0.1:8787/api/workspaces      # 200 attendu
 ```
 
-Un jeton perdu ne se retrouve pas, mais on en émet un nouveau sans perdre de données :
-
-```sh
-pnpm --filter @context-hub/server db:token   # affiche le nouveau jeton une seule fois
-```
-
-Le reporter dans `CONTEXT_HUB_DEV_TOKEN` (et `CONTEXT_HUB_TOKEN`), puis relancer l'UI
-(`docker compose up -d web`, ou `pnpm dev` : Vite ne relit pas `.env.local` à chaud). La commande doit
-viser la même base que le serveur (`DATABASE_URL`).
+La commande doit viser la même base que le serveur (`DATABASE_URL`).
 
 **403 `FORBIDDEN_ORIGIN` sur une modification dans l'UI conteneurisée**
 
@@ -745,8 +745,8 @@ context-hub/
 
 Principales limites de la v1 :
 
-- **Authentification** : jetons Bearer seulement, pas d'OAuth. L'UI ne s'authentifie que par un proxy
-  qui injecte un jeton unique (Vite en dev, Caddy en conteneur) : mono-utilisateur.
+- **Authentification** : jetons Bearer pour les sessions Claude Code (pas d'OAuth MCP) ; session
+  cookie pour l'UI (GitHub App de l'org, ou connexion de dev).
 - **Une seule instance** de serveur et une seule équipe.
 - **Local seulement** : `docker compose` pour un poste, pas de déploiement (TLS, sauvegardes,
   multi-utilisateurs : voir `ROADMAP.md`).

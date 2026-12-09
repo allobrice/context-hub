@@ -7,7 +7,7 @@ import type { LogFields, Logger } from '../ports/Logger.ts'
 import type { UiSessionStore } from '../ports/UiSessionStore.ts'
 import type { UserStore } from '../ports/UserStore.ts'
 import { toUserId, type User, type UserId } from '../viewer.ts'
-import { safeReturnTo } from './returnTo.ts'
+import { safeReturnTo } from '@context-hub/domain/shared/returnTo.ts'
 
 const MINUTE_MS = 60 * 1000
 const HOUR_MS = 60 * MINUTE_MS
