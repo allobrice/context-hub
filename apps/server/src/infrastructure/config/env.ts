@@ -4,6 +4,11 @@ import { z } from 'zod'
  * Configuration du serveur, lue une fois au démarrage et validée : une valeur invalide arrête le
  * démarrage avec un message clair plutôt qu'un comportement dégradé.
  */
+const optional = z
+  .string()
+  .optional()
+  .transform((value) => (value === undefined || value.trim() === '' ? undefined : value.trim()))
+
 const EnvSchema = z.object({
   /** Base Postgres (`postgres://utilisateur:mot-de-passe@hôte:port/base`). */
   DATABASE_URL: z
@@ -21,7 +26,31 @@ const EnvSchema = z.object({
   CONTEXT_HUB_WORKSPACE_NAME: z.string().min(1).default('Espace AlloVoisins'),
   /** Noms d'hôte acceptés dans `Host` sur /mcp, séparés par des virgules (DNS rebinding). */
   CONTEXT_HUB_ALLOWED_HOSTS: z.string().default('localhost,127.0.0.1,[::1]'),
+  /** GitHub App de connexion de l'UI : les trois ensemble, avec la clé de chiffrement. */
+  CONTEXT_HUB_GITHUB_CLIENT_ID: optional,
+  CONTEXT_HUB_GITHUB_CLIENT_SECRET: optional,
+  /** Org dont il faut être membre actif (ex. `AlloVoisins`). */
+  CONTEXT_HUB_GITHUB_ORG: optional,
+  /** Slug d'une team de l'org à laquelle restreindre l'accès (facultatif). */
+  CONTEXT_HUB_GITHUB_TEAM: optional,
+  CONTEXT_HUB_GITHUB_URL: z.url().default('https://github.com'),
+  CONTEXT_HUB_GITHUB_API_URL: z.url().default('https://api.github.com'),
+  /** Comptes existants à rattacher au premier login : `brice=allobrice,…` (identifiant=login). */
+  CONTEXT_HUB_GITHUB_LINKS: z.string().default(''),
+  /** Clé AES-256 (32 octets en base64) des refresh tokens GitHub stockés : `openssl rand -base64 32`. */
+  CONTEXT_HUB_ENCRYPTION_KEY: optional,
+  /** `1` : connexion de dev sans GitHub (`POST /api/auth/dev-login`), front en http loopback seulement. */
+  CONTEXT_HUB_AUTH_DEV_LOGIN: z.enum(['', '0', '1', 'false', 'true']).default(''),
 })
+
+export interface GitHubAuthConfig {
+  readonly clientId: string
+  readonly clientSecret: string
+  readonly org: string
+  readonly team: string | null
+  readonly webUrl: string
+  readonly apiUrl: string
+}
 
 export interface ServerConfig {
   readonly databaseUrl: string
@@ -30,6 +59,66 @@ export interface ServerConfig {
   readonly webOrigin: string
   readonly workspaceName: string
   readonly allowedHosts: readonly string[]
+  /** null : connexion GitHub non configurée. */
+  readonly github: GitHubAuthConfig | null
+  /** Login GitHub (minuscules) → identifiant d'un compte existant. */
+  readonly githubLinks: ReadonlyMap<string, string>
+  readonly encryptionKey: Buffer | null
+  readonly devLogin: boolean
+}
+
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
+const KEY_BYTES = 32
+const LINK = /^([\w.-]+)=([A-Za-z0-9-]+)$/
+
+type Env = z.infer<typeof EnvSchema>
+
+function parseLinks(raw: string, issues: string[]): Map<string, string> {
+  const links = new Map<string, string>()
+  for (const entry of raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)) {
+    const match = LINK.exec(entry)
+    if (!match?.[1] || !match[2]) {
+      issues.push(`CONTEXT_HUB_GITHUB_LINKS : « ${entry} » attendu identifiant=login`)
+      continue
+    }
+    links.set(match[2].toLowerCase(), match[1])
+  }
+  return links
+}
+
+function parseKey(raw: string | undefined, issues: string[]): Buffer | null {
+  if (raw === undefined) return null
+  const key = Buffer.from(raw, 'base64')
+  if (key.length !== KEY_BYTES) {
+    issues.push(`CONTEXT_HUB_ENCRYPTION_KEY : ${KEY_BYTES} octets en base64 attendus`)
+    return null
+  }
+  return key
+}
+
+function parseGitHub(data: Env, hasKey: boolean, issues: string[]): GitHubAuthConfig | null {
+  const { CONTEXT_HUB_GITHUB_CLIENT_ID: clientId, CONTEXT_HUB_GITHUB_CLIENT_SECRET: clientSecret } =
+    data
+  const org = data.CONTEXT_HUB_GITHUB_ORG
+  if (clientId === undefined && clientSecret === undefined && org === undefined) return null
+  if (clientId === undefined || clientSecret === undefined || org === undefined || !hasKey) {
+    issues.push(
+      'Connexion GitHub : CONTEXT_HUB_GITHUB_CLIENT_ID, CONTEXT_HUB_GITHUB_CLIENT_SECRET, ' +
+        'CONTEXT_HUB_GITHUB_ORG et CONTEXT_HUB_ENCRYPTION_KEY vont ensemble',
+    )
+    return null
+  }
+  return {
+    clientId,
+    clientSecret,
+    org,
+    team: data.CONTEXT_HUB_GITHUB_TEAM ?? null,
+    webUrl: new URL(data.CONTEXT_HUB_GITHUB_URL).origin,
+    apiUrl: new URL(data.CONTEXT_HUB_GITHUB_API_URL).origin,
+  }
 }
 
 /** @throws Error listant les variables invalides */
@@ -40,14 +129,31 @@ export function readServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     throw new Error(`Configuration invalide\n${issues.join('\n')}`)
   }
   const { data } = parsed
+  const issues: string[] = []
+  const web = new URL(data.CONTEXT_HUB_WEB_ORIGIN)
+  const encryptionKey = parseKey(data.CONTEXT_HUB_ENCRYPTION_KEY, issues)
+  const github = parseGitHub(data, encryptionKey !== null, issues)
+  const githubLinks = parseLinks(data.CONTEXT_HUB_GITHUB_LINKS, issues)
+  const devLogin =
+    data.CONTEXT_HUB_AUTH_DEV_LOGIN === '1' || data.CONTEXT_HUB_AUTH_DEV_LOGIN === 'true'
+  if (devLogin && (web.protocol !== 'http:' || !LOOPBACK.has(web.hostname))) {
+    issues.push(
+      'CONTEXT_HUB_AUTH_DEV_LOGIN : réservé au dev, avec CONTEXT_HUB_WEB_ORIGIN en http loopback',
+    )
+  }
+  if (issues.length > 0) throw new Error(`Configuration invalide\n${issues.join('\n')}`)
   return {
     databaseUrl: data.DATABASE_URL,
     host: data.CONTEXT_HUB_HOST,
     port: data.CONTEXT_HUB_PORT,
-    webOrigin: new URL(data.CONTEXT_HUB_WEB_ORIGIN).origin,
+    webOrigin: web.origin,
     workspaceName: data.CONTEXT_HUB_WORKSPACE_NAME,
     allowedHosts: data.CONTEXT_HUB_ALLOWED_HOSTS.split(',')
       .map((host) => host.trim())
       .filter(Boolean),
+    github,
+    githubLinks,
+    encryptionKey,
+    devLogin,
   }
 }

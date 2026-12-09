@@ -4,6 +4,121 @@
  */
 
 export interface paths {
+    "/api/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Utilisateur courant, canal d’authentification et jeton anti-CSRF */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Utilisateur authentifié */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthMe"];
+                    };
+                };
+                /** @description Jeton absent ou invalide */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnauthorizedError"];
+                    };
+                };
+                /** @description Erreur interne (identifiant de requête pour le support) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InternalError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ferme la session cookie de l’UI (sans effet pour un jeton Bearer) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Session fermée */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Jeton absent ou invalide */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnauthorizedError"];
+                    };
+                };
+                /** @description Mutation depuis une origine étrangère (CSRF) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ForbiddenOriginError"];
+                    };
+                };
+                /** @description Erreur interne (identifiant de requête pour le support) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InternalError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -4112,6 +4227,35 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AuthMe: {
+            user: {
+                id: string;
+                name: string;
+            };
+            channel: components["schemas"]["AuthChannel"];
+            csrfToken: string | null;
+        };
+        /** @enum {string} */
+        AuthChannel: "ui" | "agent";
+        UnauthorizedError: {
+            /** @enum {string} */
+            code: "UNAUTHORIZED";
+            message: string;
+        };
+        InternalError: {
+            /** @enum {string} */
+            code: "INTERNAL";
+            message: string;
+            details: {
+                requestId: string;
+            };
+        };
+        /** @description Mutation envoyée depuis une autre origine que le front (protection CSRF). */
+        ForbiddenOriginError: {
+            /** @enum {string} */
+            code: "FORBIDDEN_ORIGIN";
+            message: string;
+        };
         Health: {
             /** @enum {string} */
             status: "ok";
@@ -4145,19 +4289,6 @@ export interface components {
             publishedCount: number;
             /** @enum {boolean} */
             system?: true;
-        };
-        UnauthorizedError: {
-            /** @enum {string} */
-            code: "UNAUTHORIZED";
-            message: string;
-        };
-        InternalError: {
-            /** @enum {string} */
-            code: "INTERNAL";
-            message: string;
-            details: {
-                requestId: string;
-            };
         };
         LibrarySearchResult: {
             page: components["schemas"]["ContextPage"];
@@ -4247,12 +4378,6 @@ export interface components {
                 reference: string;
                 requestId: string;
             };
-        };
-        /** @description Mutation envoyée depuis une autre origine que le front (protection CSRF). */
-        ForbiddenOriginError: {
-            /** @enum {string} */
-            code: "FORBIDDEN_ORIGIN";
-            message: string;
         };
         DraftRejectedError: {
             /** @enum {string} */

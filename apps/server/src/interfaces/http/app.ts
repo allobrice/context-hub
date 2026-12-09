@@ -4,6 +4,8 @@ import { cors } from 'hono/cors'
 import { requestId } from 'hono/request-id'
 
 import type { AuthService } from '../../application/auth/AuthService.ts'
+import type { UiAuthService } from '../../application/auth/UiAuthService.ts'
+import type { Clock } from '../../application/ports/Clock.ts'
 import type { ContextService } from '../../application/contexts/ContextService.ts'
 import type { LiveChanges } from '../../application/ports/LiveChanges.ts'
 import type { Logger } from '../../application/ports/Logger.ts'
@@ -11,11 +13,13 @@ import type { TaxonomyService } from '../../application/taxonomy/TaxonomyService
 import type { OverviewService } from '../../application/overview/OverviewService.ts'
 import type { MissionService } from '../../application/missions/MissionService.ts'
 import type { WorkspaceService } from '../../application/workspaces/WorkspaceService.ts'
+import { authCookies } from './authCookies.ts'
 import type { AppEnv } from './env.ts'
 import { handleError, notFound, validationHook } from './errors.ts'
-import { authenticate } from './middleware/authenticate.ts'
+import { authenticate, CSRF_HEADER } from './middleware/authenticate.ts'
 import { rejectCrossOriginMutations } from './middleware/rejectCrossOriginMutations.ts'
 import { requestLogging } from './middleware/requestLogging.ts'
+import { PUBLIC_AUTH_PATHS, registerAuthRoutes } from './routes/auth.ts'
 import { DEFAULT_HEARTBEAT_MS, registerEventsRoutes } from './routes/events.ts'
 import { registerContextRoutes } from './routes/contexts.ts'
 import { registerTaxonomyRoutes } from './routes/taxonomy.ts'
@@ -30,6 +34,9 @@ const MAX_BODY_BYTES = 2 * 1024 * 1024
 
 export interface HttpAppDependencies {
   readonly auth: AuthService
+  /** Sessions de l'UI (connexion GitHub, cookie, CSRF). */
+  readonly uiAuth: UiAuthService
+  readonly clock: Clock
   readonly contexts: ContextService
   readonly taxonomy: TaxonomyService
   readonly overview: OverviewService
@@ -51,7 +58,7 @@ export const OPENAPI_DOCUMENT = {
     title: 'Context Hub API',
     version: '1.0.0',
     description:
-      'API REST de l’UI Context Hub. Toutes les routes exigent `Authorization: Bearer <jeton>`, sauf /api/health. Erreurs : `{ code, message, details? }`.',
+      'API REST de Context Hub. Authentification : session cookie de l’UI (mutations : en-tête `X-Chub-CSRF`, jeton de /api/auth/me) ou `Authorization: Bearer <jeton>` (sessions Claude Code), sauf /api/health. Erreurs : `{ code, message, details? }`.',
   },
   security: [{ bearerAuth: [] }],
 }
@@ -67,14 +74,27 @@ export function createHttpApp(deps: HttpAppDependencies): OpenAPIHono<AppEnv> {
     cors({
       origin: deps.webOrigin,
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-      allowHeaders: ['Authorization', 'Content-Type'],
+      allowHeaders: ['Authorization', 'Content-Type', CSRF_HEADER],
       maxAge: 600,
     }),
   )
   app.use('/api/*', rejectCrossOriginMutations(deps.webOrigin))
   app.use('/api/*', bodyLimit({ maxSize: MAX_BODY_BYTES }))
-  app.use('/api/*', authenticate(deps.auth, new Set([HEALTH_PATH])))
+  const cookies = authCookies(deps.webOrigin)
+  app.use(
+    '/api/*',
+    authenticate(deps.auth, {
+      publicPaths: new Set([HEALTH_PATH, ...PUBLIC_AUTH_PATHS]),
+      ui: { service: deps.uiAuth, cookies, webOrigin: deps.webOrigin },
+    }),
+  )
 
+  registerAuthRoutes(app, {
+    service: deps.uiAuth,
+    cookies,
+    webOrigin: deps.webOrigin,
+    clock: deps.clock,
+  })
   registerOverviewRoutes(app, deps.overview)
   registerContextRoutes(app, deps.contexts)
   registerTaxonomyRoutes(app, deps.taxonomy)

@@ -1,10 +1,36 @@
-import { and, eq, gt, isNull, or } from 'drizzle-orm'
+import { and, eq, gt, isNotNull, isNull, lt, or } from 'drizzle-orm'
 
-import type { NewApiToken, UserStore } from '../../../application/ports/UserStore.ts'
-import { toUserId, type User } from '../../../application/viewer.ts'
+import type {
+  GitHubLogin,
+  MembershipCheck,
+  NewApiToken,
+  UserAccount,
+  UserStore,
+} from '../../../application/ports/UserStore.ts'
+import { toUserId, type User, type UserId } from '../../../application/viewer.ts'
 import type { Db } from '../connection.ts'
 import { isoDate } from '../dates.ts'
 import { apiTokens, users } from '../schema.ts'
+
+const accountColumns = {
+  id: users.id,
+  name: users.name,
+  githubId: users.githubId,
+  disabledAt: users.disabledAt,
+}
+
+function toAccount(row: {
+  id: string
+  name: string
+  githubId: number | null
+  disabledAt: string | null
+}): UserAccount {
+  return {
+    user: { id: toUserId(row.id), name: row.name },
+    githubId: row.githubId,
+    disabled: row.disabledAt !== null,
+  }
+}
 
 export class DrizzleUserStore implements UserStore {
   constructor(private readonly db: Db) {}
@@ -39,5 +65,82 @@ export class DrizzleUserStore implements UserStore {
       lastUsedAt: null,
       expiresAt: expiresAt ? isoDate(expiresAt) : null,
     })
+  }
+
+  async find(userId: UserId): Promise<UserAccount | null> {
+    const [row] = await this.db.select(accountColumns).from(users).where(eq(users.id, userId))
+    return row ? toAccount(row) : null
+  }
+
+  async findByGitHubId(githubId: number): Promise<UserAccount | null> {
+    const [row] = await this.db
+      .select(accountColumns)
+      .from(users)
+      .where(eq(users.githubId, githubId))
+    return row ? toAccount(row) : null
+  }
+
+  recordGitHubLogin(
+    userId: UserId,
+    { identity, refreshTokenEnc, at }: GitHubLogin,
+    linkExisting: boolean,
+  ): Promise<boolean> {
+    const github = {
+      githubId: identity.id,
+      githubLogin: identity.login,
+      githubRefreshTokenEnc: refreshTokenEnc,
+      membershipCheckedAt: isoDate(at),
+      disabledAt: null,
+    }
+    return this.db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ githubId: users.githubId })
+        .from(users)
+        .where(eq(users.id, userId))
+        .for('update')
+      if (existing === undefined) {
+        await tx
+          .insert(users)
+          .values({ id: userId, name: identity.name || identity.login, ...github })
+        return true
+      }
+      const sameIdentity = existing.githubId === identity.id
+      if (!sameIdentity && (existing.githubId !== null || !linkExisting)) return false
+      await tx.update(users).set(github).where(eq(users.id, userId))
+      return true
+    })
+  }
+
+  async listMembershipChecks(before: Date): Promise<readonly MembershipCheck[]> {
+    const rows = await this.db
+      .select({ id: users.id, refreshTokenEnc: users.githubRefreshTokenEnc })
+      .from(users)
+      .where(
+        and(
+          isNotNull(users.githubId),
+          isNotNull(users.githubRefreshTokenEnc),
+          isNull(users.disabledAt),
+          or(isNull(users.membershipCheckedAt), lt(users.membershipCheckedAt, isoDate(before))),
+        ),
+      )
+    return rows.flatMap((row) =>
+      row.refreshTokenEnc === null
+        ? []
+        : [{ userId: toUserId(row.id), refreshTokenEnc: row.refreshTokenEnc }],
+    )
+  }
+
+  async recordMembership(userId: UserId, refreshTokenEnc: string | null, at: Date): Promise<void> {
+    await this.db
+      .update(users)
+      .set({ githubRefreshTokenEnc: refreshTokenEnc, membershipCheckedAt: isoDate(at) })
+      .where(eq(users.id, userId))
+  }
+
+  async disable(userId: UserId, at: Date): Promise<void> {
+    await this.db
+      .update(users)
+      .set({ disabledAt: isoDate(at), githubRefreshTokenEnc: null })
+      .where(eq(users.id, userId))
   }
 }

@@ -4,11 +4,14 @@ import { serve } from '@hono/node-server'
 import { runMaintenance } from './application/maintenance.ts'
 import { systemClock } from './application/ports/Clock.ts'
 import { closeHttpServer } from './shutdown.ts'
+import { toUserId } from './application/viewer.ts'
 import { composeServer } from './composition.ts'
 import { readServerConfig } from './infrastructure/config/env.ts'
+import { AesGcmCipher } from './infrastructure/crypto/AesGcmCipher.ts'
 import { openDatabase } from './infrastructure/db/connection.ts'
 import { createLiveRelay } from './infrastructure/events/LiveRelay.ts'
 import { PgListenSource } from './infrastructure/events/PgListenSource.ts'
+import { GitHubIdentityProvider } from './infrastructure/identity/GitHubIdentityProvider.ts'
 import { consoleLogger } from './infrastructure/logging/jsonLogger.ts'
 
 const config = readServerConfig()
@@ -31,6 +34,18 @@ const { app, mcp, maintenance } = composeServer(database.db, {
   webOrigin: config.webOrigin,
   workspaceName: config.workspaceName,
   allowedHosts: config.allowedHosts,
+  uiAuth: {
+    identity: config.github === null ? null : new GitHubIdentityProvider(config.github),
+    cipher: config.encryptionKey === null ? null : new AesGcmCipher(config.encryptionKey),
+    githubLinks: new Map(
+      [...config.githubLinks].map(([login, userId]) => [login, toUserId(userId)] as const),
+    ),
+    devLogin: config.devLogin,
+  },
+})
+consoleLogger.info('auth.config', {
+  github: config.github !== null,
+  devLogin: config.devLogin,
 })
 
 const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {

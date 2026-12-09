@@ -7,12 +7,16 @@ import { randomUUID } from 'node:crypto'
 import { toContextId, type ContextId } from '@context-hub/domain/context/types.ts'
 
 import { AuthService } from './application/auth/AuthService.ts'
+import { UiAuthService } from './application/auth/UiAuthService.ts'
 import { ContextService } from './application/contexts/ContextService.ts'
 import type { MaintenanceTask } from './application/maintenance.ts'
 import { ContextCatalog } from './application/mcp/ContextCatalog.ts'
+import type { Cipher } from './application/ports/Cipher.ts'
 import type { Clock } from './application/ports/Clock.ts'
+import type { IdentityProvider } from './application/ports/IdentityProvider.ts'
 import { noLiveChanges, type LiveChanges } from './application/ports/LiveChanges.ts'
 import type { Logger } from './application/ports/Logger.ts'
+import type { UserId } from './application/viewer.ts'
 import { TaxonomyService } from './application/taxonomy/TaxonomyService.ts'
 import { MissionService } from './application/missions/MissionService.ts'
 import { WorkspaceService } from './application/workspaces/WorkspaceService.ts'
@@ -23,6 +27,7 @@ import { DrizzleContextStore } from './infrastructure/db/stores/DrizzleContextSt
 import { DrizzleMissionStore } from './infrastructure/db/stores/DrizzleMissionStore.ts'
 import { DrizzleMcpReadLog } from './infrastructure/db/stores/DrizzleMcpReadLog.ts'
 import { DrizzleTaxonomyStore } from './infrastructure/db/stores/DrizzleTaxonomyStore.ts'
+import { DrizzleUiSessionStore } from './infrastructure/db/stores/DrizzleUiSessionStore.ts'
 import { DrizzleUserStore } from './infrastructure/db/stores/DrizzleUserStore.ts'
 import { DrizzleWorkspaceStore } from './infrastructure/db/stores/DrizzleWorkspaceStore.ts'
 import {
@@ -31,6 +36,22 @@ import {
 } from './infrastructure/events/InProcessContextEvents.ts'
 import { createHttpApp } from './interfaces/http/app.ts'
 import { mountMcp } from './interfaces/mcp/mountMcp.ts'
+
+/** Connexion de l'UI : GitHub (fournisseur et chiffrement des refresh tokens) et connexion de dev. */
+export interface UiAuthOptions {
+  readonly identity: IdentityProvider | null
+  readonly cipher: Cipher | null
+  readonly githubLinks: ReadonlyMap<string, UserId>
+  readonly devLogin: boolean
+}
+
+/** Défaut des CLI et des tests : ni GitHub ni connexion de dev, seul le Bearer authentifie. */
+const NO_UI_AUTH: UiAuthOptions = {
+  identity: null,
+  cipher: null,
+  githubLinks: new Map(),
+  devLogin: false,
+}
 
 export interface CompositionOptions {
   readonly clock: Clock
@@ -51,6 +72,7 @@ export interface CompositionOptions {
   /** Identifiants et jetons de réservation des missions (tests : prévisibles). */
   readonly newMissionId?: () => string
   readonly newReservationToken?: () => string
+  readonly uiAuth?: UiAuthOptions
 }
 
 /** Origines locales, plus celle du front : les autres sont refusées sur /mcp (403). */
@@ -73,7 +95,15 @@ export function composeServer(db: Db, options: CompositionOptions) {
   }
   const events = new InProcessContextEvents(onListenerError)
   const workspaceEvents = new InProcessWorkspaceEvents(onListenerError)
-  const auth = new AuthService(new DrizzleUserStore(db), options.clock)
+  const userStore = new DrizzleUserStore(db)
+  const auth = new AuthService(userStore, options.clock)
+  const uiAuth = new UiAuthService({
+    ...(options.uiAuth ?? NO_UI_AUTH),
+    users: userStore,
+    sessions: new DrizzleUiSessionStore(db),
+    clock: options.clock,
+    logger: options.logger,
+  })
   const contexts = new ContextService({
     store: contextStore,
     clock: options.clock,
@@ -104,6 +134,8 @@ export function composeServer(db: Db, options: CompositionOptions) {
   })
   const app = createHttpApp({
     auth,
+    uiAuth,
+    clock: options.clock,
     contexts,
     taxonomy: new TaxonomyService(taxonomyStore, options.clock),
     overview: new OverviewService(
@@ -133,6 +165,7 @@ export function composeServer(db: Db, options: CompositionOptions) {
     allowedOrigins: allowedOrigins(options.webOrigin),
   })
   const maintenance: readonly MaintenanceTask[] = [
+    { name: 'auth', run: () => uiAuth.maintain() },
     { name: 'workspaces', run: () => workspaces.closeIdleWorkspaces() },
     {
       name: 'missions',

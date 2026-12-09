@@ -334,14 +334,20 @@ depuis l'hôte (`pnpm dev`, `db:*`).
 > Hors conteneur, le serveur lit le `.env` racine puis `apps/server/.env.local` (qui l'emporte). Dans le
 > conteneur, `docker-compose.yml` fournit ces variables.
 
-| Variable                     | Défaut                      | Rôle                                                                        |
-| ---------------------------- | --------------------------- | --------------------------------------------------------------------------- |
-| `DATABASE_URL`               | (obligatoire)               | Base Postgres (`postgres://utilisateur:mot-de-passe@hôte:port/base`).       |
-| `CONTEXT_HUB_HOST`           | `127.0.0.1`                 | Interface d'écoute (locale uniquement par défaut).                          |
-| `CONTEXT_HUB_PORT`           | `8787`                      | Port HTTP.                                                                  |
-| `CONTEXT_HUB_WEB_ORIGIN`     | `http://localhost:5173`     | Seule origine autorisée par CORS sur `/api`.                                |
-| `CONTEXT_HUB_WORKSPACE_NAME` | `Espace AlloVoisins`        | Nom de l'espace affiché dans l'UI.                                          |
-| `CONTEXT_HUB_ALLOWED_HOSTS`  | `localhost,127.0.0.1,[::1]` | Hôtes acceptés dans le header `Host` sur `/mcp` (protection DNS rebinding). |
+| Variable                                                           | Défaut                      | Rôle                                                                                                      |
+| ------------------------------------------------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                     | (obligatoire)               | Base Postgres (`postgres://utilisateur:mot-de-passe@hôte:port/base`).                                     |
+| `CONTEXT_HUB_HOST`                                                 | `127.0.0.1`                 | Interface d'écoute (locale uniquement par défaut).                                                        |
+| `CONTEXT_HUB_PORT`                                                 | `8787`                      | Port HTTP.                                                                                                |
+| `CONTEXT_HUB_WEB_ORIGIN`                                           | `http://localhost:5173`     | Seule origine autorisée par CORS sur `/api`.                                                              |
+| `CONTEXT_HUB_WORKSPACE_NAME`                                       | `Espace AlloVoisins`        | Nom de l'espace affiché dans l'UI.                                                                        |
+| `CONTEXT_HUB_ALLOWED_HOSTS`                                        | `localhost,127.0.0.1,[::1]` | Hôtes acceptés dans le header `Host` sur `/mcp` (protection DNS rebinding).                               |
+| `CONTEXT_HUB_GITHUB_CLIENT_ID`, `CONTEXT_HUB_GITHUB_CLIENT_SECRET` | (aucun)                     | GitHub App de connexion de l'UI. Avec `CONTEXT_HUB_GITHUB_ORG` et `CONTEXT_HUB_ENCRYPTION_KEY`.           |
+| `CONTEXT_HUB_GITHUB_ORG`                                           | (aucun)                     | Org dont il faut être membre actif (ex. `AlloVoisins`).                                                   |
+| `CONTEXT_HUB_GITHUB_TEAM`                                          | (aucun)                     | Slug d'une team de l'org pour restreindre l'accès (facultatif).                                           |
+| `CONTEXT_HUB_GITHUB_LINKS`                                         | (vide)                      | Comptes existants à rattacher au premier login : `brice=allobrice,…` (identifiant=login GitHub).          |
+| `CONTEXT_HUB_ENCRYPTION_KEY`                                       | (aucun)                     | Clé AES-256 des refresh tokens GitHub stockés (`openssl rand -base64 32`), hors base et hors sauvegardes. |
+| `CONTEXT_HUB_AUTH_DEV_LOGIN`                                       | (vide)                      | `1` : connexion de dev sans GitHub (`POST /api/auth/dev-login`), refusée hors front http loopback.        |
 
 ### Front : `apps/web/.env.local`
 

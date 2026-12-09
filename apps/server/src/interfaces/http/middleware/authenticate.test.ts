@@ -58,9 +58,8 @@ describe('authenticate', () => {
 
 describe('authenticate : canal', () => {
   it('pose le canal agent pour un jeton Bearer', async () => {
-    const store: UserStore = {
+    const store: Pick<UserStore, 'authenticate'> = {
       authenticate: () => Promise.resolve({ id: toUserId('brice'), name: 'Brice' }),
-      createToken: () => Promise.resolve(),
     }
     const app = new Hono<AppEnv>()
     app.use(authenticate(new AuthService(store, { now: () => new Date() })))

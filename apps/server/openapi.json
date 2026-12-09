@@ -3,7 +3,7 @@
   "info": {
     "title": "Context Hub API",
     "version": "1.0.0",
-    "description": "API REST de l’UI Context Hub. Toutes les routes exigent `Authorization: Bearer <jeton>`, sauf /api/health. Erreurs : `{ code, message, details? }`."
+    "description": "API REST de Context Hub. Authentification : session cookie de l’UI (mutations : en-tête `X-Chub-CSRF`, jeton de /api/auth/me) ou `Authorization: Bearer <jeton>` (sessions Claude Code), sauf /api/health. Erreurs : `{ code, message, details? }`."
   },
   "security": [
     {
@@ -19,6 +19,114 @@
       }
     },
     "schemas": {
+      "AuthMe": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "channel": {
+            "$ref": "#/components/schemas/AuthChannel"
+          },
+          "csrfToken": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "user",
+          "channel",
+          "csrfToken"
+        ]
+      },
+      "AuthChannel": {
+        "type": "string",
+        "enum": [
+          "ui",
+          "agent"
+        ]
+      },
+      "UnauthorizedError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "InternalError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "INTERNAL"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "properties": {
+              "requestId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "requestId"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "details"
+        ]
+      },
+      "ForbiddenOriginError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "FORBIDDEN_ORIGIN"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "description": "Mutation envoyée depuis une autre origine que le front (protection CSRF)."
+      },
       "Health": {
         "type": "object",
         "properties": {
@@ -155,54 +263,6 @@
           "description",
           "contextCount",
           "publishedCount"
-        ]
-      },
-      "UnauthorizedError": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "UNAUTHORIZED"
-            ]
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ]
-      },
-      "InternalError": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "INTERNAL"
-            ]
-          },
-          "message": {
-            "type": "string"
-          },
-          "details": {
-            "type": "object",
-            "properties": {
-              "requestId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "requestId"
-            ]
-          }
-        },
-        "required": [
-          "code",
-          "message",
-          "details"
         ]
       },
       "LibrarySearchResult": {
@@ -579,25 +639,6 @@
           "message",
           "details"
         ]
-      },
-      "ForbiddenOriginError": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "FORBIDDEN_ORIGIN"
-            ]
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ],
-        "description": "Mutation envoyée depuis une autre origine que le front (protection CSRF)."
       },
       "DraftRejectedError": {
         "type": "object",
@@ -3655,6 +3696,89 @@
     "parameters": {}
   },
   "paths": {
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "Connexion"
+        ],
+        "summary": "Utilisateur courant, canal d’authentification et jeton anti-CSRF",
+        "responses": {
+          "200": {
+            "description": "Utilisateur authentifié",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthMe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête pour le support)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Connexion"
+        ],
+        "summary": "Ferme la session cookie de l’UI (sans effet pour un jeton Bearer)",
+        "responses": {
+          "204": {
+            "description": "Session fermée"
+          },
+          "401": {
+            "description": "Jeton absent ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Mutation depuis une origine étrangère (CSRF)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForbiddenOriginError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête pour le support)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [

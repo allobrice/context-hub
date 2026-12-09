@@ -17,6 +17,7 @@ import { DrizzleContextStore } from '../infrastructure/db/stores/DrizzleContextS
 import { DrizzleMcpReadLog } from '../infrastructure/db/stores/DrizzleMcpReadLog.ts'
 import { DrizzleMissionStore } from '../infrastructure/db/stores/DrizzleMissionStore.ts'
 import { DrizzleTaxonomyStore } from '../infrastructure/db/stores/DrizzleTaxonomyStore.ts'
+import { DrizzleUiSessionStore } from '../infrastructure/db/stores/DrizzleUiSessionStore.ts'
 import { DrizzleUserStore } from '../infrastructure/db/stores/DrizzleUserStore.ts'
 import { createPgliteDatabase, type QueryCapture } from './pgliteDatabase.ts'
 
@@ -37,6 +38,7 @@ export interface TestDatabase {
   readonly contexts: DrizzleContextStore
   readonly taxonomy: DrizzleTaxonomyStore
   readonly users: DrizzleUserStore
+  readonly uiSessions: DrizzleUiSessionStore
   readonly mcpReads: DrizzleMcpReadLog
   readonly missions: DrizzleMissionStore
   readonly close: () => Promise<void>
@@ -83,6 +85,7 @@ export async function createTestDatabase({
     contexts: new DrizzleContextStore(db, searchIndex, clock),
     taxonomy: new DrizzleTaxonomyStore(db, searchIndex),
     users: new DrizzleUserStore(db),
+    uiSessions: new DrizzleUiSessionStore(db),
     mcpReads: new DrizzleMcpReadLog(db),
     missions: new DrizzleMissionStore(db),
     close,
