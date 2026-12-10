@@ -162,8 +162,8 @@ workspace).
                        ┌──────────────────────────────┐
  Browser ─────────────▶│ UI: Caddy (container, :8080) │
                        │  or Vite (dev, :5173)        │
-                       │  /api proxy → injects the    │
-                       │  token (never the browser)   │
+                       │  /api proxy, no token:       │
+                       │  UI session cookie           │
                        └──────────────┬───────────────┘
                                       │ HTTP /api
                                       ▼
@@ -385,6 +385,15 @@ that starts Claude Code (e.g. `~/.zshrc`), never in a versioned file:
 export MNEMO_TOKEN=mnemo_…
 ```
 
+Why an environment variable: the MCP configuration (the plugin's as well as a `.mcp.json`) does not
+hold the token, only `Bearer ${MNEMO_TOKEN}`, which Claude Code replaces at startup with the
+variable's value. The token is thus written in no configuration file, and changing it only means
+editing that line. Claude Code inherits the variables of the terminal that starts it, and a
+terminal reads `~/.zshrc` (or `~/.bashrc` under bash) only when it opens: after adding the line,
+open a **new terminal** (or `source ~/.zshrc`), check with `echo ${MNEMO_TOKEN:0:6}` (prints
+`mnemo_`), then start `claude` from that terminal. A session started before does not have the
+token: the server answers 401 (see [Troubleshooting](#troubleshooting)).
+
 You connect **once and for all**: Claude Code reloads its MCP configuration on every start. There
 are three ways to declare it:
 
@@ -528,7 +537,7 @@ Postgres 18 through Drizzle (`drizzle-orm/node-postgres`), in the `db` service o
 
 ## Migrating from SQLite
 
-To bring over a SQLite database from before the switch (`apps/server/data/mnemo.db`): contexts,
+To bring over a SQLite database from before the switch (`apps/server/data/context-hub.db`, its name before the rename to Mnémosyne): contexts,
 versions, drafts, tags, collections, workspaces, missions, tokens and MCP reads. Existing tokens and
 the Claude Code configuration keep working.
 
@@ -551,16 +560,16 @@ Step by step, from the repository root:
 ```sh
 # 0. Stop `pnpm dev` (SQLite server): the database must not change during the import.
 cp .env.example .env                     # POSTGRES_PASSWORD, and the same in DATABASE_URL
-sha256sum apps/server/data/mnemo.db   # fingerprint before (optional)
+sha256sum apps/server/data/context-hub.db   # fingerprint before (optional)
 
 # 1. Postgres and server (migrated, empty database)
 docker compose up -d
 
 # 2. Rehearsal: check everything without writing anything
-pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/mnemo.db --dry-run
+pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/context-hub.db --dry-run
 
 # 3. Real import (same command, without --dry-run): a 100 % identical report is expected
-pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/mnemo.db
+pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/context-hub.db
 
 # 4. Check with the existing token (expect 200)
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $MNEMO_TOKEN" \
@@ -678,7 +687,10 @@ the App's token where it is installed. `org_state_pending`: invitation not accep
 
 **401 on `/mcp` or in the plugin**
 
-The `MNEMO_TOKEN` token does not exist in the server's database (recreated database, changed
+Most common cause: the Claude Code session was started from a terminal without `MNEMO_TOKEN`
+(`echo ${MNEMO_TOKEN:0:6}` prints nothing). Open a new terminal, then restart `claude`.
+
+Otherwise, the `MNEMO_TOKEN` token does not exist in the server's database (recreated database, changed
 `DATABASE_URL`), or it is expired or revoked. Issue a new one, without losing any data:
 
 ```sh
