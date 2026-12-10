@@ -5,6 +5,7 @@ import {
   type ExternalIdentity,
   type IdentityProvider,
   type IdentityTokens,
+  type MembershipVerdict,
   type RepoAccessSnapshot,
 } from '../../application/ports/IdentityProvider.ts'
 
@@ -110,13 +111,22 @@ export class GitHubIdentityProvider implements IdentityProvider {
     return { id: user.id, login: user.login, name: user.name ?? user.login }
   }
 
-  async isAllowed(accessToken: string, login: string): Promise<boolean> {
+  /**
+   * Membre actif de l'org, puis de la team si elle est configurée. Avec le jeton d'une GitHub App,
+   * GitHub ne répond (403 ou 404 sinon) que si l'App est installée sur l'org avec la permission
+   * Members : le détail du refus le dit dans les journaux.
+   */
+  async isAllowed(accessToken: string, login: string): Promise<MembershipVerdict> {
     const org = encodeURIComponent(this.config.org)
-    if (!(await this.activeMembership(accessToken, `/user/memberships/orgs/${org}`))) return false
-    if (this.config.team === null) return true
+    const inOrg = await this.activeMembership(accessToken, 'org', `/user/memberships/orgs/${org}`)
+    if (!inOrg.allowed || this.config.team === null) return inOrg
     const team = encodeURIComponent(this.config.team)
     const user = encodeURIComponent(login)
-    return this.activeMembership(accessToken, `/orgs/${org}/teams/${team}/memberships/${user}`)
+    return this.activeMembership(
+      accessToken,
+      'team',
+      `/orgs/${org}/teams/${team}/memberships/${user}`,
+    )
   }
 
   /**
@@ -162,11 +172,19 @@ export class GitHubIdentityProvider implements IdentityProvider {
     throw new GitHubUnavailableError(`GitHub : plus de ${String(MAX_PAGES)} pages sur ${path}`)
   }
 
-  private async activeMembership(accessToken: string, path: string): Promise<boolean> {
+  private async activeMembership(
+    accessToken: string,
+    level: 'org' | 'team',
+    path: string,
+  ): Promise<MembershipVerdict> {
     const response = await this.api(accessToken, path)
     if (response.status === 401) throw new IdentityRejectedError('access_token')
-    if (response.status === 403 || response.status === 404) return false
-    return MembershipSchema.parse(await this.json(response)).state === 'active'
+    if (response.status === 403 || response.status === 404) {
+      return { allowed: false, detail: `${level}_http_${String(response.status)}` }
+    }
+    const { state } = MembershipSchema.parse(await this.json(response))
+    if (state === 'active') return { allowed: true }
+    return { allowed: false, detail: `${level}_state_${state.replace(/\W/g, '').slice(0, 20)}` }
   }
 
   private async token(params: Record<string, string>): Promise<IdentityTokens> {
