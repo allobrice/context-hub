@@ -21,15 +21,7 @@
 }
 
 .logo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  background: var(--fg);
-  color: var(--bg);
-  font: 700 var(--text-sm) var(--font-mono);
+  flex: none;
 }
 
 .brandText {

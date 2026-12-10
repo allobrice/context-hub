@@ -56,6 +56,9 @@
   --code-bg: #f3f4f6;
   --shadow: 0 12px 32px rgba(16, 24, 40, 0.14);
   --backdrop: rgba(10, 12, 16, 0.45);
+  // Marque (brand-kit/README.md) : neutre bleu nuit distinct de --fg, accent rose.
+  --brand-mark-fg: #172433;
+  --brand-mark-accent: #ff3c74;
 }
 
 [data-theme='dark'] {
@@ -82,4 +85,7 @@
   --code-bg: #12151a;
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   --backdrop: rgba(10, 12, 16, 0.45);
+  // Marque, thème sombre : neutre presque blanc, accent un cran plus clair (contraste).
+  --brand-mark-fg: #f2f8ff;
+  --brand-mark-accent: #ff6b95;
 }

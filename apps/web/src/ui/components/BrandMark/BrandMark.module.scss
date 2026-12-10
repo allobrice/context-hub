@@ -1,0 +1,19 @@
+@use 'abstracts' as *;
+
+// Règles de brand-kit/README.md : rayons fins à 60 % d'opacité (pleins, la marque devient un
+// astérisque), points dans le neutre, seul le hub en accent.
+
+.rays {
+  stroke: var(--brand-mark-fg);
+  stroke-linecap: round;
+  stroke-opacity: 0.6;
+  stroke-width: 3.5;
+}
+
+.satellites {
+  fill: var(--brand-mark-fg);
+}
+
+.hub {
+  fill: var(--brand-mark-accent);
+}
