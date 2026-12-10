@@ -28,7 +28,7 @@ export function McpPage() {
           </li>
           <li>
             Dans une session, mentionnez un contexte avec{' '}
-            <span className={styles.mono}>@context-hub:context://…</span> ou laissez Claude le
+            <span className={styles.mono}>@mnemo:context://…</span> ou laissez Claude le
             chercher.
           </li>
         </ol>

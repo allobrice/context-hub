@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * Point d'entrée des hooks du plugin context-hub : `node hook.mjs <SessionStart|UserPromptSubmit|UserPromptExpansion|PreToolUse|Stop>`.
+ * Point d'entrée des hooks du plugin mnemo : `node hook.mjs <SessionStart|UserPromptSubmit|UserPromptExpansion|PreToolUse|Stop>`.
  * Lit l'entrée JSON sur stdin, écrit au plus un objet JSON sur stdout, et sort TOUJOURS en code 0 :
  * une panne du plugin ne doit jamais bloquer la session (sauf refus explicite en PreToolUse).
  */
@@ -69,13 +69,13 @@ async function main() {
           hookSpecificOutput: {
             hookEventName: 'PreToolUse',
             permissionDecision: 'deny',
-            permissionDecisionReason: `Écriture bloquée : erreur du hook context-hub (${reason}) et MNEMO_FAIL_MODE=closed.`,
+            permissionDecisionReason: `Écriture bloquée : erreur du hook mnemo (${reason}) et MNEMO_FAIL_MODE=closed.`,
           },
         }),
       )
     } else {
       process.stdout.write(
-        JSON.stringify({ systemMessage: `context-hub : erreur du hook (${reason}).` }),
+        JSON.stringify({ systemMessage: `mnemo : erreur du hook (${reason}).` }),
       )
     }
   }

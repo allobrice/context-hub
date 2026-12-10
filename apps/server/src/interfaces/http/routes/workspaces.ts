@@ -229,7 +229,7 @@ const releaseSessionRoute = createRoute({
   method: 'post',
   path: '/api/workspaces/{slug}/release',
   tags: [TAG],
-  summary: 'Libère les zones de la session (par zone, par repo, ou toutes : `/context-hub:leave`)',
+  summary: 'Libère les zones de la session (par zone, par repo, ou toutes : `/mnemo:leave`)',
   request: { params: SlugParams, ...body(ReleaseInputSchema) },
   responses: { ...writeResponses, 200: json(ClaimListSchema, 'Claims libérés') },
 })

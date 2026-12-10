@@ -7,7 +7,7 @@ describe('configuration MCP (SPEC §5.2)', () => {
     expect(cliConfig(null)).toBe(
       [
         'claude mcp add --transport http --scope user \\',
-        '  context-hub https://[HÔTE]/mcp \\',
+        '  mnemo https://[HÔTE]/mcp \\',
         '  --header "Authorization: Bearer $MNEMO_TOKEN"',
       ].join('\n'),
     )
@@ -17,7 +17,7 @@ describe('configuration MCP (SPEC §5.2)', () => {
     const json: unknown = JSON.parse(mcpJsonConfig('https://hub.example.com/mcp'))
     expect(json).toEqual({
       mcpServers: {
-        'context-hub': {
+        'mnemo': {
           type: 'http',
           url: 'https://hub.example.com/mcp',
           headers: { Authorization: 'Bearer ${MNEMO_TOKEN}' },
@@ -28,7 +28,7 @@ describe('configuration MCP (SPEC §5.2)', () => {
 
   it('affiche l’URL réelle du serveur en dev', () => {
     expect(cliConfig('http://127.0.0.1:8787/mcp')).toContain(
-      'context-hub http://127.0.0.1:8787/mcp \\',
+      'mnemo http://127.0.0.1:8787/mcp \\',
     )
   })
 

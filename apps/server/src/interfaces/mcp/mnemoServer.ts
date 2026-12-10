@@ -30,7 +30,7 @@ import { registerWorkspaceSurface, WORKSPACE_INSTRUCTIONS } from './workspaceSur
 
 export const SERVER_VERSION = '1.0.0'
 export const MAX_SEARCH_RESULTS = 20
-export const REPO_HEADER = 'x-context-hub-repo'
+export const REPO_HEADER = 'x-mnemo-repo'
 
 const MARKDOWN = 'text/markdown'
 
@@ -90,7 +90,7 @@ export interface McpServerDependencies {
 }
 
 /**
- * Repo du projet appelant (`X-Context-Hub-Repo: allovoisins/front`), relu à chaque requête.
+ * Repo du projet appelant (`X-Mnemo-Repo: allovoisins/front`), relu à chaque requête.
  * Ce n'est PAS une frontière de sécurité : seulement un filtre de pertinence pour
  * `search_contexts` (les portées restent appliquées par le serveur, quel que soit ce header).
  */
@@ -114,7 +114,7 @@ function singleVariable(value: string | string[] | undefined): string | null {
 }
 
 /** Un serveur MCP pour l'utilisateur `viewer` : toutes ses lectures appliquent ses portées. */
-export function createContextHubMcpServer(
+export function createMnemoMcpServer(
   { catalog, workspaces, missions, logger }: McpServerDependencies,
   viewer: Viewer,
 ): McpServer {

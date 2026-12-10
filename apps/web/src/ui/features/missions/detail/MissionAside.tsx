@@ -64,11 +64,11 @@ function TakePanel({ mission }: { mission: Mission }) {
           Prendre depuis Claude Code
         </h2>
       </div>
-      <CopyField value={`/context-hub:take ${mission.slug}`} copyLabel="Copier la commande" />
+      <CopyField value={`/mnemo:take ${mission.slug}`} copyLabel="Copier la commande" />
       <span className={styles.small}>
         ou{' '}
         <span className={styles.mono}>
-          {firstTag === undefined ? '/context-hub:next' : `/context-hub:next ${firstTag}`}
+          {firstTag === undefined ? '/mnemo:next' : `/mnemo:next ${firstTag}`}
         </span>{' '}
         pour prendre la mission prête la plus prioritaire.
       </span>

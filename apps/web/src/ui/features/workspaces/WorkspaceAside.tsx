@@ -50,7 +50,7 @@ function JoinPanel({ slug }: { slug: string }) {
       </div>
       <CopyField value={joinCommand(slug)} copyLabel="Copier la commande" />
       <span className={styles.note}>
-        Nécessite le plugin <span className={styles.mono}>context-hub</span>. Il injecte le résumé
+        Nécessite le plugin <span className={styles.mono}>mnemo</span>. Il injecte le résumé
         du workspace au démarrage de la session, puis les nouvelles entrées à chaque prompt, et
         bloque l’écriture dans une zone réservée par une autre session.
       </span>

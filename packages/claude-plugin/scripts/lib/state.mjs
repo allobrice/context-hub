@@ -103,7 +103,7 @@ function isMissionState(value) {
 }
 
 /**
- * Mode ouvrier : ouvert par la commande `/context-hub:worker <lot> <tag>` TAPÉE par l'utilisateur
+ * Mode ouvrier : ouvert par la commande `/mnemo:worker <lot> <tag>` TAPÉE par l'utilisateur
  * (hook UserPromptExpansion), qui vaut accord pour dérouler les missions de ce lot.
  * @typedef {object} WorkerState
  * @property {1} version

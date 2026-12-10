@@ -42,7 +42,7 @@ describe('Workspace : détail (maquette 26)', () => {
     const list = await journal()
     expect(seqs(list).slice(0, 7)).toEqual(['#48', '#47', '#46', '#45', '#44', '#43', '#42'])
     const blocked = within(list).getAllByRole('listitem')[0]
-    expect(blocked).toHaveTextContent('Systèmecontext-hubhook PreToolUseil y a 40 s')
+    expect(blocked).toHaveTextContent('Systèmemnemohook PreToolUseil y a 40 s')
     const redacted = within(list).getAllByRole('listitem')[6]
     expect(redacted).toHaveTextContent('[1 secret masqué par le scan]')
 
@@ -68,7 +68,7 @@ describe('Workspace : détail (maquette 26)', () => {
       'href',
       '/contexts/ctx-nuxt-conventions',
     )
-    expect(screen.getByText('/context-hub:join migration-auth')).toBeInTheDocument()
+    expect(screen.getByText('/mnemo:join migration-auth')).toBeInTheDocument()
   })
 
   it('filtre par type : Décisions ne montre que les décisions chargées', async () => {
@@ -273,7 +273,7 @@ describe('Workspace : en direct', () => {
     expect(sinceCalls()).toBe(settled)
   })
 
-  it('mission rattachée : son cycle de vie arrive au journal, auteur context-hub · mission', async () => {
+  it('mission rattachée : son cycle de vie arrive au journal, auteur mnemo · mission', async () => {
     const services = liveServices()
     renderApp(URL, { services })
     await journal()
@@ -297,7 +297,7 @@ describe('Workspace : en direct', () => {
       'Mission « Passer l’app Android au cookie de session » créée (prête)',
     )
     const entry = body.closest('li')
-    expect(entry).toHaveTextContent(/^#49Systèmecontext-hubmission/)
+    expect(entry).toHaveTextContent(/^#49Systèmemnemomission/)
     expect(seqs(await journal())[0]).toBe('#49')
   })
 
@@ -346,7 +346,7 @@ describe('Workspace : en direct', () => {
     expect(numbers.slice(0, 7)).toEqual(['#54', '#53', '#52', '#51', '#50', '#49', '#48'])
     expect(new Set(numbers).size).toBe(numbers.length)
     const recent = system()
-    expect(recent[0]).toMatch(/^#54Systèmecontext-hubmission.*iOS.*débloquée/)
+    expect(recent[0]).toMatch(/^#54Systèmemnemomission.*iOS.*débloquée/)
     expect(recent[1]).toMatch(/^#53.*Implémenter POST \/auth\/session.*terminée par test-live/)
     expect(recent[2]).toMatch(/^#52.*Implémenter POST \/auth\/session.*prise par test-live/)
     expect(recent[3]).toMatch(/^#51.*Implémenter POST \/auth\/session.*libérée/)

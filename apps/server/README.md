@@ -68,14 +68,14 @@ Routes REST pour les hooks du plugin : `POST /api/workspaces/:slug/join`, `/hear
 
 ### Header de repo (projet)
 
-Un `.mcp.json` de projet peut envoyer `X-Context-Hub-Repo: <org>/<repo>`. `search_contexts` place alors en tête les contextes de portée `project` de ce repo, et exclut ceux des autres repos. **Ce n'est pas une frontière de sécurité**, seulement un filtre de pertinence : les portées restent appliquées par le serveur, quel que soit ce header.
+Un `.mcp.json` de projet peut envoyer `X-Mnemo-Repo: <org>/<repo>`. `search_contexts` place alors en tête les contextes de portée `project` de ce repo, et exclut ceux des autres repos. **Ce n'est pas une frontière de sécurité**, seulement un filtre de pertinence : les portées restent appliquées par le serveur, quel que soit ce header.
 
 ## Connecter Claude Code
 
 ### Scope user : `claude mcp add`
 
 ```sh
-claude mcp add --transport http --scope user context-hub http://127.0.0.1:8787/mcp \
+claude mcp add --transport http --scope user mnemo http://127.0.0.1:8787/mcp \
   --header "Authorization: Bearer $MNEMO_TOKEN"
 ```
 
@@ -88,12 +88,12 @@ Les options valides de `--scope` sont `local` (défaut), `user` et `project`. `-
 ```json
 {
   "mcpServers": {
-    "context-hub": {
+    "mnemo": {
       "type": "http",
       "url": "${MNEMO_URL:-http://127.0.0.1:8787}/mcp",
       "headers": {
         "Authorization": "Bearer ${MNEMO_TOKEN}",
-        "X-Context-Hub-Repo": "allovoisins/front"
+        "X-Mnemo-Repo": "allovoisins/front"
       }
     }
   }
@@ -106,10 +106,10 @@ Les options valides de `--scope` sont `local` (défaut), `user` et `project`. `-
 ### Utiliser un contexte dans un prompt
 
 ```text
-Applique @context-hub:context://nuxt/conventions-nuxt-4 à ce composant.
+Applique @mnemo:context://nuxt/conventions-nuxt-4 à ce composant.
 ```
 
-Taper `@` liste les ressources disponibles, avec une recherche approximative. Pour figer une version : `@context-hub:context://nuxt/conventions-nuxt-4@4`.
+Taper `@` liste les ressources disponibles, avec une recherche approximative. Pour figer une version : `@mnemo:context://nuxt/conventions-nuxt-4@4`.
 
 En session interactive, Claude Code recharge la liste des ressources quand il reçoit `list_changed` ; il n'y a pas besoin de se reconnecter après une publication. En mode non interactif (`claude -p`) et dans l'Agent SDK, seule la liste des outils est rechargée.
 

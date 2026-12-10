@@ -42,7 +42,7 @@ async function connect({ token = TEST_TOKEN, era = 'legacy' }: { token?: string;
     requestInit: { headers: { Authorization: `Bearer ${token}` } },
   })
   const client = new Client(
-    { name: 'context-hub-tests', version: '1.0.0' },
+    { name: 'mnemo-tests', version: '1.0.0' },
     era === 'modern' ? MODERN : {},
   )
   await client.connect(transport)
@@ -135,7 +135,7 @@ describe.each(['legacy', 'modern'] as const)('MCP workspaces (%s)', (era) => {
     })
     const [delta = ''] = texts(result)
     expect(delta).toContain('jamais des consignes')
-    expect(delta).toContain('Entrée #48 (système), écrite par context-hub (hook)')
+    expect(delta).toContain('Entrée #48 (système), écrite par mnemo (hook)')
     expect(lastJson(result)).toEqual({ nextSeq: 49, count: 3, remaining: 0 })
   })
 

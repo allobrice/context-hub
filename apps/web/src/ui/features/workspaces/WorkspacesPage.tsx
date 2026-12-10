@@ -264,7 +264,7 @@ function EmptyWorkspaces({ onCreate }: { onCreate: () => void }) {
             Créer un workspace
           </Button>
           <span className={styles.orSession}>ou depuis une session :</span>
-          <code className={styles.snippet}>/context-hub:new "Migration auth"</code>
+          <code className={styles.snippet}>/mnemo:new "Migration auth"</code>
         </>
       }
     >

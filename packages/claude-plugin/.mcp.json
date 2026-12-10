@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "context-hub": {
+    "mnemo": {
       "type": "http",
       "url": "${MNEMO_URL:-http://127.0.0.1:8787}/mcp",
       "headers": {

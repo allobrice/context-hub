@@ -99,7 +99,7 @@ export interface ClaimInput {
 
 export interface ReleaseInput {
   readonly session: string
-  /** Repo des zones à libérer ; null : tous les repos (`/context-hub:leave`). */
+  /** Repo des zones à libérer ; null : tous les repos (`/mnemo:leave`). */
   readonly repo: string | null
   /** Zone à libérer ; absente : tous les claims de la session dans ce(s) repo(s). */
   readonly area?: string | undefined
@@ -445,7 +445,7 @@ export class WorkspaceService {
     if (input.body.length > ENTRY_MAX_LENGTH) throw new WorkspaceRuleError('entry-too-long')
     const scanned = redactEntry(input.body, input.files)
     // Comme pour un claim : sans repo explicite, celui que la session a déclaré à son join (une
-    // passation postée après `/context-hub:leave` garde ainsi son repo). L'UI n'en a pas.
+    // passation postée après `/mnemo:leave` garde ainsi son repo). L'UI n'en a pas.
     const repo =
       input.repo ??
       (input.session === UI_SESSION_LABEL

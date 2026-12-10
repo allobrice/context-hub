@@ -238,7 +238,7 @@ function EmptyMissions({ onCreate, archivedHref }: EmptyMissionsProps) {
     >
       Une session qui identifie du travail à faire plus tard (axes d’un audit, dette repérée, suite
       d’une tâche) le consigne en mission : un prompt autonome, rattaché au code de départ. Une
-      autre session la prend avec <code className={styles.inlineCode}>/context-hub:next</code>, la
+      autre session la prend avec <code className={styles.inlineCode}>/mnemo:next</code>, la
       traite, puis enregistre son résultat.
     </EmptyState>
   )

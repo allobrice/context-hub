@@ -36,6 +36,6 @@ export function readConfig(env) {
     token: token === '' ? null : token,
     failMode: env.MNEMO_FAIL_MODE?.trim() === 'closed' ? 'closed' : 'open',
     repoOverride: REPO_PATTERN.test(repo) ? repo : null,
-    dataDir: dataDir === '' ? join(homedir(), '.context-hub') : dataDir,
+    dataDir: dataDir === '' ? join(homedir(), '.mnemo') : dataDir,
   }
 }

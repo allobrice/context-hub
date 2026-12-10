@@ -110,8 +110,8 @@ describe('Mission : détail prête (maquette 35)', () => {
     )
 
     const take = region('Prendre depuis Claude Code')
-    expect(within(take).getByText('/context-hub:take perf-lcp-carrousel')).toBeInTheDocument()
-    expect(within(take).getByText('/context-hub:next perf')).toBeInTheDocument()
+    expect(within(take).getByText('/mnemo:take perf-lcp-carrousel')).toBeInTheDocument()
+    expect(within(take).getByText('/mnemo:next perf')).toBeInTheDocument()
     expect(within(take).getAllByRole('listitem')).toHaveLength(4)
     expect(screen.queryByRole('region', { name: 'Prise en charge' })).not.toBeInTheDocument()
 

@@ -53,7 +53,7 @@ describe('Détail (maquette 08)', () => {
     await findTitle()
     await user.click(screen.getByRole('button', { name: 'Copier la mention' }))
     expect(await navigator.clipboard.readText()).toBe(
-      '@context-hub:context://nuxt/conventions-nuxt-4',
+      '@mnemo:context://nuxt/conventions-nuxt-4',
     )
     expect(screen.getByRole('button', { name: 'Copier la mention' })).toHaveTextContent('Copié')
 

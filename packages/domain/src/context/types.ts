@@ -51,7 +51,7 @@ export interface Context {
   readonly author: string
   readonly mcpReads7d: number
   /**
-   * Modèle réutilisable : publié comme prompt MCP (slash command `/mcp__context-hub__<nom>`), SPEC §8.5.
+   * Modèle réutilisable : publié comme prompt MCP (slash command `/mcp__mnemo__<nom>`), SPEC §8.5.
    * Déclenché par un humain, jamais une mission. Ne vaut qu'une fois publié.
    */
   readonly exposeAsPrompt: boolean

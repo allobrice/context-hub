@@ -61,7 +61,7 @@ describe('Missions : file (maquette 31 et lot Migration auth)', () => {
     expect(footer).toHaveTextContent('portée équipe : validation requise')
 
     expect(screen.getByText('Tri : priorité, puis ancienneté')).toBeInTheDocument()
-    expect(screen.getByText('/context-hub:next')).toBeInTheDocument()
+    expect(screen.getByText('/mnemo:next')).toBeInTheDocument()
   })
 
   it('affiche les compteurs de chaque filtre', async () => {
@@ -137,7 +137,7 @@ describe('Missions : file (maquette 31 et lot Migration auth)', () => {
     await waitFor(async () => {
       expect(await rows()).toHaveLength(1)
     })
-    expect(screen.getByText('/context-hub:next lcp')).toBeInTheDocument()
+    expect(screen.getByText('/mnemo:next lcp')).toBeInTheDocument()
     expect(within(radio(/^Toutes/)).getByText('1')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Tags : lcp/ })).toBeInTheDocument()
 
@@ -472,7 +472,7 @@ describe('Missions : états (maquettes 32, chargement, erreur)', () => {
       await screen.findByRole('heading', { name: 'Aucune mission en attente' }),
     ).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Nouvelle mission' })).toHaveLength(2)
-    expect(screen.getAllByText('/context-hub:next')).toHaveLength(2)
+    expect(screen.getAllByText('/mnemo:next')).toHaveLength(2)
     expect(screen.queryByRole('radiogroup', { name: 'Filtrer par statut' })).not.toBeInTheDocument()
     expect(
       screen.queryByRole('link', { name: 'Voir les missions archivées' }),

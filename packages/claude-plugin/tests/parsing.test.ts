@@ -9,40 +9,40 @@ import { localRepoName, parseRemote } from '../scripts/lib/git.mjs'
 
 describe('parseCommand', () => {
   it.each([
-    ['/context-hub:join migration-auth', { kind: 'join', slug: 'migration-auth', label: null }],
+    ['/mnemo:join migration-auth', { kind: 'join', slug: 'migration-auth', label: null }],
     [
-      '  /context-hub:join migration-auth web-1 ',
+      '  /mnemo:join migration-auth web-1 ',
       { kind: 'join', slug: 'migration-auth', label: 'web-1' },
     ],
     [
-      '/context-hub:new "Migration de l’auth"',
+      '/mnemo:new "Migration de l’auth"',
       { kind: 'new', title: 'Migration de l’auth', label: null },
     ],
-    ['/context-hub:new « Refonte » search-1', { kind: 'new', title: 'Refonte', label: 'search-1' }],
+    ['/mnemo:new « Refonte » search-1', { kind: 'new', title: 'Refonte', label: 'search-1' }],
     [
-      '/context-hub:new Titre sans guillemets',
+      '/mnemo:new Titre sans guillemets',
       { kind: 'new', title: 'Titre sans guillemets', label: null },
     ],
-    ['/context-hub:status', { kind: 'status' }],
-    ['/context-hub:leave', { kind: 'leave' }],
+    ['/mnemo:status', { kind: 'status' }],
+    ['/mnemo:leave', { kind: 'leave' }],
   ])('%j', (prompt, expected) => {
     expect(parseCommand(prompt)).toEqual(expected)
   })
 
   it.each([
-    '/context-hub:join',
-    '/context-hub:join Migration',
-    '/context-hub:join migration-auth WEB 1',
-    '/context-hub:join migration-auth $(whoami)',
-    '/context-hub:join migration-auth web-1 extra',
-    '/context-hub:new ""',
+    '/mnemo:join',
+    '/mnemo:join Migration',
+    '/mnemo:join migration-auth WEB 1',
+    '/mnemo:join migration-auth $(whoami)',
+    '/mnemo:join migration-auth web-1 extra',
+    '/mnemo:new ""',
   ])('refuse %j', (prompt) => {
     expect(parseCommand(prompt)).toMatchObject({ kind: 'invalid' })
   })
 
   it('ignore les prompts ordinaires et les autres commandes', () => {
     expect(parseCommand('rejoins migration-auth')).toBeNull()
-    expect(parseCommand('/context-hub:inconnue')).toBeNull()
+    expect(parseCommand('/mnemo:inconnue')).toBeNull()
     expect(parseCommand('/autre:join x')).toBeNull()
   })
 })
@@ -99,28 +99,28 @@ describe('utilitaires', () => {
 
 describe('parseCommand : missions', () => {
   it.each([
-    ['/context-hub:next', { kind: 'next', tags: [] }],
-    ['/context-hub:next perf', { kind: 'next', tags: ['perf'] }],
-    ['/context-hub:next Perf a11y', { kind: 'next', tags: ['perf', 'a11y'] }],
-    ['/context-hub:take perf-lcp-carrousel', { kind: 'take', slug: 'perf-lcp-carrousel' }],
-    ['/context-hub:missions', { kind: 'missions' }],
+    ['/mnemo:next', { kind: 'next', tags: [] }],
+    ['/mnemo:next perf', { kind: 'next', tags: ['perf'] }],
+    ['/mnemo:next Perf a11y', { kind: 'next', tags: ['perf', 'a11y'] }],
+    ['/mnemo:take perf-lcp-carrousel', { kind: 'take', slug: 'perf-lcp-carrousel' }],
+    ['/mnemo:missions', { kind: 'missions' }],
   ])('%s', (prompt, expected) => {
     expect(parseCommand(prompt)).toEqual(expected)
   })
 
   it.each([
-    '/context-hub:take',
-    '/context-hub:take Perf_LCP',
-    '/context-hub:take a b',
-    '/context-hub:take $(whoami)',
-    '/context-hub:next perf;rm',
-    `/context-hub:next ${Array.from({ length: 11 }, (_, i) => `t${String(i)}`).join(' ')}`,
+    '/mnemo:take',
+    '/mnemo:take Perf_LCP',
+    '/mnemo:take a b',
+    '/mnemo:take $(whoami)',
+    '/mnemo:next perf;rm',
+    `/mnemo:next ${Array.from({ length: 11 }, (_, i) => `t${String(i)}`).join(' ')}`,
   ])('refuse %s', (prompt) => {
     expect(parseCommand(prompt)).toMatchObject({ kind: 'invalid' })
   })
 
   it('mission-create : reconnue (le hook ne fait que donner l’identité)', () => {
-    expect(parseCommand('/context-hub:mission-create depuis l’audit')).toEqual({
+    expect(parseCommand('/mnemo:mission-create depuis l’audit')).toEqual({
       kind: 'mission-create',
     })
   })
@@ -129,26 +129,26 @@ describe('parseCommand : missions', () => {
 describe('parseCommand : worker', () => {
   it.each([
     [
-      '/context-hub:worker badge-verifie web',
+      '/mnemo:worker badge-verifie web',
       { kind: 'worker', batch: 'badge-verifie', tag: 'web' },
     ],
     [
-      '  /context-hub:worker audit_perf.2026-11-25 Web ',
+      '  /mnemo:worker audit_perf.2026-11-25 Web ',
       { kind: 'worker', batch: 'audit_perf.2026-11-25', tag: 'web' },
     ],
-    ['/context-hub:worker stop', { kind: 'worker-stop' }],
-    ['/context-hub:worker stop web', { kind: 'worker', batch: 'stop', tag: 'web' }],
+    ['/mnemo:worker stop', { kind: 'worker-stop' }],
+    ['/mnemo:worker stop web', { kind: 'worker', batch: 'stop', tag: 'web' }],
   ])('%s', (prompt, expected) => {
     expect(parseCommand(prompt)).toEqual(expected)
   })
 
   it.each([
-    '/context-hub:worker',
-    '/context-hub:worker badge-verifie',
-    '/context-hub:worker badge-verifie web ios',
-    '/context-hub:worker badge;rm web',
-    '/context-hub:worker badge-verifie $(whoami)',
-    `/context-hub:worker ${'a'.repeat(81)} web`,
+    '/mnemo:worker',
+    '/mnemo:worker badge-verifie',
+    '/mnemo:worker badge-verifie web ios',
+    '/mnemo:worker badge;rm web',
+    '/mnemo:worker badge-verifie $(whoami)',
+    `/mnemo:worker ${'a'.repeat(81)} web`,
   ])('refuse %s', (prompt) => {
     expect(parseCommand(prompt)).toMatchObject({ kind: 'invalid', command: 'worker' })
   })
@@ -170,21 +170,21 @@ describe('/worker sans espace de noms : seul l’arrêt est reconnu', () => {
     expect(parseCommand(prompt)).toBeNull()
   })
 
-  it('le matcher UserPromptExpansion n’accepte que context-hub:worker', () => {
+  it('le matcher UserPromptExpansion n’accepte que mnemo:worker', () => {
     const hooks: unknown = JSON.parse(
       readFileSync(join(import.meta.dirname, '../hooks/hooks.json'), 'utf8'),
     )
     const matcher = /"UserPromptExpansion":\[\{"matcher":"([^"]+)"/.exec(JSON.stringify(hooks))?.[1]
     const pattern = new RegExp(matcher ?? '^$')
-    expect(pattern.test('context-hub:worker')).toBe(true)
+    expect(pattern.test('mnemo:worker')).toBe(true)
     for (const name of [
       'worker',
       '/worker',
-      '/context-hub:worker',
+      '/mnemo:worker',
       'worker-x',
       'autre:worker',
-      'context-hub:next',
-      'context-hub:workers',
+      'mnemo:next',
+      'mnemo:workers',
     ]) {
       expect(pattern.test(name)).toBe(false)
     }

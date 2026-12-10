@@ -122,7 +122,7 @@ export interface PublishedSearch {
   /** Identifiant de collection ; « none » = Sans collection ; null = toutes. */
   readonly collectionId: string | null
   /**
-   * Repo du projet appelant (`X-Context-Hub-Repo`), ou null. Filtre de PERTINENCE, pas de sécurité :
+   * Repo du projet appelant (`X-Mnemo-Repo`), ou null. Filtre de PERTINENCE, pas de sécurité :
    * les contextes `project` de ce repo passent en tête, ceux des autres repos sont exclus.
    */
   readonly repo: string | null

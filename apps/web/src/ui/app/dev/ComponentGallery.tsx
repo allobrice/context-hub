@@ -159,14 +159,14 @@ export function ComponentGallery() {
         <h2 className={styles.sectionTitle}>Copie</h2>
         <div className={styles.grid}>
           <CopyField
-            value="@context-hub:context://nuxt/conventions-nuxt-4"
+            value="@mnemo:context://nuxt/conventions-nuxt-4"
             copyLabel="Copier la mention"
           />
           <CopyField
             multiline
             copyLabel="Copier la commande"
             value={
-              'claude mcp add --transport http --scope user context-hub https://[HÔTE]/mcp --header "Authorization: Bearer $MNEMO_TOKEN"'
+              'claude mcp add --transport http --scope user mnemo https://[HÔTE]/mcp --header "Authorization: Bearer $MNEMO_TOKEN"'
             }
           />
         </div>

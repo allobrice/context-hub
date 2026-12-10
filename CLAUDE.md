@@ -8,7 +8,7 @@ Des « contextes » Markdown réutilisables, versionnés et partagés, que les s
 apps/web/          # UI React (Vite) : voir apps/web/CLAUDE.md
 apps/server/       # serveur Hono : API REST /api, MCP /mcp, Postgres (voir apps/server/CLAUDE.md)
 packages/domain/   # @mnemo/domain : types, schémas, règles pures (SPEC §2), tests à côté des sources
-packages/claude-plugin/ # plugin Claude Code « context-hub » (Workspaces, SPEC §7) : voir son README.md
+packages/claude-plugin/ # plugin Claude Code « mnemo » (Workspaces, SPEC §7) : voir son README.md
 design-kit/        # référence de design, lecture seule (SPEC.md = source de vérité)
 ```
 

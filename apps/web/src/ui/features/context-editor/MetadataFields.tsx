@@ -226,7 +226,7 @@ export function MetadataFields({
         </label>
         <span id={ids.promptHelp} className={styles.help}>
           Une fois publié, le contexte apparaît dans Claude Code comme la commande
-          /mcp__context-hub__
+          /mcp__mnemo__
           {values.slug.replaceAll('/', '-') || '<slug>'}, déclenchée par un humain (jamais par
           l’agent).
         </span>

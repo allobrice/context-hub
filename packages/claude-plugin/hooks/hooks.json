@@ -24,7 +24,7 @@
     ],
     "UserPromptExpansion": [
       {
-        "matcher": "^context-hub:worker$",
+        "matcher": "^mnemo:worker$",
         "hooks": [
           {
             "type": "command",

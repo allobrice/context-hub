@@ -38,7 +38,7 @@ src/
                     # UserStore, McpReadLog, ContextEvents, WorkspaceEvents, LiveChanges, Clock, Logger), Viewer, sessionKey.ts (session
                     # qui écrit), maintenance.ts (tâches périodiques nommées) ; sans Hono ni Drizzle
   interfaces/http/  # app.ts (middlewares, routes, OpenAPI), routes/*, schemas.ts (transport), errors.ts, middleware/
-  interfaces/mcp/   # mountMcp.ts (aiguillage 2025 / 2026-07-28), legacySessions.ts, contextHubServer.ts (surface MCP),
+  interfaces/mcp/   # mountMcp.ts (aiguillage 2025 / 2026-07-28), legacySessions.ts, mnemoServer.ts (surface MCP),
                     # workspaceSurface.ts (outils workspace_*, propose_context, workspace://{slug})
   infrastructure/config/ # env.ts : configuration validée par Zod
   infrastructure/logging/ # logger JSON
@@ -118,12 +118,12 @@ tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal 
 ## Serveur MCP : règles
 
 - SDK v2 (`@modelcontextprotocol/server` + `@modelcontextprotocol/hono`). `/mcp` est monté dans la même app Hono, derrière `hostHeaderValidation` / `originValidation` du SDK (DNS rebinding ; `MNEMO_ALLOWED_HOSTS`, aussi appliqué à `/api` par `rejectForeignHost`, sauf `/api/health`), une limite de corps de 1 Mo et le **même** middleware Bearer que l'API.
-- **Topologie hybride** (pattern `isLegacyRequest` du SDK) : `createMcpHandler` n'a pas de sessions. Les clients 2025 (défaut du client v2) passent donc par `LegacySessions` (`WebStandardStreamableHTTPServerTransport` avec `Mcp-Session-Id`, flux GET pour les notifications), et les clients 2026-07-28 par `createMcpHandler({ legacy: 'reject' })` (`subscriptions/listen`). Une seule factory (`createContextHubMcpServer`) sert les deux.
+- **Topologie hybride** (pattern `isLegacyRequest` du SDK) : `createMcpHandler` n'a pas de sessions. Les clients 2025 (défaut du client v2) passent donc par `LegacySessions` (`WebStandardStreamableHTTPServerTransport` avec `Mcp-Session-Id`, flux GET pour les notifications), et les clients 2026-07-28 par `createMcpHandler({ legacy: 'reject' })` (`subscriptions/listen`). Une seule factory (`createMnemoMcpServer`) sert les deux.
 - Une session legacy est liée à l'utilisateur qui l'a ouverte : un autre jeton sur le même `Mcp-Session-Id` reçoit 404. Plafond de `MAX_LEGACY_SESSIONS`.
 - `notifications/resources/list_changed` : `ContextService` émet sur `ContextEvents` à chaque publication, archivage ou désarchivage ; `mountMcp` relaie vers les sessions et vers `handler.notify.resourcesChanged()`. Le bus est en mémoire du processus (une seule instance).
 - Templates : `context://{+slug}@{version}` **enregistré avant** `context://{+slug}` (le SDK essaie les templates dans l'ordre ; `{+slug}` accepte les « / », `{slug}` non).
 - `ContextCatalog` : seuls les contextes `published` sont servis (jamais un brouillon ni un archivé), versions figées prises dans l'historique publié, portées du `viewer`, chaque lecture écrite dans `mcp_reads`. `search_contexts` ne renvoie jamais le contenu et ne cherche que dans le contenu publié.
-- `X-Context-Hub-Repo` : **filtre de pertinence, pas une frontière de sécurité** (projets du repo en tête, autres repos exclus de `search_contexts`).
+- `X-Mnemo-Repo` : **filtre de pertinence, pas une frontière de sécurité** (projets du repo en tête, autres repos exclus de `search_contexts`).
 - Le contenu est une donnée : renvoyé en `text/markdown` (ressource embarquée pour `get_context`), et les descriptions des outils le rappellent. Journal MCP : méthode, URI, outil, nombre de résultats, utilisateur ; jamais le contenu.
 
 ## Règles de sécurité ajoutées par l'audit (phase 6)

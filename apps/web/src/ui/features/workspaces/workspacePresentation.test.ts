@@ -55,17 +55,17 @@ describe('présentation des workspaces', () => {
     expect(formatDuration('2026-11-01T08:00:00Z', '2026-11-04T08:00:00Z')).toBe('3 j')
   })
 
-  it('auteur : session et « utilisateur · repo », ou context-hub et la source', () => {
+  it('auteur : session et « utilisateur · repo », ou mnemo et la source', () => {
     expect(authorLines(DECISION.author)).toEqual({
       session: 'api-1',
       detail: 'Brice · allovoisins/api',
     })
     expect(authorLines({ system: 'hook' })).toEqual({
-      session: 'context-hub',
+      session: 'mnemo',
       detail: 'hook PreToolUse',
     })
     expect(authorLines({ system: 'mission' })).toEqual({
-      session: 'context-hub',
+      session: 'mnemo',
       detail: 'mission',
     })
     expect(isBlockedWrite({ ...DECISION, kind: 'system', author: { system: 'hook' } })).toBe(true)

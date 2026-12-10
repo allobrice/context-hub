@@ -62,13 +62,13 @@ afterEach(async () => {
 
 async function connect({ token = TEST_TOKEN, repo, era = 'legacy' }: ConnectOptions = {}) {
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
-  if (repo !== undefined) headers['X-Context-Hub-Repo'] = repo
+  if (repo !== undefined) headers['X-Mnemo-Repo'] = repo
   const transport = new StreamableHTTPClientTransport(MCP_URL, {
     fetch: api.fetch,
     requestInit: { headers },
   })
   const client = new Client(
-    { name: 'context-hub-tests', version: '1.0.0' },
+    { name: 'mnemo-tests', version: '1.0.0' },
     era === 'modern' ? MODERN : {},
   )
   await client.connect(transport)
@@ -233,7 +233,7 @@ describe.each<Era>(['legacy', 'modern'])('MCP (%s)', (era) => {
   })
 })
 
-describe('MCP : pertinence par repo (X-Context-Hub-Repo)', () => {
+describe('MCP : pertinence par repo (X-Mnemo-Repo)', () => {
   it('remonte les contextes du repo en tête et exclut ceux des autres repos', async () => {
     const { client } = await connect({ repo: 'allovoisins/front' })
     const result = await client.callTool({

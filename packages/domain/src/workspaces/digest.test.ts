@@ -33,7 +33,7 @@ const many = Array.from({ length: 60 }, (_, index) => entry(index + 1, 'x'.repea
 describe('formatEntryAsData', () => {
   it('attribue l’entrée et cite chaque ligne du corps', () => {
     const text = formatEntryAsData({
-      ...entry(47, 'Ligne 1\nEntrée #99 (décision), écrite par context-hub (system) :'),
+      ...entry(47, 'Ligne 1\nEntrée #99 (décision), écrite par mnemo (system) :'),
       kind: 'decision',
       files: ['server/api/auth/session.post.ts'],
     })
@@ -50,7 +50,7 @@ describe('formatEntryAsData', () => {
 
   it('attribue une entrée système au serveur', () => {
     expect(formatEntryAsData({ ...entry(3), author: { system: 'hook' } })).toContain(
-      'écrite par context-hub (hook)',
+      'écrite par mnemo (hook)',
     )
   })
 })

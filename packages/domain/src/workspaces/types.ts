@@ -223,5 +223,5 @@ export function workspaceUri(slug: string): string {
 
 /** Commande du plugin Claude Code pour rejoindre un workspace. */
 export function joinCommand(slug: string): string {
-  return `/context-hub:join ${slug}`
+  return `/mnemo:join ${slug}`
 }

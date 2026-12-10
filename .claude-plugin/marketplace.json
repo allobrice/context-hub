@@ -1,10 +1,10 @@
 {
-  "name": "context-hub",
+  "name": "mnemo",
   "owner": { "name": "AlloVoisins" },
   "metadata": { "description": "Plugin Claude Code du monorepo Context Hub." },
   "plugins": [
     {
-      "name": "context-hub",
+      "name": "mnemo",
       "source": "./packages/claude-plugin",
       "description": "Context Hub : workspaces (journal partagé entre sessions Claude Code, zones du code réservées), missions entre sessions et orchestration d'une feature multi-plateformes par des sessions ouvrières."
     }

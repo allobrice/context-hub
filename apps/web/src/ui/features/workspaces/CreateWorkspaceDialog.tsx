@@ -98,7 +98,7 @@ export function CreateWorkspaceDialog({ open, onCancel, onCreated }: CreateWorks
         htmlFor={ids.slug}
         hint={
           slugValid || effectiveSlug === ''
-            ? `Commande des sessions : /context-hub:join ${effectiveSlug || '<slug>'}`
+            ? `Commande des sessions : /mnemo:join ${effectiveSlug || '<slug>'}`
             : 'Minuscules, chiffres et tirets uniquement.'
         }
       >

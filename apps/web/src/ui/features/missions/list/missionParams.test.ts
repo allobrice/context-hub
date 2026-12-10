@@ -102,9 +102,9 @@ describe('toggleTag', () => {
 
 describe('nextCommand', () => {
   it('reprend les tags filtrés, ou la commande seule', () => {
-    expect(nextCommand(['perf'])).toBe('/context-hub:next perf')
-    expect(nextCommand(['perf', 'lcp'])).toBe('/context-hub:next perf lcp')
-    expect(nextCommand([])).toBe('/context-hub:next')
+    expect(nextCommand(['perf'])).toBe('/mnemo:next perf')
+    expect(nextCommand(['perf', 'lcp'])).toBe('/mnemo:next perf lcp')
+    expect(nextCommand([])).toBe('/mnemo:next')
   })
 })
 

@@ -46,7 +46,7 @@ sessions ouvrières après validation humaine.
 Exemple, dans un prompt Claude Code :
 
 ```text
-Applique @context-hub:context://nuxt/conventions-nuxt-4 à ce composant.
+Applique @mnemo:context://nuxt/conventions-nuxt-4 à ce composant.
 ```
 
 ## Fonctionnalités
@@ -111,13 +111,13 @@ Applique @context-hub:context://nuxt/conventions-nuxt-4 à ce composant.
 - **Prise atomique** : une seule session gagne ; la réservation dure 30 min et se prolonge à chaque
   prompt avec le plugin (sans lui, seulement à chaque appel d'un outil `mission_*`).
 
-### Plugin Claude Code `context-hub`
+### Plugin Claude Code `mnemo`
 
-- Commandes de workspace : `/context-hub:join`, `/context-hub:new`, `/context-hub:status` et
-  `/context-hub:leave`.
-- Commandes de mission : `/context-hub:next [tag…]`, `/context-hub:take <slug>`,
-  `/context-hub:missions`, `/context-hub:mission-create`, et le **mode ouvrier**
-  `/context-hub:worker <lot> <tag>` (`/context-hub:worker stop` pour le fermer).
+- Commandes de workspace : `/mnemo:join`, `/mnemo:new`, `/mnemo:status` et
+  `/mnemo:leave`.
+- Commandes de mission : `/mnemo:next [tag…]`, `/mnemo:take <slug>`,
+  `/mnemo:missions`, `/mnemo:mission-create`, et le **mode ouvrier**
+  `/mnemo:worker <lot> <tag>` (`/mnemo:worker stop` pour le fermer).
 - Hooks :
   - à la reprise d'une session : résumé du workspace ;
   - à chaque prompt : synchronisation des nouvelles entrées ;
@@ -128,7 +128,7 @@ Applique @context-hub:context://nuxt/conventions-nuxt-4 à ce composant.
   (session mère).
 - **Orchestration d'une feature multi-plateformes** : une session mère découpe la feature en un lot
   de missions avec prérequis, rattaché au workspace de la feature ; un humain valide le lot dans
-  l'UI ; dans chaque repo, l'utilisateur **tape** `/context-hub:worker <lot> <tag>` et la session
+  l'UI ; dans chaque repo, l'utilisateur **tape** `/mnemo:worker <lot> <tag>` et la session
   déroule les missions validées de sa plateforme avec ce seul accord (PR sans fusion).
 
 Détails : [`packages/claude-plugin/README.md`](packages/claude-plugin/README.md).
@@ -182,7 +182,7 @@ vivant ne disparaît** (une mission à valider, prête ou en cours, le journal d
 | `apps/web`               | UI React. Deux sources de données : `memory` (fixtures, sans serveur) ou `http` (API du serveur). Couches `ui → application → domain` et `infrastructure → application`. |
 | `apps/server`            | Serveur Node (Hono) : API REST `/api`, serveur MCP `/mcp`, persistance Postgres (Drizzle), maintenance horaire des workspaces et des missions.                           |
 | `packages/domain`        | `@mnemo/domain` : types, schémas zod et règles métier pures (scan, versions, claims, digest…), fixtures de démo. Seule dépendance : `zod`.                         |
-| `packages/claude-plugin` | Plugin Claude Code `context-hub` : JavaScript ESM sans aucune dépendance, exécuté par `node` dans les repos des utilisateurs.                                            |
+| `packages/claude-plugin` | Plugin Claude Code `mnemo` : JavaScript ESM sans aucune dépendance, exécuté par `node` dans les repos des utilisateurs.                                            |
 | `design-kit/`            | Référence de design en lecture seule : `SPEC.md` (source de vérité), 39 maquettes PNG et HTML, tokens.                                                                   |
 
 Règles :
@@ -389,7 +389,7 @@ démarrage. Trois façons de la déclarer :
 
 | Méthode                            | Portée                              | Jeton                                 | Apporte                                |
 | ---------------------------------- | ----------------------------------- | ------------------------------------- | -------------------------------------- |
-| **Plugin `context-hub`** (conseil) | toutes les sessions, tous les repos | lu dans l'environnement, jamais écrit | MCP, commandes `/context-hub:*`, hooks |
+| **Plugin `mnemo`** (conseil) | toutes les sessions, tous les repos | lu dans l'environnement, jamais écrit | MCP, commandes `/mnemo:*`, hooks |
 | `.mcp.json` de projet              | un repo (à recopier dans chacun)    | lu dans l'environnement, jamais écrit | MCP seul                               |
 | `claude mcp add --scope user`      | toutes les sessions, tous les repos | écrit en clair dans `~/.claude.json`  | MCP seul                               |
 
@@ -402,7 +402,7 @@ deux méthodes : le serveur serait déclaré deux fois.
 
 1. le serveur lancé sur `:8787` (`docker compose up -d`, ou `pnpm dev`) ;
 2. `MNEMO_TOKEN` exporté (une ligne dans `~/.zshrc` suffit) ;
-3. si le serveur démarre après Claude Code : `/mcp`, puis reconnecter `context-hub` (ou relancer
+3. si le serveur démarre après Claude Code : `/mcp`, puis reconnecter `mnemo` (ou relancer
    `claude`).
 
 ### Lire les contextes (MCP seul)
@@ -413,7 +413,7 @@ Option 1, un `.mcp.json` de projet, où Claude Code développe `${VAR}` à l'ex�
 ```json
 {
   "mcpServers": {
-    "context-hub": {
+    "mnemo": {
       "type": "http",
       "url": "${MNEMO_URL:-http://127.0.0.1:8787}/mcp",
       "headers": { "Authorization": "Bearer ${MNEMO_TOKEN}" }
@@ -426,7 +426,7 @@ Option 2, la commande ci-dessous. Attention : le shell développe la variable, e
 écrit en clair dans `~/.claude.json`.
 
 ```sh
-claude mcp add --transport http --scope user context-hub http://127.0.0.1:8787/mcp \
+claude mcp add --transport http --scope user mnemo http://127.0.0.1:8787/mcp \
   --header "Authorization: Bearer $MNEMO_TOKEN"
 ```
 
@@ -438,7 +438,7 @@ Surface MCP :
 - ressource `workspace://{slug}` ;
 - outils `mission_create`, `mission_list`, `mission_take`, `mission_freshness`, `mission_complete`,
   `mission_drop` et `mission_release` ;
-- prompts MCP : les contextes publiés comme « modèle réutilisable » (`/mcp__context-hub__<slug>`).
+- prompts MCP : les contextes publiés comme « modèle réutilisable » (`/mcp__mnemo__<slug>`).
 
 Le détail, et un test avec MCP Inspector, sont dans
 [`apps/server/README.md`](apps/server/README.md).
@@ -449,32 +449,32 @@ Dans Claude Code :
 
 ```text
 /plugin marketplace add allobrice/context-hub
-/plugin install context-hub@context-hub
+/plugin install mnemo@mnemo
 ```
 
-Le plugin suit la branche `main` du dépôt (mise à jour : `/plugin marketplace update context-hub`,
+Le plugin suit la branche `main` du dépôt (mise à jour : `/plugin marketplace update mnemo`,
 puis `/plugin`). Pour développer le plugin : `claude --plugin-dir packages/claude-plugin` (voir
 [son README](packages/claude-plugin/README.md)).
 
 Le plugin déclare lui-même le serveur MCP : retirer une éventuelle entrée manuelle
-(`claude mcp remove context-hub`). Ensuite :
+(`claude mcp remove mnemo`). Ensuite :
 
 ```text
-/context-hub:new "Migration auth" web-1     # crée un workspace et le rejoint
-/context-hub:join migration-auth api-1      # depuis une autre session
-/context-hub:status
-/context-hub:leave
+/mnemo:new "Migration auth" web-1     # crée un workspace et le rejoint
+/mnemo:join migration-auth api-1      # depuis une autre session
+/mnemo:status
+/mnemo:leave
 ```
 
 Missions et feature multi-plateformes :
 
 ```text
-/context-hub:missions                       # file des missions du repo courant
-/context-hub:take perf-lcp-carrousel        # prendre une mission (accord demandé avant d'agir)
-/context-hub:next perf                      # prendre la prochaine mission prête du tag « perf »
+/mnemo:missions                       # file des missions du repo courant
+/mnemo:take perf-lcp-carrousel        # prendre une mission (accord demandé avant d'agir)
+/mnemo:next perf                      # prendre la prochaine mission prête du tag « perf »
 « découpe la feature Badge vérifié pour l'API, le web et iOS »   # session mère : lot à valider
-/context-hub:worker badge-verifie web       # dans le repo web, après validation du lot dans l'UI
-/context-hub:worker stop
+/mnemo:worker badge-verifie web       # dans le repo web, après validation du lot dans l'UI
+/mnemo:worker stop
 ```
 
 Installation, hooks, mode ouvrier et limites :
@@ -566,7 +566,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $MNEMO_TOKEN"
   http://127.0.0.1:8787/api/workspaces
 ```
 
-Ensuite : `docker compose up -d web` et se connecter à l'UI (<http://127.0.0.1:8080>). Dans Claude Code, `/mcp` doit montrer `context-hub` connecté (même URL
+Ensuite : `docker compose up -d web` et se connecter à l'UI (<http://127.0.0.1:8080>). Dans Claude Code, `/mcp` doit montrer `mnemo` connecté (même URL
 `http://127.0.0.1:8787/mcp`, même `MNEMO_TOKEN`).
 
 Les chemins relatifs sont résolus depuis le dossier où la commande est lancée. `--backup-dir <dossier>`
@@ -689,7 +689,7 @@ L'UI a été ouverte sur `http://localhost:8080` : ouvrir <http://127.0.0.1:8080
 `docker compose ps` doit montrer `db` healthy. Hors conteneur, `DATABASE_URL` vient du `.env` racine
 (ou de `apps/server/.env.local`) et vise `127.0.0.1:5432`.
 
-**Le serveur MCP `context-hub` n'apparaît pas ou échoue dans Claude Code**
+**Le serveur MCP `mnemo` n'apparaît pas ou échoue dans Claude Code**
 
 - Vérifier que le serveur tourne : `curl http://127.0.0.1:8787/api/health`.
 - Vérifier que `MNEMO_TOKEN` est **exporté** dans le shell qui a lancé Claude Code.

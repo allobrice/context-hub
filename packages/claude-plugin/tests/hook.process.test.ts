@@ -21,7 +21,7 @@ let server: Server | null
 let received: { path: string; authorization: string | undefined; body: string }[]
 
 beforeEach(() => {
-  dataDir = mkdtempSync(join(tmpdir(), 'context-hub-hook-'))
+  dataDir = mkdtempSync(join(tmpdir(), 'mnemo-hook-'))
   server = null
   received = []
   writeState(dataDir, SESSION, {
@@ -148,7 +148,7 @@ describe('hook.mjs (processus)', () => {
     )
     expect(code).toBe(0)
     expect(stdout).toContain(
-      '"systemMessage":"context-hub : écriture de apps/web/src/auth/a.ts non vérifiée',
+      '"systemMessage":"mnemo : écriture de apps/web/src/auth/a.ts non vérifiée',
     )
     expect(stdout).not.toContain('deny')
     expect(stdout).toContain('connexion refusée')
@@ -162,10 +162,10 @@ describe('hook.mjs (processus)', () => {
       cwd: ROOT,
       hook_event_name: 'UserPromptExpansion',
       expansion_type: 'slash_command',
-      command_name: 'context-hub:next',
+      command_name: 'mnemo:next',
       command_args: 'perf',
       command_source: 'plugin',
-      prompt: '/context-hub:next perf',
+      prompt: '/mnemo:next perf',
     })
     const result = await runHook('UserPromptExpansion', stdin, {
       MNEMO_URL: url,
@@ -181,7 +181,7 @@ describe('hook.mjs (processus)', () => {
     const result = await runHook('UserPromptSubmit', prompt, {}, withoutFetch)
     expect(result.code).toBe(0)
     expect(result.stdout).toBe(
-      JSON.stringify({ systemMessage: 'context-hub : erreur du hook (ReferenceError).' }),
+      JSON.stringify({ systemMessage: 'mnemo : erreur du hook (ReferenceError).' }),
     )
     const closed = await runHook(
       'PreToolUse',
