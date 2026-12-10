@@ -88,7 +88,13 @@ const APP_PACKAGE_RESTRICTIONS = [
 
 const COMMON_RESTRICTED_IMPORTS = {
   paths: [{ name: 'rehype-raw', message: 'Interdit : contenu non fiable (CLAUDE.md).' }],
-  patterns: [{ group: ['**/design-kit/**'], message: 'design-kit/ ne doit pas être importé.' }],
+  patterns: [
+    { group: ['**/design-kit/**'], message: 'design-kit/ ne doit pas être importé.' },
+    {
+      group: ['**/brand-kit/**'],
+      message: 'brand-kit/ ne doit pas être importé : copier le fichier.',
+    },
+  ],
 }
 
 const SERVER_LAYERS = [
@@ -185,6 +191,7 @@ export default tseslint.config(
   {
     ignores: [
       'design-kit/**',
+      'brand-kit/**',
       'dist/**',
       'coverage/**',
       'node_modules/**',

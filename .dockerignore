@@ -14,5 +14,6 @@
 .claude
 .playwright-mcp
 design-kit
+brand-kit
 **/*.local
 **/*:Zone.Identifier
