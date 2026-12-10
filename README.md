@@ -160,8 +160,8 @@ vivant ne disparaît** (une mission à valider, prête ou en cours, le journal d
                        ┌──────────────────────────────┐
  Navigateur ──────────▶│ UI : Caddy (conteneur, :8080)│
                        │  ou Vite (dev, :5173)        │
-                       │  proxy /api → injecte le     │
-                       │  jeton (jamais le navigateur)│
+                       │  proxy /api, aucun jeton :   │
+                       │  session cookie de l'UI      │
                        └──────────────┬───────────────┘
                                       │ HTTP /api
                                       ▼
@@ -527,7 +527,7 @@ Postgres 18 via Drizzle (`drizzle-orm/node-postgres`), dans le service `db` du `
 
 ## Migrer depuis SQLite
 
-Pour reprendre une base SQLite d'avant la bascule (`apps/server/data/mnemo.db`) : contextes,
+Pour reprendre une base SQLite d'avant la bascule (`apps/server/data/context-hub.db`, nom d'avant le renommage en Mnémosyne) : contextes,
 versions, brouillons, tags, collections, workspaces, missions, jetons et lectures MCP. Les jetons
 existants et la configuration de Claude Code continuent de marcher.
 
@@ -550,16 +550,16 @@ Pas à pas, depuis la racine du dépôt :
 ```sh
 # 0. Arrêter `pnpm dev` (serveur SQLite) : la base ne doit plus changer pendant l'import.
 cp .env.example .env                     # POSTGRES_PASSWORD, et le même dans DATABASE_URL
-sha256sum apps/server/data/mnemo.db   # empreinte avant (facultatif)
+sha256sum apps/server/data/context-hub.db   # empreinte avant (facultatif)
 
 # 1. Postgres et serveur (base migrée, vide)
 docker compose up -d
 
 # 2. Répétition : tout vérifier sans rien écrire
-pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/mnemo.db --dry-run
+pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/context-hub.db --dry-run
 
 # 3. Import réel (même commande, sans --dry-run) : rapport 100 % identique attendu
-pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/mnemo.db
+pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/context-hub.db
 
 # 4. Contrôle avec le jeton existant (200 attendu)
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $MNEMO_TOKEN" \

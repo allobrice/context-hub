@@ -162,8 +162,8 @@ workspace).
                        ┌──────────────────────────────┐
  Browser ─────────────▶│ UI: Caddy (container, :8080) │
                        │  or Vite (dev, :5173)        │
-                       │  /api proxy → injects the    │
-                       │  token (never the browser)   │
+                       │  /api proxy, no token:       │
+                       │  UI session cookie           │
                        └──────────────┬───────────────┘
                                       │ HTTP /api
                                       ▼
@@ -528,7 +528,7 @@ Postgres 18 through Drizzle (`drizzle-orm/node-postgres`), in the `db` service o
 
 ## Migrating from SQLite
 
-To bring over a SQLite database from before the switch (`apps/server/data/mnemo.db`): contexts,
+To bring over a SQLite database from before the switch (`apps/server/data/context-hub.db`, its name before the rename to Mnémosyne): contexts,
 versions, drafts, tags, collections, workspaces, missions, tokens and MCP reads. Existing tokens and
 the Claude Code configuration keep working.
 
@@ -551,16 +551,16 @@ Step by step, from the repository root:
 ```sh
 # 0. Stop `pnpm dev` (SQLite server): the database must not change during the import.
 cp .env.example .env                     # POSTGRES_PASSWORD, and the same in DATABASE_URL
-sha256sum apps/server/data/mnemo.db   # fingerprint before (optional)
+sha256sum apps/server/data/context-hub.db   # fingerprint before (optional)
 
 # 1. Postgres and server (migrated, empty database)
 docker compose up -d
 
 # 2. Rehearsal: check everything without writing anything
-pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/mnemo.db --dry-run
+pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/context-hub.db --dry-run
 
 # 3. Real import (same command, without --dry-run): a 100 % identical report is expected
-pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/mnemo.db
+pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/context-hub.db
 
 # 4. Check with the existing token (expect 200)
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $MNEMO_TOKEN" \
