@@ -14,11 +14,11 @@ import {
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
-import { resourceUri } from '@context-hub/domain/context/uri.ts'
-import { ClaimSchema, WorkspaceSlugSchema } from '@context-hub/domain/schemas/workspaces.ts'
-import { RepoSchema, SessionLabelSchema } from '@context-hub/domain/schemas/sessions.ts'
-import { ClaimConflictError, isDomainError } from '@context-hub/domain/shared/errors.ts'
-import { DATA_NOT_INSTRUCTIONS } from '@context-hub/domain/workspaces/digest.ts'
+import { resourceUri } from '@mnemo/domain/context/uri.ts'
+import { ClaimSchema, WorkspaceSlugSchema } from '@mnemo/domain/schemas/workspaces.ts'
+import { RepoSchema, SessionLabelSchema } from '@mnemo/domain/schemas/sessions.ts'
+import { ClaimConflictError, isDomainError } from '@mnemo/domain/shared/errors.ts'
+import { DATA_NOT_INSTRUCTIONS } from '@mnemo/domain/workspaces/digest.ts'
 import {
   AUTHORED_ENTRY_KINDS,
   CLAIM_TTL_MAX_MINUTES,
@@ -27,7 +27,7 @@ import {
   READ_BUDGET_TOKENS,
   WORKSPACE_URI_SCHEME,
   workspaceUri,
-} from '@context-hub/domain/workspaces/types.ts'
+} from '@mnemo/domain/workspaces/types.ts'
 
 import type { Logger } from '../../application/ports/Logger.ts'
 import type { Viewer } from '../../application/viewer.ts'
@@ -395,7 +395,7 @@ export function registerWorkspaceSurface(
       title: 'Proposer un contexte',
       description:
         'Crée un BROUILLON de contexte (portée personnelle) depuis une entrée de workspace ou un texte. ' +
-        'Il n’est JAMAIS publié par cet outil : un humain le relit et le publie dans Context Hub.',
+        'Il n’est JAMAIS publié par cet outil : un humain le relit et le publie dans Mnémosyne.',
       inputSchema: ProposeInput,
       annotations: { readOnlyHint: false, openWorldHint: false },
     },

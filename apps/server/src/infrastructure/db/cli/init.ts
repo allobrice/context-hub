@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @context-hub/server db:init` : migre puis prépare une base VIDE, sans données de
+ * `pnpm --filter @mnemo/server db:init` : migre puis prépare une base VIDE, sans données de
  * démo (utilisateur de dev, son jeton, collection système), et affiche une seule fois le jeton.
  * Pour la démo des maquettes (42 contextes), utiliser `db:seed`.
  */
@@ -22,7 +22,7 @@ try {
     console.info(`Jeton de dev pour « ${DEV_USER.id} » (affiché une seule fois, non récupérable) :`)
     console.info(`\n  ${token}\n`)
     console.info(
-      'Jeton d’agent (sessions Claude Code) : à placer dans CONTEXT_HUB_TOKEN. L’UI, elle, demande une connexion.',
+      'Jeton d’agent (sessions Claude Code) : à placer dans MNEMO_TOKEN. L’UI, elle, demande une connexion.',
     )
   }
 } finally {

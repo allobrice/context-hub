@@ -1,10 +1,10 @@
 import { useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
-import { slugify } from '@context-hub/domain/context/slug.ts'
-import { DEFAULT_LIBRARY_CRITERIA } from '@context-hub/domain/library/criteria.ts'
-import { REPO_PATTERN } from '@context-hub/domain/shared/repo.ts'
-import { WORKSPACE_SLUG_PATTERN } from '@context-hub/domain/workspaces/types.ts'
+import { slugify } from '@mnemo/domain/context/slug.ts'
+import { DEFAULT_LIBRARY_CRITERIA } from '@mnemo/domain/library/criteria.ts'
+import { REPO_PATTERN } from '@mnemo/domain/shared/repo.ts'
+import { WORKSPACE_SLUG_PATTERN } from '@mnemo/domain/workspaces/types.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog.tsx'
 import { Field, TextInput } from '../../components/Field/Field.tsx'
@@ -98,7 +98,7 @@ export function CreateWorkspaceDialog({ open, onCancel, onCreated }: CreateWorks
         htmlFor={ids.slug}
         hint={
           slugValid || effectiveSlug === ''
-            ? `Commande des sessions : /context-hub:join ${effectiveSlug || '<slug>'}`
+            ? `Commande des sessions : /mnemo:join ${effectiveSlug || '<slug>'}`
             : 'Minuscules, chiffres et tirets uniquement.'
         }
       >

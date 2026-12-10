@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Fonctions communes des scripts de sauvegarde (sourcé, pas exécuté).
 #
-# CONTEXT_HUB_COMPOSE_ARGS : arguments de `docker compose` qui désignent l'instance, ex. en
+# MNEMO_COMPOSE_ARGS : arguments de `docker compose` qui désignent l'instance, ex. en
 # production : "-f docker-compose.prod.yml --env-file .env.prod". Vide : le compose local.
 
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2; }
@@ -13,7 +13,7 @@ die() {
 # `docker compose` de l'instance visée (mot à mot : pas de guillemets autour des arguments).
 compose() {
 	# shellcheck disable=SC2086
-	docker compose ${CONTEXT_HUB_COMPOSE_ARGS:-} "$@"
+	docker compose ${MNEMO_COMPOSE_ARGS:-} "$@"
 }
 
 # Commande dans le conteneur `db`, avec l'utilisateur et la base de son environnement.

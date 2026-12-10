@@ -24,11 +24,11 @@ import type { Logger } from '../../application/ports/Logger.ts'
 import type { WorkspaceEvents } from '../../application/ports/WorkspaceEvents.ts'
 import type { MissionService } from '../../application/missions/MissionService.ts'
 import type { WorkspaceService } from '../../application/workspaces/WorkspaceService.ts'
-import { workspaceUri } from '@context-hub/domain/workspaces/types.ts'
+import { workspaceUri } from '@mnemo/domain/workspaces/types.ts'
 import type { Viewer } from '../../application/viewer.ts'
 import type { AppEnv } from '../http/env.ts'
 import { authenticate, bearerToken } from '../http/middleware/authenticate.ts'
-import { createContextHubMcpServer } from './contextHubServer.ts'
+import { createMnemoMcpServer } from './mnemoServer.ts'
 import { LegacySessions } from './legacySessions.ts'
 
 export const MCP_PATH = '/mcp'
@@ -73,7 +73,7 @@ function viewerOf(authInfo: AuthInfo | undefined): Viewer {
 
 export function mountMcp(app: OpenAPIHono<AppEnv>, deps: McpMountDependencies): McpMount {
   const createServer = (viewer: Viewer) =>
-    createContextHubMcpServer(
+    createMnemoMcpServer(
       {
         catalog: deps.catalog,
         workspaces: deps.workspaces,

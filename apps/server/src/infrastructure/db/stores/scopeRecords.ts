@@ -5,7 +5,7 @@
  */
 import { sql, type AnyColumn, type SQL } from 'drizzle-orm'
 
-import type { Scope, ScopeKind } from '@context-hub/domain/context/types.ts'
+import type { Scope, ScopeKind } from '@mnemo/domain/context/types.ts'
 
 import type { Viewer } from '../../../application/viewer.ts'
 

@@ -4,7 +4,7 @@ import {
   PROMPT_SECTION_TITLES,
   promptTemplateSkeleton,
   validatePromptTemplate,
-} from '@context-hub/domain/missions/template.ts'
+} from '@mnemo/domain/missions/template.ts'
 import {
   MISSION_ORIGIN_LABEL_MAX_LENGTH,
   MISSION_PROMPT_MAX_LENGTH,
@@ -13,7 +13,7 @@ import {
   PRIORITIES,
   type Mission,
   type Priority,
-} from '@context-hub/domain/missions/types.ts'
+} from '@mnemo/domain/missions/types.ts'
 
 import type { MissionScopeInput } from '../../../../application/ports/MissionRepository.ts'
 import { ConfirmDialog } from '../../../components/ConfirmDialog/ConfirmDialog.tsx'

@@ -6,8 +6,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
-import { WORKSPACE_FIXTURES } from '@context-hub/domain/fixtures/workspaces.ts'
-import { ApiErrorSchema } from '@context-hub/domain/schemas/errors.ts'
+import { WORKSPACE_FIXTURES } from '@mnemo/domain/fixtures/workspaces.ts'
+import { ApiErrorSchema } from '@mnemo/domain/schemas/errors.ts'
 import {
   CheckWriteResultSchema,
   ClaimSchema,
@@ -17,7 +17,7 @@ import {
   WorkspaceDetailSchema,
   WorkspaceEntrySchema,
   WorkspaceListSchema,
-} from '@context-hub/domain/schemas/workspaces.ts'
+} from '@mnemo/domain/schemas/workspaces.ts'
 
 import { CAMILLE_TOKEN, createTestApp, WEB_ORIGIN, type TestApp } from '../../../test/testApp.ts'
 

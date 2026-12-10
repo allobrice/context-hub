@@ -8,7 +8,7 @@ import styles from './MissionDetail.module.scss'
 export function MissionNotFound({ slug }: { slug: string }) {
   return (
     <div className={styles.statePage}>
-      <title>Mission introuvable · Context Hub</title>
+      <title>Mission introuvable · Mnémosyne</title>
       <EmptyState
         icon="mission"
         tone="danger"

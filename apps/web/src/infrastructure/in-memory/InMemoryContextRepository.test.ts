@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { RepositoryUnavailableError } from '../../application/errors.ts'
-import { toContextId } from '@context-hub/domain/context/types.ts'
-import { DEFAULT_LIBRARY_CRITERIA } from '@context-hub/domain/library/criteria.ts'
+import { toContextId } from '@mnemo/domain/context/types.ts'
+import { DEFAULT_LIBRARY_CRITERIA } from '@mnemo/domain/library/criteria.ts'
 import { createInMemoryServices } from '../createInMemoryServices.ts'
 import type { MockMode } from './mockMode.ts'
 import { parseMockMode } from './mockMode.ts'

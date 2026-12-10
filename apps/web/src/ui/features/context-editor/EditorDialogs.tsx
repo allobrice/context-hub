@@ -1,8 +1,8 @@
 import { useId, useState } from 'react'
 
-import { lineDiff } from '@context-hub/domain/context/diff.ts'
-import { isValidFalsePositiveReason } from '@context-hub/domain/context/editing.ts'
-import type { ScanFinding } from '@context-hub/domain/context/scan.ts'
+import { lineDiff } from '@mnemo/domain/context/diff.ts'
+import { isValidFalsePositiveReason } from '@mnemo/domain/context/editing.ts'
+import type { ScanFinding } from '@mnemo/domain/context/scan.ts'
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog.tsx'
 import { Field } from '../../components/Field/Field.tsx'
 import { cx } from '../../lib/cx.ts'

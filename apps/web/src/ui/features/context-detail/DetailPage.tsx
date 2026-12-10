@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useParams } from 'react-router'
 
-import type { ContextVersion } from '@context-hub/domain/context/types.ts'
-import { resourceUri } from '@context-hub/domain/context/uri.ts'
-import { ContextNotFoundError } from '@context-hub/domain/shared/errors.ts'
+import type { ContextVersion } from '@mnemo/domain/context/types.ts'
+import { resourceUri } from '@mnemo/domain/context/uri.ts'
+import { ContextNotFoundError } from '@mnemo/domain/shared/errors.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog.tsx'
 import { LoadErrorState } from '../../components/LoadErrorState/LoadErrorState.tsx'
@@ -38,7 +38,7 @@ export function DetailPage() {
     }
     return (
       <div className={styles.notFound}>
-        <title>Erreur · Context Hub</title>
+        <title>Erreur · Mnémosyne</title>
         <LoadErrorState
           error={error}
           title="Impossible de charger le contexte"
@@ -88,7 +88,7 @@ export function DetailPage() {
 
   return (
     <>
-      <title>{`${context.title} · Context Hub`}</title>
+      <title>{`${context.title} · Mnémosyne`}</title>
       <DetailHeader
         detail={detail}
         now={now}

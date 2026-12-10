@@ -58,7 +58,7 @@ describe('Workspaces : états (maquettes 24, 25)', () => {
     renderApp('/workspaces?mock=ws-empty', { mode: 'ws-empty' })
     expect(await screen.findByRole('heading', { name: 'Aucun workspace' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Créer un workspace' })).toBeInTheDocument()
-    expect(screen.getByText('/context-hub:new "Migration auth"')).toBeInTheDocument()
+    expect(screen.getByText('/mnemo:new "Migration auth"')).toBeInTheDocument()
     expect(screen.queryByRole('radiogroup', { name: 'Filtrer par statut' })).not.toBeInTheDocument()
   })
 

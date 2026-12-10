@@ -5,10 +5,10 @@ import { readServerConfig } from './env.ts'
 const BASE = { DATABASE_URL: 'postgres://u:p@localhost:5432/db' }
 const KEY = Buffer.alloc(32, 3).toString('base64')
 const GITHUB = {
-  CONTEXT_HUB_GITHUB_CLIENT_ID: 'Iv1.x',
-  CONTEXT_HUB_GITHUB_CLIENT_SECRET: 'secret',
-  CONTEXT_HUB_GITHUB_ORG: 'AlloVoisins',
-  CONTEXT_HUB_ENCRYPTION_KEY: KEY,
+  MNEMO_GITHUB_CLIENT_ID: 'Iv1.x',
+  MNEMO_GITHUB_CLIENT_SECRET: 'secret',
+  MNEMO_GITHUB_ORG: 'AlloVoisins',
+  MNEMO_ENCRYPTION_KEY: KEY,
 }
 
 describe('readServerConfig : connexion de l’UI', () => {
@@ -24,8 +24,8 @@ describe('readServerConfig : connexion de l’UI', () => {
     const config = readServerConfig({
       ...BASE,
       ...GITHUB,
-      CONTEXT_HUB_GITHUB_TEAM: 'dev',
-      CONTEXT_HUB_GITHUB_LINKS: 'brice=AlloBrice, camille=cam-dev',
+      MNEMO_GITHUB_TEAM: 'dev',
+      MNEMO_GITHUB_LINKS: 'brice=AlloBrice, camille=cam-dev',
     })
     expect(config.github).toEqual({
       clientId: 'Iv1.x',
@@ -43,10 +43,10 @@ describe('readServerConfig : connexion de l’UI', () => {
   })
 
   it('exige les variables GitHub ensemble, avec la clé de chiffrement', () => {
-    expect(() => readServerConfig({ ...BASE, CONTEXT_HUB_GITHUB_CLIENT_ID: 'Iv1.x' })).toThrow(
+    expect(() => readServerConfig({ ...BASE, MNEMO_GITHUB_CLIENT_ID: 'Iv1.x' })).toThrow(
       'vont ensemble',
     )
-    expect(() => readServerConfig({ ...BASE, ...GITHUB, CONTEXT_HUB_ENCRYPTION_KEY: '' })).toThrow(
+    expect(() => readServerConfig({ ...BASE, ...GITHUB, MNEMO_ENCRYPTION_KEY: '' })).toThrow(
       'vont ensemble',
     )
   })
@@ -56,25 +56,25 @@ describe('readServerConfig : connexion de l’UI', () => {
       readServerConfig({
         ...BASE,
         ...GITHUB,
-        CONTEXT_HUB_ENCRYPTION_KEY: Buffer.alloc(16).toString('base64'),
+        MNEMO_ENCRYPTION_KEY: Buffer.alloc(16).toString('base64'),
       }),
     ).toThrow('32 octets')
   })
 
   it('refuse un lien mal formé', () => {
-    expect(() => readServerConfig({ ...BASE, CONTEXT_HUB_GITHUB_LINKS: 'brice' })).toThrow(
+    expect(() => readServerConfig({ ...BASE, MNEMO_GITHUB_LINKS: 'brice' })).toThrow(
       'identifiant=login',
     )
   })
 
   it('n’autorise la connexion de dev qu’avec un front en http loopback', () => {
-    expect(readServerConfig({ ...BASE, CONTEXT_HUB_AUTH_DEV_LOGIN: '1' }).devLogin).toBe(true)
+    expect(readServerConfig({ ...BASE, MNEMO_AUTH_DEV_LOGIN: '1' }).devLogin).toBe(true)
     for (const origin of ['https://localhost:5173', 'http://hub.allovoisins.com']) {
       expect(() =>
         readServerConfig({
           ...BASE,
-          CONTEXT_HUB_AUTH_DEV_LOGIN: '1',
-          CONTEXT_HUB_WEB_ORIGIN: origin,
+          MNEMO_AUTH_DEV_LOGIN: '1',
+          MNEMO_WEB_ORIGIN: origin,
         }),
       ).toThrow('réservé au dev')
     }
@@ -89,7 +89,7 @@ describe('readServerConfig : déploiement', () => {
   it('déployé : l’hôte du front seul, en HTTPS', () => {
     const config = readServerConfig({
       ...BASE,
-      CONTEXT_HUB_WEB_ORIGIN: 'https://mnemosyne.allovoisins.com',
+      MNEMO_WEB_ORIGIN: 'https://mnemosyne.allovoisins.com',
     })
     expect(config.allowedHosts).toEqual(['mnemosyne.allovoisins.com'])
     expect(config.webOrigin).toBe('https://mnemosyne.allovoisins.com')
@@ -97,21 +97,21 @@ describe('readServerConfig : déploiement', () => {
 
   it('refuse un front en http hors de la machine locale', () => {
     expect(() =>
-      readServerConfig({ ...BASE, CONTEXT_HUB_WEB_ORIGIN: 'http://mnemosyne.allovoisins.com' }),
+      readServerConfig({ ...BASE, MNEMO_WEB_ORIGIN: 'http://mnemosyne.allovoisins.com' }),
     ).toThrow('HTTPS obligatoire')
   })
 
   it('hôtes explicites : en minuscules, et doivent inclure celui du front', () => {
-    const origin = { CONTEXT_HUB_WEB_ORIGIN: 'https://mnemosyne.allovoisins.com' }
+    const origin = { MNEMO_WEB_ORIGIN: 'https://mnemosyne.allovoisins.com' }
     expect(
       readServerConfig({
         ...BASE,
         ...origin,
-        CONTEXT_HUB_ALLOWED_HOSTS: 'Mnemosyne.AlloVoisins.com, hub.internal',
+        MNEMO_ALLOWED_HOSTS: 'Mnemosyne.AlloVoisins.com, hub.internal',
       }).allowedHosts,
     ).toEqual(['mnemosyne.allovoisins.com', 'hub.internal'])
     expect(() =>
-      readServerConfig({ ...BASE, ...origin, CONTEXT_HUB_ALLOWED_HOSTS: 'localhost' }),
+      readServerConfig({ ...BASE, ...origin, MNEMO_ALLOWED_HOSTS: 'localhost' }),
     ).toThrow('doit contenir mnemosyne.allovoisins.com')
   })
 })
@@ -130,10 +130,10 @@ describe('readServerConfig : secrets en fichiers', () => {
   }
   const fromFiles = {
     ...BASE,
-    CONTEXT_HUB_GITHUB_CLIENT_ID: 'Iv1.x',
-    CONTEXT_HUB_GITHUB_CLIENT_SECRET_FILE: '/run/secrets/client_secret',
-    CONTEXT_HUB_GITHUB_ORG: 'AlloVoisins',
-    CONTEXT_HUB_ENCRYPTION_KEY_FILE: '/run/secrets/key',
+    MNEMO_GITHUB_CLIENT_ID: 'Iv1.x',
+    MNEMO_GITHUB_CLIENT_SECRET_FILE: '/run/secrets/client_secret',
+    MNEMO_GITHUB_ORG: 'AlloVoisins',
+    MNEMO_ENCRYPTION_KEY_FILE: '/run/secrets/key',
   }
 
   it('lit les secrets dans leurs fichiers (fin de ligne retirée)', () => {
@@ -145,29 +145,29 @@ describe('readServerConfig : secrets en fichiers', () => {
   it('complète DATABASE_URL par le fichier de mot de passe, caractères réservés encodés', () => {
     const config = readServerConfig(
       {
-        DATABASE_URL: 'postgres://context_hub@db:5432/context_hub',
-        CONTEXT_HUB_DATABASE_PASSWORD_FILE: '/run/secrets/db',
+        DATABASE_URL: 'postgres://mnemo@db:5432/mnemo',
+        MNEMO_DATABASE_PASSWORD_FILE: '/run/secrets/db',
       },
       read,
     )
     const url = new URL(config.databaseUrl)
     expect(decodeURIComponent(url.password)).toBe('p@ss/w:rd#1')
     expect(url.host).toBe('db:5432')
-    expect(url.pathname).toBe('/context_hub')
+    expect(url.pathname).toBe('/mnemo')
   })
 
   it('refuse les deux formes à la fois, un fichier absent ou vide, sans jamais citer un secret', () => {
     const cases: [Record<string, string>, string][] = [
-      [{ ...fromFiles, CONTEXT_HUB_GITHUB_CLIENT_SECRET: 'inline-secret' }, 'un seul des deux'],
+      [{ ...fromFiles, MNEMO_GITHUB_CLIENT_SECRET: 'inline-secret' }, 'un seul des deux'],
       [
-        { ...fromFiles, CONTEXT_HUB_ENCRYPTION_KEY_FILE: '/run/secrets/absent' },
+        { ...fromFiles, MNEMO_ENCRYPTION_KEY_FILE: '/run/secrets/absent' },
         'fichier illisible (/run/secrets/absent)',
       ],
-      [{ ...fromFiles, CONTEXT_HUB_ENCRYPTION_KEY_FILE: '/run/secrets/empty' }, 'fichier vide'],
+      [{ ...fromFiles, MNEMO_ENCRYPTION_KEY_FILE: '/run/secrets/empty' }, 'fichier vide'],
       [
         {
           DATABASE_URL: 'postgres://u:inline@db/x',
-          CONTEXT_HUB_DATABASE_PASSWORD_FILE: '/run/secrets/db',
+          MNEMO_DATABASE_PASSWORD_FILE: '/run/secrets/db',
         },
         'porte déjà un mot de passe',
       ],
@@ -189,15 +189,15 @@ describe('readServerConfig : secrets en fichiers', () => {
   it('rotation de la clé : anciennes clés en lecture, jamais sans la nouvelle', () => {
     const previous = Buffer.alloc(32, 4).toString('base64')
     const config = readServerConfig(
-      { ...BASE, ...GITHUB, CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS: previous },
+      { ...BASE, ...GITHUB, MNEMO_ENCRYPTION_KEY_PREVIOUS: previous },
       read,
     )
     expect(config.previousEncryptionKeys.map((key) => key[0])).toEqual([4])
     expect(() =>
-      readServerConfig({ ...BASE, CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS: previous }, read),
-    ).toThrow('sans CONTEXT_HUB_ENCRYPTION_KEY')
+      readServerConfig({ ...BASE, MNEMO_ENCRYPTION_KEY_PREVIOUS: previous }, read),
+    ).toThrow('sans MNEMO_ENCRYPTION_KEY')
     expect(() =>
-      readServerConfig({ ...BASE, ...GITHUB, CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS: 'court' }, read),
-    ).toThrow('CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS : 32 octets')
+      readServerConfig({ ...BASE, ...GITHUB, MNEMO_ENCRYPTION_KEY_PREVIOUS: 'court' }, read),
+    ).toThrow('MNEMO_ENCRYPTION_KEY_PREVIOUS : 32 octets')
   })
 })

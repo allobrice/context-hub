@@ -1,16 +1,16 @@
 import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { toContextId, type Context } from '@context-hub/domain/context/types.ts'
-import { CONTEXT_FIXTURES } from '@context-hub/domain/fixtures/contexts.ts'
+import { toContextId, type Context } from '@mnemo/domain/context/types.ts'
+import { CONTEXT_FIXTURES } from '@mnemo/domain/fixtures/contexts.ts'
 import {
   countBy,
   countByStatus,
   DEFAULT_LIBRARY_CRITERIA,
   type LibraryCriteria,
-} from '@context-hub/domain/library/criteria.ts'
-import { VersionConflictError } from '@context-hub/domain/shared/errors.ts'
-import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
+} from '@mnemo/domain/library/criteria.ts'
+import { VersionConflictError } from '@mnemo/domain/shared/errors.ts'
+import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 
 import type { ContextMetadata, RevisionWrite } from '../../../application/ports/ContextStore.ts'
 import { toUserId } from '../../../application/viewer.ts'

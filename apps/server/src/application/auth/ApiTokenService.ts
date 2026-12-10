@@ -4,8 +4,8 @@ import {
   type ApiToken,
   type ApiTokenLifetime,
   type ApiTokenStatus,
-} from '@context-hub/domain/tokens/apiTokens.ts'
-import { ApiTokenNotFoundError } from '@context-hub/domain/shared/errors.ts'
+} from '@mnemo/domain/tokens/apiTokens.ts'
+import { ApiTokenNotFoundError } from '@mnemo/domain/shared/errors.ts'
 
 import type { ApiTokenStore } from '../ports/ApiTokenStore.ts'
 import type { Clock } from '../ports/Clock.ts'

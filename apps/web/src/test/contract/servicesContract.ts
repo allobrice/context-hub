@@ -6,17 +6,17 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import type { ContextDraftInput } from '@context-hub/domain/context/editing.ts'
-import { NUXT4_CONTEXT_ID } from '@context-hub/domain/fixtures/contexts.ts'
-import { AUDIT_BATCH_ID, AUTH_BATCH_ID, LCP_PROMPT } from '@context-hub/domain/fixtures/missions.ts'
-import { MIGRATION_AUTH_ID } from '@context-hub/domain/fixtures/workspaces.ts'
+import type { ContextDraftInput } from '@mnemo/domain/context/editing.ts'
+import { NUXT4_CONTEXT_ID } from '@mnemo/domain/fixtures/contexts.ts'
+import { AUDIT_BATCH_ID, AUTH_BATCH_ID, LCP_PROMPT } from '@mnemo/domain/fixtures/missions.ts'
+import { MIGRATION_AUTH_ID } from '@mnemo/domain/fixtures/workspaces.ts'
 import {
   MissionBatchNotFoundError,
   MissionConflictError,
   MissionNotFoundError,
   MissionRuleError,
   MissionTransitionError,
-} from '@context-hub/domain/missions/errors.ts'
+} from '@mnemo/domain/missions/errors.ts'
 import {
   ContextNotFoundError,
   DraftRejectedError,
@@ -24,12 +24,9 @@ import {
   VersionConflictError,
   WorkspaceClosedError,
   WorkspaceNotFoundError,
-} from '@context-hub/domain/shared/errors.ts'
-import {
-  DEFAULT_LIBRARY_CRITERIA,
-  type LibraryCriteria,
-} from '@context-hub/domain/library/criteria.ts'
-import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
+} from '@mnemo/domain/shared/errors.ts'
+import { DEFAULT_LIBRARY_CRITERIA, type LibraryCriteria } from '@mnemo/domain/library/criteria.ts'
+import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 
 import type { SaveDraftCommand } from '../../application/ports/ContextRepository.ts'
 import type { CreateMissionCommand } from '../../application/ports/MissionRepository.ts'
@@ -273,12 +270,12 @@ export function describeServicesContract(
     })
 
     describe('jetons d’agent', () => {
-      it('issue : jeton chub_ affiché une fois, en tête de liste, actif, 90 jours par défaut', async () => {
+      it('issue : jeton mnemo_ affiché une fois, en tête de liste, actif, 90 jours par défaut', async () => {
         const { token, apiToken } = await services.tokens.issue({
           label: 'Contrat',
           lifetimeDays: 90,
         })
-        expect(token).toMatch(/^chub_/)
+        expect(token).toMatch(/^mnemo_/)
         expect(apiToken).toMatchObject({ label: 'Contrat', status: 'active', revokedAt: null })
         expect(apiToken.expiresAt).not.toBeNull()
         const [first] = await services.tokens.list()

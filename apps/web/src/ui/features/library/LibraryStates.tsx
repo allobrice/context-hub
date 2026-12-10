@@ -21,7 +21,7 @@ export function LibraryEmpty() {
     >
       Un contexte est un bloc Markdown réutilisable : conventions, décisions, checklists. Une fois
       publié, vos sessions Claude Code le lisent via le serveur MCP, par recherche ou par{' '}
-      <span className={styles.mono}>@context-hub:context://…</span>
+      <span className={styles.mono}>@mnemo:context://…</span>
     </EmptyState>
   )
 }

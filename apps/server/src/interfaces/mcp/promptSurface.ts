@@ -1,7 +1,7 @@
 /**
  * Modèles réutilisables (SPEC §8.5) : les contextes publiés marqués `exposeAsPrompt` sont servis
  * comme prompts MCP (`prompts/list`, `prompts/get`). Claude Code les affiche comme slash commands
- * `/mcp__context-hub__<nom>`.
+ * `/mcp__mnemo__<nom>`.
  *
  * Un prompt est déclenché par l'HUMAIN (jamais par l'agent) : c'est un confort, pas un canal de
  * mission. La liste est recalculée à chaque appel (portées du viewer, valeurs PUBLIÉES), et
@@ -36,7 +36,7 @@ export function registerPromptSurface(
       prompts: prompts.map(({ name, summary }) => ({
         name,
         title: summary.title,
-        description: `${summary.description} (modèle Context Hub, v${String(summary.version)})`,
+        description: `${summary.description} (modèle Mnémosyne, v${String(summary.version)})`,
       })),
     }
   })

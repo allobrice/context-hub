@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { LiveChangedSchema } from '@context-hub/domain/live/events.ts'
+import { LiveChangedSchema } from '@mnemo/domain/live/events.ts'
 
 import type { LiveChanges, LiveSignal } from '../../../application/ports/LiveChanges.ts'
 import { PROMPT } from '../../../test/missionFixtures.ts'

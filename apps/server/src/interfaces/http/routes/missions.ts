@@ -16,7 +16,7 @@ import {
   MissionTransitionErrorSchema,
   WorkspaceClosedErrorSchema,
   WorkspaceForbiddenErrorSchema,
-} from '@context-hub/domain/schemas/errors.ts'
+} from '@mnemo/domain/schemas/errors.ts'
 import {
   BatchIdSchema,
   CreateMissionInputSchema,
@@ -36,8 +36,8 @@ import {
   TakeMissionInputSchema,
   TakeMissionResultSchema,
   UpdateMissionInputSchema,
-} from '@context-hub/domain/schemas/missions.ts'
-import { RepoSchema } from '@context-hub/domain/schemas/sessions.ts'
+} from '@mnemo/domain/schemas/missions.ts'
+import { RepoSchema } from '@mnemo/domain/schemas/sessions.ts'
 
 import type { MissionService } from '../../../application/missions/MissionService.ts'
 import { HUMAN_CHANNEL_REQUIRED } from '../channelPolicy.ts'

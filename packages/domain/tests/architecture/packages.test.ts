@@ -25,7 +25,7 @@ const runtimeDeps = Object.keys({ ...manifest.dependencies, ...manifest.peerDepe
 
 describe('dépendances de packages/domain', () => {
   it('ne visent aucun paquet du workspace', () => {
-    expect(runtimeDeps.filter((name) => name.startsWith('@context-hub/'))).toEqual([])
+    expect(runtimeDeps.filter((name) => name.startsWith('@mnemo/'))).toEqual([])
   })
 
   it('se limitent à Zod', () => {

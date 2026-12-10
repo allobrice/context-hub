@@ -1,14 +1,14 @@
 import { memo, useId } from 'react'
 import { Link } from 'react-router'
 
-import { toContextId } from '@context-hub/domain/context/types.ts'
+import { toContextId } from '@mnemo/domain/context/types.ts'
 import type {
   Deliverable,
   DoneMission,
   DroppedMission,
   MissionDetail,
   MissionEventActor,
-} from '@context-hub/domain/missions/types.ts'
+} from '@mnemo/domain/missions/types.ts'
 
 import { paths } from '../../../app/paths.ts'
 import { MarkdownView } from '../../../components/Markdown/MarkdownView.tsx'

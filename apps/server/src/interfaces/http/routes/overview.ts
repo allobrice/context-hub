@@ -1,6 +1,6 @@
 import { createRoute, type OpenAPIHono } from '@hono/zod-openapi'
 
-import { WorkspaceOverviewSchema } from '@context-hub/domain/schemas/workspace.ts'
+import { WorkspaceOverviewSchema } from '@mnemo/domain/schemas/workspace.ts'
 
 import type { OverviewService } from '../../../application/overview/OverviewService.ts'
 import type { AppEnv } from '../env.ts'

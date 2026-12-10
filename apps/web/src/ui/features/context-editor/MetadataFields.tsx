@@ -1,12 +1,8 @@
 import { useId } from 'react'
 
-import {
-  DESCRIPTION_MAX_LENGTH,
-  SCOPE_KINDS,
-  type ScopeKind,
-} from '@context-hub/domain/context/types.ts'
-import type { Collection, Tag } from '@context-hub/domain/taxonomy/types.ts'
-import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
+import { DESCRIPTION_MAX_LENGTH, SCOPE_KINDS, type ScopeKind } from '@mnemo/domain/context/types.ts'
+import type { Collection, Tag } from '@mnemo/domain/taxonomy/types.ts'
+import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 import { Field, Select, TextInput } from '../../components/Field/Field.tsx'
 import { fieldHintId } from '../../components/Field/fieldIds.ts'
 import { Segmented } from '../../components/Segmented/Segmented.tsx'
@@ -225,8 +221,7 @@ export function MetadataFields({
           Publier comme modèle réutilisable (prompt MCP)
         </label>
         <span id={ids.promptHelp} className={styles.help}>
-          Une fois publié, le contexte apparaît dans Claude Code comme la commande
-          /mcp__context-hub__
+          Une fois publié, le contexte apparaît dans Claude Code comme la commande /mcp__mnemo__
           {values.slug.replaceAll('/', '-') || '<slug>'}, déclenchée par un humain (jamais par
           l’agent).
         </span>

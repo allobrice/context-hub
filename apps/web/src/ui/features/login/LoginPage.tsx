@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, type SubmitEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 
-import { safeReturnTo } from '@context-hub/domain/shared/returnTo.ts'
+import { safeReturnTo } from '@mnemo/domain/shared/returnTo.ts'
 import { isUnauthorized } from '../../../application/errors.ts'
 import { Button } from '../../components/Button/Button.tsx'
 import { buttonClassName } from '../../components/Button/buttonClassName.ts'
@@ -52,10 +52,10 @@ export function LoginPage() {
   const offered = providers.data
   return (
     <main className={styles.page}>
-      <title>Connexion · Context Hub</title>
+      <title>Connexion · Mnémosyne</title>
       <section className={styles.card} aria-labelledby="login-title">
         <h1 id="login-title" className={styles.title}>
-          Context Hub
+          Mnémosyne
         </h1>
         <p className={styles.lead}>Connectez-vous pour accéder aux contextes et aux missions.</p>
         {error !== null && (

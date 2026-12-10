@@ -31,7 +31,7 @@ export class UnauthorizedError extends Error {
   readonly code = 'UNAUTHORIZED'
 
   constructor() {
-    super('Authentification refusée par le serveur Context Hub')
+    super('Authentification refusée par le serveur Mnémosyne')
     this.name = 'UnauthorizedError'
   }
 }

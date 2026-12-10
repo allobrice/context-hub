@@ -1,12 +1,12 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { createMission } from '@context-hub/domain/missions/lifecycle.ts'
+import { createMission } from '@mnemo/domain/missions/lifecycle.ts'
 import {
   MISSION_BATCH_FACET_LIMIT,
   MISSION_FILTER_STATUSES,
   type MissionResult,
-} from '@context-hub/domain/missions/types.ts'
+} from '@mnemo/domain/missions/types.ts'
 
 import type { ApplyResult, TakeResult } from '../../../application/ports/MissionStore.ts'
 import { MISSION_NOW, newMission, readyMission, sessionRef } from '../../../test/missionFixtures.ts'

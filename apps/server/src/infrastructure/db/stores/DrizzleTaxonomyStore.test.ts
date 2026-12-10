@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { COLLECTION_FIXTURES } from '@context-hub/domain/fixtures/collections.ts'
-import { CONTEXT_FIXTURES } from '@context-hub/domain/fixtures/contexts.ts'
-import { TAG_FIXTURES } from '@context-hub/domain/fixtures/tags.ts'
-import { mergeImpact } from '@context-hub/domain/taxonomy/tags.ts'
-import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
+import { COLLECTION_FIXTURES } from '@mnemo/domain/fixtures/collections.ts'
+import { CONTEXT_FIXTURES } from '@mnemo/domain/fixtures/contexts.ts'
+import { TAG_FIXTURES } from '@mnemo/domain/fixtures/tags.ts'
+import { mergeImpact } from '@mnemo/domain/taxonomy/tags.ts'
+import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 
 import { BRICE, createTestDatabase, type TestDatabase } from '../../../test/testDatabase.ts'
 

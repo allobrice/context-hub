@@ -10,8 +10,8 @@ import {
   WorkspaceClosedError,
   WorkspaceForbiddenError,
   WorkspaceNotFoundError,
-} from '@context-hub/domain/shared/errors.ts'
-import type { WorkspaceEntry } from '@context-hub/domain/workspaces/types.ts'
+} from '@mnemo/domain/shared/errors.ts'
+import type { WorkspaceEntry } from '@mnemo/domain/workspaces/types.ts'
 
 import { ManualClock } from '../../test/manualClock.ts'
 import { MISSION_NOW, PROMPT } from '../../test/missionFixtures.ts'

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Serveur Context Hub (API REST /api, MCP /mcp). Contexte de build : la racine du dépôt.
+# Serveur Mnémosyne (API REST /api, MCP /mcp). Contexte de build : la racine du dépôt.
 #   docker build -f apps/server/Dockerfile .
 # Node aligné sur Volta (package.json) et .nvmrc.
 ARG NODE_VERSION=24.22.1
@@ -17,13 +17,13 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
 FROM deps AS build
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm --filter @context-hub/server deploy --prod /out
+    pnpm --filter @mnemo/server deploy --prod /out
 
 # ── Image d'exécution ──
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime
 ENV NODE_ENV=production \
-    CONTEXT_HUB_HOST=0.0.0.0 \
-    CONTEXT_HUB_PORT=8787
+    MNEMO_HOST=0.0.0.0 \
+    MNEMO_PORT=8787
 WORKDIR /app
 # Fichiers à root, en lecture seule pour l'utilisateur qui exécute le serveur.
 COPY --from=build /out ./

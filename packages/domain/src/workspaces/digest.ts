@@ -43,7 +43,7 @@ export function quoteUntrusted(text: string): string {
 }
 
 export function describeAuthor(author: EntryAuthor): string {
-  if (isSystemAuthor(author)) return `context-hub (${author.system})`
+  if (isSystemAuthor(author)) return `mnemo (${author.system})`
   const repo = author.repo === null ? '' : ` · ${author.repo}`
   return `${author.sessionLabel} (${author.userName}${repo})`
 }

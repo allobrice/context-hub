@@ -50,7 +50,7 @@ export function AuthenticatedLayout() {
       <div className={styles.page}>
         <LoadErrorState
           error={current.error}
-          title="Le serveur Context Hub ne répond pas"
+          title="Le serveur Mnémosyne ne répond pas"
           onRetry={() => void current.refetch()}
         >
           La session n’a pas pu être vérifiée.

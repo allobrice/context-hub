@@ -52,9 +52,7 @@ describe('Détail (maquette 08)', () => {
     renderApp(NUXT)
     await findTitle()
     await user.click(screen.getByRole('button', { name: 'Copier la mention' }))
-    expect(await navigator.clipboard.readText()).toBe(
-      '@context-hub:context://nuxt/conventions-nuxt-4',
-    )
+    expect(await navigator.clipboard.readText()).toBe('@mnemo:context://nuxt/conventions-nuxt-4')
     expect(screen.getByRole('button', { name: 'Copier la mention' })).toHaveTextContent('Copié')
 
     await user.click(screen.getByRole('button', { name: 'Copier l’URI figée en v4' }))
@@ -66,7 +64,7 @@ describe('Détail (maquette 08)', () => {
     await findTitle()
     expect(screen.getByText(/claude mcp add --transport http --scope user/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: '.mcp.json' }))
-    expect(screen.getByText(/"mcpServers"/)).toHaveTextContent('Bearer ${CONTEXT_HUB_TOKEN}')
+    expect(screen.getByText(/"mcpServers"/)).toHaveTextContent('Bearer ${MNEMO_TOKEN}')
   })
 
   it('affiche métadonnées et historique ; « Comparer… » est indisponible avec une explication', async () => {

@@ -1,5 +1,5 @@
 /**
- * Serveur Context Hub réel pour la suite de contrat HTTP, lancé en PROCESSUS ENFANT (le front
+ * Serveur Mnémosyne réel pour la suite de contrat HTTP, lancé en PROCESSUS ENFANT (le front
  * n'importe jamais le code serveur) : seed d'une base modèle une fois, puis un serveur par test
  * sur une copie neuve de cette base (`CREATE DATABASE … TEMPLATE`), à l'écoute d'un port libre de
  * 127.0.0.1. Le Postgres vient du `globalSetup` (`postgresGlobalSetup.ts`).
@@ -93,7 +93,7 @@ export async function seedTemplate(): Promise<SeededTemplate> {
   const database = newDatabaseName('contract_template')
   await asAdmin(`CREATE DATABASE ${database}`)
   const seed = run(['src/infrastructure/db/cli/seed.ts'], { DATABASE_URL: databaseUrl(database) })
-  const token = await waitForOutput(seed, (output) => /chub_[\w-]+/.exec(output)?.[0] ?? null)
+  const token = await waitForOutput(seed, (output) => /mnemo_[\w-]+/.exec(output)?.[0] ?? null)
   await new Promise((resolve) => seed.once('close', resolve))
   return { database, token }
 }
@@ -107,8 +107,8 @@ export async function startServer(
   await asAdmin(`CREATE DATABASE ${database} TEMPLATE ${template.database}`)
   const child = run(['src/main.ts'], {
     DATABASE_URL: databaseUrl(database),
-    CONTEXT_HUB_HOST: '127.0.0.1',
-    CONTEXT_HUB_PORT: '0',
+    MNEMO_HOST: '127.0.0.1',
+    MNEMO_PORT: '0',
     ...env,
   })
   const baseUrl = await waitForOutput(child, (output) => {
@@ -131,13 +131,13 @@ export function removeTemplate(template: SeededTemplate): Promise<void> {
   return asAdmin(`DROP DATABASE IF EXISTS ${template.database} WITH (FORCE)`)
 }
 
-/** Origine du front attendue par le serveur de test (défaut de `CONTEXT_HUB_WEB_ORIGIN`). */
+/** Origine du front attendue par le serveur de test (défaut de `MNEMO_WEB_ORIGIN`). */
 export const WEB_ORIGIN = 'http://localhost:5173'
 
 /** Variables d'un serveur qui accepte la connexion de dev (session cookie de l'UI). */
 export const DEV_LOGIN_ENV = {
-  CONTEXT_HUB_AUTH_DEV_LOGIN: '1',
-  CONTEXT_HUB_WEB_ORIGIN: WEB_ORIGIN,
+  MNEMO_AUTH_DEV_LOGIN: '1',
+  MNEMO_WEB_ORIGIN: WEB_ORIGIN,
 } as const
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { RepositoryUnavailableError } from '../../application/errors.ts'
-import { ContextNotFoundError, TaxonomyRuleError } from '@context-hub/domain/shared/errors.ts'
+import { ContextNotFoundError, TaxonomyRuleError } from '@mnemo/domain/shared/errors.ts'
 import { failureMessage, technicalCode } from './errors.ts'
 
 const storage = new RepositoryUnavailableError('SQLITE_BUSY', 'database is locked', '7f3a91')

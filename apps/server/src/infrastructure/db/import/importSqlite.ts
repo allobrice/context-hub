@@ -1,5 +1,5 @@
 /**
- * Import d'une base SQLite de Context Hub dans Postgres, sans perte :
+ * Import d'une base SQLite de Mnémosyne dans Postgres, sans perte :
  * 1. empreinte du fichier source, puis sauvegarde horodatée (`backup()`), seule base lue ensuite ;
  * 2. contrôles de la source (intégrité, clés étrangères, schéma identique) ;
  * 3. UNE transaction Postgres : refus d'une base non vide (sauf `force`, qui la vide dans la même

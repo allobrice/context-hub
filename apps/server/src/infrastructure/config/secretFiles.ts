@@ -9,13 +9,13 @@ import { readFileSync } from 'node:fs'
 
 /** Variables secrètes qui acceptent un fichier. */
 export const SECRET_VARIABLES = [
-  'CONTEXT_HUB_GITHUB_CLIENT_SECRET',
-  'CONTEXT_HUB_ENCRYPTION_KEY',
-  'CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS',
+  'MNEMO_GITHUB_CLIENT_SECRET',
+  'MNEMO_ENCRYPTION_KEY',
+  'MNEMO_ENCRYPTION_KEY_PREVIOUS',
 ] as const
 
 /** Mot de passe de `DATABASE_URL` lu dans un fichier (même fichier que `POSTGRES_PASSWORD_FILE`). */
-export const DATABASE_PASSWORD_FILE = 'CONTEXT_HUB_DATABASE_PASSWORD_FILE'
+export const DATABASE_PASSWORD_FILE = 'MNEMO_DATABASE_PASSWORD_FILE'
 
 export type ReadSecretFile = (path: string) => string
 
@@ -67,7 +67,7 @@ export function resolveSecretFiles(env: Env, read: ReadSecretFile, issues: strin
 }
 
 /**
- * `DATABASE_URL` complétée par le mot de passe de `CONTEXT_HUB_DATABASE_PASSWORD_FILE` s'il est
+ * `DATABASE_URL` complétée par le mot de passe de `MNEMO_DATABASE_PASSWORD_FILE` s'il est
  * renseigné (l'URL ne doit alors pas en porter). Sinon, l'URL inchangée.
  */
 export function withDatabasePassword(

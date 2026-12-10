@@ -2,8 +2,8 @@
  * Worker des tests de concurrence des Contextes (`runConcurrently`) : une publication du même
  * brouillon, sur sa propre connexion, lancée en même temps que les autres workers.
  */
-import { toContextId } from '@context-hub/domain/context/types.ts'
-import { VersionConflictError } from '@context-hub/domain/shared/errors.ts'
+import { toContextId } from '@mnemo/domain/context/types.ts'
+import { VersionConflictError } from '@mnemo/domain/shared/errors.ts'
 
 import { toUserId } from '../application/viewer.ts'
 import type { Db } from '../infrastructure/db/connection.ts'

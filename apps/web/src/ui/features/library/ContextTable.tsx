@@ -1,9 +1,9 @@
 import type { AriaAttributes } from 'react'
 import { Link } from 'react-router'
 
-import type { Context } from '@context-hub/domain/context/types.ts'
-import type { LibrarySort } from '@context-hub/domain/library/criteria.ts'
-import type { Collection } from '@context-hub/domain/taxonomy/types.ts'
+import type { Context } from '@mnemo/domain/context/types.ts'
+import type { LibrarySort } from '@mnemo/domain/library/criteria.ts'
+import type { Collection } from '@mnemo/domain/taxonomy/types.ts'
 import { paths } from '../../app/paths.ts'
 import { StatusBadge } from '../../components/StatusBadge/StatusBadge.tsx'
 import { Tag } from '../../components/Tag/Tag.tsx'

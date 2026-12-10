@@ -8,8 +8,8 @@
 # Les connexions déjà ouvertes restent valides jusqu'au redémarrage (Postgres ne vérifie le mot de
 # passe qu'à la connexion).
 #
-#   sudo env CONTEXT_HUB_SECRETS_DIR=/etc/context-hub/secrets \
-#     CONTEXT_HUB_COMPOSE_ARGS="-f docker-compose.prod.yml --env-file .env.prod" \
+#   sudo env MNEMO_SECRETS_DIR=/etc/mnemo/secrets \
+#     MNEMO_COMPOSE_ARGS="-f docker-compose.prod.yml --env-file .env.prod" \
 #     deploy/secrets/rotate-postgres-password.sh
 set -euo pipefail
 
@@ -17,7 +17,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=../backup/lib.sh
 . "$here/../backup/lib.sh"
 
-dir=${CONTEXT_HUB_SECRETS_DIR:?CONTEXT_HUB_SECRETS_DIR requis (dossier des secrets)}
+dir=${MNEMO_SECRETS_DIR:?MNEMO_SECRETS_DIR requis (dossier des secrets)}
 file="$dir/postgres_password"
 [ -f "$file" ] || die "introuvable : $file"
 [ -w "$file" ] || die "$file non modifiable (lancer avec sudo)"

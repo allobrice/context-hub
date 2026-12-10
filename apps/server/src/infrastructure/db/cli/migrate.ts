@@ -1,4 +1,4 @@
-/** `pnpm --filter @context-hub/server db:migrate` : applique les migrations Drizzle. */
+/** `pnpm --filter @mnemo/server db:migrate` : applique les migrations Drizzle. */
 import { openDatabase } from '../connection.ts'
 import { databaseUrl, describeDatabase } from './databaseUrl.ts'
 

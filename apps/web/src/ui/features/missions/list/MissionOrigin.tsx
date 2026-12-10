@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { MissionBatchNotFoundError } from '@context-hub/domain/missions/errors.ts'
-import type { MissionBatch } from '@context-hub/domain/missions/types.ts'
+import { MissionBatchNotFoundError } from '@mnemo/domain/missions/errors.ts'
+import type { MissionBatch } from '@mnemo/domain/missions/types.ts'
 
 import { Button } from '../../../components/Button/Button.tsx'
 import { ConfirmDialog } from '../../../components/ConfirmDialog/ConfirmDialog.tsx'

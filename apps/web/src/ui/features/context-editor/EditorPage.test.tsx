@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { DraftRejectedError } from '@context-hub/domain/shared/errors.ts'
+import { DraftRejectedError } from '@mnemo/domain/shared/errors.ts'
 
 import { createTestServices, renderApp } from '../../../test/renderApp.tsx'
 import { stateFromDetail } from './editorForm.ts'
@@ -212,7 +212,7 @@ describe('Garde de navigation et copie locale', () => {
 
   it('propose de restaurer une copie locale plus récente', async () => {
     localStorage.setItem(
-      'context-hub:draft:ctx-nuxt-conventions',
+      'mnemo:draft:ctx-nuxt-conventions',
       JSON.stringify({
         draft: {
           title: 'Titre local',

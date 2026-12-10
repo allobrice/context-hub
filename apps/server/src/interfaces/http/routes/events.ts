@@ -2,7 +2,7 @@ import { type OpenAPIHono } from '@hono/zod-openapi'
 import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
 
-import { LiveChangedSchema } from '@context-hub/domain/live/events.ts'
+import { LiveChangedSchema } from '@mnemo/domain/live/events.ts'
 
 import type { LiveChanges, LiveSignal } from '../../../application/ports/LiveChanges.ts'
 import type { AppEnv } from '../env.ts'

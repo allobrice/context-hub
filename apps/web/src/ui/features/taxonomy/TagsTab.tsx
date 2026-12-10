@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useState } from 'react'
 
-import { findSimilarTags, preferredMergeTarget } from '@context-hub/domain/taxonomy/tags.ts'
-import type { Tag as TagModel } from '@context-hub/domain/taxonomy/types.ts'
+import { findSimilarTags, preferredMergeTarget } from '@mnemo/domain/taxonomy/tags.ts'
+import type { Tag as TagModel } from '@mnemo/domain/taxonomy/types.ts'
 import { paths } from '../../app/paths.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { Badge } from '../../components/Badge/Badge.tsx'

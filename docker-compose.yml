@@ -1,8 +1,8 @@
-# Context Hub en local : Postgres, serveur (API /api + MCP /mcp) et UI.
+# Mnémosyne en local : Postgres, serveur (API /api + MCP /mcp) et UI.
 #   cp .env.example .env   # puis renseigner POSTGRES_PASSWORD (et un moyen de connexion de l'UI)
 #   docker compose up -d
 # Tous les ports ne sont publiés que sur 127.0.0.1 : rien n'est exposé sur le réseau.
-name: context-hub
+name: mnemo
 
 # Journaux bornés : avec `restart: unless-stopped`, le driver par défaut grossirait sans fin.
 x-logging: &logging
@@ -19,9 +19,9 @@ services:
     # Joignable par le serveur seulement (et par l'hôte, sur 127.0.0.1) : pas par l'UI.
     networks: [backend]
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-context_hub}
+      POSTGRES_USER: ${POSTGRES_USER:-mnemo}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant (voir .env.example)}
-      POSTGRES_DB: ${POSTGRES_DB:-context_hub}
+      POSTGRES_DB: ${POSTGRES_DB:-mnemo}
       # Tri octet par octet (comme SQLite), indépendant de la locale de l'image.
       POSTGRES_INITDB_ARGS: --locale-provider=builtin --builtin-locale=C.UTF-8
     volumes:
@@ -41,7 +41,7 @@ services:
     build:
       context: .
       dockerfile: apps/server/Dockerfile
-    image: context-hub-server:local
+    image: mnemo-server:local
     restart: unless-stopped
     # SHUTDOWN_GRACE_MS (apps/server/src/main.ts) vaut 10 s, comme le délai par défaut de
     # `docker stop` : sans marge, SIGKILL coupe l'arrêt propre.
@@ -52,23 +52,23 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-context_hub}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-context_hub}
+      DATABASE_URL: postgres://${POSTGRES_USER:-mnemo}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-mnemo}
       # 0.0.0.0 DANS le conteneur ; seul 127.0.0.1 de l'hôte est publié (ports ci-dessous).
-      CONTEXT_HUB_HOST: 0.0.0.0
-      CONTEXT_HUB_PORT: 8787
+      MNEMO_HOST: 0.0.0.0
+      MNEMO_PORT: 8787
       # Origine de l'UI conteneurisée : CORS et refus des mutations d'une autre origine.
-      CONTEXT_HUB_WEB_ORIGIN: http://127.0.0.1:${CONTEXT_HUB_WEB_PORT:-8080}
+      MNEMO_WEB_ORIGIN: http://127.0.0.1:${MNEMO_WEB_PORT:-8080}
       # `Host` accepté sur /mcp (protection contre le DNS rebinding), inchangé.
-      CONTEXT_HUB_ALLOWED_HOSTS: localhost,127.0.0.1,[::1]
-      CONTEXT_HUB_WORKSPACE_NAME: ${CONTEXT_HUB_WORKSPACE_NAME:-Espace AlloVoisins}
+      MNEMO_ALLOWED_HOSTS: localhost,127.0.0.1,[::1]
+      MNEMO_WORKSPACE_NAME: ${MNEMO_WORKSPACE_NAME:-Espace AlloVoisins}
       # Connexion de l'UI (session cookie) : GitHub App de l'org et/ou connexion de dev (voir .env.example).
-      CONTEXT_HUB_GITHUB_CLIENT_ID: ${CONTEXT_HUB_GITHUB_CLIENT_ID:-}
-      CONTEXT_HUB_GITHUB_CLIENT_SECRET: ${CONTEXT_HUB_GITHUB_CLIENT_SECRET:-}
-      CONTEXT_HUB_GITHUB_ORG: ${CONTEXT_HUB_GITHUB_ORG:-}
-      CONTEXT_HUB_GITHUB_TEAM: ${CONTEXT_HUB_GITHUB_TEAM:-}
-      CONTEXT_HUB_GITHUB_LINKS: ${CONTEXT_HUB_GITHUB_LINKS:-}
-      CONTEXT_HUB_ENCRYPTION_KEY: ${CONTEXT_HUB_ENCRYPTION_KEY:-}
-      CONTEXT_HUB_AUTH_DEV_LOGIN: ${CONTEXT_HUB_AUTH_DEV_LOGIN:-}
+      MNEMO_GITHUB_CLIENT_ID: ${MNEMO_GITHUB_CLIENT_ID:-}
+      MNEMO_GITHUB_CLIENT_SECRET: ${MNEMO_GITHUB_CLIENT_SECRET:-}
+      MNEMO_GITHUB_ORG: ${MNEMO_GITHUB_ORG:-}
+      MNEMO_GITHUB_TEAM: ${MNEMO_GITHUB_TEAM:-}
+      MNEMO_GITHUB_LINKS: ${MNEMO_GITHUB_LINKS:-}
+      MNEMO_ENCRYPTION_KEY: ${MNEMO_ENCRYPTION_KEY:-}
+      MNEMO_AUTH_DEV_LOGIN: ${MNEMO_AUTH_DEV_LOGIN:-}
     ports:
       # http://127.0.0.1:8787/mcp : l'URL de .mcp.json et du plugin, inchangée.
       - 127.0.0.1:8787:8787
@@ -77,7 +77,7 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
-    image: context-hub-web:local
+    image: mnemo-web:local
     restart: unless-stopped
     logging: *logging
     networks: [frontend]
@@ -85,7 +85,7 @@ services:
       server:
         condition: service_healthy
     ports:
-      - 127.0.0.1:${CONTEXT_HUB_WEB_PORT:-8080}:8080
+      - 127.0.0.1:${MNEMO_WEB_PORT:-8080}:8080
 
 networks:
   backend:

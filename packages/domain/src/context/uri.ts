@@ -3,7 +3,7 @@ import type { Context } from './types.ts'
 type WithSlug = Pick<Context, 'slug'>
 
 export const RESOURCE_SCHEME = 'context://'
-export const MCP_SERVER_NAME = 'context-hub'
+export const MCP_SERVER_NAME = 'mnemo'
 
 /** URI de la ressource MCP, qui suit toujours la dernière version publiée. */
 export function resourceUri(context: WithSlug): string {
@@ -25,7 +25,7 @@ export function mention(context: WithSlug): string {
 
 /**
  * Nom d'un contexte exposé comme prompt MCP (SPEC §8.5) : le slug, « / » remplacés par « - ». Claude
- * Code l'affiche comme slash command `/mcp__context-hub__<nom>`.
+ * Code l'affiche comme slash command `/mcp__mnemo__<nom>`.
  */
 export function promptName(context: WithSlug): string {
   return context.slug.replaceAll('/', '-')

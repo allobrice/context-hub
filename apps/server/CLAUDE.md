@@ -1,4 +1,4 @@
-# Context Hub serveur (`apps/server`)
+# Mnémosyne serveur (`apps/server`)
 
 Serveur Node (Hono) : API REST `/api/*` pour l'UI, serveur MCP Streamable HTTP `/mcp` pour les sessions Claude Code, persistance Postgres (Drizzle + `pg`). Règles communes : `CLAUDE.md` racine.
 
@@ -6,7 +6,7 @@ Serveur Node (Hono) : API REST `/api/*` pour l'UI, serveur MCP Streamable HTTP `
 
 ## Commandes
 
-Depuis `apps/server` (ou `pnpm --filter @context-hub/server <script>` depuis la racine) :
+Depuis `apps/server` (ou `pnpm --filter @mnemo/server <script>` depuis la racine) :
 
 | Commande                | Rôle                                                                                                         |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -38,7 +38,7 @@ src/
                     # UserStore, McpReadLog, ContextEvents, WorkspaceEvents, LiveChanges, Clock, Logger), Viewer, sessionKey.ts (session
                     # qui écrit), maintenance.ts (tâches périodiques nommées) ; sans Hono ni Drizzle
   interfaces/http/  # app.ts (middlewares, routes, OpenAPI), routes/*, schemas.ts (transport), errors.ts, middleware/
-  interfaces/mcp/   # mountMcp.ts (aiguillage 2025 / 2026-07-28), legacySessions.ts, contextHubServer.ts (surface MCP),
+  interfaces/mcp/   # mountMcp.ts (aiguillage 2025 / 2026-07-28), legacySessions.ts, mnemoServer.ts (surface MCP),
                     # workspaceSurface.ts (outils workspace_*, propose_context, workspace://{slug})
   infrastructure/config/ # env.ts : configuration validée par Zod
   infrastructure/logging/ # logger JSON
@@ -67,7 +67,7 @@ tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal 
 
 ## Règle de couches
 
-`interfaces/http` et `interfaces/mcp` → `application` → `@context-hub/domain` ; `infrastructure` → `application` → domain. Seuls `main.ts`, `composition.ts` et `cli/` assemblent ; seul `src/test/` assemble l'infrastructure pour les tests. Appliquée par `eslint-plugin-boundaries` (éléments `server-*` de l'`eslint.config.js` racine), vérifiée par `tests/architecture/layers.test.ts`.
+`interfaces/http` et `interfaces/mcp` → `application` → `@mnemo/domain` ; `infrastructure` → `application` → domain. Seuls `main.ts`, `composition.ts` et `cli/` assemblent ; seul `src/test/` assemble l'infrastructure pour les tests. Appliquée par `eslint-plugin-boundaries` (éléments `server-*` de l'`eslint.config.js` racine), vérifiée par `tests/architecture/layers.test.ts`.
 
 ## Persistance : règles
 
@@ -85,7 +85,7 @@ tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal 
 - **Accès repo GitHub** : `Viewer.repoAccess` (domaine `access/repoAccess.ts`, règle `canSeeRepo`) est posé par `authenticate` via `AuthService.viewerFor` → `RepoAccessPolicy` (table `user_repos`, `users.repo_owners`, `users.repos_checked_at` ; relus au login et à la revérification horaire, fail closed après 24 h). Les stores l'appliquent en SQL (`repoVisibleIn`, `scopeRecords.ts`) aux contextes `project` (courants et publiés) et aux missions (`missionVisibleTo` : repo du code, et repo de la portée `project`) ; la création refuse un repo de l'org inaccessible (`repo-forbidden`). Sans GitHub configuré (`repoOrg` null) : aucune restriction. Côté MCP, le viewer de la requête voyage par une `WeakMap` indexée par `authInfo` (`mountMcp.ts`).
 - **Concurrence optimiste** : `saveDraft` et `publish` vérifient `expectedPublishedVersion` dans la transaction de l'écriture, sous verrou de la ligne `contexts`, et lèvent `VersionConflictError` avec la version publiée entre-temps (`DrizzleContextStore.concurrency.test.ts`).
 - **Recherche** (`PgSearchIndex`) : `tsvector` + GIN, config `simple` + `unaccent`. Texte indexé réduit à ses mots (`indexableText`, comme `unicode61`) ; termes du domaine découpés en mots (`searchTerms`), chacun **paramètre** cité par `quote_literal` puis `:*` (préfixe), tous requis (`&&`), tri par `ts_rank`. Aucun opérateur `tsquery` injectable, jamais de concaténation SQL. Deux vecteurs : `library_tsv` (courant + publié, UI) et `published_tsv` (publié seulement, MCP : aucun terme de brouillon). L'index est mis à jour dans la transaction de chaque écriture (`reindex`) et reconstruit au démarrage s'il est vide.
-- **Jetons** : `generateApiToken` (`chub_` + 256 bits), seul le sha-256 est stocké (`hashApiToken`). Le jeton n'est affiché qu'une fois : émis en libre-service depuis l'UI (`ApiTokenService`, routes `/api/tokens` réservées au canal `ui`, lecture comprise : émettre, lister ses jetons, révoquer, 404 pour le jeton d'un autre), ou par `db:seed`, `db:init`, `db:token` (`issueApiToken`). La révocation vaut dès la requête suivante (REST et `/mcp` authentifient chaque requête). Jamais le jeton ni son hash dans une réponse de liste ni dans les journaux (`token.issued`, `token.revoked` : identifiants seulement). Un jeton a une portée (`agent` seulement, pour l'instant), une expiration et une révocation facultatives ; `authenticate` refuse un jeton révoqué ou expiré et tout jeton d'un utilisateur désactivé (`users.disabled_at`). Le middleware pose `channel` : `agent` pour un Bearer, `ui` pour la session cookie (voir « Connexion de l'UI »).
+- **Jetons** : `generateApiToken` (`mnemo_` + 256 bits), seul le sha-256 est stocké (`hashApiToken`). Le jeton n'est affiché qu'une fois : émis en libre-service depuis l'UI (`ApiTokenService`, routes `/api/tokens` réservées au canal `ui`, lecture comprise : émettre, lister ses jetons, révoquer, 404 pour le jeton d'un autre), ou par `db:seed`, `db:init`, `db:token` (`issueApiToken`). La révocation vaut dès la requête suivante (REST et `/mcp` authentifient chaque requête). Jamais le jeton ni son hash dans une réponse de liste ni dans les journaux (`token.issued`, `token.revoked` : identifiants seulement). Un jeton a une portée (`agent` seulement, pour l'instant), une expiration et une révocation facultatives ; `authenticate` refuse un jeton révoqué ou expiré et tout jeton d'un utilisateur désactivé (`users.disabled_at`). Le middleware pose `channel` : `agent` pour un Bearer, `ui` pour la session cookie (voir « Connexion de l'UI »).
 - `mcpReads7d` = nombre de lignes `mcp_reads` des 7 derniers jours (horloge injectée).
 - **Tests** : projet Vitest `unit` sur **PGlite** (Postgres en processus, avec `unaccent`) : migrations appliquées une fois (`pgliteGlobalSetup.ts`), pool d'instances par fichier vidé par `TRUNCATE`, seed de démo restauré depuis un instantané. PGlite n'a qu'une connexion : la concurrence se teste dans le projet `postgres` (`*.concurrency.test.ts`, `*.postgres.test.ts`) sur un vrai Postgres 18 (Testcontainers, ou `TEST_DATABASE_URL` : rôle autorisé à créer des bases), une base neuve par test, lancé après `unit`, un fichier à la fois. `captureQueries()` compte les requêtes émises.
 - **Tables surveillées** : chaque table de `schema.ts` figure dans `LIVE_TABLES` (domaines invalidés) ou dans `UNWATCHED_TABLES` (`infrastructure/events/liveTables.ts`) ; `tests/architecture/live-tables.test.ts` échoue sinon. Une nouvelle table impose donc de la classer ET de poser ses triggers dans une migration (voir « Temps réel de l'UI »).
@@ -93,37 +93,37 @@ tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal 
 
 ## Connexion de l'UI
 
-- **GitHub App de l'org** (`infrastructure/identity/GitHubIdentityProvider.ts`, port `IdentityProvider`) : `/api/auth/login` → GitHub (state + PKCE S256, connexion en cours dans le cookie `chub_login`) → `/api/auth/callback` : échange du code, `GET /user`, appartenance active à `CONTEXT_HUB_GITHUB_ORG` (et à la team si `CONTEXT_HUB_GITHUB_TEAM`). Refus → redirection `/login?error=<raison>`.
-- **Comptes** : retrouvés par `users.github_id` (le login peut changer). Nouveau login → compte créé avec le login en minuscules pour identifiant. Un compte existant n'est rattaché que par `CONTEXT_HUB_GITHUB_LINKS` (`brice=allobrice`), **jamais par homonymie** (sinon `account_conflict`).
+- **GitHub App de l'org** (`infrastructure/identity/GitHubIdentityProvider.ts`, port `IdentityProvider`) : `/api/auth/login` → GitHub (state + PKCE S256, connexion en cours dans le cookie `mnemo_login`) → `/api/auth/callback` : échange du code, `GET /user`, appartenance active à `MNEMO_GITHUB_ORG` (et à la team si `MNEMO_GITHUB_TEAM`). Refus → redirection `/login?error=<raison>`.
+- **Comptes** : retrouvés par `users.github_id` (le login peut changer). Nouveau login → compte créé avec le login en minuscules pour identifiant. Un compte existant n'est rattaché que par `MNEMO_GITHUB_LINKS` (`brice=allobrice`), **jamais par homonymie** (sinon `account_conflict`).
 - **Session** (`UiAuthService`, table `ui_sessions`) : cookie HttpOnly, SameSite=Lax, `__Host-` + Secure en HTTPS ; seul le sha-256 de l'identifiant est stocké. Inactivité 8 h (prolongée au plus 1×/5 min), plafond 7 j.
 - **Canaux** (`middleware/authenticate.ts`) : un en-tête `Authorization` l'emporte toujours (canal `agent`, sans repli sur le cookie) ; sinon cookie (canal `ui`). `/mcp` n'accepte **que** le Bearer.
 - **Actions humaines réservées à l'UI** (`interfaces/http/channelPolicy.ts`, middleware `requireHumanChannel` après `authenticate`) : refus par défaut. Une mutation `/api` faite avec un jeton d'agent est refusée en 403 `HUMAN_CHANNEL_REQUIRED`, sauf celles de `AGENT_MUTATIONS` (ce que le plugin appelle en REST : workspaces de session, `take`, `heartbeat`, `release`). Une route de mutation ajoutée est donc humaine tant qu'elle n'y est pas listée. `POST /api/missions/{slug}/release` en canal `agent` exige `session` + `token` de la prise (`releaseBySession`), jamais la libération « humaine ». Matrice route × canal sur tout le contrat : `channelPolicy.test.ts`. Les lectures restent ouvertes aux deux canaux.
-- **CSRF** (canal `ui`) : toute mutation exige `Origin` = front (présent), `Sec-Fetch-Site` même origine s'il est envoyé, et `X-Chub-CSRF` = jeton de la session (donné par `GET /api/auth/me`). Refus : 403 `FORBIDDEN_ORIGIN`.
-- **Refresh token GitHub** chiffré (AES-256-GCM, `CONTEXT_HUB_ENCRYPTION_KEY`, jamais en base ni dans les dumps). La maintenance horaire (`auth`) le fait tourner et revérifie l'org : refus ou non-membre → compte désactivé (`disabled_at`), sessions **et jetons d'agent** refusés ; réactivé à la prochaine connexion réussie. GitHub injoignable → rien n'est désactivé, mais les sessions non revérifiées depuis 24 h sont fermées.
-- **Connexion de dev** : `POST /api/auth/dev-login { userId }` (compte existant, `Origin` du front exigée), 404 si `CONTEXT_HUB_AUTH_DEV_LOGIN` n'est pas `1` ; démarrage refusé hors front http loopback.
+- **CSRF** (canal `ui`) : toute mutation exige `Origin` = front (présent), `Sec-Fetch-Site` même origine s'il est envoyé, et `X-Mnemo-CSRF` = jeton de la session (donné par `GET /api/auth/me`). Refus : 403 `FORBIDDEN_ORIGIN`.
+- **Refresh token GitHub** chiffré (AES-256-GCM, `MNEMO_ENCRYPTION_KEY`, jamais en base ni dans les dumps). La maintenance horaire (`auth`) le fait tourner et revérifie l'org : refus ou non-membre → compte désactivé (`disabled_at`), sessions **et jetons d'agent** refusés ; réactivé à la prochaine connexion réussie. GitHub injoignable → rien n'est désactivé, mais les sessions non revérifiées depuis 24 h sont fermées.
+- **Connexion de dev** : `POST /api/auth/dev-login { userId }` (compte existant, `Origin` du front exigée), 404 si `MNEMO_AUTH_DEV_LOGIN` n'est pas `1` ; démarrage refusé hors front http loopback.
 - **Moyens offerts** : `GET /api/auth/providers` (public, `{ github, devLogin }`) pour l'écran de connexion de l'UI. `providers`, `me`, `logout` et `dev-login` sont au contrat OpenAPI ; `login` et `callback` (redirections) n'y sont pas.
 - Tests : faux GitHub en mémoire (`src/test/fakeIdentityProvider.ts`, PKCE vérifié, refresh tokens à usage unique), `createTestApp({ uiAuth })`.
 
 ## API REST : règles
 
-- Contrat : `@hono/zod-openapi`, servi sur `/api/openapi.json` et commité dans `openapi.json` (`openapi.test.ts` échoue s'il dérive : relancer `pnpm openapi:export`). Les schémas viennent de `@context-hub/domain/schemas/*` (Zod nu, nommés par `.meta({ id })`) ; `interfaces/http/schemas.ts` ne fait que les composer pour le transport (query, params, corps).
+- Contrat : `@hono/zod-openapi`, servi sur `/api/openapi.json` et commité dans `openapi.json` (`openapi.test.ts` échoue s'il dérive : relancer `pnpm openapi:export`). Les schémas viennent de `@mnemo/domain/schemas/*` (Zod nu, nommés par `.meta({ id })`) ; `interfaces/http/schemas.ts` ne fait que les composer pour le transport (query, params, corps).
 - **Erreurs** : format unique `{ code, message, details? }` (`ApiErrorSchema`, union discriminée par `code`). Toute erreur passe par `errors.ts` : `knownErrorResponse` (404, 409 `VERSION_CONFLICT` / `NO_DRAFT`, 422 `DRAFT_REJECTED` / `TAXONOMY_RULE`, 400), `validationHook` (Zod), `notFound`, et un 500 générique qui ne journalise que le nom de l'erreur.
 - **Auth** : `Authorization: Bearer <jeton>` sur tout `/api/*` sauf `/api/health` ; le jeton est haché (sha-256) puis cherché en base (`AuthService`). 401 avec `WWW-Authenticate`.
 - **Portées** : appliquées par les stores (`visibleTo`) ; hors portée = 404. Une portée `personal` est toujours attribuée à son auteur (`ContextService`).
 - Le serveur fait autorité : `ContextService` rejoue `draftRejections` / `publishRejections` et **rescanne le contenu à la publication** (422 avec les findings, sans la valeur des secrets). Les faux positifs ne valent qu'avec un motif et pour un finding réellement présent.
 - **Bibliothèque** : `GET /api/contexts?status=` accepte `active` (publiés et brouillons), `published`, `draft`, `archived` et `all` ; sans `status`, l'API sert tous les contextes (compatibilité), alors que le défaut du domaine et de l'UI est `active`. Le compteur « Bibliothèque » de la sidebar (`OverviewService.contextCount`, `ContextStore.countActive`) exclut les archivés ; le compteur de portée les exclut aussi (comme la liste par défaut), celui de collection les compte encore. Un contexte ne se supprime pas (`context_versions` est immuable) : on l'archive.
 - Les routes d'écriture acceptent un identifiant ou un slug encodé ; le cas d'usage résout la référence puis écrit par identifiant.
-- CORS limité à `CONTEXT_HUB_WEB_ORIGIN` ; corps limité à 2 Mo ; journal : une ligne JSON par requête (méthode, motif de route, statut, durée, utilisateur), jamais de corps, query, en-tête ni contenu.
+- CORS limité à `MNEMO_WEB_ORIGIN` ; corps limité à 2 Mo ; journal : une ligne JSON par requête (méthode, motif de route, statut, durée, utilisateur), jamais de corps, query, en-tête ni contenu.
 
 ## Serveur MCP : règles
 
-- SDK v2 (`@modelcontextprotocol/server` + `@modelcontextprotocol/hono`). `/mcp` est monté dans la même app Hono, derrière `hostHeaderValidation` / `originValidation` du SDK (DNS rebinding ; `CONTEXT_HUB_ALLOWED_HOSTS`, aussi appliqué à `/api` par `rejectForeignHost`, sauf `/api/health`), une limite de corps de 1 Mo et le **même** middleware Bearer que l'API.
-- **Topologie hybride** (pattern `isLegacyRequest` du SDK) : `createMcpHandler` n'a pas de sessions. Les clients 2025 (défaut du client v2) passent donc par `LegacySessions` (`WebStandardStreamableHTTPServerTransport` avec `Mcp-Session-Id`, flux GET pour les notifications), et les clients 2026-07-28 par `createMcpHandler({ legacy: 'reject' })` (`subscriptions/listen`). Une seule factory (`createContextHubMcpServer`) sert les deux.
+- SDK v2 (`@modelcontextprotocol/server` + `@modelcontextprotocol/hono`). `/mcp` est monté dans la même app Hono, derrière `hostHeaderValidation` / `originValidation` du SDK (DNS rebinding ; `MNEMO_ALLOWED_HOSTS`, aussi appliqué à `/api` par `rejectForeignHost`, sauf `/api/health`), une limite de corps de 1 Mo et le **même** middleware Bearer que l'API.
+- **Topologie hybride** (pattern `isLegacyRequest` du SDK) : `createMcpHandler` n'a pas de sessions. Les clients 2025 (défaut du client v2) passent donc par `LegacySessions` (`WebStandardStreamableHTTPServerTransport` avec `Mcp-Session-Id`, flux GET pour les notifications), et les clients 2026-07-28 par `createMcpHandler({ legacy: 'reject' })` (`subscriptions/listen`). Une seule factory (`createMnemoMcpServer`) sert les deux.
 - Une session legacy est liée à l'utilisateur qui l'a ouverte : un autre jeton sur le même `Mcp-Session-Id` reçoit 404. Plafond de `MAX_LEGACY_SESSIONS`.
 - `notifications/resources/list_changed` : `ContextService` émet sur `ContextEvents` à chaque publication, archivage ou désarchivage ; `mountMcp` relaie vers les sessions et vers `handler.notify.resourcesChanged()`. Le bus est en mémoire du processus (une seule instance).
 - Templates : `context://{+slug}@{version}` **enregistré avant** `context://{+slug}` (le SDK essaie les templates dans l'ordre ; `{+slug}` accepte les « / », `{slug}` non).
 - `ContextCatalog` : seuls les contextes `published` sont servis (jamais un brouillon ni un archivé), versions figées prises dans l'historique publié, portées du `viewer`, chaque lecture écrite dans `mcp_reads`. `search_contexts` ne renvoie jamais le contenu et ne cherche que dans le contenu publié.
-- `X-Context-Hub-Repo` : **filtre de pertinence, pas une frontière de sécurité** (projets du repo en tête, autres repos exclus de `search_contexts`).
+- `X-Mnemo-Repo` : **filtre de pertinence, pas une frontière de sécurité** (projets du repo en tête, autres repos exclus de `search_contexts`).
 - Le contenu est une donnée : renvoyé en `text/markdown` (ressource embarquée pour `get_context`), et les descriptions des outils le rappellent. Journal MCP : méthode, URI, outil, nombre de résultats, utilisateur ; jamais le contenu.
 
 ## Règles de sécurité ajoutées par l'audit (phase 6)
@@ -134,11 +134,11 @@ tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal 
 - Mutations `/api/*` avec un `Origin` autre que le front : 403 `FORBIDDEN_ORIGIN` (CSRF via le proxy de dev, qui ajoute le jeton). Les clients sans `Origin` passent.
 - Collection inconnue : 422 `TAXONOMY_RULE` (`unknown-collection`), pas une erreur de clé étrangère.
 - Sessions MCP 2025 : 20 par utilisateur au plus (429), 500 au total (503).
-- Scan : répétitions bornées dans les règles d'instructions suspectes (pas de ReDoS) ; jetons `chub_` détectés. Tests de non-régression : `src/interfaces/http/security.test.ts`.
+- Scan : répétitions bornées dans les règles d'instructions suspectes (pas de ReDoS) ; jetons `mnemo_` détectés. Tests de non-régression : `src/interfaces/http/security.test.ts`.
 
 ## Temps réel de l'UI
 
-L'UI est prévenue des changements par un flux SSE ; le serveur ne dit **jamais** quoi a changé, seulement quels domaines (`contexts`, `taxonomy`, `workspaces`, `journal`, `missions`, `@context-hub/domain/live/events.ts`) : le client relit par l'API, qui applique la portée et l'authentification.
+L'UI est prévenue des changements par un flux SSE ; le serveur ne dit **jamais** quoi a changé, seulement quels domaines (`contexts`, `taxonomy`, `workspaces`, `journal`, `missions`, `@mnemo/domain/live/events.ts`) : le client relit par l'API, qui applique la portée et l'authentification.
 
 - **Source** : migration `0004_live_events.sql` (idempotente : `CREATE OR REPLACE FUNCTION`, `DROP TRIGGER IF EXISTS` avant chaque trigger ; numérotée 0003 sur la branche d'origine). `context_hub_notify_change()` fait `pg_notify('context_hub_changes', TG_TABLE_NAME)` ; triggers par instruction (`AFTER INSERT/UPDATE/DELETE`) sur les tables de `LIVE_TABLES`, donc un seul NOTIFY par instruction, même pour un lot. Les `UPDATE` de présence ne notifient pas (triggers par ligne avec `WHEN`) : `workspace_participants.last_seen_at` / `cursor`, `workspace_claims.expires_at`, `missions.claim_expires_at` (heartbeats). Sans cela, chaque heartbeat de session relirait l'UI.
 - **Écoute** : `LiveChanges` (port) ← `PgListenSource` (client `pg` **dédié**, hors du pool, `LISTEN`, keepalive TCP ; en cas de coupure, reconnexion avec attente doublée de 0,5 à 5 s au plus, puis `resync`) ; `PgliteListenSource` en test ; de bout en bout sur un vrai Postgres (écriture d'une autre connexion → client SSE) : `routes/events.postgres.test.ts`. `LiveRelay` (`createLiveRelay`) traduit table → domaines et regroupe sur 200 ms.
@@ -170,7 +170,7 @@ Ne pas confondre : `OverviewService` / `GET /api/workspace` (singulier) = naviga
 
 ## Missions (phase 10, SPEC §8)
 
-- **Domaine** : `@context-hub/domain/missions/` (`types.ts` : union discriminée par statut ; `lifecycle.ts` : `transition(mission, command, actor, now) → Result<Transition, TransitionError>`, table `MISSION_TRANSITIONS` ; `template.ts` : `validatePromptTemplate`). Le store n'a aucune règle de cycle de vie propre : il applique `transition`.
+- **Domaine** : `@mnemo/domain/missions/` (`types.ts` : union discriminée par statut ; `lifecycle.ts` : `transition(mission, command, actor, now) → Result<Transition, TransitionError>`, table `MISSION_TRANSITIONS` ; `template.ts` : `validatePromptTemplate`). Le store n'a aucune règle de cycle de vie propre : il applique `transition`.
 - **Atomicité** : chaque écriture (`take`, `apply`, `renew`, `update`, `expireDue`) est UNE transaction : lecture de la mission sous `SELECT … FOR UPDATE` (`SKIP LOCKED` pour `next` et le balayage), `transition`, écriture de la mission et de son événement.
 - **Échu balayé en transaction** : `take` et `expireDue` libèrent d'abord les réservations échues (événement `released`, détail « réservation expirée ») et expirent les missions non prises arrivées à échéance. Une mission ne reste jamais bloquée jusqu'au job (tâche `missions` de la maintenance).
 - **File (`list`)** : résumés seulement, colonnes explicites sans `prompt` ni empreinte du jeton (`SUMMARY_COLUMNS`). Les filtres « Archivées » et « Toutes » ne listent que les `MISSION_ARCHIVE_LIMIT` (100) missions closes le plus récemment (`closed_at`) ; les missions ouvertes ne sont pas bornées (expiration à 14 jours) et les compteurs restent exacts (requête de comptage séparée). Écart assumé à SPEC §8.4, qui ne prévoit pas de limite (audit phase 10 F-P2-4).
@@ -197,7 +197,7 @@ Ne pas confondre : `OverviewService` / `GET /api/workspace` (singulier) = naviga
 
 ## Déploiement
 
-- `docs/deploiement.md`, `docker-compose.prod.yml`, `deploy/proxy/` (Caddy + acme-dns, CSP). Config : `CONTEXT_HUB_WEB_ORIGIN` en `https://` hors loopback, sinon refus de démarrer ; `CONTEXT_HUB_ALLOWED_HOSTS` par défaut = hôte du front.
+- `docs/deploiement.md`, `docker-compose.prod.yml`, `deploy/proxy/` (Caddy + acme-dns, CSP). Config : `MNEMO_WEB_ORIGIN` en `https://` hors loopback, sinon refus de démarrer ; `MNEMO_ALLOWED_HOSTS` par défaut = hôte du front.
 - **Une seule instance** : `acquireInstanceLock` (`infrastructure/db/instanceLock.ts`) prend `pg_try_advisory_lock` sur une connexion dédiée avant les migrations ; refusé, le démarrage échoue ; connexion perdue, le processus s'arrête (`instance_lock.lost`) pour être relancé.
-- **Secrets en fichiers** (`infrastructure/config/secretFiles.ts`) : `<VARIABLE>_FILE` pour `CONTEXT_HUB_GITHUB_CLIENT_SECRET`, `CONTEXT_HUB_ENCRYPTION_KEY(_PREVIOUS)`, et `CONTEXT_HUB_DATABASE_PASSWORD_FILE` qui complète `DATABASE_URL` (serveur et CLI `db:*`). Les deux formes à la fois : refus. Messages d'erreur : variable et chemin, jamais la valeur.
+- **Secrets en fichiers** (`infrastructure/config/secretFiles.ts`) : `<VARIABLE>_FILE` pour `MNEMO_GITHUB_CLIENT_SECRET`, `MNEMO_ENCRYPTION_KEY(_PREVIOUS)`, et `MNEMO_DATABASE_PASSWORD_FILE` qui complète `DATABASE_URL` (serveur et CLI `db:*`). Les deux formes à la fois : refus. Messages d'erreur : variable et chemin, jamais la valeur.
 - **Rotation de la clé** : `AesGcmCipher(key, previousKeys)` chiffre avec `key`, déchiffre avec toutes ; la vérification horaire d'appartenance rechiffre chaque refresh token avec la clé courante.

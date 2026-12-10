@@ -1,9 +1,9 @@
 {
-  "name": "@context-hub/domain",
+  "name": "@mnemo/domain",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Types, schémas et règles métier pures de Context Hub (SPEC §2). Aucune dépendance du workspace.",
+  "description": "Types, schémas et règles métier pures de Mnémosyne (SPEC §2). Aucune dépendance du workspace.",
   "sideEffects": false,
   "exports": {
     "./*": "./src/*"

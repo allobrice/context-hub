@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @context-hub/server db:token [--user <id>] [--label <libellé>] [--expires 90d|never]` :
+ * `pnpm --filter @mnemo/server db:token [--user <id>] [--label <libellé>] [--expires 90d|never]` :
  * émet un NOUVEAU jeton d'API (portée `agent`) pour un utilisateur d'une base existante, sans toucher
  * aux données ni aux autres jetons. Le jeton n'est affiché qu'une fois (seul son hash est stocké).
  * Sans `--expires`, le jeton n'expire pas.
@@ -51,7 +51,7 @@ try {
       console.info(
         expiresAt === null ? 'Sans expiration.' : `Expire le ${expiresAt.toISOString()}.`,
       )
-      console.info('Jeton d’agent (sessions Claude Code) : à placer dans CONTEXT_HUB_TOKEN.')
+      console.info('Jeton d’agent (sessions Claude Code) : à placer dans MNEMO_TOKEN.')
       console.info('Les jetons déjà émis restent valides.')
     }
   }

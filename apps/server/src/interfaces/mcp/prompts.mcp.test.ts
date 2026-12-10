@@ -5,7 +5,7 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { ContextDetailSchema } from '@context-hub/domain/schemas/context.ts'
+import { ContextDetailSchema } from '@mnemo/domain/schemas/context.ts'
 
 import { CAMILLE_TOKEN, createTestApp, type TestApp } from '../../test/testApp.ts'
 import { TEST_TOKEN } from '../../test/testDatabase.ts'
@@ -32,7 +32,7 @@ async function connect(era: 'legacy' | 'modern' = 'legacy', token = TEST_TOKEN) 
     requestInit: { headers: { Authorization: `Bearer ${token}` } },
   })
   const client = new Client(
-    { name: 'context-hub-tests', version: '1.0.0' },
+    { name: 'mnemo-tests', version: '1.0.0' },
     era === 'modern' ? MODERN : {},
   )
   await client.connect(transport)

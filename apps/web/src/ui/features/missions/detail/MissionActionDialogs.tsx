@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import type { Mission } from '@context-hub/domain/missions/types.ts'
+import type { Mission } from '@mnemo/domain/missions/types.ts'
 
 import { paths } from '../../../app/paths.ts'
 import { ConfirmDialog } from '../../../components/ConfirmDialog/ConfirmDialog.tsx'

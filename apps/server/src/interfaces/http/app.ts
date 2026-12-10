@@ -62,10 +62,10 @@ export interface HttpAppDependencies {
 export const OPENAPI_DOCUMENT = {
   openapi: '3.1.0',
   info: {
-    title: 'Context Hub API',
+    title: 'Mnémosyne API',
     version: '1.0.0',
     description:
-      'API REST de Context Hub. Authentification : session cookie de l’UI (mutations : en-tête `X-Chub-CSRF`, jeton de /api/auth/me) ou `Authorization: Bearer <jeton>` (sessions Claude Code), sauf /api/health. Erreurs : `{ code, message, details? }`.',
+      'API REST de Mnémosyne. Authentification : session cookie de l’UI (mutations : en-tête `X-Mnemo-CSRF`, jeton de /api/auth/me) ou `Authorization: Bearer <jeton>` (sessions Claude Code), sauf /api/health. Erreurs : `{ code, message, details? }`.',
   },
   security: [{ bearerAuth: [] }],
 }
@@ -120,7 +120,7 @@ export function createHttpApp(deps: HttpAppDependencies): OpenAPIHono<AppEnv> {
   app.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
     type: 'http',
     scheme: 'bearer',
-    description: 'Jeton d’API Context Hub (préfixe chub_).',
+    description: 'Jeton d’API Mnémosyne (préfixe mnemo_).',
   })
   app.doc31(OPENAPI_PATH, OPENAPI_DOCUMENT)
 

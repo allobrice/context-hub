@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo } from 'react'
 
-import type { StatusCounts } from '@context-hub/domain/library/criteria.ts'
+import type { StatusCounts } from '@mnemo/domain/library/criteria.ts'
 import { paths } from '../../app/paths.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { useWorkspaceOverview } from '../../app/queries.ts'
@@ -147,7 +147,7 @@ export function LibraryPage() {
 
   return (
     <>
-      <title>Bibliothèque · Context Hub</title>
+      <title>Bibliothèque · Mnémosyne</title>
       <header className={styles.header}>
         <div className={styles.heading}>
           <h1 className={styles.title}>Bibliothèque</h1>

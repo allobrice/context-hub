@@ -4,7 +4,7 @@ import {
   AuthMeSchema,
   AuthProvidersSchema,
   DevLoginInputSchema,
-} from '@context-hub/domain/schemas/auth.ts'
+} from '@mnemo/domain/schemas/auth.ts'
 
 import {
   LoginRefusedError,

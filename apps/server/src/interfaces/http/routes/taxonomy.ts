@@ -7,7 +7,7 @@ import {
   MergeImpactSchema,
   TagListSchema,
   TagMergeSchema,
-} from '@context-hub/domain/schemas/taxonomy.ts'
+} from '@mnemo/domain/schemas/taxonomy.ts'
 
 import type { TaxonomyService } from '../../../application/taxonomy/TaxonomyService.ts'
 import type { AppEnv } from '../env.ts'

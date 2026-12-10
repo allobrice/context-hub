@@ -1,6 +1,6 @@
-import type { CollectionDeletionRequest } from '@context-hub/domain/taxonomy/collections.ts'
-import type { MergeImpact } from '@context-hub/domain/taxonomy/tags.ts'
-import type { Collection, Tag } from '@context-hub/domain/taxonomy/types.ts'
+import type { CollectionDeletionRequest } from '@mnemo/domain/taxonomy/collections.ts'
+import type { MergeImpact } from '@mnemo/domain/taxonomy/tags.ts'
+import type { Collection, Tag } from '@mnemo/domain/taxonomy/types.ts'
 
 export interface NewCollection {
   readonly name: string

@@ -1,6 +1,6 @@
 import type { Context, MiddlewareHandler } from 'hono'
 
-import type { ApiError } from '@context-hub/domain/schemas/errors.ts'
+import type { ApiError } from '@mnemo/domain/schemas/errors.ts'
 
 import type { AuthService } from '../../../application/auth/AuthService.ts'
 import { sameSecret, type UiAuthService } from '../../../application/auth/UiAuthService.ts'
@@ -11,7 +11,7 @@ import { UNAUTHORIZED } from '../errors.ts'
 const BEARER = /^Bearer\s+(\S+)$/i
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 /** En-tête du jeton anti-CSRF (renvoyé par `/api/auth/me`). */
-export const CSRF_HEADER = 'X-Chub-CSRF'
+export const CSRF_HEADER = 'X-Mnemo-CSRF'
 
 /** Extrait le jeton d'un en-tête `Authorization: Bearer <jeton>`, ou null. */
 export function bearerToken(header: string | undefined): string | null {
@@ -39,7 +39,7 @@ const CSRF_REJECTED: ApiError = {
 
 /**
  * Une mutation par cookie exige : `Origin` égal au front (présent), `Sec-Fetch-Site` même origine
- * s'il est envoyé, et l'en-tête `X-Chub-CSRF` égal au jeton de la session.
+ * s'il est envoyé, et l'en-tête `X-Mnemo-CSRF` égal au jeton de la session.
  */
 function csrfRejected(c: Context<AppEnv>, webOrigin: string, csrfToken: string): boolean {
   if (SAFE_METHODS.has(c.req.method)) return false
@@ -85,6 +85,6 @@ export function authenticate(
 }
 
 function unauthorized(c: Context<AppEnv>): Response {
-  c.header('WWW-Authenticate', 'Bearer realm="context-hub"')
+  c.header('WWW-Authenticate', 'Bearer realm="mnemo"')
   return c.json(UNAUTHORIZED.body, UNAUTHORIZED.status)
 }

@@ -3,12 +3,9 @@
  * sont décalées sur le « maintenant » du seed, pour que les claims, l'activité des sessions et le
  * statut « Inactif » gardent le sens des maquettes quel que soit le jour où l'on seede.
  */
-import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
-import {
-  WORKSPACE_FIXTURES,
-  type WorkspaceFixture,
-} from '@context-hub/domain/fixtures/workspaces.ts'
-import { isSystemAuthor, type WorkspaceEntry } from '@context-hub/domain/workspaces/types.ts'
+import { DEMO_NOW } from '@mnemo/domain/fixtures/now.ts'
+import { WORKSPACE_FIXTURES, type WorkspaceFixture } from '@mnemo/domain/fixtures/workspaces.ts'
+import { isSystemAuthor, type WorkspaceEntry } from '@mnemo/domain/workspaces/types.ts'
 
 import type { Db } from '../connection.ts'
 import {

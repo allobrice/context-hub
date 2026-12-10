@@ -1,6 +1,6 @@
 import type { InvalidateQueryFilters } from '@tanstack/react-query'
 
-import type { LiveDomain } from '@context-hub/domain/live/events.ts'
+import type { LiveDomain } from '@mnemo/domain/live/events.ts'
 import type { LiveEvent } from '../../../application/ports/LiveUpdates.ts'
 import { missionKeys } from '../../features/missions/shared/useMissions.ts'
 import { workspaceKeys } from '../../features/workspaces/useWorkspaces.ts'

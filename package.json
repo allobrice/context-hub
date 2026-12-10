@@ -1,5 +1,5 @@
 {
-  "name": "context-hub",
+  "name": "mnemo",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.23.0",

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { planTagRename } from '@context-hub/domain/taxonomy/tags.ts'
-import type { Tag as TagModel } from '@context-hub/domain/taxonomy/types.ts'
+import { planTagRename } from '@mnemo/domain/taxonomy/tags.ts'
+import type { Tag as TagModel } from '@mnemo/domain/taxonomy/types.ts'
 import { Button } from '../../components/Button/Button.tsx'
 import { plural } from '../../lib/format.ts'
 import styles from './Taxonomy.module.scss'

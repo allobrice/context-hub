@@ -4,15 +4,15 @@ import type {
   WorkspaceListFilter,
   WorkspaceRepository,
 } from '../../application/ports/WorkspaceRepository.ts'
-import { ContextNotFoundError, WorkspaceNotFoundError } from '@context-hub/domain/shared/errors.ts'
-import { UI_SESSION_LABEL } from '@context-hub/domain/sessions/session.ts'
+import { ContextNotFoundError, WorkspaceNotFoundError } from '@mnemo/domain/shared/errors.ts'
+import { UI_SESSION_LABEL } from '@mnemo/domain/sessions/session.ts'
 import {
   type AuthoredEntryKind,
   type EntryPage,
   type WorkspaceDetail,
   type WorkspaceEntry,
   type WorkspaceList,
-} from '@context-hub/domain/workspaces/types.ts'
+} from '@mnemo/domain/workspaces/types.ts'
 import { unwrap, type ApiClient } from './apiClient.ts'
 import { toWorkspaceDetail, toWorkspaceList } from './mappers.ts'
 

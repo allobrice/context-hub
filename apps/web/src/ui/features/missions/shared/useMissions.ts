@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import type { MissionDetail } from '@context-hub/domain/missions/types.ts'
+import type { MissionDetail } from '@mnemo/domain/missions/types.ts'
 
 import type {
   CreateMissionCommand,

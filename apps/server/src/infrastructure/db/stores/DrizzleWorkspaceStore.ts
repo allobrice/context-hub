@@ -6,11 +6,11 @@
  */
 import { and, asc, count, desc, eq, gt, inArray, lt, lte, gte, ne, or, type SQL } from 'drizzle-orm'
 
-import { leaseUntil } from '@context-hub/domain/sessions/lease.ts'
-import { isSameSession, type SessionRef } from '@context-hub/domain/sessions/session.ts'
-import { LIVING_STATUSES, PURGEABLE_STATUSES } from '@context-hub/domain/missions/purge.ts'
-import { canDeleteWorkspace } from '@context-hub/domain/workspaces/delete.ts'
-import { claimsOverlap } from '@context-hub/domain/workspaces/claims.ts'
+import { leaseUntil } from '@mnemo/domain/sessions/lease.ts'
+import { isSameSession, type SessionRef } from '@mnemo/domain/sessions/session.ts'
+import { LIVING_STATUSES, PURGEABLE_STATUSES } from '@mnemo/domain/missions/purge.ts'
+import { canDeleteWorkspace } from '@mnemo/domain/workspaces/delete.ts'
+import { claimsOverlap } from '@mnemo/domain/workspaces/claims.ts'
 import {
   ENTRY_KINDS,
   type Claim,
@@ -21,8 +21,8 @@ import {
   type Workspace,
   type WorkspaceEntry,
   type WorkspaceMember,
-} from '@context-hub/domain/workspaces/types.ts'
-import { toContextId } from '@context-hub/domain/context/types.ts'
+} from '@mnemo/domain/workspaces/types.ts'
+import { toContextId } from '@mnemo/domain/context/types.ts'
 
 import type {
   AcquireClaimResult,

@@ -398,7 +398,7 @@ describe('createSharedLiveUpdates', () => {
     const second = listen(live)
     await flush()
     lastSource(sources).ready()
-    expect(locks.held.has('context-hub-live')).toBe(true)
+    expect(locks.held.has('mnemo-live')).toBe(true)
 
     first.unsubscribe()
     await flush()
@@ -408,7 +408,7 @@ describe('createSharedLiveUpdates', () => {
     await flush()
 
     expect(openSources()).toHaveLength(0)
-    expect(locks.held.has('context-hub-live')).toBe(false)
+    expect(locks.held.has('mnemo-live')).toBe(false)
     expect(bus.size).toBe(0)
     expect(live.connected).toBe(false)
   })

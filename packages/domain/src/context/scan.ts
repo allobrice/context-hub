@@ -25,7 +25,7 @@ const SECRET_RULES: readonly SecretRule[] = [
   { pattern: 'sk_live_', label: 'clé d’API', regex: /sk_live_[A-Za-z0-9•*]{6,}/ },
   { pattern: 'sk-', label: 'clé d’API', regex: /\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{16,}/ },
   { pattern: 'ghp_', label: 'jeton GitHub', regex: /\bghp_[A-Za-z0-9]{20,}/ },
-  { pattern: 'chub_', label: 'jeton Context Hub', regex: /\bchub_[A-Za-z0-9_-]{20,}/ },
+  { pattern: 'mnemo_', label: 'jeton Mnémosyne', regex: /\bmnemo_[A-Za-z0-9_-]{20,}/ },
   { pattern: 'AKIA', label: 'clé d’accès AWS', regex: /\bAKIA[0-9A-Z]{16}\b/ },
   { pattern: '-----BEGIN', label: 'clé privée', regex: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
   {

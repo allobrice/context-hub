@@ -5,9 +5,9 @@
  * n'a pas de jeton de réservation : aucune session réelle ne la tient. Les prérequis (slugs des
  * fixtures) sont insérés une fois toutes les missions présentes.
  */
-import { MISSION_FIXTURES } from '@context-hub/domain/fixtures/missions.ts'
-import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
-import type { Mission, MissionEvent } from '@context-hub/domain/missions/types.ts'
+import { MISSION_FIXTURES } from '@mnemo/domain/fixtures/missions.ts'
+import { DEMO_NOW } from '@mnemo/domain/fixtures/now.ts'
+import type { Mission, MissionEvent } from '@mnemo/domain/missions/types.ts'
 
 import type { Db } from '../connection.ts'
 import { missions } from '../schema.ts'

@@ -1,4 +1,4 @@
-import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
+import { DEMO_NOW } from '@mnemo/domain/fixtures/now.ts'
 
 import type { Clock } from '../../application/ports/Clock.ts'
 

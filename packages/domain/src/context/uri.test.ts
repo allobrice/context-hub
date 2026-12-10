@@ -18,6 +18,6 @@ describe('URI MCP', () => {
   })
 
   it('construit la mention pour un prompt', () => {
-    expect(mention(ctx)).toBe('@context-hub:context://nuxt/conventions-nuxt-4')
+    expect(mention(ctx)).toBe('@mnemo:context://nuxt/conventions-nuxt-4')
   })
 })

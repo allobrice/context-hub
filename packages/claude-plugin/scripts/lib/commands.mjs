@@ -1,7 +1,7 @@
 // @ts-check
 /**
- * Les commandes `/context-hub:*` sont traitées par le hook UserPromptSubmit, qui reçoit le texte brut
- * du prompt ; `/context-hub:worker <lot> <tag>` est aussi lue par le hook UserPromptExpansion (seul à
+ * Les commandes `/mnemo:*` sont traitées par le hook UserPromptSubmit, qui reçoit le texte brut
+ * du prompt ; `/mnemo:worker <lot> <tag>` est aussi lue par le hook UserPromptExpansion (seul à
  * ouvrir le mode ouvrier). Les arguments sont validés ici par expressions régulières, sans jamais
  * passer par un shell.
  */
@@ -34,11 +34,11 @@ const MAX_NEXT_TAGS = 10
  *   | { kind: 'invalid', command: string, message: string }} PluginCommand
  */
 
-const COMMAND = /^\s*\/context-hub:([a-z]+(?:-[a-z]+)*)(?:\s+([\s\S]*))?$/
+const COMMAND = /^\s*\/mnemo:([a-z]+(?:-[a-z]+)*)(?:\s+([\s\S]*))?$/
 /**
  * `/worker stop` sans espace de noms (Claude Code l'accepte pour une commande de plugin au nom
  * unique) : arrêter est sans danger. Rien d'autre n'est reconnu sans préfixe : une autre extension
- * peut avoir sa propre `/worker`, et le mode ne s'ouvre que par `/context-hub:worker`.
+ * peut avoir sa propre `/worker`, et le mode ne s'ouvre que par `/mnemo:worker`.
  */
 const BARE_WORKER_STOP = /^\s*\/worker\s+stop\s*$/
 
@@ -71,7 +71,7 @@ export function parseCommand(prompt) {
           kind: 'invalid',
           command: 'join',
           message:
-            'Usage : /context-hub:join <slug> [label]. Slug : minuscules, chiffres, tirets ; label : ex. web-1.',
+            'Usage : /mnemo:join <slug> [label]. Slug : minuscules, chiffres, tirets ; label : ex. web-1.',
         }
       }
       return { kind: 'join', slug, label: parsedLabel }
@@ -84,7 +84,7 @@ export function parseCommand(prompt) {
         return {
           kind: 'invalid',
           command: 'new',
-          message: 'Usage : /context-hub:new "<titre>" [label] (titre de 120 caractères au plus).',
+          message: 'Usage : /mnemo:new "<titre>" [label] (titre de 120 caractères au plus).',
         }
       }
       return { kind: 'new', title: title.trim(), label: parsedLabel }
@@ -99,7 +99,7 @@ export function parseCommand(prompt) {
         return {
           kind: 'invalid',
           command: 'next',
-          message: 'Usage : /context-hub:next [tag…] (ex. perf ; minuscules, chiffres, tirets).',
+          message: 'Usage : /mnemo:next [tag…] (ex. perf ; minuscules, chiffres, tirets).',
         }
       }
       return { kind: 'next', tags }
@@ -109,7 +109,7 @@ export function parseCommand(prompt) {
         return {
           kind: 'invalid',
           command: 'take',
-          message: 'Usage : /context-hub:take <slug> (ex. perf-lcp-carrousel).',
+          message: 'Usage : /mnemo:take <slug> (ex. perf-lcp-carrousel).',
         }
       }
       return { kind: 'take', slug: args }
@@ -126,7 +126,7 @@ export function parseCommand(prompt) {
 }
 
 /**
- * `/context-hub:worker <lot> <tag>` (ouvre le mode ouvrier) ou `/context-hub:worker stop`.
+ * `/mnemo:worker <lot> <tag>` (ouvre le mode ouvrier) ou `/mnemo:worker stop`.
  * @param {string} args
  * @returns {PluginCommand}
  */
@@ -144,8 +144,7 @@ export function parseWorker(args) {
     return {
       kind: 'invalid',
       command: 'worker',
-      message:
-        'Usage : /context-hub:worker <lot> <tag> (ex. badge-verifie web), ou /context-hub:worker stop.',
+      message: 'Usage : /mnemo:worker <lot> <tag> (ex. badge-verifie web), ou /mnemo:worker stop.',
     }
   }
   return { kind: 'worker', batch, tag }

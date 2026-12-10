@@ -32,7 +32,7 @@ async function asAdmin(statement: string): Promise<void> {
 
 export async function createPostgresDatabase(): Promise<PostgresDatabase> {
   // Nom généré ici (jamais d'entrée externe) : lettres, chiffres et `_` seulement.
-  const name = `chub_test_${randomUUID().replaceAll('-', '')}`
+  const name = `mnemo_test_${randomUUID().replaceAll('-', '')}`
   await asAdmin(`CREATE DATABASE ${name}`)
   const url = new URL(inject('postgresAdminUrl'))
   url.pathname = `/${name}`

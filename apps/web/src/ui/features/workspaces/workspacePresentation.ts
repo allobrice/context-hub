@@ -7,7 +7,7 @@ import {
   type SystemSource,
   type WorkspaceDisplayStatus,
   type WorkspaceEntry,
-} from '@context-hub/domain/workspaces/types.ts'
+} from '@mnemo/domain/workspaces/types.ts'
 
 import type { BadgeTone } from '../../components/Badge/Badge.tsx'
 import { formatRelativeDate, plural } from '../../lib/format.ts'
@@ -79,10 +79,10 @@ export function entryTone(entry: WorkspaceEntry): BadgeTone {
   return isBlockedWrite(entry) ? 'danger' : ENTRY_KIND_TONES[entry.kind]
 }
 
-/** Auteur affiché : session (mono) et « utilisateur · repo », ou « context-hub » et la source. */
+/** Auteur affiché : session (mono) et « utilisateur · repo », ou « mnemo » et la source. */
 export function authorLines(author: EntryAuthor): { session: string; detail: string } {
   if (isSystemAuthor(author)) {
-    return { session: 'context-hub', detail: SYSTEM_SOURCE_LABELS[author.system] }
+    return { session: 'mnemo', detail: SYSTEM_SOURCE_LABELS[author.system] }
   }
   return {
     session: author.sessionLabel,

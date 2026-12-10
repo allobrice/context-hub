@@ -6,9 +6,9 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
-import type { ContextDraftInput } from '@context-hub/domain/context/editing.ts'
-import { CONTEXT_FIXTURES } from '@context-hub/domain/fixtures/contexts.ts'
-import { ContextDetailSchema } from '@context-hub/domain/schemas/context.ts'
+import type { ContextDraftInput } from '@mnemo/domain/context/editing.ts'
+import { CONTEXT_FIXTURES } from '@mnemo/domain/fixtures/contexts.ts'
+import { ContextDetailSchema } from '@mnemo/domain/schemas/context.ts'
 
 import { TEST_TOKEN } from '../../test/testDatabase.ts'
 import { MAX_LEGACY_SESSIONS_PER_USER } from './legacySessions.ts'
@@ -62,13 +62,13 @@ afterEach(async () => {
 
 async function connect({ token = TEST_TOKEN, repo, era = 'legacy' }: ConnectOptions = {}) {
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
-  if (repo !== undefined) headers['X-Context-Hub-Repo'] = repo
+  if (repo !== undefined) headers['X-Mnemo-Repo'] = repo
   const transport = new StreamableHTTPClientTransport(MCP_URL, {
     fetch: api.fetch,
     requestInit: { headers },
   })
   const client = new Client(
-    { name: 'context-hub-tests', version: '1.0.0' },
+    { name: 'mnemo-tests', version: '1.0.0' },
     era === 'modern' ? MODERN : {},
   )
   await client.connect(transport)
@@ -233,7 +233,7 @@ describe.each<Era>(['legacy', 'modern'])('MCP (%s)', (era) => {
   })
 })
 
-describe('MCP : pertinence par repo (X-Context-Hub-Repo)', () => {
+describe('MCP : pertinence par repo (X-Mnemo-Repo)', () => {
   it('remonte les contextes du repo en tête et exclut ceux des autres repos', async () => {
     const { client } = await connect({ repo: 'allovoisins/front' })
     const result = await client.callTool({
@@ -340,7 +340,7 @@ describe('MCP : protections HTTP', () => {
 
   it('exige un jeton Bearer valide (401)', async () => {
     expect((await post({})).status).toBe(401)
-    expect((await post({ Authorization: 'Bearer chub_inconnu' })).status).toBe(401)
+    expect((await post({ Authorization: 'Bearer mnemo_inconnu' })).status).toBe(401)
   })
 
   it('refuse un Host non autorisé (DNS rebinding) et une Origin étrangère (403)', async () => {

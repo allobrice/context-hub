@@ -7,9 +7,9 @@ import {
   type Mission,
   type MissionDetail,
   type MissionView,
-} from '@context-hub/domain/missions/types.ts'
-import { pendingPrerequisites } from '@context-hub/domain/missions/dependencies.ts'
-import { isLeaseExpired } from '@context-hub/domain/sessions/lease.ts'
+} from '@mnemo/domain/missions/types.ts'
+import { pendingPrerequisites } from '@mnemo/domain/missions/dependencies.ts'
+import { isLeaseExpired } from '@mnemo/domain/sessions/lease.ts'
 
 import { paths } from '../../../app/paths.ts'
 import { useServices } from '../../../app/providers/servicesContext.ts'
@@ -64,11 +64,11 @@ function TakePanel({ mission }: { mission: Mission }) {
           Prendre depuis Claude Code
         </h2>
       </div>
-      <CopyField value={`/context-hub:take ${mission.slug}`} copyLabel="Copier la commande" />
+      <CopyField value={`/mnemo:take ${mission.slug}`} copyLabel="Copier la commande" />
       <span className={styles.small}>
         ou{' '}
         <span className={styles.mono}>
-          {firstTag === undefined ? '/context-hub:next' : `/context-hub:next ${firstTag}`}
+          {firstTag === undefined ? '/mnemo:next' : `/mnemo:next ${firstTag}`}
         </span>{' '}
         pour prendre la mission prête la plus prioritaire.
       </span>

@@ -2591,7 +2591,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Libère les zones de la session (par zone, par repo, ou toutes : `/context-hub:leave`) */
+        /** Libère les zones de la session (par zone, par repo, ou toutes : `/mnemo:leave`) */
         post: {
             parameters: {
                 query?: never;

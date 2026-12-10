@@ -1,5 +1,5 @@
 /**
- * Client typé de l'API Context Hub, généré depuis le contrat OpenAPI (`openapi.d.ts`) : aucun
+ * Client typé de l'API Mnémosyne, généré depuis le contrat OpenAPI (`openapi.d.ts`) : aucun
  * code serveur n'est importé. Les erreurs de l'API sont traduites en erreurs du domaine, pour que
  * l'UI les traite exactement comme celles de l'adapter in-memory.
  */
@@ -15,14 +15,14 @@ import {
   WorkspaceClosedError,
   WorkspaceForbiddenError,
   WorkspaceRuleError,
-} from '@context-hub/domain/shared/errors.ts'
+} from '@mnemo/domain/shared/errors.ts'
 import {
   MissionConflictError,
   MissionPrerequisitesUnstableError,
   MissionReservationError,
   MissionRuleError,
   MissionTransitionError,
-} from '@context-hub/domain/missions/errors.ts'
+} from '@mnemo/domain/missions/errors.ts'
 import { toClaim } from './mappers.ts'
 import type { components, paths } from './openapi.d.ts'
 

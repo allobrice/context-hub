@@ -18,44 +18,42 @@ const optional = z
 
 const EnvSchema = z.object({
   /** Base Postgres (`postgres://utilisateur:mot-de-passe@hôte:port/base`). */
-  DATABASE_URL: z
-    .string({ error: 'requise (ex. postgres://context_hub:…@127.0.0.1:5432/context_hub)' })
-    .min(1),
+  DATABASE_URL: z.string({ error: 'requise (ex. postgres://mnemo:…@127.0.0.1:5432/mnemo)' }).min(1),
   /**
    * Écoute locale par défaut (dev) : jamais exposé sur le réseau sans le décider. Dans le conteneur,
    * `0.0.0.0` : le port n'est publié que sur `127.0.0.1` de l'hôte (docker-compose.yml).
    */
-  CONTEXT_HUB_HOST: z.string().min(1).default('127.0.0.1'),
+  MNEMO_HOST: z.string().min(1).default('127.0.0.1'),
   /** 0 : port libre choisi par le système (tests), lu dans la ligne `server.listening`. */
-  CONTEXT_HUB_PORT: z.coerce.number().int().min(0).max(65_535).default(8787),
+  MNEMO_PORT: z.coerce.number().int().min(0).max(65_535).default(8787),
   /** Seule origine autorisée par CORS : le front. */
-  CONTEXT_HUB_WEB_ORIGIN: z.url().default('http://localhost:5173'),
-  CONTEXT_HUB_WORKSPACE_NAME: z.string().min(1).default('Espace AlloVoisins'),
+  MNEMO_WEB_ORIGIN: z.url().default('http://localhost:5173'),
+  MNEMO_WORKSPACE_NAME: z.string().min(1).default('Espace AlloVoisins'),
   /**
    * Noms d'hôte acceptés dans `Host` sur `/api` et `/mcp`, séparés par des virgules (DNS rebinding,
    * requêtes adressées à un autre nom). Défaut : celui du front, ou les noms loopback en local.
    */
-  CONTEXT_HUB_ALLOWED_HOSTS: optional,
+  MNEMO_ALLOWED_HOSTS: optional,
   /** GitHub App de connexion de l'UI : les trois ensemble, avec la clé de chiffrement. */
-  CONTEXT_HUB_GITHUB_CLIENT_ID: optional,
-  CONTEXT_HUB_GITHUB_CLIENT_SECRET: optional,
+  MNEMO_GITHUB_CLIENT_ID: optional,
+  MNEMO_GITHUB_CLIENT_SECRET: optional,
   /** Org dont il faut être membre actif (ex. `AlloVoisins`). */
-  CONTEXT_HUB_GITHUB_ORG: optional,
+  MNEMO_GITHUB_ORG: optional,
   /** Slug d'une team de l'org à laquelle restreindre l'accès (facultatif). */
-  CONTEXT_HUB_GITHUB_TEAM: optional,
-  CONTEXT_HUB_GITHUB_URL: z.url().default('https://github.com'),
-  CONTEXT_HUB_GITHUB_API_URL: z.url().default('https://api.github.com'),
+  MNEMO_GITHUB_TEAM: optional,
+  MNEMO_GITHUB_URL: z.url().default('https://github.com'),
+  MNEMO_GITHUB_API_URL: z.url().default('https://api.github.com'),
   /** Comptes existants à rattacher au premier login : `brice=allobrice,…` (identifiant=login). */
-  CONTEXT_HUB_GITHUB_LINKS: z.string().default(''),
+  MNEMO_GITHUB_LINKS: z.string().default(''),
   /** Clé AES-256 (32 octets en base64) des refresh tokens GitHub stockés : `openssl rand -base64 32`. */
-  CONTEXT_HUB_ENCRYPTION_KEY: optional,
+  MNEMO_ENCRYPTION_KEY: optional,
   /**
    * Rotation de la clé : anciennes clés (base64, séparées par des virgules), acceptées en lecture
    * seulement. La vérification horaire rechiffre chaque refresh token avec la clé courante.
    */
-  CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS: optional,
+  MNEMO_ENCRYPTION_KEY_PREVIOUS: optional,
   /** `1` : connexion de dev sans GitHub (`POST /api/auth/dev-login`), front en http loopback seulement. */
-  CONTEXT_HUB_AUTH_DEV_LOGIN: z.enum(['', '0', '1', 'false', 'true']).default(''),
+  MNEMO_AUTH_DEV_LOGIN: z.enum(['', '0', '1', 'false', 'true']).default(''),
 })
 
 export interface GitHubAuthConfig {
@@ -98,7 +96,7 @@ function parseLinks(raw: string, issues: string[]): Map<string, string> {
     .filter(Boolean)) {
     const match = LINK.exec(entry)
     if (!match?.[1] || !match[2]) {
-      issues.push(`CONTEXT_HUB_GITHUB_LINKS : « ${entry} » attendu identifiant=login`)
+      issues.push(`MNEMO_GITHUB_LINKS : « ${entry} » attendu identifiant=login`)
       continue
     }
     links.set(match[2].toLowerCase(), match[1])
@@ -109,7 +107,7 @@ function parseLinks(raw: string, issues: string[]): Map<string, string> {
 function parseKey(
   raw: string | undefined,
   issues: string[],
-  variable = 'CONTEXT_HUB_ENCRYPTION_KEY',
+  variable = 'MNEMO_ENCRYPTION_KEY',
 ): Buffer | null {
   if (raw === undefined) return null
   const key = Buffer.from(raw, 'base64')
@@ -127,27 +125,24 @@ function parsePreviousKeys(
 ): Buffer[] {
   if (raw === undefined) return []
   if (current === null) {
-    issues.push(
-      'CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS : sans CONTEXT_HUB_ENCRYPTION_KEY (la nouvelle clé)',
-    )
+    issues.push('MNEMO_ENCRYPTION_KEY_PREVIOUS : sans MNEMO_ENCRYPTION_KEY (la nouvelle clé)')
     return []
   }
   return raw
     .split(',')
     .map((part) => part.trim())
     .filter(Boolean)
-    .flatMap((part) => parseKey(part, issues, 'CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS') ?? [])
+    .flatMap((part) => parseKey(part, issues, 'MNEMO_ENCRYPTION_KEY_PREVIOUS') ?? [])
 }
 
 function parseGitHub(data: Env, hasKey: boolean, issues: string[]): GitHubAuthConfig | null {
-  const { CONTEXT_HUB_GITHUB_CLIENT_ID: clientId, CONTEXT_HUB_GITHUB_CLIENT_SECRET: clientSecret } =
-    data
-  const org = data.CONTEXT_HUB_GITHUB_ORG
+  const { MNEMO_GITHUB_CLIENT_ID: clientId, MNEMO_GITHUB_CLIENT_SECRET: clientSecret } = data
+  const org = data.MNEMO_GITHUB_ORG
   if (clientId === undefined && clientSecret === undefined && org === undefined) return null
   if (clientId === undefined || clientSecret === undefined || org === undefined || !hasKey) {
     issues.push(
-      'Connexion GitHub : CONTEXT_HUB_GITHUB_CLIENT_ID, CONTEXT_HUB_GITHUB_CLIENT_SECRET, ' +
-        'CONTEXT_HUB_GITHUB_ORG et CONTEXT_HUB_ENCRYPTION_KEY vont ensemble',
+      'Connexion GitHub : MNEMO_GITHUB_CLIENT_ID, MNEMO_GITHUB_CLIENT_SECRET, ' +
+        'MNEMO_GITHUB_ORG et MNEMO_ENCRYPTION_KEY vont ensemble',
     )
     return null
   }
@@ -155,9 +150,9 @@ function parseGitHub(data: Env, hasKey: boolean, issues: string[]): GitHubAuthCo
     clientId,
     clientSecret,
     org,
-    team: data.CONTEXT_HUB_GITHUB_TEAM ?? null,
-    webUrl: new URL(data.CONTEXT_HUB_GITHUB_URL).origin,
-    apiUrl: new URL(data.CONTEXT_HUB_GITHUB_API_URL).origin,
+    team: data.MNEMO_GITHUB_TEAM ?? null,
+    webUrl: new URL(data.MNEMO_GITHUB_URL).origin,
+    apiUrl: new URL(data.MNEMO_GITHUB_API_URL).origin,
   }
 }
 
@@ -175,44 +170,41 @@ export function readServerConfig(
   }
   const { data } = parsed
   const databaseUrl = withDatabasePassword(data.DATABASE_URL, env, read, issues)
-  const web = new URL(data.CONTEXT_HUB_WEB_ORIGIN)
-  const encryptionKey = parseKey(data.CONTEXT_HUB_ENCRYPTION_KEY, issues)
+  const web = new URL(data.MNEMO_WEB_ORIGIN)
+  const encryptionKey = parseKey(data.MNEMO_ENCRYPTION_KEY, issues)
   const previousEncryptionKeys = parsePreviousKeys(
-    data.CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS,
+    data.MNEMO_ENCRYPTION_KEY_PREVIOUS,
     encryptionKey,
     issues,
   )
   const github = parseGitHub(data, encryptionKey !== null, issues)
-  const githubLinks = parseLinks(data.CONTEXT_HUB_GITHUB_LINKS, issues)
-  const devLogin =
-    data.CONTEXT_HUB_AUTH_DEV_LOGIN === '1' || data.CONTEXT_HUB_AUTH_DEV_LOGIN === 'true'
+  const githubLinks = parseLinks(data.MNEMO_GITHUB_LINKS, issues)
+  const devLogin = data.MNEMO_AUTH_DEV_LOGIN === '1' || data.MNEMO_AUTH_DEV_LOGIN === 'true'
   if (devLogin && (web.protocol !== 'http:' || !LOOPBACK.has(web.hostname))) {
-    issues.push(
-      'CONTEXT_HUB_AUTH_DEV_LOGIN : réservé au dev, avec CONTEXT_HUB_WEB_ORIGIN en http loopback',
-    )
+    issues.push('MNEMO_AUTH_DEV_LOGIN : réservé au dev, avec MNEMO_WEB_ORIGIN en http loopback')
   }
   const loopback = LOOPBACK.has(web.hostname)
   if (web.protocol !== 'https:' && !loopback) {
     issues.push(
-      'CONTEXT_HUB_WEB_ORIGIN : HTTPS obligatoire hors de la machine locale (cookies Secure, jetons en clair sinon)',
+      'MNEMO_WEB_ORIGIN : HTTPS obligatoire hors de la machine locale (cookies Secure, jetons en clair sinon)',
     )
   }
   const allowedHosts =
-    data.CONTEXT_HUB_ALLOWED_HOSTS?.split(',')
+    data.MNEMO_ALLOWED_HOSTS?.split(',')
       .map((host) => host.trim().toLowerCase())
       .filter(Boolean) ?? (loopback ? [...LOOPBACK] : [web.hostname])
   if (!allowedHosts.includes(web.hostname)) {
     issues.push(
-      `CONTEXT_HUB_ALLOWED_HOSTS : doit contenir ${web.hostname}, l'hôte du front (CONTEXT_HUB_WEB_ORIGIN)`,
+      `MNEMO_ALLOWED_HOSTS : doit contenir ${web.hostname}, l'hôte du front (MNEMO_WEB_ORIGIN)`,
     )
   }
   if (issues.length > 0) throw new Error(`Configuration invalide\n${issues.join('\n')}`)
   return {
     databaseUrl,
-    host: data.CONTEXT_HUB_HOST,
-    port: data.CONTEXT_HUB_PORT,
+    host: data.MNEMO_HOST,
+    port: data.MNEMO_PORT,
     webOrigin: web.origin,
-    workspaceName: data.CONTEXT_HUB_WORKSPACE_NAME,
+    workspaceName: data.MNEMO_WORKSPACE_NAME,
     allowedHosts,
     github,
     githubLinks,

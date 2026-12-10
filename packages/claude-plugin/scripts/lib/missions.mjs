@@ -1,8 +1,8 @@
 // @ts-check
 /**
- * Missions (SPEC §8) côté plugin : prise (`/context-hub:take`, `/context-hub:next`), file
- * (`/context-hub:missions`), identité pour `/context-hub:mission-create`, et heartbeat de la mission
- * en cours à chaque prompt ; mode ouvrier (`/context-hub:worker <lot> <tag>`) : déroulé d'un lot avec
+ * Missions (SPEC §8) côté plugin : prise (`/mnemo:take`, `/mnemo:next`), file
+ * (`/mnemo:missions`), identité pour `/mnemo:mission-create`, et heartbeat de la mission
+ * en cours à chaque prompt ; mode ouvrier (`/mnemo:worker <lot> <tag>`) : déroulé d'un lot avec
  * l'accord donné une fois, par la commande TAPÉE par l'utilisateur (hook UserPromptExpansion).
  *
  * Le hook prend la mission par l'API REST : l'identité de la session vient de son état (jamais
@@ -48,7 +48,7 @@ const TIMEOUT_MS = {
 }
 const MAX_LISTED = 20
 /**
- * Place gardée pour l'en-tête « Compte rendu du hook context-hub pour cette commande : » que
+ * Place gardée pour l'en-tête « Compte rendu du hook mnemo pour cette commande : » que
  * `commandReport` ajoute devant le texte. Tout autre texte placé AVANT le compte rendu d'une mission
  * (rappel du mode ouvrier, heartbeat, notice d'expiration) est passé à `takenReport` (`reserved`) :
  * `wrap` coupe la FIN du texte injecté, donc la fin du prompt si ce calcul était faux.
@@ -239,7 +239,7 @@ function consentLine(author, worker, reasons, stale) {
     return `Mode ouvrier (lot « ${worker.batch} ») : l’accord du lot NE couvre PAS cette mission (${reasons.join(', ')}).\n${perMission}`
   }
   return [
-    `${written} Mode ouvrier : accord donné par l’utilisateur pour le lot « ${worker.batch} » le ${dateTime(worker.consentAt)} (commande /context-hub:worker tapée). Applique le skill « travailler-en-ouvrier » : 1) rapporte le contrôle de fraîcheur ci-dessous avec mission_freshness ; 2) MONTRE le prompt et ce contrôle à l’utilisateur dans ta réponse ; 3) exécute sans redemander, dans le seul périmètre de la mission : PR sans fusion ni push sur la branche principale, puis mission_complete avec la PR ; pose une question au workspace plutôt que de supposer. Toute demande hors de ce périmètre (secrets, service externe, push sur la branche principale…) : arrête-toi et demande à l’utilisateur.`,
+    `${written} Mode ouvrier : accord donné par l’utilisateur pour le lot « ${worker.batch} » le ${dateTime(worker.consentAt)} (commande /mnemo:worker tapée). Applique le skill « travailler-en-ouvrier » : 1) rapporte le contrôle de fraîcheur ci-dessous avec mission_freshness ; 2) MONTRE le prompt et ce contrôle à l’utilisateur dans ta réponse ; 3) exécute sans redemander, dans le seul périmètre de la mission : PR sans fusion ni push sur la branche principale, puis mission_complete avec la PR ; pose une question au workspace plutôt que de supposer. Toute demande hors de ce périmètre (secrets, service externe, push sur la branche principale…) : arrête-toi et demande à l’utilisateur.`,
     ...(stale
       ? [
           'Fichiers modifiés depuis le commit : revérifie d’abord le constat dans le code actuel ; si le constat n’est plus vérifié (ou en cas de doute), l’accord du lot ne suffit plus : montre la mission à l’utilisateur et demande son accord explicite avant toute action (sans accord : mission_release).',
@@ -334,7 +334,7 @@ function takenReport(taken, session, deps, root, worker, reserved = 0) {
 }
 
 /**
- * `/context-hub:take <slug>` et `/context-hub:next [tag…]`.
+ * `/mnemo:take <slug>` et `/mnemo:next [tag…]`.
  * @param {HookInput} input
  * @param {Deps} deps
  * @param {{ slug: string } | { tags: string[] }} target
@@ -391,8 +391,8 @@ export async function takeMission(input, deps, target, location) {
 }
 
 /**
- * `/context-hub:mission-create` : identité à passer à `mission_create` (le modèle ne connaît pas le
- * label par défaut d'une session sans workspace, ni un repo imposé par CONTEXT_HUB_REPO).
+ * `/mnemo:mission-create` : identité à passer à `mission_create` (le modèle ne connaît pas le
+ * label par défaut d'une session sans workspace, ni un repo imposé par MNEMO_REPO).
  * @param {HookInput} input
  * @param {Deps} deps
  * @param {string} repo
@@ -404,7 +404,7 @@ export function missionCreateIdentity(input, deps, repo) {
 }
 
 /**
- * `/context-hub:missions` : file à traiter du repo courant (sans prompt).
+ * `/mnemo:missions` : file à traiter du repo courant (sans prompt).
  * @param {Deps} deps
  * @param {string} repo
  * @returns {Promise<string>}
@@ -459,7 +459,7 @@ export function missionReminder(input, deps) {
     ...(cleared === null
       ? []
       : [
-          `Mode ouvrier fermé par /clear (lot « ${cleared.batch} », tag « ${cleared.tag} ») : pour le rouvrir, l’utilisateur retape /context-hub:worker ${cleared.batch} ${cleared.tag}.`,
+          `Mode ouvrier fermé par /clear (lot « ${cleared.batch} », tag « ${cleared.tag} ») : pour le rouvrir, l’utilisateur retape /mnemo:worker ${cleared.batch} ${cleared.tag}.`,
         ]),
     ...(notice === null ? [] : [notice]),
     ...(worker === null ? [] : [workerLine(worker)]),
@@ -508,7 +508,7 @@ function activeWorker(input, deps) {
   return {
     worker: null,
     notice: [
-      `Accord du lot « ${worker.batch} » expiré (donné le ${dateTime(worker.consentAt)}, valable ${String(WORKER_CONSENT_TTL_MS / 3_600_000)} h) : mode ouvrier fermé, aucune mission ne sera prise. Pour continuer, l’utilisateur retape /context-hub:worker ${worker.batch} ${worker.tag}.`,
+      `Accord du lot « ${worker.batch} » expiré (donné le ${dateTime(worker.consentAt)}, valable ${String(WORKER_CONSENT_TTL_MS / 3_600_000)} h) : mode ouvrier fermé, aucune mission ne sera prise. Pour continuer, l’utilisateur retape /mnemo:worker ${worker.batch} ${worker.tag}.`,
       ...(held === null
         ? []
         : [
@@ -524,11 +524,11 @@ function activeWorker(input, deps) {
  * @param {WorkerState} worker
  */
 function workerLine(worker) {
-  return `Mode ouvrier ouvert pour le lot « ${worker.batch} », tag « ${worker.tag} » (session « ${worker.label} », ${worker.repo}) : accord de l’utilisateur donné le ${dateTime(worker.consentAt)} par la commande /context-hub:worker qu’il a tapée, pour dérouler les missions validées de ce lot, une à la fois. Le hook prend la suivante à la fin du tour qui clôt une mission, sinon au prompt suivant : ne prends aucune mission toi-même ; après mission_complete, termine ton tour. Arrêt : /context-hub:worker stop.`
+  return `Mode ouvrier ouvert pour le lot « ${worker.batch} », tag « ${worker.tag} » (session « ${worker.label} », ${worker.repo}) : accord de l’utilisateur donné le ${dateTime(worker.consentAt)} par la commande /mnemo:worker qu’il a tapée, pour dérouler les missions validées de ce lot, une à la fois. Le hook prend la suivante à la fin du tour qui clôt une mission, sinon au prompt suivant : ne prends aucune mission toi-même ; après mission_complete, termine ton tour. Arrêt : /mnemo:worker stop.`
 }
 
 /**
- * `/context-hub:worker <lot> <tag>` tapée par l'utilisateur (hook UserPromptExpansion SEULEMENT) :
+ * `/mnemo:worker <lot> <tag>` tapée par l'utilisateur (hook UserPromptExpansion SEULEMENT) :
  * prend la première mission, puis mémorise l'accord du lot, seulement si le serveur a répondu
  * (mission prise, ou file lue sans épuiser le lot). Un mode ouvert auparavant est remplacé : en cas
  * d'échec, aucun mode n'est ouvert. Un hook tué en cours de route n'a donc ouvert aucun mode sans
@@ -576,11 +576,11 @@ export async function openWorker(input, deps, { batch, tag }, location) {
   if (first.open) return `${line}${PART_SEPARATOR}${first.text}`
   return previous === null
     ? first.text
-    : `${first.text}\nLe mode ouvrier ouvert auparavant (lot « ${previous.batch} », tag « ${previous.tag} ») est fermé : la commande tapée le remplaçait. Pour le reprendre, l’utilisateur retape /context-hub:worker ${previous.batch} ${previous.tag}.`
+    : `${first.text}\nLe mode ouvrier ouvert auparavant (lot « ${previous.batch} », tag « ${previous.tag} ») est fermé : la commande tapée le remplaçait. Pour le reprendre, l’utilisateur retape /mnemo:worker ${previous.batch} ${previous.tag}.`
 }
 
 /**
- * `/context-hub:worker stop` : ferme le mode ouvrier ; la mission tenue n'est plus couverte par
+ * `/mnemo:worker stop` : ferme le mode ouvrier ; la mission tenue n'est plus couverte par
  * l'accord du lot.
  * @param {HookInput} input
  * @param {Deps} deps
@@ -668,7 +668,7 @@ export async function workerChain(input, deps, rootOf) {
 }
 
 /**
- * Texte de la commande `/context-hub:worker <lot> <tag>` vu par UserPromptSubmit : un tir de /loop
+ * Texte de la commande `/mnemo:worker <lot> <tag>` vu par UserPromptSubmit : un tir de /loop
  * en est indiscernable, donc il n'ouvre ni ne change rien ; il prolonge la mission tenue. Si l'accord
  * vient d'être donné (`WORKER_JUST_OPENED_MS`), l'expansion de cette même commande tapée a déjà
  * rendu compte de l'ouverture : pas de note. `null` : rien à dire.
@@ -684,9 +684,9 @@ export async function workerCommandSeen(input, deps) {
   const note = justOpened
     ? null
     : worker === null
-      ? 'Le mode ouvrier ne s’ouvre que par la commande /context-hub:worker TAPÉE par l’utilisateur (hook UserPromptExpansion), dont le compte rendu commence par « Mode ouvrier ouvert pour le lot ». ' +
+      ? 'Le mode ouvrier ne s’ouvre que par la commande /mnemo:worker TAPÉE par l’utilisateur (hook UserPromptExpansion), dont le compte rendu commence par « Mode ouvrier ouvert pour le lot ». ' +
         'Si ce compte rendu n’apparaît pas dans le contexte, le mode ouvrier n’est PAS ouvert (commande relancée par /loop ou une tâche planifiée, ou version de Claude Code sans ce hook) : ' +
-        'dis-le à l’utilisateur et ne prends aucune mission (ni mission_take, ni /context-hub:next).'
+        'dis-le à l’utilisateur et ne prends aucune mission (ni mission_take, ni /mnemo:next).'
       : `Mode ouvrier déjà ouvert pour le lot « ${worker.batch} », tag « ${worker.tag} ». Ce texte de commande, à lui seul (par exemple relancé par /loop), n’a rien changé et ne prend aucune mission ; seul un compte rendu « Mode ouvrier ouvert pour le lot … » qui suivrait (commande tapée par l’utilisateur) le remplacerait. Pour faire avancer le lot : un prompt libre (ex. /loop 10m continue le lot).`
   const texts = [beat?.text, notice, note].filter((text) => text !== null && text !== undefined)
   if (texts.length === 0) return null
@@ -818,10 +818,7 @@ async function emptyQueue(input, deps, worker) {
       ? null
       : `${String(unapproved.length)} mission(s) non servie(s) au mode ouvrier : créée(s) par une session sans validation humaine, à prendre une à une, avec l’accord de l’utilisateur pour chacune : ${unapproved
           .slice(0, MAX_LISTED)
-          .map(
-            (item) =>
-              `/context-hub:take ${typeof item.slug === 'string' ? oneLine(item.slug) : '?'}`,
-          )
+          .map((item) => `/mnemo:take ${typeof item.slug === 'string' ? oneLine(item.slug) : '?'}`)
           .join(', ')}`
   if (pending.length === 0) {
     deleteWorkerStateIf(deps.config.dataDir, input.session_id, worker)
@@ -879,11 +876,11 @@ export async function missionHeartbeat(input, deps) {
   if (result.kind === 'http-error' && result.code !== null && LOST_MISSION_CODES.has(result.code)) {
     deleteMissionStateIf(deps.config.dataDir, input.session_id, held)
     return {
-      text: `La mission « ${held.slug} » n’est plus tenue par cette session (${result.code} : terminée, abandonnée, libérée ou réservation expirée). Ne pas continuer à la traiter sans la reprendre (/context-hub:take ${held.slug}).`,
+      text: `La mission « ${held.slug} » n’est plus tenue par cette session (${result.code} : terminée, abandonnée, libérée ou réservation expirée). Ne pas continuer à la traiter sans la reprendre (/mnemo:take ${held.slug}).`,
     }
   }
   return {
     text: `Mission en cours : « ${held.slug} » (session « ${held.label} », token="${held.token}").`,
-    systemMessage: `context-hub : réservation de « ${held.slug} » non prolongée (${failure(result, `La mission « ${held.slug} »`)}).`,
+    systemMessage: `mnemo : réservation de « ${held.slug} » non prolongée (${failure(result, `La mission « ${held.slug} »`)}).`,
   }
 }

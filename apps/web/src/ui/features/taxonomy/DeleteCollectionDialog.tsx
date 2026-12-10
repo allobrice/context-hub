@@ -1,9 +1,9 @@
 import { useId, useState } from 'react'
 
-import { slugify } from '@context-hub/domain/context/slug.ts'
-import { deletionTargets } from '@context-hub/domain/taxonomy/collections.ts'
-import type { Collection } from '@context-hub/domain/taxonomy/types.ts'
-import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
+import { slugify } from '@mnemo/domain/context/slug.ts'
+import { deletionTargets } from '@mnemo/domain/taxonomy/collections.ts'
+import type { Collection } from '@mnemo/domain/taxonomy/types.ts'
+import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog.tsx'
 import { plural } from '../../lib/format.ts'
 import styles from './Taxonomy.module.scss'

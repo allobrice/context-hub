@@ -1,5 +1,5 @@
 {
-  "name": "@context-hub/server",
+  "name": "@mnemo/server",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -19,7 +19,7 @@
     "openapi:export": "tsx src/cli/exportOpenApi.ts"
   },
   "dependencies": {
-    "@context-hub/domain": "workspace:*",
+    "@mnemo/domain": "workspace:*",
     "@hono/node-server": "2.1.11",
     "@hono/zod-openapi": "1.6.3",
     "@modelcontextprotocol/hono": "2.0.2",

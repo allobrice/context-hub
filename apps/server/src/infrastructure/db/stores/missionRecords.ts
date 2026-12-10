@@ -2,7 +2,7 @@
  * Écriture des missions partagée par le store et le seed : domaine → colonnes, tags, journal.
  * Le cycle de vie (`transition`) n'est jamais appliqué ici : seulement la persistance.
  */
-import type { Mission, MissionEvent } from '@context-hub/domain/missions/types.ts'
+import type { Mission, MissionEvent } from '@mnemo/domain/missions/types.ts'
 
 import type { Db } from '../connection.ts'
 import type { missions } from '../schema.ts'

@@ -5,7 +5,7 @@ import type {
   WorkspaceEntry,
   WorkspaceList,
   WorkspaceStatus,
-} from '@context-hub/domain/workspaces/types.ts'
+} from '@mnemo/domain/workspaces/types.ts'
 
 /** Filtre de la liste (dans l'URL : `?status=open|closed|all`). */
 export type WorkspaceListFilter = WorkspaceStatus | 'all'

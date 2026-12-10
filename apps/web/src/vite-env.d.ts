@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Source des données : `memory` (défaut, fixtures et `?mock=*`) ou `http` (API Context Hub). */
+  /** Source des données : `memory` (défaut, fixtures et `?mock=*`) ou `http` (API Mnémosyne). */
   readonly VITE_DATA_SOURCE?: string
   /** Base de l'API en mode http ; vide = même origine (proxy Vite `/api` en dev). */
   readonly VITE_API_BASE_URL?: string

@@ -1,8 +1,8 @@
 import { Link } from 'react-router'
 
 import type { ContextDetail } from '../../../application/ports/ContextRepository.ts'
-import { scanContent } from '@context-hub/domain/context/scan.ts'
-import { listedVersion, scopeTarget } from '@context-hub/domain/context/types.ts'
+import { scanContent } from '@mnemo/domain/context/scan.ts'
+import { listedVersion, scopeTarget } from '@mnemo/domain/context/types.ts'
 import { paths } from '../../app/paths.ts'
 import { Badge } from '../../components/Badge/Badge.tsx'
 import { Button } from '../../components/Button/Button.tsx'

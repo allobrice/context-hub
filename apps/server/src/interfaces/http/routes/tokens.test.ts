@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
-import { ApiErrorSchema } from '@context-hub/domain/schemas/errors.ts'
+import { DEMO_NOW } from '@mnemo/domain/fixtures/now.ts'
+import { ApiErrorSchema } from '@mnemo/domain/schemas/errors.ts'
 import {
   ApiTokenListSchema,
   ApiTokenSchema,
   IssuedApiTokenSchema,
-} from '@context-hub/domain/schemas/apiTokens.ts'
+} from '@mnemo/domain/schemas/apiTokens.ts'
 
 import { ManualClock } from '../../../test/manualClock.ts'
 import { CAMILLE_TOKEN, createTestApp, type TestApp } from '../../../test/testApp.ts'
@@ -57,7 +57,7 @@ function mcpPing(token: string) {
 describe('jetons d’agent en libre-service', () => {
   it('émet un jeton utilisable tout de suite sur l’API et le MCP, 90 jours par défaut', async () => {
     const { token, apiToken } = await issue()
-    expect(token).toMatch(/^chub_[\w-]{43}$/)
+    expect(token).toMatch(/^mnemo_[\w-]{43}$/)
     expect(apiToken).toMatchObject({
       label: 'Portable',
       status: 'active',

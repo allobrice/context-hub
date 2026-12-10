@@ -1,9 +1,9 @@
 {
-  "name": "@context-hub/claude-plugin",
+  "name": "@mnemo/claude-plugin",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Plugin Claude Code « context-hub » : config MCP, hooks (scripts Node sans dépendance), commandes et skill des Workspaces.",
+  "description": "Plugin Claude Code « mnemo » : config MCP, hooks (scripts Node sans dépendance), commandes et skill des Workspaces.",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint . --max-warnings 0",

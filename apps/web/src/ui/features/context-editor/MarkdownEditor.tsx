@@ -1,6 +1,6 @@
 import { useDeferredValue, useLayoutEffect, useRef, type ReactNode } from 'react'
 
-import { countLines, estimateTokens } from '@context-hub/domain/context/tokens.ts'
+import { countLines, estimateTokens } from '@mnemo/domain/context/tokens.ts'
 import { Icon } from '../../components/Icon/Icon.tsx'
 import { MarkdownView } from '../../components/Markdown/MarkdownView.tsx'
 import { cx } from '../../lib/cx.ts'

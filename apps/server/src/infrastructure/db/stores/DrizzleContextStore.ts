@@ -7,7 +7,7 @@ import {
   type ContextId,
   type ContextStatus,
   type ScopeKind,
-} from '@context-hub/domain/context/types.ts'
+} from '@mnemo/domain/context/types.ts'
 import {
   pageWindow,
   queryTerms,
@@ -16,9 +16,9 @@ import {
   statusesFor,
   type LibrarySort,
   type StatusCounts,
-} from '@context-hub/domain/library/criteria.ts'
-import { ContextNotFoundError, VersionConflictError } from '@context-hub/domain/shared/errors.ts'
-import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
+} from '@mnemo/domain/library/criteria.ts'
+import { ContextNotFoundError, VersionConflictError } from '@mnemo/domain/shared/errors.ts'
+import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 
 import type { Clock } from '../../../application/ports/Clock.ts'
 import type {

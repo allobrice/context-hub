@@ -209,7 +209,7 @@ export class GitHubIdentityProvider implements IdentityProvider {
         Accept: 'application/vnd.github+json',
         Authorization: `Bearer ${accessToken}`,
         'X-GitHub-Api-Version': API_VERSION,
-        'User-Agent': 'context-hub',
+        'User-Agent': 'mnemo',
       },
     })
   }

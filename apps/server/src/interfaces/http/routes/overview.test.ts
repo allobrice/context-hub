@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { CONTEXT_FIXTURES } from '@context-hub/domain/fixtures/contexts.ts'
-import { WorkspaceOverviewSchema } from '@context-hub/domain/schemas/workspace.ts'
+import { CONTEXT_FIXTURES } from '@mnemo/domain/fixtures/contexts.ts'
+import { WorkspaceOverviewSchema } from '@mnemo/domain/schemas/workspace.ts'
 
 import { CAMILLE_TOKEN, createTestApp, type TestApp } from '../../../test/testApp.ts'
 

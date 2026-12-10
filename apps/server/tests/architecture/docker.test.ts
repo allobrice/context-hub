@@ -62,7 +62,7 @@ describe('conteneurisation', () => {
   it('le proxy de l’UI n’injecte aucun jeton (session cookie du navigateur)', () => {
     expect(read('apps/web/Caddyfile')).not.toMatch(/header_up\s+Authorization/)
     expect(read('apps/web/vite.config.ts')).not.toContain('Authorization')
-    expect(read('docker-compose.yml')).not.toContain('CONTEXT_HUB_DEV_TOKEN')
+    expect(read('docker-compose.yml')).not.toContain('MNEMO_DEV_TOKEN')
   })
 
   it('le proxy de l’UI ne relaie jamais /mcp', () => {

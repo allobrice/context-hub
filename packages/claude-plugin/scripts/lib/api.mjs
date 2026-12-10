@@ -1,5 +1,5 @@
 // @ts-check
-/** Client REST minimal du serveur Context Hub (fetch natif, délai court, jamais d'exception). */
+/** Client REST minimal du serveur Mnémosyne (fetch natif, délai court, jamais d'exception). */
 
 /**
  * @typedef {{ kind: 'ok', status: number, body: unknown }
@@ -68,7 +68,7 @@ export function createApi(config, fetchImpl) {
    * @returns {Promise<ApiResult>}
    */
   async function call(method, path, body, timeoutMs) {
-    if (config.token === null) return { kind: 'unreachable', reason: 'CONTEXT_HUB_TOKEN absent' }
+    if (config.token === null) return { kind: 'unreachable', reason: 'MNEMO_TOKEN absent' }
     /** @type {Record<string, string>} */
     const headers = { Authorization: `Bearer ${config.token}` }
     if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -116,11 +116,10 @@ export function createApi(config, fetchImpl) {
  */
 export function apiFailure(result, specific = {}) {
   if (result.kind === 'unreachable') {
-    return `Serveur Context Hub injoignable (${result.reason}). Vérifier CONTEXT_HUB_URL et CONTEXT_HUB_TOKEN.`
+    return `Serveur Mnémosyne injoignable (${result.reason}). Vérifier MNEMO_URL et MNEMO_TOKEN.`
   }
   const known = result.code === null ? undefined : specific[result.code]
   if (known !== undefined) return known
-  if (result.code === 'UNAUTHORIZED')
-    return 'Jeton Context Hub refusé : vérifier CONTEXT_HUB_TOKEN.'
-  return `Erreur Context Hub (${result.status} ${result.code ?? ''}) : ${result.message}`
+  if (result.code === 'UNAUTHORIZED') return 'Jeton Mnémosyne refusé : vérifier MNEMO_TOKEN.'
+  return `Erreur Mnémosyne (${result.status} ${result.code ?? ''}) : ${result.message}`
 }

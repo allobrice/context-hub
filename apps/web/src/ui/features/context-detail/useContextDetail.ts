@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { ContextDetail } from '../../../application/ports/ContextRepository.ts'
-import type { ContextId } from '@context-hub/domain/context/types.ts'
+import type { ContextId } from '@mnemo/domain/context/types.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { queryKeys } from '../../app/queries.ts'
 

@@ -14,7 +14,7 @@ describe('providersErrorMessage', () => {
     expect(
       providersErrorMessage(new RepositoryUnavailableError('NETWORK', 'fetch failed', '—')),
     ).toBe(
-      'Le serveur Context Hub ne répond pas (NETWORK · fetch failed · req —). Réessayez dans un instant.',
+      'Le serveur Mnémosyne ne répond pas (NETWORK · fetch failed · req —). Réessayez dans un instant.',
     )
   })
 })

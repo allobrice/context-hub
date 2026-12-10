@@ -81,7 +81,7 @@ describe('règle de couches du serveur', () => {
     [
       'application → domain (paquet)',
       `${SERVER}/application/probe.ts`,
-      '@context-hub/domain/context/types.ts',
+      '@mnemo/domain/context/types.ts',
     ],
     [
       'infrastructure → application',

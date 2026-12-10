@@ -3,10 +3,7 @@
  * le `complete` d'une mission tenue, une création avec prérequis, ou l'abandon ou le rejet d'une
  * mission par un humain, sur sa propre connexion, lancé en même temps que les autres.
  */
-import {
-  reviewDependencies,
-  type FoundDependency,
-} from '@context-hub/domain/missions/dependencies.ts'
+import { reviewDependencies, type FoundDependency } from '@mnemo/domain/missions/dependencies.ts'
 
 import type { ApplyCommand } from '../application/ports/MissionStore.ts'
 import { toUserId, unrestrictedViewer } from '../application/viewer.ts'

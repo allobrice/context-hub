@@ -6,7 +6,7 @@ import {
   DEFAULT_API_TOKEN_LIFETIME,
   type ApiTokenLifetime,
   type ApiTokenStatus,
-} from '@context-hub/domain/tokens/apiTokens.ts'
+} from '@mnemo/domain/tokens/apiTokens.ts'
 import type { AgentToken } from '../../../application/ports/TokenRepository.ts'
 import { Badge, type BadgeTone } from '../../components/Badge/Badge.tsx'
 import { Button } from '../../components/Button/Button.tsx'
@@ -41,7 +41,7 @@ const STATUS: Readonly<Record<ApiTokenStatus, { label: string; tone: BadgeTone }
 
 /**
  * Jetons d'agent de l'utilisateur : émission (affichée une seule fois), liste, révocation. Un jeton
- * sert à une session Claude Code (`CONTEXT_HUB_TOKEN`) ; jamais à l'UI, qui a sa session.
+ * sert à une session Claude Code (`MNEMO_TOKEN`) ; jamais à l'UI, qui a sa session.
  */
 export function TokensPanel() {
   const tokens = useTokens()
@@ -79,7 +79,7 @@ export function TokensPanel() {
           </p>
           <CopyField value={issued.token} copyLabel="Copier le jeton" />
           <p className={styles.hint}>
-            Puis, dans votre shell : <span className={styles.mono}>export CONTEXT_HUB_TOKEN=…</span>{' '}
+            Puis, dans votre shell : <span className={styles.mono}>export MNEMO_TOKEN=…</span>{' '}
             (jamais dans un fichier versionné).
           </p>
           <Button

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { MISSION_FIXTURES } from '@context-hub/domain/fixtures/missions.ts'
-import type { DoneMission } from '@context-hub/domain/missions/types.ts'
+import { MISSION_FIXTURES } from '@mnemo/domain/fixtures/missions.ts'
+import type { DoneMission } from '@mnemo/domain/missions/types.ts'
 
 import { missionProposal, PROPOSAL_DESCRIPTION_MAX_LENGTH } from './missionProposal.ts'
 

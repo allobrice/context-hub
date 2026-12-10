@@ -1,11 +1,11 @@
 import { useId, useState } from 'react'
 
-import { scanContent } from '@context-hub/domain/context/scan.ts'
+import { scanContent } from '@mnemo/domain/context/scan.ts'
 import {
   ENTRY_MAX_LENGTH,
   type AuthoredEntryKind,
   type WorkspaceDetail,
-} from '@context-hub/domain/workspaces/types.ts'
+} from '@mnemo/domain/workspaces/types.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { useWorkspaceOverview } from '../../app/queries.ts'
 import { Button } from '../../components/Button/Button.tsx'

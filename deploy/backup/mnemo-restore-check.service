@@ -1,0 +1,12 @@
+# Contrôle hebdomadaire : le dernier dump se restaure (Postgres jetable, migrations, comptes).
+[Unit]
+Description=Vérification de restauration de la dernière sauvegarde Mnémosyne
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/mnemo
+Environment=MNEMO_SERVER_IMAGE=mnemo-server:prod
+ExecStart=/opt/mnemo/deploy/backup/restore-check.sh /var/backups/mnemo
+Nice=10

@@ -1,10 +1,10 @@
-# Context Hub en production (VPS derrière le VPN) : Postgres, serveur et frontal Caddy en HTTPS.
+# Mnémosyne en production (VPS derrière le VPN) : Postgres, serveur et frontal Caddy en HTTPS.
 #   cp .env.prod.example .env.prod   # puis renseigner (voir docs/deploiement.md)
 #   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 # Seul le frontal est publié, et seulement sur l'adresse qui fait face au VPN
-# (CONTEXT_HUB_BIND_IP, jamais 0.0.0.0 par défaut). Postgres et le serveur ne sont joignables que
+# (MNEMO_BIND_IP, jamais 0.0.0.0 par défaut). Postgres et le serveur ne sont joignables que
 # par le réseau interne de compose.
-name: context-hub-prod
+name: mnemo-prod
 
 x-logging: &logging
   driver: json-file
@@ -19,15 +19,15 @@ services:
     logging: *logging
     networks: [backend]
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-context_hub}
+      POSTGRES_USER: ${POSTGRES_USER:-mnemo}
       # Lu par l'entrypoint (root) à l'initialisation de la base seulement : changer le mot de
       # passe ensuite, c'est `ALTER ROLE` (deploy/secrets/rotate-postgres-password.sh).
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
-      POSTGRES_DB: ${POSTGRES_DB:-context_hub}
+      POSTGRES_DB: ${POSTGRES_DB:-mnemo}
       POSTGRES_INITDB_ARGS: --locale-provider=builtin --builtin-locale=C.UTF-8
     volumes:
       - pgdata:/var/lib/postgresql
-      - ${CONTEXT_HUB_SECRETS_DIR:?CONTEXT_HUB_SECRETS_DIR manquant (voir .env.prod.example)}/postgres_password:/run/secrets/postgres_password:ro
+      - ${MNEMO_SECRETS_DIR:?MNEMO_SECRETS_DIR manquant (voir .env.prod.example)}/postgres_password:/run/secrets/postgres_password:ro
     healthcheck:
       test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
       interval: 5s
@@ -39,7 +39,7 @@ services:
     build:
       context: .
       dockerfile: apps/server/Dockerfile
-    image: context-hub-server:prod
+    image: mnemo-server:prod
     restart: unless-stopped
     stop_grace_period: 15s
     logging: *logging
@@ -55,24 +55,24 @@ services:
         condition: service_healthy
     # Secrets : fichiers d'un dossier hors dépôt, en lecture seule (jamais dans l'environnement).
     volumes:
-      - ${CONTEXT_HUB_SECRETS_DIR}:/run/context-hub-secrets:ro
+      - ${MNEMO_SECRETS_DIR}:/run/mnemo-secrets:ro
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-context_hub}@db:5432/${POSTGRES_DB:-context_hub}
-      CONTEXT_HUB_DATABASE_PASSWORD_FILE: /run/context-hub-secrets/postgres_password
-      CONTEXT_HUB_HOST: 0.0.0.0
-      CONTEXT_HUB_PORT: 8787
+      DATABASE_URL: postgres://${POSTGRES_USER:-mnemo}@db:5432/${POSTGRES_DB:-mnemo}
+      MNEMO_DATABASE_PASSWORD_FILE: /run/mnemo-secrets/postgres_password
+      MNEMO_HOST: 0.0.0.0
+      MNEMO_PORT: 8787
       # HTTPS obligatoire hors loopback. `Host` accepté sur /api et /mcp : ce nom seul.
-      CONTEXT_HUB_WEB_ORIGIN: https://${CONTEXT_HUB_DOMAIN:?CONTEXT_HUB_DOMAIN manquant}
-      CONTEXT_HUB_WORKSPACE_NAME: ${CONTEXT_HUB_WORKSPACE_NAME:-Espace AlloVoisins}
-      CONTEXT_HUB_GITHUB_CLIENT_ID: ${CONTEXT_HUB_GITHUB_CLIENT_ID:?GitHub App requise}
-      CONTEXT_HUB_GITHUB_CLIENT_SECRET_FILE: /run/context-hub-secrets/github_client_secret
-      CONTEXT_HUB_GITHUB_ORG: ${CONTEXT_HUB_GITHUB_ORG:?CONTEXT_HUB_GITHUB_ORG manquant}
-      CONTEXT_HUB_GITHUB_TEAM: ${CONTEXT_HUB_GITHUB_TEAM:-}
-      CONTEXT_HUB_GITHUB_LINKS: ${CONTEXT_HUB_GITHUB_LINKS:-}
-      CONTEXT_HUB_ENCRYPTION_KEY_FILE: /run/context-hub-secrets/encryption_key
+      MNEMO_WEB_ORIGIN: https://${MNEMO_DOMAIN:?MNEMO_DOMAIN manquant}
+      MNEMO_WORKSPACE_NAME: ${MNEMO_WORKSPACE_NAME:-Espace AlloVoisins}
+      MNEMO_GITHUB_CLIENT_ID: ${MNEMO_GITHUB_CLIENT_ID:?GitHub App requise}
+      MNEMO_GITHUB_CLIENT_SECRET_FILE: /run/mnemo-secrets/github_client_secret
+      MNEMO_GITHUB_ORG: ${MNEMO_GITHUB_ORG:?MNEMO_GITHUB_ORG manquant}
+      MNEMO_GITHUB_TEAM: ${MNEMO_GITHUB_TEAM:-}
+      MNEMO_GITHUB_LINKS: ${MNEMO_GITHUB_LINKS:-}
+      MNEMO_ENCRYPTION_KEY_FILE: /run/mnemo-secrets/encryption_key
       # Rotation de la clé seulement (docs/deploiement.md) :
-      # /run/context-hub-secrets/encryption_key_previous, retiré une fois les jetons rechiffrés.
-      CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS_FILE: ${CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS_FILE:-}
+      # /run/mnemo-secrets/encryption_key_previous, retiré une fois les jetons rechiffrés.
+      MNEMO_ENCRYPTION_KEY_PREVIOUS_FILE: ${MNEMO_ENCRYPTION_KEY_PREVIOUS_FILE:-}
       # Pas de connexion de dev en production (le serveur la refuse hors loopback).
 
   proxy:
@@ -80,8 +80,8 @@ services:
       context: .
       dockerfile: deploy/proxy/Dockerfile
       args:
-        CONTEXT_HUB_DOMAIN: ${CONTEXT_HUB_DOMAIN}
-    image: context-hub-proxy:prod
+        MNEMO_DOMAIN: ${MNEMO_DOMAIN}
+    image: mnemo-proxy:prod
     restart: unless-stopped
     logging: *logging
     networks: [frontend]
@@ -95,8 +95,8 @@ services:
       server:
         condition: service_healthy
     environment:
-      CONTEXT_HUB_DOMAIN: ${CONTEXT_HUB_DOMAIN}
-      CONTEXT_HUB_ACME_CA: ${CONTEXT_HUB_ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
+      MNEMO_DOMAIN: ${MNEMO_DOMAIN}
+      MNEMO_ACME_CA: ${MNEMO_ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
     secrets: [acmedns]
     volumes:
       # Certificats et compte ACME : à conserver d'un déploiement à l'autre.
@@ -104,13 +104,13 @@ services:
       - caddy_config:/config
     ports:
       # 80 : redirection vers HTTPS seulement.
-      - ${CONTEXT_HUB_BIND_IP:?CONTEXT_HUB_BIND_IP manquant (adresse du VPS côté VPN)}:80:80
-      - ${CONTEXT_HUB_BIND_IP}:443:443
+      - ${MNEMO_BIND_IP:?MNEMO_BIND_IP manquant (adresse du VPS côté VPN)}:80:80
+      - ${MNEMO_BIND_IP}:443:443
 
 secrets:
   acmedns:
     # JSON {username, password, subdomain, server_url} rendu par l'enregistrement acme-dns.
-    file: ${CONTEXT_HUB_ACMEDNS_FILE:?CONTEXT_HUB_ACMEDNS_FILE manquant}
+    file: ${MNEMO_ACMEDNS_FILE:?MNEMO_ACMEDNS_FILE manquant}
 
 networks:
   # Postgres sans route vers l'extérieur.

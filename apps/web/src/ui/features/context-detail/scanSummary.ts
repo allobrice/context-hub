@@ -1,4 +1,4 @@
-import type { ScanFinding } from '@context-hub/domain/context/scan.ts'
+import type { ScanFinding } from '@mnemo/domain/context/scan.ts'
 import type { IconName } from '../../components/Icon/icons.ts'
 
 export interface ScanSummary {

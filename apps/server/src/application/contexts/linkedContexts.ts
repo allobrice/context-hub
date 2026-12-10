@@ -2,7 +2,7 @@
  * Contextes liés à un workspace ou à une mission : vérification à l'écriture, résolution au détail.
  * Une seule lecture ciblée (`findPublishedByIds`), jamais la bibliothèque entière.
  */
-import type { ContextId } from '@context-hub/domain/context/types.ts'
+import type { ContextId } from '@mnemo/domain/context/types.ts'
 
 import type { ContextStore } from '../ports/ContextStore.ts'
 import type { Viewer } from '../viewer.ts'

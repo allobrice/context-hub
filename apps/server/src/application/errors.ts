@@ -1,4 +1,4 @@
-import type { ContextId } from '@context-hub/domain/context/types.ts'
+import type { ContextId } from '@mnemo/domain/context/types.ts'
 
 /** Publication demandée alors qu'aucun brouillon n'est en cours : rien à publier. */
 export class NoDraftError extends Error {

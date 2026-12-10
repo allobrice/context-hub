@@ -5,7 +5,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import { eq } from 'drizzle-orm'
 
-import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
+import { DEMO_NOW } from '@mnemo/domain/fixtures/now.ts'
 
 import type { Clock } from '../application/ports/Clock.ts'
 import { toUserId, type Viewer, unrestrictedViewer } from '../application/viewer.ts'
@@ -22,7 +22,7 @@ import { DrizzleUserStore } from '../infrastructure/db/stores/DrizzleUserStore.t
 import { createPgliteDatabase, type QueryCapture } from './pgliteDatabase.ts'
 
 /** Jeton du seed de test : connu des tests, jamais utilisé hors d'une base de test. */
-export const TEST_TOKEN = 'chub_test-token-for-in-memory-databases-only'
+export const TEST_TOKEN = 'mnemo_test-token-for-in-memory-databases-only'
 
 export const BRICE: Viewer = unrestrictedViewer(toUserId('brice'))
 export const CAMILLE: Viewer = unrestrictedViewer(toUserId('camille'))

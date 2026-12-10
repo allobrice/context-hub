@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { MissionPrerequisitesUnstableError } from '@context-hub/domain/missions/errors.ts'
-import { DraftRejectedError, VersionConflictError } from '@context-hub/domain/shared/errors.ts'
+import { MissionPrerequisitesUnstableError } from '@mnemo/domain/missions/errors.ts'
+import { DraftRejectedError, VersionConflictError } from '@mnemo/domain/shared/errors.ts'
 
 import { RepositoryUnavailableError, UnauthorizedError } from '../../application/errors.ts'
 import { createApiClient, unwrap } from './apiClient.ts'

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 
 import type { WorkspaceListFilter } from '../../../application/ports/WorkspaceRepository.ts'
-import type { WorkspaceSummary } from '@context-hub/domain/workspaces/types.ts'
+import type { WorkspaceSummary } from '@mnemo/domain/workspaces/types.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { paths } from '../../app/paths.ts'
 import { Badge } from '../../components/Badge/Badge.tsx'
@@ -59,7 +59,7 @@ export function WorkspacesPage() {
 
   return (
     <>
-      <title>Workspaces · Context Hub</title>
+      <title>Workspaces · Mnémosyne</title>
       <header className={styles.header}>
         <div className={styles.heading}>
           <h1 className={styles.title}>Workspaces</h1>
@@ -113,8 +113,8 @@ export function WorkspacesPage() {
             title="Impossible de charger les workspaces"
             onRetry={() => void query.refetch()}
           >
-            Le serveur Context Hub n’a pas répondu. Les sessions Claude Code continuent de
-            fonctionner avec leur dernier état connu.
+            Le serveur Mnémosyne n’a pas répondu. Les sessions Claude Code continuent de fonctionner
+            avec leur dernier état connu.
           </LoadErrorState>
         )}
         {query.data &&
@@ -264,7 +264,7 @@ function EmptyWorkspaces({ onCreate }: { onCreate: () => void }) {
             Créer un workspace
           </Button>
           <span className={styles.orSession}>ou depuis une session :</span>
-          <code className={styles.snippet}>/context-hub:new "Migration auth"</code>
+          <code className={styles.snippet}>/mnemo:new "Migration auth"</code>
         </>
       }
     >

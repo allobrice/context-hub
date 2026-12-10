@@ -9,12 +9,9 @@
 import type { CallToolResult, McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
-import { resourceUri } from '@context-hub/domain/context/uri.ts'
-import { MissionRuleError } from '@context-hub/domain/missions/errors.ts'
-import {
-  PROMPT_SECTION_TITLES,
-  REQUIRED_PROMPT_SECTIONS,
-} from '@context-hub/domain/missions/template.ts'
+import { resourceUri } from '@mnemo/domain/context/uri.ts'
+import { MissionRuleError } from '@mnemo/domain/missions/errors.ts'
+import { PROMPT_SECTION_TITLES, REQUIRED_PROMPT_SECTIONS } from '@mnemo/domain/missions/template.ts'
 import {
   MISSION_MAX_FILES,
   MISSION_QUEUE_FILTERS,
@@ -22,8 +19,8 @@ import {
   MISSION_MAX_DEPENDENCIES,
   PRIORITIES,
   type MissionSummary,
-} from '@context-hub/domain/missions/types.ts'
-import type { MissionPrerequisite } from '@context-hub/domain/missions/dependencies.ts'
+} from '@mnemo/domain/missions/types.ts'
+import type { MissionPrerequisite } from '@mnemo/domain/missions/dependencies.ts'
 import {
   BatchIdSchema,
   CreateMissionInputSchema,
@@ -33,9 +30,9 @@ import {
   SLUG_OR_NEXT_MESSAGE,
   TakeMissionInputSchema,
   slugOrNext,
-} from '@context-hub/domain/schemas/missions.ts'
-import { RepoSchema, SessionLabelSchema } from '@context-hub/domain/schemas/sessions.ts'
-import { isDomainError } from '@context-hub/domain/shared/errors.ts'
+} from '@mnemo/domain/schemas/missions.ts'
+import { RepoSchema, SessionLabelSchema } from '@mnemo/domain/schemas/sessions.ts'
+import { isDomainError } from '@mnemo/domain/shared/errors.ts'
 
 import type {
   CreateMissionInput,

@@ -1,10 +1,10 @@
-import { LiveDomainSchema, type LiveDomain } from '@context-hub/domain/live/events.ts'
+import { LiveDomainSchema, type LiveDomain } from '@mnemo/domain/live/events.ts'
 
 import type { LiveEvent, LiveUpdates } from '../../application/ports/LiveUpdates.ts'
 import { notifyAll } from './listeners.ts'
 
 /** Nom du verrou Web Locks et du `BroadcastChannel` partagés par les onglets de l'origine. */
-const SHARED_NAME = 'context-hub-live'
+const SHARED_NAME = 'mnemo-live'
 
 /** Délai avant de rouvrir un flux que le navigateur a abandonné (réponse HTTP en erreur). */
 const RETRY_MS = 5_000
@@ -37,7 +37,7 @@ interface StreamHandlers {
 
 /**
  * Flux `/api/events` partagé par tous les onglets : un onglet meneur, élu par le verrou
- * `context-hub-live`, ouvre seul l'`EventSource` et relaie ce qu'il reçoit aux autres par le
+ * `mnemo-live`, ouvre seul l'`EventSource` et relaie ce qu'il reçoit aux autres par le
  * `BroadcastChannel` du même nom (en HTTP/1.1, un flux par onglet épuiserait les 6 connexions par
  * origine). Sans Web Locks ni `BroadcastChannel`, chaque onglet ouvre son propre flux.
  * Le flux s'ouvre au premier abonné et se ferme (verrou rendu) après le dernier.
@@ -141,7 +141,7 @@ export function createSharedLiveUpdates({ url, deps = {} }: SharedLiveUpdatesOpt
       })
       .catch((error: unknown) => {
         if (!(error instanceof DOMException && error.name === 'AbortError')) {
-          console.error('[live] verrou context-hub-live indisponible', error)
+          console.error('[live] verrou mnemo-live indisponible', error)
         }
       })
 

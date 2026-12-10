@@ -1,9 +1,9 @@
 import { and, asc, count, eq, inArray, max, sql } from 'drizzle-orm'
 
-import { slugify } from '@context-hub/domain/context/slug.ts'
-import { applyTagMerge } from '@context-hub/domain/taxonomy/tags.ts'
-import type { Collection, Tag } from '@context-hub/domain/taxonomy/types.ts'
-import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
+import { slugify } from '@mnemo/domain/context/slug.ts'
+import { applyTagMerge } from '@mnemo/domain/taxonomy/tags.ts'
+import type { Collection, Tag } from '@mnemo/domain/taxonomy/types.ts'
+import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 
 import type {
   CollectionInput,

@@ -2,7 +2,7 @@ import {
   REPO_ACCESS_STALE_MS,
   restrictedRepoAccess,
   UNRESTRICTED_REPO_ACCESS,
-} from '@context-hub/domain/access/repoAccess.ts'
+} from '@mnemo/domain/access/repoAccess.ts'
 
 import type { Clock } from '../ports/Clock.ts'
 import type { IdentityProvider } from '../ports/IdentityProvider.ts'

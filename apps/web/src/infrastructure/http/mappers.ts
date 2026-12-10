@@ -2,22 +2,22 @@
  * Passage des DTO du contrat aux types du domaine. Les formes sont identiques (mêmes schémas Zod
  * côté serveur) ; seul l'identifiant brandé est reconstruit.
  */
-import type { ContextDraftInput } from '@context-hub/domain/context/editing.ts'
-import { toContextId, type Context } from '@context-hub/domain/context/types.ts'
+import type { ContextDraftInput } from '@mnemo/domain/context/editing.ts'
+import { toContextId, type Context } from '@mnemo/domain/context/types.ts'
 import {
   missionFromFields,
   toMissionSummary,
   type MissionDetail,
   type MissionList,
   type MissionView,
-} from '@context-hub/domain/missions/types.ts'
-import type { Collection } from '@context-hub/domain/taxonomy/types.ts'
+} from '@mnemo/domain/missions/types.ts'
+import type { Collection } from '@mnemo/domain/taxonomy/types.ts'
 import type {
   Claim,
   Workspace,
   WorkspaceDetail,
   WorkspaceList,
-} from '@context-hub/domain/workspaces/types.ts'
+} from '@mnemo/domain/workspaces/types.ts'
 
 import type {
   ContextDetail,

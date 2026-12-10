@@ -1,4 +1,4 @@
-# Déployer Context Hub sur un VPS
+# Déployer Mnémosyne sur un VPS
 
 Une instance partagée par les devs, derrière le VPN de l'entreprise, en HTTPS. Trois conteneurs
 (`docker-compose.prod.yml`) :
@@ -9,7 +9,7 @@ Une instance partagée par les devs, derrière le VPN de l'entreprise, en HTTPS.
 | `server` | API REST et MCP, une seule instance.                                 | non (réseau interne)                        |
 | `db`     | Postgres 18.                                                         | non (réseau interne, sans route sortante)   |
 
-Les secrets sont des **fichiers** (`/etc/context-hub/secrets/`), montés en lecture seule : jamais
+Les secrets sont des **fichiers** (`/etc/mnemo/secrets/`), montés en lecture seule : jamais
 dans `.env.prod`, dans l'environnement des conteneurs (`docker inspect`) ni dans les journaux.
 
 ## 1. Prérequis
@@ -47,11 +47,11 @@ capable de modifier la zone `allovoisins.com`**, le TXT est délégué à un ser
 3. **Écrire les identifiants** sur le VPS, hors du dépôt, lisibles par root seulement :
 
    ```sh
-   sudo install -d -m 0700 /etc/context-hub
-   sudo tee /etc/context-hub/acmedns.json >/dev/null <<'JSON'
+   sudo install -d -m 0700 /etc/mnemo
+   sudo tee /etc/mnemo/acmedns.json >/dev/null <<'JSON'
    {"username": "…", "password": "…", "subdomain": "…", "server_url": "https://<serveur-acme-dns>"}
    JSON
-   sudo chmod 0400 /etc/context-hub/acmedns.json
+   sudo chmod 0400 /etc/mnemo/acmedns.json
    ```
 
 Les postes n'ont rien à installer : le certificat est public (Let's Encrypt), Node et les navigateurs
@@ -74,7 +74,7 @@ Pour le dev local, une **seconde** app, avec la callback `http://localhost:5173/
 ## 4. Installation
 
 ```sh
-git clone https://github.com/allobrice/context-hub.git /opt/context-hub && cd /opt/context-hub
+git clone https://github.com/allobrice/context-hub.git /opt/mnemo && cd /opt/mnemo
 cp .env.prod.example .env.prod   # domaine, adresse côté VPN, Client ID : aucun secret
 ```
 
@@ -82,7 +82,7 @@ cp .env.prod.example .env.prod   # domaine, adresse côté VPN, Client ID : aucu
 (l'utilisateur `node` du conteneur serveur ; Postgres lit le sien en root à l'initialisation) :
 
 ```sh
-d=/etc/context-hub/secrets
+d=/etc/mnemo/secrets
 sudo install -d -o root -g 1000 -m 0750 "$d"
 openssl rand -hex 24      | sudo tee "$d/postgres_password"    >/dev/null
 openssl rand -base64 32   | sudo tee "$d/encryption_key"       >/dev/null
@@ -93,7 +93,7 @@ sudo chown root:1000 "$d"/* && sudo chmod 0440 "$d"/*
 Copier aussitôt `encryption_key` dans le gestionnaire de secrets de l'équipe, **à part** des
 sauvegardes : sans elle, une base restaurée oblige chacun à se reconnecter.
 
-Pour la première mise en route, décommenter `CONTEXT_HUB_ACME_CA` (staging Let's Encrypt) : le
+Pour la première mise en route, décommenter `MNEMO_ACME_CA` (staging Let's Encrypt) : le
 navigateur affichera un certificat non reconnu, mais une erreur de configuration DNS ne consommera
 pas le quota de production. Une fois le certificat de staging obtenu, recommenter la ligne, puis
 supprimer le volume `caddy_data` et relancer.
@@ -105,20 +105,20 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f proxy   #
 
 Le serveur applique les migrations au démarrage. Sur une base vide, aucun compte n'existe : chaque
 membre de l'org crée le sien en se connectant avec GitHub. Pour reprendre une base existante (dump
-d'un poste) et rattacher un compte à son login GitHub, voir `CONTEXT_HUB_GITHUB_LINKS`.
+d'un poste) et rattacher un compte à son login GitHub, voir `MNEMO_GITHUB_LINKS`.
 
 ## 5. Vérifications de recette
 
 - `https://mnemosyne.allovoisins.com` depuis un poste sur le VPN : certificat valide, écran de
   connexion, puis connexion GitHub.
 - Hors VPN : le nom ne résout pas, ou ne répond pas.
-- Page **Connexion MCP** : créer un jeton d'agent, l'exporter dans `CONTEXT_HUB_TOKEN`, puis dans
+- Page **Connexion MCP** : créer un jeton d'agent, l'exporter dans `MNEMO_TOKEN`, puis dans
   Claude Code (URL MCP affichée par la page, `https://…/mcp`) : `search_contexts` répond.
 - Une deuxième instance du serveur sur la même base s'arrête aussitôt :
 
   ```sh
   docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm --no-deps server
-  # → « Une autre instance du serveur Context Hub tient déjà cette base »
+  # → « Une autre instance du serveur Mnémosyne tient déjà cette base »
   ```
 
 - `curl -sk -o /dev/null -w '%{http_code}\n' -H 'Host: autre.example' https://<IP>/api/workspace`
@@ -131,7 +131,7 @@ d'un poste) et rattacher un compte à son login GitHub, voir `CONTEXT_HUB_GITHUB
 
 ## 6. Exploitation
 
-| Action                   | Commande (depuis `/opt/context-hub`)                                                                                                |
+| Action                   | Commande (depuis `/opt/mnemo`)                                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Mettre à jour            | `git pull && docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build`                                          |
 | Journaux du serveur      | `docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f server`                                                     |
@@ -147,35 +147,35 @@ redémarré), il s'arrête et Docker le relance. Ne jamais ajouter de `replicas`
 Objectifs : perte de données au plus **24 h** (RPO), remise en service en moins d'**1 h** (RTO ;
 une restauration de la base de démo prend une dizaine de secondes).
 
-| Élément                           | Où                                                                                    |
-| --------------------------------- | ------------------------------------------------------------------------------------- |
-| Dumps quotidiens (14)             | `/var/backups/context-hub/daily/`, chaque nuit vers 3 h 15 (`pg_dump`, format custom) |
-| Dumps hebdomadaires (8)           | `/var/backups/context-hub/weekly/`, le dimanche                                       |
-| Copie hors du VPS                 | `CONTEXT_HUB_BACKUP_POST_HOOK` (destination à choisir avec l'IT, chiffrée)            |
-| Clé `ENCRYPTION_KEY`, `.env.prod` | **À part** des dumps (gestionnaire de secrets) : un dump seul ne la contient pas      |
-| Vérification                      | Chaque dimanche sur le VPS (dernier dump) et en CI (`.github/workflows/backup.yml`)   |
+| Élément                           | Où                                                                                  |
+| --------------------------------- | ----------------------------------------------------------------------------------- |
+| Dumps quotidiens (14)             | `/var/backups/mnemo/daily/`, chaque nuit vers 3 h 15 (`pg_dump`, format custom)     |
+| Dumps hebdomadaires (8)           | `/var/backups/mnemo/weekly/`, le dimanche                                           |
+| Copie hors du VPS                 | `MNEMO_BACKUP_POST_HOOK` (destination à choisir avec l'IT, chiffrée)                |
+| Clé `ENCRYPTION_KEY`, `.env.prod` | **À part** des dumps (gestionnaire de secrets) : un dump seul ne la contient pas    |
+| Vérification                      | Chaque dimanche sur le VPS (dernier dump) et en CI (`.github/workflows/backup.yml`) |
 
-Les scripts (`deploy/backup/`) visent l'instance donnée par `CONTEXT_HUB_COMPOSE_ARGS`
+Les scripts (`deploy/backup/`) visent l'instance donnée par `MNEMO_COMPOSE_ARGS`
 (`-f docker-compose.prod.yml --env-file .env.prod` en production, vide pour le compose local).
 
 **Installer les timers** (une fois) :
 
 ```sh
-sudo install -d -m 0700 /var/backups/context-hub
-sudo cp deploy/backup/context-hub-*.service deploy/backup/context-hub-*.timer /etc/systemd/system/
+sudo install -d -m 0700 /var/backups/mnemo
+sudo cp deploy/backup/mnemo-*.service deploy/backup/mnemo-*.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now context-hub-backup.timer context-hub-restore-check.timer
-sudo systemctl start context-hub-backup.service   # première sauvegarde, tout de suite
-systemctl list-timers 'context-hub-*'             # prochaines exécutions
-journalctl -u context-hub-backup -u context-hub-restore-check   # résultats
+sudo systemctl enable --now mnemo-backup.timer mnemo-restore-check.timer
+sudo systemctl start mnemo-backup.service   # première sauvegarde, tout de suite
+systemctl list-timers 'mnemo-*'             # prochaines exécutions
+journalctl -u mnemo-backup -u mnemo-restore-check   # résultats
 ```
 
 **Copie hors du VPS** : un script à vous, appelé avec le chemin du dump, qui le chiffre et l'envoie
 (ex. `restic backup`, `rclone copy` vers un remote `crypt`). Le déclarer dans
-`/etc/context-hub/backup.env` (droits 0600) :
+`/etc/mnemo/backup.env` (droits 0600) :
 
 ```sh
-CONTEXT_HUB_BACKUP_POST_HOOK=/usr/local/bin/context-hub-offsite
+MNEMO_BACKUP_POST_HOOK=/usr/local/bin/mnemo-offsite
 ```
 
 Son échec fait échouer la sauvegarde (visible dans `systemctl --failed`) ; le dump local reste.
@@ -183,56 +183,56 @@ Son échec fait échouer la sauvegarde (visible dans `systemctl --failed`) ; le 
 **Vérifier un dump** sans toucher à l'instance (Postgres jetable, migrations, comptes par table) :
 
 ```sh
-deploy/backup/restore-check.sh /var/backups/context-hub              # le plus récent
-deploy/backup/restore-check.sh /var/backups/context-hub/weekly/context-hub-….dump
+deploy/backup/restore-check.sh /var/backups/mnemo              # le plus récent
+deploy/backup/restore-check.sh /var/backups/mnemo/weekly/mnemo-….dump
 ```
 
 **Restaurer** (remplace la base ; une sauvegarde de la base actuelle est faite avant) :
 
 ```sh
-export CONTEXT_HUB_COMPOSE_ARGS="-f docker-compose.prod.yml --env-file .env.prod"
-export CONTEXT_HUB_BACKUP_DIR=/var/backups/context-hub
-deploy/backup/restore.sh --yes /var/backups/context-hub/daily/context-hub-….dump
+export MNEMO_COMPOSE_ARGS="-f docker-compose.prod.yml --env-file .env.prod"
+export MNEMO_BACKUP_DIR=/var/backups/mnemo
+deploy/backup/restore.sh --yes /var/backups/mnemo/daily/mnemo-….dump
 ```
 
 Le serveur est arrêté pendant l'opération puis relancé (migrations au démarrage). Avec un autre
-`.env.prod` (VPS reconstruit), reprendre **la même** `CONTEXT_HUB_ENCRYPTION_KEY` : sinon les
+`.env.prod` (VPS reconstruit), reprendre **la même** `MNEMO_ENCRYPTION_KEY` : sinon les
 refresh tokens GitHub stockés sont illisibles, et chacun doit se reconnecter.
 
-**Sur un poste** (compose local) : `CONTEXT_HUB_BACKUP_DIR=~/context-hub-backups
+**Sur un poste** (compose local) : `MNEMO_BACKUP_DIR=~/mnemo-backups
 deploy/backup/backup.sh` ; la vérification demande l'image locale
-(`CONTEXT_HUB_SERVER_IMAGE=context-hub-server:local`).
+(`MNEMO_SERVER_IMAGE=mnemo-server:local`).
 
 ## 8. Secrets : inventaire et rotation
 
-| Secret                    | Fichier (`/etc/context-hub/secrets/`) | Effet d'une fuite                             | Rotation                                    |
-| ------------------------- | ------------------------------------- | --------------------------------------------- | ------------------------------------------- |
-| Mot de passe Postgres     | `postgres_password`                   | Base lisible depuis le réseau interne         | Script, sans coupure notable                |
-| Secret de la GitHub App   | `github_client_secret`                | Usurpation de l'app (échange de codes)        | Deux secrets possibles côté GitHub          |
-| Clé de chiffrement        | `encryption_key`                      | Refresh tokens GitHub lisibles (avec un dump) | Ancienne clé en lecture, rechiffrement auto |
-| Identifiants acme-dns     | `/etc/context-hub/acmedns.json`       | Émission de certificats pour le sous-domaine  | Nouvel enregistrement acme-dns + CNAME      |
-| Jetons d'agent (`chub_…`) | base (hash seulement)                 | Accès agent au nom de son propriétaire        | Révocation dans l'UI, nouveau jeton         |
-| Sessions de l'UI          | base (hash seulement)                 | Session volée jusqu'à expiration (8 h / 7 j)  | Déconnexion forcée                          |
+| Secret                     | Fichier (`/etc/mnemo/secrets/`) | Effet d'une fuite                             | Rotation                                    |
+| -------------------------- | ------------------------------- | --------------------------------------------- | ------------------------------------------- |
+| Mot de passe Postgres      | `postgres_password`             | Base lisible depuis le réseau interne         | Script, sans coupure notable                |
+| Secret de la GitHub App    | `github_client_secret`          | Usurpation de l'app (échange de codes)        | Deux secrets possibles côté GitHub          |
+| Clé de chiffrement         | `encryption_key`                | Refresh tokens GitHub lisibles (avec un dump) | Ancienne clé en lecture, rechiffrement auto |
+| Identifiants acme-dns      | `/etc/mnemo/acmedns.json`       | Émission de certificats pour le sous-domaine  | Nouvel enregistrement acme-dns + CNAME      |
+| Jetons d'agent (`mnemo_…`) | base (hash seulement)           | Accès agent au nom de son propriétaire        | Révocation dans l'UI, nouveau jeton         |
+| Sessions de l'UI           | base (hash seulement)           | Session volée jusqu'à expiration (8 h / 7 j)  | Déconnexion forcée                          |
 
-Toutes les commandes se lancent depuis `/opt/context-hub`, avec :
+Toutes les commandes se lancent depuis `/opt/mnemo`, avec :
 
 ```sh
-export CONTEXT_HUB_COMPOSE_ARGS="-f docker-compose.prod.yml --env-file .env.prod"
-alias dc="docker compose $CONTEXT_HUB_COMPOSE_ARGS"
+export MNEMO_COMPOSE_ARGS="-f docker-compose.prod.yml --env-file .env.prod"
+alias dc="docker compose $MNEMO_COMPOSE_ARGS"
 ```
 
 **Mot de passe Postgres** (tiré au hasard, `ALTER ROLE`, fichier réécrit en place, serveur relancé) :
 
 ```sh
-sudo env CONTEXT_HUB_SECRETS_DIR=/etc/context-hub/secrets \
-  CONTEXT_HUB_COMPOSE_ARGS="$CONTEXT_HUB_COMPOSE_ARGS" \
+sudo env MNEMO_SECRETS_DIR=/etc/mnemo/secrets \
+  MNEMO_COMPOSE_ARGS="$MNEMO_COMPOSE_ARGS" \
   deploy/secrets/rotate-postgres-password.sh
 ```
 
 **Secret de la GitHub App** (aucune coupure) :
 
 1. GitHub → l'app → **Generate a new client secret** (l'ancien reste valide).
-2. Le réécrire **en place** : `sudo tee /etc/context-hub/secrets/github_client_secret >/dev/null`.
+2. Le réécrire **en place** : `sudo tee /etc/mnemo/secrets/github_client_secret >/dev/null`.
 3. `dc restart server`, puis se connecter à l'UI pour vérifier.
 4. GitHub → supprimer l'ancien secret.
 
@@ -240,7 +240,7 @@ sudo env CONTEXT_HUB_SECRETS_DIR=/etc/context-hub/secrets \
 
 1. `sudo mv` de `encryption_key` vers `encryption_key_previous` dans le dossier des secrets, puis une
    nouvelle clé : `openssl rand -base64 32 | sudo tee …/encryption_key`, droits `root:1000 0440`.
-2. Dans `.env.prod`, décommenter `CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS_FILE`, puis
+2. Dans `.env.prod`, décommenter `MNEMO_ENCRYPTION_KEY_PREVIOUS_FILE`, puis
    `dc up -d server`. L'ancienne clé ne sert plus qu'à lire.
 3. Attendre une vérification d'appartenance (toutes les heures) : chaque refresh token est
    rechiffré avec la nouvelle clé. Vérifier dans `dc logs server` qu'`auth.maintenance` ne compte
@@ -275,7 +275,7 @@ contenu : ils se partagent sans précaution.
 
 ## 9. Ce que le déploiement garantit
 
-- **HTTPS seulement** : le serveur refuse de démarrer si `CONTEXT_HUB_WEB_ORIGIN` n'est pas en
+- **HTTPS seulement** : le serveur refuse de démarrer si `MNEMO_WEB_ORIGIN` n'est pas en
   `https://` hors de la machine locale. HSTS sur le frontal.
 - **`Host` validé sur `/api` et `/mcp`** : seul le nom du déploiement est accepté (DNS rebinding,
   requêtes adressées à un autre nom). La sonde de santé `/api/health` reste ouverte.

@@ -1,4 +1,4 @@
-/** Repo git `owner/name`, comme l'en-tête `X-Context-Hub-Repo` et le remote déduit par le plugin. */
+/** Repo git `owner/name`, comme l'en-tête `X-Mnemo-Repo` et le remote déduit par le plugin. */
 export const REPO_PATTERN = /^[\w.-]+\/[\w.-]+$/
 
 /** Longueur maximale d'un chemin (ou d'une zone) relatif à la racine d'un repo. */

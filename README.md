@@ -1,8 +1,8 @@
-# Context Hub
+# Mnémosyne
 
 **Français** | [English](README.en.md)
 
-Context Hub centralise des **contextes** : des documents Markdown réutilisables, versionnés et
+Mnémosyne centralise des **contextes** : des documents Markdown réutilisables, versionnés et
 partagés (conventions de code, règles d'architecture, procédures…), que les sessions **Claude Code**
 lisent via un serveur **MCP**. Il coordonne aussi plusieurs sessions Claude Code qui travaillent en
 même temps sur un même sujet grâce aux **Workspaces** : un journal partagé et des zones de code
@@ -35,7 +35,7 @@ sessions ouvrières après validation humaine.
 
 ## À quoi ça sert
 
-| Problème                                                                                               | Réponse de Context Hub                                                                                                               |
+| Problème                                                                                               | Réponse de Mnémosyne                                                                                                                 |
 | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Les conventions d'équipe sont recopiées dans chaque repo ou chaque prompt, et divergent avec le temps. | Un contexte est écrit **une fois**, publié, puis lu par toutes les sessions Claude Code via MCP.                                     |
 | Un contexte modifié change le comportement de l'agent sans qu'on le sache.                             | Chaque publication crée une **version immuable** ; on peut figer une version (`…@4`).                                                |
@@ -46,7 +46,7 @@ sessions ouvrières après validation humaine.
 Exemple, dans un prompt Claude Code :
 
 ```text
-Applique @context-hub:context://nuxt/conventions-nuxt-4 à ce composant.
+Applique @mnemo:context://nuxt/conventions-nuxt-4 à ce composant.
 ```
 
 ## Fonctionnalités
@@ -111,13 +111,13 @@ Applique @context-hub:context://nuxt/conventions-nuxt-4 à ce composant.
 - **Prise atomique** : une seule session gagne ; la réservation dure 30 min et se prolonge à chaque
   prompt avec le plugin (sans lui, seulement à chaque appel d'un outil `mission_*`).
 
-### Plugin Claude Code `context-hub`
+### Plugin Claude Code `mnemo`
 
-- Commandes de workspace : `/context-hub:join`, `/context-hub:new`, `/context-hub:status` et
-  `/context-hub:leave`.
-- Commandes de mission : `/context-hub:next [tag…]`, `/context-hub:take <slug>`,
-  `/context-hub:missions`, `/context-hub:mission-create`, et le **mode ouvrier**
-  `/context-hub:worker <lot> <tag>` (`/context-hub:worker stop` pour le fermer).
+- Commandes de workspace : `/mnemo:join`, `/mnemo:new`, `/mnemo:status` et
+  `/mnemo:leave`.
+- Commandes de mission : `/mnemo:next [tag…]`, `/mnemo:take <slug>`,
+  `/mnemo:missions`, `/mnemo:mission-create`, et le **mode ouvrier**
+  `/mnemo:worker <lot> <tag>` (`/mnemo:worker stop` pour le fermer).
 - Hooks :
   - à la reprise d'une session : résumé du workspace ;
   - à chaque prompt : synchronisation des nouvelles entrées ;
@@ -128,7 +128,7 @@ Applique @context-hub:context://nuxt/conventions-nuxt-4 à ce composant.
   (session mère).
 - **Orchestration d'une feature multi-plateformes** : une session mère découpe la feature en un lot
   de missions avec prérequis, rattaché au workspace de la feature ; un humain valide le lot dans
-  l'UI ; dans chaque repo, l'utilisateur **tape** `/context-hub:worker <lot> <tag>` et la session
+  l'UI ; dans chaque repo, l'utilisateur **tape** `/mnemo:worker <lot> <tag>` et la session
   déroule les missions validées de sa plateforme avec ce seul accord (PR sans fusion).
 
 Détails : [`packages/claude-plugin/README.md`](packages/claude-plugin/README.md).
@@ -181,8 +181,8 @@ vivant ne disparaît** (une mission à valider, prête ou en cours, le journal d
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `apps/web`               | UI React. Deux sources de données : `memory` (fixtures, sans serveur) ou `http` (API du serveur). Couches `ui → application → domain` et `infrastructure → application`. |
 | `apps/server`            | Serveur Node (Hono) : API REST `/api`, serveur MCP `/mcp`, persistance Postgres (Drizzle), maintenance horaire des workspaces et des missions.                           |
-| `packages/domain`        | `@context-hub/domain` : types, schémas zod et règles métier pures (scan, versions, claims, digest…), fixtures de démo. Seule dépendance : `zod`.                         |
-| `packages/claude-plugin` | Plugin Claude Code `context-hub` : JavaScript ESM sans aucune dépendance, exécuté par `node` dans les repos des utilisateurs.                                            |
+| `packages/domain`        | `@mnemo/domain` : types, schémas zod et règles métier pures (scan, versions, claims, digest…), fixtures de démo. Seule dépendance : `zod`.                               |
+| `packages/claude-plugin` | Plugin Claude Code `mnemo` : JavaScript ESM sans aucune dépendance, exécuté par `node` dans les repos des utilisateurs.                                                  |
 | `design-kit/`            | Référence de design en lecture seule : `SPEC.md` (source de vérité), 39 maquettes PNG et HTML, tokens.                                                                   |
 
 Règles :
@@ -223,7 +223,7 @@ Idéal pour découvrir l'UI : les données sont les fixtures des maquettes, et l
 
 ```sh
 pnpm install
-pnpm --filter @context-hub/web dev     # http://localhost:5173
+pnpm --filter @mnemo/web dev     # http://localhost:5173
 ```
 
 Sans `apps/web/.env.local`, la source de données est `memory`. Le paramètre d'URL `?mock=` reproduit
@@ -272,16 +272,16 @@ que sur `127.0.0.1`.
    docker compose exec server node --import tsx src/infrastructure/db/cli/init.ts   # base vide
    ```
 
-   La commande affiche un **jeton d'API** (`chub_…`) **une seule fois** : seul son hash est stocké.
+   La commande affiche un **jeton d'API** (`mnemo_…`) **une seule fois** : seul son hash est stocké.
    Jeton perdu : `docker compose exec server node --import tsx src/infrastructure/db/cli/token.ts`
    en émet un nouveau, sans toucher aux données. Vous venez d'une base SQLite ? Voir
    [Migrer depuis SQLite](#migrer-depuis-sqlite) au lieu de cette étape.
 
 4. **Ouvrir l'UI** : `docker compose up -d web`, puis se connecter. En local, la connexion de dev
-   (`CONTEXT_HUB_AUTH_DEV_LOGIN=1`, présente dans `.env.example`) ouvre une session sur un compte de
+   (`MNEMO_AUTH_DEV_LOGIN=1`, présente dans `.env.example`) ouvre une session sur un compte de
    la base (`brice` après `db:seed` ou `db:init`) ; en équipe, la connexion GitHub (voir
-   `CONTEXT_HUB_GITHUB_*`). Le jeton affiché à l'étape 3 sert aux sessions Claude Code
-   (`CONTEXT_HUB_TOKEN`), pas à l'UI.
+   `MNEMO_GITHUB_*`). Le jeton affiché à l'étape 3 sert aux sessions Claude Code
+   (`MNEMO_TOKEN`), pas à l'UI.
 
    - UI : <http://127.0.0.1:8080> (utiliser `127.0.0.1`, pas `localhost` : c'est l'origine autorisée
      pour les modifications)
@@ -294,7 +294,7 @@ que sur `127.0.0.1`.
    curl http://127.0.0.1:8787/api/health   # {"status":"ok"}
    ```
 
-Les données vivent dans le volume Docker `context-hub_pgdata` : `docker compose down` puis `up -d`
+Les données vivent dans le volume Docker `mnemo_pgdata` : `docker compose down` puis `up -d`
 les conserve. `docker compose down -v` **supprime** le volume, donc toutes les données.
 
 ### Option C : développement (rechargement à chaud)
@@ -303,11 +303,11 @@ Postgres en conteneur, serveur et front lancés par `pnpm dev` :
 
 1. `pnpm install`, puis `cp .env.example .env` (mot de passe Postgres, comme en option B).
 2. `docker compose up -d db` : Postgres seul, publié sur `127.0.0.1:5432`.
-3. `pnpm --filter @context-hub/server db:seed` (ou `db:init`) : le jeton d'agent s'affiche une fois
-   (`CONTEXT_HUB_TOKEN`, pour Claude Code).
+3. `pnpm --filter @mnemo/server db:seed` (ou `db:init`) : le jeton d'agent s'affiche une fois
+   (`MNEMO_TOKEN`, pour Claude Code).
 4. Front : `cp apps/web/.env.example apps/web/.env.local`, puis `VITE_DATA_SOURCE=http`.
 5. `pnpm dev` : UI sur <http://localhost:5173> (« Connexion de dev » avec `brice`, grâce à
-   `CONTEXT_HUB_AUTH_DEV_LOGIN=1` dans `.env`), API et MCP sur `:8787`.
+   `MNEMO_AUTH_DEV_LOGIN=1` dans `.env`), API et MCP sur `:8787`.
 
 Le conteneur `server` et `pnpm dev` utilisent le même port (8787) : arrêter l'un avant
 de lancer l'autre (`docker compose stop server web`).
@@ -322,57 +322,57 @@ par défaut.
 Copié de `.env.example`, ignoré par git. Lu par `docker compose`, et par les scripts du serveur lancés
 depuis l'hôte (`pnpm dev`, `db:*`).
 
-| Variable                     | Défaut               | Rôle                                                                          |
-| ---------------------------- | -------------------- | ----------------------------------------------------------------------------- |
-| `POSTGRES_PASSWORD`          | (obligatoire)        | Mot de passe Postgres. Sans caractère spécial d'URL (`openssl rand -hex 24`). |
-| `POSTGRES_USER`              | `context_hub`        | Utilisateur Postgres.                                                         |
-| `POSTGRES_DB`                | `context_hub`        | Base Postgres.                                                                |
-| `POSTGRES_PORT`              | `5432`               | Port publié sur `127.0.0.1` de l'hôte.                                        |
-| `DATABASE_URL`               | (obligatoire)        | Base vue depuis l'hôte (`…@127.0.0.1:5432/…`), pour les scripts `pnpm`.       |
-| `CONTEXT_HUB_WEB_PORT`       | `8080`               | Port de l'UI conteneurisée (et origine autorisée par le serveur).             |
-| `CONTEXT_HUB_WORKSPACE_NAME` | `Espace AlloVoisins` | Nom de l'espace affiché dans l'UI.                                            |
+| Variable               | Défaut               | Rôle                                                                          |
+| ---------------------- | -------------------- | ----------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`    | (obligatoire)        | Mot de passe Postgres. Sans caractère spécial d'URL (`openssl rand -hex 24`). |
+| `POSTGRES_USER`        | `mnemo`              | Utilisateur Postgres.                                                         |
+| `POSTGRES_DB`          | `mnemo`              | Base Postgres.                                                                |
+| `POSTGRES_PORT`        | `5432`               | Port publié sur `127.0.0.1` de l'hôte.                                        |
+| `DATABASE_URL`         | (obligatoire)        | Base vue depuis l'hôte (`…@127.0.0.1:5432/…`), pour les scripts `pnpm`.       |
+| `MNEMO_WEB_PORT`       | `8080`               | Port de l'UI conteneurisée (et origine autorisée par le serveur).             |
+| `MNEMO_WORKSPACE_NAME` | `Espace AlloVoisins` | Nom de l'espace affiché dans l'UI.                                            |
 
 ### Serveur : `apps/server/.env.local`
 
 > Hors conteneur, le serveur lit le `.env` racine puis `apps/server/.env.local` (qui l'emporte). Dans le
 > conteneur, `docker-compose.yml` fournit ces variables.
 
-| Variable                                                           | Défaut                  | Rôle                                                                                                      |
-| ------------------------------------------------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                     | (obligatoire)           | Base Postgres (`postgres://utilisateur:mot-de-passe@hôte:port/base`).                                     |
-| `CONTEXT_HUB_HOST`                                                 | `127.0.0.1`             | Interface d'écoute (locale uniquement par défaut).                                                        |
-| `CONTEXT_HUB_PORT`                                                 | `8787`                  | Port HTTP.                                                                                                |
-| `CONTEXT_HUB_WEB_ORIGIN`                                           | `http://localhost:5173` | Seule origine autorisée par CORS sur `/api`. `https://` obligatoire hors de la machine locale.            |
-| `CONTEXT_HUB_WORKSPACE_NAME`                                       | `Espace AlloVoisins`    | Nom de l'espace affiché dans l'UI.                                                                        |
-| `CONTEXT_HUB_ALLOWED_HOSTS`                                        | hôte du front           | Hôtes acceptés dans le header `Host` sur `/api` et `/mcp` (DNS rebinding). Local : noms loopback.         |
-| `CONTEXT_HUB_GITHUB_CLIENT_ID`, `CONTEXT_HUB_GITHUB_CLIENT_SECRET` | (aucun)                 | GitHub App de connexion de l'UI. Avec `CONTEXT_HUB_GITHUB_ORG` et `CONTEXT_HUB_ENCRYPTION_KEY`.           |
-| `CONTEXT_HUB_GITHUB_ORG`                                           | (aucun)                 | Org dont il faut être membre actif (ex. `AlloVoisins`).                                                   |
-| `CONTEXT_HUB_GITHUB_TEAM`                                          | (aucun)                 | Slug d'une team de l'org pour restreindre l'accès (facultatif).                                           |
-| `CONTEXT_HUB_GITHUB_LINKS`                                         | (vide)                  | Comptes existants à rattacher au premier login : `brice=allobrice,…` (identifiant=login GitHub).          |
-| `CONTEXT_HUB_ENCRYPTION_KEY`                                       | (aucun)                 | Clé AES-256 des refresh tokens GitHub stockés (`openssl rand -base64 32`), hors base et hors sauvegardes. |
-| `CONTEXT_HUB_AUTH_DEV_LOGIN`                                       | (vide)                  | `1` : connexion de dev sans GitHub (`POST /api/auth/dev-login`), refusée hors front http loopback.        |
-| `CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS`                              | (aucun)                 | Rotation : anciennes clés (base64, virgules), en lecture seule le temps du rechiffrement.                 |
-| `…_FILE`                                                           | (aucun)                 | Secret lu dans un fichier : `CONTEXT_HUB_GITHUB_CLIENT_SECRET`, `CONTEXT_HUB_ENCRYPTION_KEY(_PREVIOUS)`.  |
-| `CONTEXT_HUB_DATABASE_PASSWORD_FILE`                               | (aucun)                 | Mot de passe de `DATABASE_URL` lu dans un fichier (l'URL n'en porte alors pas).                           |
+| Variable                                               | Défaut                  | Rôle                                                                                                      |
+| ------------------------------------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                         | (obligatoire)           | Base Postgres (`postgres://utilisateur:mot-de-passe@hôte:port/base`).                                     |
+| `MNEMO_HOST`                                           | `127.0.0.1`             | Interface d'écoute (locale uniquement par défaut).                                                        |
+| `MNEMO_PORT`                                           | `8787`                  | Port HTTP.                                                                                                |
+| `MNEMO_WEB_ORIGIN`                                     | `http://localhost:5173` | Seule origine autorisée par CORS sur `/api`. `https://` obligatoire hors de la machine locale.            |
+| `MNEMO_WORKSPACE_NAME`                                 | `Espace AlloVoisins`    | Nom de l'espace affiché dans l'UI.                                                                        |
+| `MNEMO_ALLOWED_HOSTS`                                  | hôte du front           | Hôtes acceptés dans le header `Host` sur `/api` et `/mcp` (DNS rebinding). Local : noms loopback.         |
+| `MNEMO_GITHUB_CLIENT_ID`, `MNEMO_GITHUB_CLIENT_SECRET` | (aucun)                 | GitHub App de connexion de l'UI. Avec `MNEMO_GITHUB_ORG` et `MNEMO_ENCRYPTION_KEY`.                       |
+| `MNEMO_GITHUB_ORG`                                     | (aucun)                 | Org dont il faut être membre actif (ex. `AlloVoisins`).                                                   |
+| `MNEMO_GITHUB_TEAM`                                    | (aucun)                 | Slug d'une team de l'org pour restreindre l'accès (facultatif).                                           |
+| `MNEMO_GITHUB_LINKS`                                   | (vide)                  | Comptes existants à rattacher au premier login : `brice=allobrice,…` (identifiant=login GitHub).          |
+| `MNEMO_ENCRYPTION_KEY`                                 | (aucun)                 | Clé AES-256 des refresh tokens GitHub stockés (`openssl rand -base64 32`), hors base et hors sauvegardes. |
+| `MNEMO_AUTH_DEV_LOGIN`                                 | (vide)                  | `1` : connexion de dev sans GitHub (`POST /api/auth/dev-login`), refusée hors front http loopback.        |
+| `MNEMO_ENCRYPTION_KEY_PREVIOUS`                        | (aucun)                 | Rotation : anciennes clés (base64, virgules), en lecture seule le temps du rechiffrement.                 |
+| `…_FILE`                                               | (aucun)                 | Secret lu dans un fichier : `MNEMO_GITHUB_CLIENT_SECRET`, `MNEMO_ENCRYPTION_KEY(_PREVIOUS)`.              |
+| `MNEMO_DATABASE_PASSWORD_FILE`                         | (aucun)                 | Mot de passe de `DATABASE_URL` lu dans un fichier (l'URL n'en porte alors pas).                           |
 
 ### Front : `apps/web/.env.local`
 
-| Variable                 | Défaut                  | Rôle                                                                           |
-| ------------------------ | ----------------------- | ------------------------------------------------------------------------------ |
-| `VITE_DATA_SOURCE`       | `memory`                | `memory` (fixtures, `?mock=*`) ou `http` (API du serveur via le proxy `/api`). |
-| `VITE_MCP_URL`           | (placeholder `[HÔTE]`)  | URL du serveur MCP affichée dans « Utiliser dans Claude Code ».                |
-| `CONTEXT_HUB_API_TARGET` | `http://127.0.0.1:8787` | Cible du proxy `/api`.                                                         |
+| Variable           | Défaut                  | Rôle                                                                           |
+| ------------------ | ----------------------- | ------------------------------------------------------------------------------ |
+| `VITE_DATA_SOURCE` | `memory`                | `memory` (fixtures, `?mock=*`) ou `http` (API du serveur via le proxy `/api`). |
+| `VITE_MCP_URL`     | (placeholder `[HÔTE]`)  | URL du serveur MCP affichée dans « Utiliser dans Claude Code ».                |
+| `MNEMO_API_TARGET` | `http://127.0.0.1:8787` | Cible du proxy `/api`.                                                         |
 
 Vite ne lit ces variables qu'au démarrage : relancer `pnpm dev` après une modification.
 
 ### Claude Code et plugin : variables du shell
 
-| Variable                | Défaut                  | Rôle                                                                                    |
-| ----------------------- | ----------------------- | --------------------------------------------------------------------------------------- |
-| `CONTEXT_HUB_TOKEN`     | (aucun)                 | Jeton d'API envoyé en `Authorization: Bearer` par le serveur MCP et les hooks.          |
-| `CONTEXT_HUB_URL`       | `http://127.0.0.1:8787` | URL du serveur, sans `/mcp`.                                                            |
-| `CONTEXT_HUB_FAIL_MODE` | `open`                  | Serveur injoignable lors d'une écriture : `open` avertit sans bloquer, `closed` bloque. |
-| `CONTEXT_HUB_REPO`      | (déduit de git)         | Repo `org/nom` de la session ; sinon `git remote get-url origin`.                       |
+| Variable          | Défaut                  | Rôle                                                                                    |
+| ----------------- | ----------------------- | --------------------------------------------------------------------------------------- |
+| `MNEMO_TOKEN`     | (aucun)                 | Jeton d'API envoyé en `Authorization: Bearer` par le serveur MCP et les hooks.          |
+| `MNEMO_URL`       | `http://127.0.0.1:8787` | URL du serveur, sans `/mcp`.                                                            |
+| `MNEMO_FAIL_MODE` | `open`                  | Serveur injoignable lors d'une écriture : `open` avertit sans bloquer, `closed` bloque. |
+| `MNEMO_REPO`      | (déduit de git)         | Repo `org/nom` de la session ; sinon `git remote get-url origin`.                       |
 
 ## Brancher Claude Code
 
@@ -381,17 +381,17 @@ affiché une seule fois, révocable à tout moment). En local, `db:token` en ém
 ensuite dans le shell qui lance Claude Code (ex. `~/.zshrc`), jamais dans un fichier versionné :
 
 ```sh
-export CONTEXT_HUB_TOKEN=chub_…
+export MNEMO_TOKEN=mnemo_…
 ```
 
 La connexion se fait **une fois pour toutes** : Claude Code relit sa configuration MCP à chaque
 démarrage. Trois façons de la déclarer :
 
-| Méthode                            | Portée                              | Jeton                                 | Apporte                                |
-| ---------------------------------- | ----------------------------------- | ------------------------------------- | -------------------------------------- |
-| **Plugin `context-hub`** (conseil) | toutes les sessions, tous les repos | lu dans l'environnement, jamais écrit | MCP, commandes `/context-hub:*`, hooks |
-| `.mcp.json` de projet              | un repo (à recopier dans chacun)    | lu dans l'environnement, jamais écrit | MCP seul                               |
-| `claude mcp add --scope user`      | toutes les sessions, tous les repos | écrit en clair dans `~/.claude.json`  | MCP seul                               |
+| Méthode                       | Portée                              | Jeton                                 | Apporte                          |
+| ----------------------------- | ----------------------------------- | ------------------------------------- | -------------------------------- |
+| **Plugin `mnemo`** (conseil)  | toutes les sessions, tous les repos | lu dans l'environnement, jamais écrit | MCP, commandes `/mnemo:*`, hooks |
+| `.mcp.json` de projet         | un repo (à recopier dans chacun)    | lu dans l'environnement, jamais écrit | MCP seul                         |
+| `claude mcp add --scope user` | toutes les sessions, tous les repos | écrit en clair dans `~/.claude.json`  | MCP seul                         |
 
 **Recommandation : le plugin** (voir [Workspaces (plugin)](#workspaces-plugin)). Une seule
 installation, rien à refaire quand le jeton change, et toute la surface d'un coup. Le `.mcp.json`
@@ -401,8 +401,8 @@ deux méthodes : le serveur serait déclaré deux fois.
 À chaque utilisation, quelle que soit la méthode, il reste seulement :
 
 1. le serveur lancé sur `:8787` (`docker compose up -d`, ou `pnpm dev`) ;
-2. `CONTEXT_HUB_TOKEN` exporté (une ligne dans `~/.zshrc` suffit) ;
-3. si le serveur démarre après Claude Code : `/mcp`, puis reconnecter `context-hub` (ou relancer
+2. `MNEMO_TOKEN` exporté (une ligne dans `~/.zshrc` suffit) ;
+3. si le serveur démarre après Claude Code : `/mcp`, puis reconnecter `mnemo` (ou relancer
    `claude`).
 
 ### Lire les contextes (MCP seul)
@@ -413,10 +413,10 @@ Option 1, un `.mcp.json` de projet, où Claude Code développe `${VAR}` à l'ex�
 ```json
 {
   "mcpServers": {
-    "context-hub": {
+    "mnemo": {
       "type": "http",
-      "url": "${CONTEXT_HUB_URL:-http://127.0.0.1:8787}/mcp",
-      "headers": { "Authorization": "Bearer ${CONTEXT_HUB_TOKEN}" }
+      "url": "${MNEMO_URL:-http://127.0.0.1:8787}/mcp",
+      "headers": { "Authorization": "Bearer ${MNEMO_TOKEN}" }
     }
   }
 }
@@ -426,8 +426,8 @@ Option 2, la commande ci-dessous. Attention : le shell développe la variable, e
 écrit en clair dans `~/.claude.json`.
 
 ```sh
-claude mcp add --transport http --scope user context-hub http://127.0.0.1:8787/mcp \
-  --header "Authorization: Bearer $CONTEXT_HUB_TOKEN"
+claude mcp add --transport http --scope user mnemo http://127.0.0.1:8787/mcp \
+  --header "Authorization: Bearer $MNEMO_TOKEN"
 ```
 
 Surface MCP :
@@ -438,7 +438,7 @@ Surface MCP :
 - ressource `workspace://{slug}` ;
 - outils `mission_create`, `mission_list`, `mission_take`, `mission_freshness`, `mission_complete`,
   `mission_drop` et `mission_release` ;
-- prompts MCP : les contextes publiés comme « modèle réutilisable » (`/mcp__context-hub__<slug>`).
+- prompts MCP : les contextes publiés comme « modèle réutilisable » (`/mcp__mnemo__<slug>`).
 
 Le détail, et un test avec MCP Inspector, sont dans
 [`apps/server/README.md`](apps/server/README.md).
@@ -449,32 +449,32 @@ Dans Claude Code :
 
 ```text
 /plugin marketplace add allobrice/context-hub
-/plugin install context-hub@context-hub
+/plugin install mnemo@mnemo
 ```
 
-Le plugin suit la branche `main` du dépôt (mise à jour : `/plugin marketplace update context-hub`,
+Le plugin suit la branche `main` du dépôt (mise à jour : `/plugin marketplace update mnemo`,
 puis `/plugin`). Pour développer le plugin : `claude --plugin-dir packages/claude-plugin` (voir
 [son README](packages/claude-plugin/README.md)).
 
 Le plugin déclare lui-même le serveur MCP : retirer une éventuelle entrée manuelle
-(`claude mcp remove context-hub`). Ensuite :
+(`claude mcp remove mnemo`). Ensuite :
 
 ```text
-/context-hub:new "Migration auth" web-1     # crée un workspace et le rejoint
-/context-hub:join migration-auth api-1      # depuis une autre session
-/context-hub:status
-/context-hub:leave
+/mnemo:new "Migration auth" web-1     # crée un workspace et le rejoint
+/mnemo:join migration-auth api-1      # depuis une autre session
+/mnemo:status
+/mnemo:leave
 ```
 
 Missions et feature multi-plateformes :
 
 ```text
-/context-hub:missions                       # file des missions du repo courant
-/context-hub:take perf-lcp-carrousel        # prendre une mission (accord demandé avant d'agir)
-/context-hub:next perf                      # prendre la prochaine mission prête du tag « perf »
+/mnemo:missions                       # file des missions du repo courant
+/mnemo:take perf-lcp-carrousel        # prendre une mission (accord demandé avant d'agir)
+/mnemo:next perf                      # prendre la prochaine mission prête du tag « perf »
 « découpe la feature Badge vérifié pour l'API, le web et iOS »   # session mère : lot à valider
-/context-hub:worker badge-verifie web       # dans le repo web, après validation du lot dans l'UI
-/context-hub:worker stop
+/mnemo:worker badge-verifie web       # dans le repo web, après validation du lot dans l'UI
+/mnemo:worker stop
 ```
 
 Installation, hooks, mode ouvrier et limites :
@@ -504,16 +504,16 @@ moment-là).
 ## Base de données
 
 Postgres 18 via Drizzle (`drizzle-orm/node-postgres`), dans le service `db` du `docker compose`
-(volume nommé `context-hub_pgdata`, collation `C.UTF-8`, port publié sur `127.0.0.1:5432`).
+(volume nommé `mnemo_pgdata`, collation `C.UTF-8`, port publié sur `127.0.0.1:5432`).
 
-| Commande (préfixe `pnpm --filter @context-hub/server`) | Rôle                                                                                                                                                                                       |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `db:init`                                              | Migre puis prépare une base **vide** et affiche un jeton. Refuse une base qui contient déjà des données.                                                                                   |
-| `db:seed`                                              | Migre puis charge les données de démo des maquettes et affiche un jeton. Base vide uniquement.                                                                                             |
-| `db:token`                                             | Émet un **nouveau** jeton pour un utilisateur d'une base existante (`--user`, défaut `brice` ; `--label` ; `--expires 90d` ou `never`, défaut `never`). Les autres jetons restent valides. |
-| `db:migrate`                                           | Applique les migrations (`apps/server/drizzle/`).                                                                                                                                          |
-| `db:generate`                                          | Génère une migration après modification du schéma Drizzle.                                                                                                                                 |
-| `db:import-sqlite`                                     | Importe une base SQLite de Context Hub (voir [Migrer depuis SQLite](#migrer-depuis-sqlite)).                                                                                               |
+| Commande (préfixe `pnpm --filter @mnemo/server`) | Rôle                                                                                                                                                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `db:init`                                        | Migre puis prépare une base **vide** et affiche un jeton. Refuse une base qui contient déjà des données.                                                                                   |
+| `db:seed`                                        | Migre puis charge les données de démo des maquettes et affiche un jeton. Base vide uniquement.                                                                                             |
+| `db:token`                                       | Émet un **nouveau** jeton pour un utilisateur d'une base existante (`--user`, défaut `brice` ; `--label` ; `--expires 90d` ou `never`, défaut `never`). Les autres jetons restent valides. |
+| `db:migrate`                                     | Applique les migrations (`apps/server/drizzle/`).                                                                                                                                          |
+| `db:generate`                                    | Génère une migration après modification du schéma Drizzle.                                                                                                                                 |
+| `db:import-sqlite`                               | Importe une base SQLite de Mnémosyne (voir [Migrer depuis SQLite](#migrer-depuis-sqlite)).                                                                                                 |
 
 - Ces scripts visent `DATABASE_URL` (le `.env` racine). Dans le conteneur du serveur :
   `docker compose exec server node --import tsx src/infrastructure/db/cli/<init|seed|token|migrate>.ts`.
@@ -521,13 +521,13 @@ Postgres 18 via Drizzle (`drizzle-orm/node-postgres`), dans le service `db` du `
 - Une tâche horaire ferme les workspaces inactifs depuis 30 jours et purge les claims expirés.
 - **Repartir de zéro** : `docker compose down -v` (supprime le volume, donc **toutes** les données),
   `docker compose up -d`, puis `db:init` ou `db:seed`, et reporter le nouveau jeton dans
-  `CONTEXT_HUB_TOKEN`.
-- **Sauvegarder** : `CONTEXT_HUB_BACKUP_DIR=~/context-hub-backups deploy/backup/backup.sh` (dump vérifié,
+  `MNEMO_TOKEN`.
+- **Sauvegarder** : `MNEMO_BACKUP_DIR=~/mnemo-backups deploy/backup/backup.sh` (dump vérifié,
   rotation) ; restauration et planification : [`docs/deploiement.md`](docs/deploiement.md).
 
 ## Migrer depuis SQLite
 
-Pour reprendre une base SQLite d'avant la bascule (`apps/server/data/context-hub.db`) : contextes,
+Pour reprendre une base SQLite d'avant la bascule (`apps/server/data/mnemo.db`) : contextes,
 versions, brouillons, tags, collections, workspaces, missions, jetons et lectures MCP. Les jetons
 existants et la configuration de Claude Code continuent de marcher.
 
@@ -550,24 +550,24 @@ Pas à pas, depuis la racine du dépôt :
 ```sh
 # 0. Arrêter `pnpm dev` (serveur SQLite) : la base ne doit plus changer pendant l'import.
 cp .env.example .env                     # POSTGRES_PASSWORD, et le même dans DATABASE_URL
-sha256sum apps/server/data/context-hub.db   # empreinte avant (facultatif)
+sha256sum apps/server/data/mnemo.db   # empreinte avant (facultatif)
 
 # 1. Postgres et serveur (base migrée, vide)
 docker compose up -d
 
 # 2. Répétition : tout vérifier sans rien écrire
-pnpm --filter @context-hub/server db:import-sqlite -- --from apps/server/data/context-hub.db --dry-run
+pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/mnemo.db --dry-run
 
 # 3. Import réel (même commande, sans --dry-run) : rapport 100 % identique attendu
-pnpm --filter @context-hub/server db:import-sqlite -- --from apps/server/data/context-hub.db
+pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/mnemo.db
 
 # 4. Contrôle avec le jeton existant (200 attendu)
-curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $CONTEXT_HUB_TOKEN" \
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $MNEMO_TOKEN" \
   http://127.0.0.1:8787/api/workspaces
 ```
 
-Ensuite : `docker compose up -d web` et se connecter à l'UI (<http://127.0.0.1:8080>). Dans Claude Code, `/mcp` doit montrer `context-hub` connecté (même URL
-`http://127.0.0.1:8787/mcp`, même `CONTEXT_HUB_TOKEN`).
+Ensuite : `docker compose up -d web` et se connecter à l'UI (<http://127.0.0.1:8080>). Dans Claude Code, `/mcp` doit montrer `mnemo` connecté (même URL
+`http://127.0.0.1:8787/mcp`, même `MNEMO_TOKEN`).
 
 Les chemins relatifs sont résolus depuis le dossier où la commande est lancée. `--backup-dir <dossier>`
 choisit où écrire la sauvegarde (défaut : à côté de la base). L'outil tourne sur l'hôte (le module
@@ -592,7 +592,7 @@ même base.
 | `pnpm -r test`         | Vitest de chaque paquet, un paquet à la fois.                             |
 | `pnpm format`          | Prettier sur tout le dépôt (`pnpm format:check` en CI).                   |
 
-Par paquet (`pnpm --filter @context-hub/<paquet> <script>`) :
+Par paquet (`pnpm --filter @mnemo/<paquet> <script>`) :
 
 | Paquet          | Scripts utiles                                                                                                |
 | --------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -601,8 +601,8 @@ Par paquet (`pnpm --filter @context-hub/<paquet> <script>`) :
 | `domain`        | `test`, `test:watch`, `typecheck`, `lint`                                                                     |
 | `claude-plugin` | `test`, `typecheck` (`tsc --checkJs`), `lint` ; validation : `claude plugin validate packages/claude-plugin`  |
 
-**Après une modification de l'API** : `pnpm --filter @context-hub/server openapi:export`, puis
-`pnpm --filter @context-hub/web api:generate`. Un test d'architecture échoue si les types générés
+**Après une modification de l'API** : `pnpm --filter @mnemo/server openapi:export`, puis
+`pnpm --filter @mnemo/web api:generate`. Un test d'architecture échoue si les types générés
 ne sont pas à jour.
 
 ## Qualité et tests
@@ -635,7 +635,7 @@ La CI GitHub Actions (`.github/workflows/ci.yml`) lance sur chaque PR et chaque 
 
 ## Sécurité
 
-- **Jetons** : 256 bits aléatoires, préfixe `chub_`. Seul leur hash sha-256 est stocké. Toutes les
+- **Jetons** : 256 bits aléatoires, préfixe `mnemo_`. Seul leur hash sha-256 est stocké. Toutes les
   routes exigent une authentification (jeton Bearer ou session cookie de l'UI), sauf `/api/health`
   et la connexion.
 - **Humain ou agent** : un jeton d'API est celui d'une session Claude Code. Il ne fait pas les
@@ -663,26 +663,26 @@ La CI GitHub Actions (`.github/workflows/ci.yml`) lance sur chaque PR et chaque 
 La session est refusée par le serveur. Causes possibles : session expirée (8 h d'inactivité, 7 jours
 au plus), compte désactivé (départ de l'org GitHub), ou base recréée (les sessions vivent en base).
 Se reconnecter. Si l'écran n'offre aucun moyen de connexion, le serveur n'en a pas : définir
-`CONTEXT_HUB_AUTH_DEV_LOGIN=1` (local) ou les variables `CONTEXT_HUB_GITHUB_*`, puis relancer le
+`MNEMO_AUTH_DEV_LOGIN=1` (local) ou les variables `MNEMO_GITHUB_*`, puis relancer le
 serveur. La connexion de dev refuse un identifiant absent de la base (« Compte inconnu »).
 
 **Connexion GitHub refusée : « pas membre actif de l'organisation »**
 
 Le journal du serveur donne la réponse de GitHub (`auth.login_refused`, champ `detail`).
 `org_http_404` ou `org_http_403` : la GitHub App n'est pas installée sur l'org de
-`CONTEXT_HUB_GITHUB_ORG`, ou n'y a pas la permission **Members (lecture)** ; après l'ajout d'une
+`MNEMO_GITHUB_ORG`, ou n'y a pas la permission **Members (lecture)** ; après l'ajout d'une
 permission, l'org doit l'accepter (page de l'installation, « Review request »). Être owner de l'org
 ne suffit pas : GitHub ne répond au jeton de l'App que là où elle est installée.
 `org_state_pending` : invitation à l'org pas encore acceptée. `team_http_404` : hors de la team de
-`CONTEXT_HUB_GITHUB_TEAM`.
+`MNEMO_GITHUB_TEAM`.
 
 **401 sur `/mcp` ou dans le plugin**
 
-Le jeton de `CONTEXT_HUB_TOKEN` n'existe pas dans la base du serveur (base recréée, `DATABASE_URL`
+Le jeton de `MNEMO_TOKEN` n'existe pas dans la base du serveur (base recréée, `DATABASE_URL`
 changée), ou il est expiré ou révoqué. En émettre un nouveau, sans perdre de données :
 
 ```sh
-pnpm --filter @context-hub/server db:token   # affiche le nouveau jeton une seule fois
+pnpm --filter @mnemo/server db:token   # affiche le nouveau jeton une seule fois
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer <jeton>" \
   http://127.0.0.1:8787/api/workspaces      # 200 attendu
 ```
@@ -692,17 +692,17 @@ La commande doit viser la même base que le serveur (`DATABASE_URL`).
 **403 `FORBIDDEN_ORIGIN` sur une modification dans l'UI conteneurisée**
 
 L'UI a été ouverte sur `http://localhost:8080` : ouvrir <http://127.0.0.1:8080>, l'origine autorisée
-(`CONTEXT_HUB_WEB_ORIGIN`).
+(`MNEMO_WEB_ORIGIN`).
 
 **Le serveur ne démarre pas : `DATABASE_URL` manquante ou Postgres injoignable**
 
 `docker compose ps` doit montrer `db` healthy. Hors conteneur, `DATABASE_URL` vient du `.env` racine
 (ou de `apps/server/.env.local`) et vise `127.0.0.1:5432`.
 
-**Le serveur MCP `context-hub` n'apparaît pas ou échoue dans Claude Code**
+**Le serveur MCP `mnemo` n'apparaît pas ou échoue dans Claude Code**
 
 - Vérifier que le serveur tourne : `curl http://127.0.0.1:8787/api/health`.
-- Vérifier que `CONTEXT_HUB_TOKEN` est **exporté** dans le shell qui a lancé Claude Code.
+- Vérifier que `MNEMO_TOKEN` est **exporté** dans le shell qui a lancé Claude Code.
 - `/mcp` dans Claude Code affiche l'état de la connexion.
 - Un serveur déclaré par `.mcp.json` doit être approuvé (`claude mcp reset-project-choices` pour
   revenir sur un refus).
@@ -711,7 +711,7 @@ L'UI a été ouverte sur `http://localhost:8080` : ouvrir <http://127.0.0.1:8080
 
 Un ancien serveur tourne encore, ou le conteneur `server` occupe déjà 8787 pendant `pnpm dev`
 (`docker compose stop server web`). `ss -ltnp | grep -E '8787|5173'` donne le PID d'un processus local.
-Sinon, changer `CONTEXT_HUB_PORT`, en reportant la valeur dans `CONTEXT_HUB_API_TARGET` et
+Sinon, changer `MNEMO_PORT`, en reportant la valeur dans `MNEMO_API_TARGET` et
 `VITE_MCP_URL`.
 
 **`pnpm install` refuse un script de build**
@@ -742,7 +742,7 @@ context-hub/
 │       ├── Dockerfile          #   image du serveur
 │       └── openapi.json        #   contrat de l'API (commité)
 ├── packages/
-│   ├── domain/                 # @context-hub/domain : types, schémas zod, règles pures, fixtures
+│   ├── domain/                 # @mnemo/domain : types, schémas zod, règles pures, fixtures
 │   └── claude-plugin/          # plugin Claude Code (commands, hooks, scripts, skills)
 ├── design-kit/                 # SPEC.md, maquettes, tokens (lecture seule)
 ├── .claude-plugin/             # marketplace locale du plugin

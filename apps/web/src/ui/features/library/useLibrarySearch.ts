@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
-import type { LibraryCriteria } from '@context-hub/domain/library/criteria.ts'
+import type { LibraryCriteria } from '@mnemo/domain/library/criteria.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { queryKeys } from '../../app/queries.ts'
 

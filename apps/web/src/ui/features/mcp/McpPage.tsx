@@ -6,10 +6,10 @@ import { TokensPanel } from './TokensPanel.tsx'
 export function McpPage() {
   return (
     <>
-      <title>Connexion MCP · Context Hub</title>
+      <title>Connexion MCP · Mnémosyne</title>
       <header className={styles.header}>
         <h1 className={styles.title}>Connexion MCP</h1>
-        <span className={styles.subtitle}>Brancher Claude Code sur le serveur Context Hub</span>
+        <span className={styles.subtitle}>Brancher Claude Code sur le serveur Mnémosyne</span>
       </header>
       <div className={styles.content}>
         <TokensPanel />
@@ -19,8 +19,7 @@ export function McpPage() {
         <ol className={styles.steps}>
           <li>
             Créez un jeton ci-dessus et exportez-le dans{' '}
-            <span className={styles.mono}>CONTEXT_HUB_TOKEN</span> (jamais dans un fichier
-            versionné).
+            <span className={styles.mono}>MNEMO_TOKEN</span> (jamais dans un fichier versionné).
           </li>
           <li>
             Ajoutez le serveur avec la commande CLI, ou versionnez le fichier .mcp.json dans le
@@ -28,8 +27,7 @@ export function McpPage() {
           </li>
           <li>
             Dans une session, mentionnez un contexte avec{' '}
-            <span className={styles.mono}>@context-hub:context://…</span> ou laissez Claude le
-            chercher.
+            <span className={styles.mono}>@mnemo:context://…</span> ou laissez Claude le chercher.
           </li>
         </ol>
       </div>

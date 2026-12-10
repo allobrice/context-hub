@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 
-import type { MissionSummary } from '@context-hub/domain/missions/types.ts'
+import type { MissionSummary } from '@mnemo/domain/missions/types.ts'
 
 import { paths } from '../../../app/paths.ts'
 import { useServices } from '../../../app/providers/servicesContext.ts'

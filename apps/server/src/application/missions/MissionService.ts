@@ -6,11 +6,11 @@
  * du store. Le prompt d'une mission est une INSTRUCTION écrite par un tiers : la surface MCP le
  * rappelle à la session qui la prend.
  */
-import { canUseRepo } from '@context-hub/domain/access/repoAccess.ts'
+import { canUseRepo } from '@mnemo/domain/access/repoAccess.ts'
 import { randomInt } from 'node:crypto'
 
-import { slugify } from '@context-hub/domain/context/slug.ts'
-import type { ContextId, Scope } from '@context-hub/domain/context/types.ts'
+import { slugify } from '@mnemo/domain/context/slug.ts'
+import type { ContextId, Scope } from '@mnemo/domain/context/types.ts'
 import {
   MissionBatchNotFoundError,
   MissionConflictError,
@@ -19,13 +19,13 @@ import {
   MissionReservationError,
   MissionRuleError,
   MissionTransitionError,
-} from '@context-hub/domain/missions/errors.ts'
-import { reviewDependencies } from '@context-hub/domain/missions/dependencies.ts'
+} from '@mnemo/domain/missions/errors.ts'
+import { reviewDependencies } from '@mnemo/domain/missions/dependencies.ts'
 import {
   createMission,
   type CreatorActor,
   type Transition,
-} from '@context-hub/domain/missions/lifecycle.ts'
+} from '@mnemo/domain/missions/lifecycle.ts'
 import {
   cleanChangedFiles,
   redactMissionResult,
@@ -33,8 +33,8 @@ import {
   reviewMission,
   reviewWorkspaceLink,
   type MissionContent,
-} from '@context-hub/domain/missions/review.ts'
-import { toFilterCounts } from '@context-hub/domain/missions/counts.ts'
+} from '@mnemo/domain/missions/review.ts'
+import { toFilterCounts } from '@mnemo/domain/missions/counts.ts'
 import {
   MISSION_ARCHIVE_LIMIT,
   MISSION_FILTER_STATUSES,
@@ -53,10 +53,10 @@ import {
   type Priority,
   missionUserIds,
   promptTokens,
-} from '@context-hub/domain/missions/types.ts'
-import { toMissionView } from '@context-hub/domain/missions/view.ts'
+} from '@mnemo/domain/missions/types.ts'
+import { toMissionView } from '@mnemo/domain/missions/view.ts'
 import { checkLinkedContexts, resolveLinkedContexts } from '../contexts/linkedContexts.ts'
-import type { SessionRef } from '@context-hub/domain/sessions/session.ts'
+import type { SessionRef } from '@mnemo/domain/sessions/session.ts'
 
 import type { Clock } from '../ports/Clock.ts'
 import type { ContextStore } from '../ports/ContextStore.ts'

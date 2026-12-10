@@ -46,20 +46,20 @@ async function githubLogin(who: FakeAccount = LEA, returnTo = '/missions') {
   const start = await api.request(`/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`, {
     token: null,
   })
-  const pending = cookiesOf(start).get('chub_login') ?? ''
+  const pending = cookiesOf(start).get('mnemo_login') ?? ''
   const state = new URL(start.headers.get('Location') ?? '').searchParams.get('state') ?? ''
   const code = github.issueCode(who)
   const callback = await api.request(`/api/auth/callback?code=${code}&state=${state}`, {
     token: null,
-    headers: { Cookie: `chub_login=${pending}` },
+    headers: { Cookie: `mnemo_login=${pending}` },
   })
-  return { start, callback, session: cookiesOf(callback).get('chub_session') ?? '' }
+  return { start, callback, session: cookiesOf(callback).get('mnemo_session') ?? '' }
 }
 
 async function me(session: string) {
   return api.request('/api/auth/me', {
     token: null,
-    headers: { Cookie: `chub_session=${session}` },
+    headers: { Cookie: `mnemo_session=${session}` },
   })
 }
 
@@ -73,8 +73,8 @@ describe('connexion GitHub', () => {
     const { start } = await githubLogin()
     expect(start.status).toBe(302)
     expect(start.headers.get('Location')).toMatch(/^https:\/\/github\.test\//)
-    expect(setCookieLine(start, 'chub_login')).toMatch(/HttpOnly/i)
-    expect(setCookieLine(start, 'chub_login')).toMatch(/SameSite=Lax/i)
+    expect(setCookieLine(start, 'mnemo_login')).toMatch(/HttpOnly/i)
+    expect(setCookieLine(start, 'mnemo_login')).toMatch(/SameSite=Lax/i)
   })
 
   it('ouvre une session cookie au retour et renvoie vers la page demandée', async () => {
@@ -82,11 +82,11 @@ describe('connexion GitHub', () => {
     expect(callback.status).toBe(302)
     expect(callback.headers.get('Location')).toBe('/missions')
     expect(session).not.toBe('')
-    const line = setCookieLine(callback, 'chub_session')
+    const line = setCookieLine(callback, 'mnemo_session')
     expect(line).toMatch(/HttpOnly/i)
     expect(line).toMatch(/Path=\//)
     expect(line).toMatch(/Max-Age=604800/)
-    expect(setCookieLine(callback, 'chub_login')).toMatch(/Max-Age=0/)
+    expect(setCookieLine(callback, 'mnemo_login')).toMatch(/Max-Age=0/)
     expect(await (await me(session)).json()).toEqual({
       user: { id: 'lea-dev', name: 'Léa' },
       channel: 'ui',
@@ -102,7 +102,7 @@ describe('connexion GitHub', () => {
   it('renvoie vers la page de connexion avec la raison d’un refus', async () => {
     const { callback } = await githubLogin({ ...LEA, member: false })
     expect(callback.headers.get('Location')).toBe('/login?error=not_member')
-    expect(cookiesOf(callback).get('chub_session')).toBeUndefined()
+    expect(cookiesOf(callback).get('mnemo_session')).toBeUndefined()
   })
 
   it('refuse un retour sans la connexion en cours (CSRF de connexion)', async () => {
@@ -128,7 +128,7 @@ describe('session cookie', () => {
     const { session } = await githubLogin()
     const response = await api.request('/api/contexts', {
       token: null,
-      headers: { Cookie: `chub_session=${session}` },
+      headers: { Cookie: `mnemo_session=${session}` },
     })
     expect(response.status).toBe(200)
   })
@@ -142,7 +142,7 @@ describe('session cookie', () => {
     const response = await api.fetch('http://localhost/mcp', {
       method: 'POST',
       headers: {
-        Cookie: `chub_session=${session}`,
+        Cookie: `mnemo_session=${session}`,
         Origin: WEB_ORIGIN,
         'Content-Type': 'application/json',
         Accept: 'application/json, text/event-stream',
@@ -156,7 +156,7 @@ describe('session cookie', () => {
     const { session } = await githubLogin()
     const response = await api.request('/api/auth/me', {
       channel: 'agent',
-      headers: { Cookie: `chub_session=${session}` },
+      headers: { Cookie: `mnemo_session=${session}` },
     })
     expect(await response.json()).toMatchObject({
       user: { id: 'brice' },
@@ -164,8 +164,8 @@ describe('session cookie', () => {
       csrfToken: null,
     })
     const invalid = await api.request('/api/auth/me', {
-      token: 'chub_invalide',
-      headers: { Cookie: `chub_session=${session}` },
+      token: 'mnemo_invalide',
+      headers: { Cookie: `mnemo_session=${session}` },
     })
     expect(invalid.status).toBe(401)
   })
@@ -176,7 +176,7 @@ describe('CSRF des mutations par cookie', () => {
     return api.request('/api/auth/logout', {
       method: 'POST',
       token: null,
-      headers: { Cookie: `chub_session=${session}`, ...headers },
+      headers: { Cookie: `mnemo_session=${session}`, ...headers },
     })
   }
 
@@ -186,29 +186,29 @@ describe('CSRF des mutations par cookie', () => {
     const response = await logout(session, {
       Origin: WEB_ORIGIN,
       'Sec-Fetch-Site': 'same-origin',
-      'X-Chub-CSRF': csrf,
+      'X-Mnemo-CSRF': csrf,
     })
     expect(response.status).toBe(204)
-    expect(setCookieLine(response, 'chub_session')).toMatch(/Max-Age=0/)
+    expect(setCookieLine(response, 'mnemo_session')).toMatch(/Max-Age=0/)
     expect((await me(session)).status).toBe(401)
   })
 
   it.each([
-    ['sans Origin', (csrf: string) => ({ 'X-Chub-CSRF': csrf })],
+    ['sans Origin', (csrf: string) => ({ 'X-Mnemo-CSRF': csrf })],
     [
       'Origin étrangère',
-      (csrf: string) => ({ Origin: 'https://evil.example', 'X-Chub-CSRF': csrf }),
+      (csrf: string) => ({ Origin: 'https://evil.example', 'X-Mnemo-CSRF': csrf }),
     ],
     [
       'requête cross-site',
       (csrf: string) => ({
         Origin: WEB_ORIGIN,
         'Sec-Fetch-Site': 'cross-site',
-        'X-Chub-CSRF': csrf,
+        'X-Mnemo-CSRF': csrf,
       }),
     ],
     ['sans jeton CSRF', () => ({ Origin: WEB_ORIGIN })],
-    ['jeton CSRF faux', () => ({ Origin: WEB_ORIGIN, 'X-Chub-CSRF': 'faux' })],
+    ['jeton CSRF faux', () => ({ Origin: WEB_ORIGIN, 'X-Mnemo-CSRF': 'faux' })],
   ])('refuse une mutation %s (403)', async (_label, headers) => {
     const { session } = await githubLogin()
     const response = await logout(session, headers(await csrfTokenOf(session)))
@@ -241,7 +241,7 @@ describe('connexion de dev', () => {
   it('ouvre une session pour un compte existant', async () => {
     const response = await devLogin({ userId: 'camille' })
     expect(response.status).toBe(204)
-    const session = cookiesOf(response).get('chub_session') ?? ''
+    const session = cookiesOf(response).get('mnemo_session') ?? ''
     expect(await (await me(session)).json()).toMatchObject({
       user: { id: 'camille' },
       channel: 'ui',

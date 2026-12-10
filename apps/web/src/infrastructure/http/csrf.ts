@@ -1,7 +1,7 @@
 import type { Middleware } from 'openapi-fetch'
 
 /** En-tête du jeton anti-CSRF, exigé par le serveur sur les mutations par session cookie. */
-export const CSRF_HEADER = 'X-Chub-CSRF'
+export const CSRF_HEADER = 'X-Mnemo-CSRF'
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
@@ -21,7 +21,7 @@ export class CsrfToken {
   }
 }
 
-/** Middleware `openapi-fetch` : ajoute `X-Chub-CSRF` aux mutations quand un jeton est connu. */
+/** Middleware `openapi-fetch` : ajoute `X-Mnemo-CSRF` aux mutations quand un jeton est connu. */
 export function csrfMiddleware(token: CsrfToken): Middleware {
   return {
     onRequest({ request }) {

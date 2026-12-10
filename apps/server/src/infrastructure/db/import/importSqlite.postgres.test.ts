@@ -14,7 +14,7 @@ import { drizzle as drizzleSqlite } from 'drizzle-orm/better-sqlite3'
 import { migrate as migrateSqlite } from 'drizzle-orm/better-sqlite3/migrator'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
+import { DEMO_NOW } from '@mnemo/domain/fixtures/now.ts'
 
 import { hashApiToken } from '../../../application/auth/apiToken.ts'
 import {
@@ -109,8 +109,8 @@ async function targetCounts(): Promise<number[]> {
 }
 
 beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), 'context-hub-import-'))
-  sourcePath = join(directory, 'context-hub.db')
+  directory = mkdtempSync(join(tmpdir(), 'mnemo-import-'))
+  sourcePath = join(directory, 'mnemo.db')
   seeded = await createPostgresDatabase()
   const source = await openDatabase(seeded.url)
   try {

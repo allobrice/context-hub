@@ -1,4 +1,4 @@
-import type { LiveDomain } from '@context-hub/domain/live/events.ts'
+import type { LiveDomain } from '@mnemo/domain/live/events.ts'
 
 import type { ListenSource, LiveChanges, LiveSignal } from '../../application/ports/LiveChanges.ts'
 import type { Logger } from '../../application/ports/Logger.ts'

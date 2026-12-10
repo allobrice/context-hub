@@ -2,7 +2,7 @@
 /**
  * Texte injecté au modèle (`additionalContext`) : plafond, et neutralisation des textes écrits par
  * des tiers (titres, prompts de mission), qui ne doivent ni imiter le compte rendu du hook ni fermer
- * (ou rouvrir) la balise `<context-hub>` qui l'entoure.
+ * (ou rouvrir) la balise `<mnemo>` qui l'entoure.
  */
 
 /** Plafond de `additionalContext` (10 000 caractères côté Claude Code), avec une marge. */
@@ -13,7 +13,7 @@ const LINE_BREAKS = /\r\n|[\n\r\u2028\u2029]/
 
 /** @param {string} text */
 function neutralizeTag(text) {
-  return text.replace(/<(\/?)context-hub/gi, '‹$1context-hub')
+  return text.replace(/<(\/?)mnemo/gi, '‹$1mnemo')
 }
 
 /**

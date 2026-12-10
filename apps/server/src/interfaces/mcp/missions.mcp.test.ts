@@ -43,7 +43,7 @@ async function connect(era: Era = 'legacy') {
     requestInit: { headers: { Authorization: `Bearer ${TEST_TOKEN}` } },
   })
   const client = new Client(
-    { name: 'context-hub-tests', version: '1.0.0' },
+    { name: 'mnemo-tests', version: '1.0.0' },
     era === 'modern' ? MODERN : {},
   )
   await client.connect(transport)

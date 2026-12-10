@@ -1,11 +1,8 @@
 import { createRoute, type OpenAPIHono } from '@hono/zod-openapi'
 
-import type { LibraryCriteria } from '@context-hub/domain/library/criteria.ts'
-import {
-  ContextDetailSchema,
-  ContextDraftInputSchema,
-} from '@context-hub/domain/schemas/context.ts'
-import { LibrarySearchResultSchema } from '@context-hub/domain/schemas/library.ts'
+import type { LibraryCriteria } from '@mnemo/domain/library/criteria.ts'
+import { ContextDetailSchema, ContextDraftInputSchema } from '@mnemo/domain/schemas/context.ts'
+import { LibrarySearchResultSchema } from '@mnemo/domain/schemas/library.ts'
 
 import type { ContextService } from '../../../application/contexts/ContextService.ts'
 import type { AppEnv } from '../env.ts'

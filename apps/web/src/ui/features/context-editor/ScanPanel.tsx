@@ -1,5 +1,5 @@
-import { remainingFindings, type FalsePositive } from '@context-hub/domain/context/editing.ts'
-import { suggestVariableReplacement, type ScanFinding } from '@context-hub/domain/context/scan.ts'
+import { remainingFindings, type FalsePositive } from '@mnemo/domain/context/editing.ts'
+import { suggestVariableReplacement, type ScanFinding } from '@mnemo/domain/context/scan.ts'
 import { Button } from '../../components/Button/Button.tsx'
 import { Icon } from '../../components/Icon/Icon.tsx'
 import { cx } from '../../lib/cx.ts'

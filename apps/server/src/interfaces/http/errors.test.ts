@@ -2,8 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi'
 import { requestId } from 'hono/request-id'
 import { describe, expect, it } from 'vitest'
 
-import { MissionPrerequisitesUnstableError } from '@context-hub/domain/missions/errors.ts'
-import { ApiErrorSchema } from '@context-hub/domain/schemas/errors.ts'
+import { MissionPrerequisitesUnstableError } from '@mnemo/domain/missions/errors.ts'
+import { ApiErrorSchema } from '@mnemo/domain/schemas/errors.ts'
 
 import { captureLogger } from '../../test/testApp.ts'
 import type { AppEnv } from './env.ts'

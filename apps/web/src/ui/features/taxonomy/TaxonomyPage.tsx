@@ -21,7 +21,7 @@ export function TaxonomyPage() {
 
   return (
     <>
-      <title>Tags & collections · Context Hub</title>
+      <title>Tags & collections · Mnémosyne</title>
       <header className={styles.header}>
         <div className={styles.heading}>
           <h1 className={styles.title}>Tags &amp; collections</h1>

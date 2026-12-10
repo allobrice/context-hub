@@ -1,5 +1,5 @@
 [Unit]
-Description=Sauvegarde nocturne de Context Hub
+Description=Sauvegarde nocturne de Mnémosyne
 
 [Timer]
 OnCalendar=*-*-* 03:15:00

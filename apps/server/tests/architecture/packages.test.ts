@@ -20,11 +20,11 @@ const parsed: unknown = JSON.parse(
 )
 const manifest: Manifest = isManifest(parsed) ? parsed : {}
 const workspaceDeps = Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }).filter(
-  (name) => name.startsWith('@context-hub/'),
+  (name) => name.startsWith('@mnemo/'),
 )
 
 describe('dépendances de apps/server', () => {
   it('ne visent que le domaine partagé', () => {
-    expect(workspaceDeps).toEqual(['@context-hub/domain'])
+    expect(workspaceDeps).toEqual(['@mnemo/domain'])
   })
 })

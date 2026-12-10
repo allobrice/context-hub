@@ -1,10 +1,10 @@
-# Context Hub UI (`apps/web`)
+# Mnémosyne UI (`apps/web`)
 
-UI de gestion de Context Hub : des « contextes » Markdown réutilisables, versionnés et partagés, que les sessions Claude Code lisent via un serveur MCP. Règles communes au monorepo (paquets, gate de fin de tâche) : `CLAUDE.md` racine. Deux sources de données, choisies au build par `VITE_DATA_SOURCE` : `memory` (défaut : fixtures, `?mock=*`) ou `http` (API `apps/server`).
+UI de gestion de Mnémosyne : des « contextes » Markdown réutilisables, versionnés et partagés, que les sessions Claude Code lisent via un serveur MCP. Règles communes au monorepo (paquets, gate de fin de tâche) : `CLAUDE.md` racine. Deux sources de données, choisies au build par `VITE_DATA_SOURCE` : `memory` (défaut : fixtures, `?mock=*`) ou `http` (API `apps/server`).
 
 ## Commandes
 
-Depuis `apps/web` (ou depuis la racine avec `pnpm --filter @context-hub/web <script>`) :
+Depuis `apps/web` (ou depuis la racine avec `pnpm --filter @mnemo/web <script>`) :
 
 | Commande             | Rôle                                                                                  |
 | -------------------- | ------------------------------------------------------------------------------------- |
@@ -44,7 +44,7 @@ tests/architecture # garde-fous : couches, dépendances du paquet, couleurs en d
 tests/contract     # suite de contrat contre un vrai serveur (Node : processus enfants)
 ```
 
-Le domaine (types et règles pures, SPEC §2) est le paquet `packages/domain`, importé par `@context-hub/domain/<chemin>.ts` (ex. `@context-hub/domain/context/types.ts`), jamais par un chemin relatif.
+Le domaine (types et règles pures, SPEC §2) est le paquet `packages/domain`, importé par `@mnemo/domain/<chemin>.ts` (ex. `@mnemo/domain/context/types.ts`), jamais par un chemin relatif.
 
 ## Règle de dépendance entre couches
 
@@ -69,16 +69,16 @@ Les fichiers `*.test.ts(x)` peuvent importer `src/test/` ; seul `src/test/` asse
 - `HttpContextRepository`, `HttpTaxonomyRepository`, `HttpOverviewRepository`, `HttpWorkspaceRepository` implémentent les **mêmes ports** que l'in-memory. Client `openapi-fetch` typé par `openapi.d.ts`, **généré** depuis le contrat commité du serveur (`pnpm api:generate`) : jamais d'import du code serveur, jamais de modification à la main. `tests/architecture/openapi-types.test.ts` échoue s'il n'est plus à jour.
 - Erreurs d'API → erreurs du domaine dans `http/apiClient.ts` (`unwrap`) : 404 → `ContextNotFoundError`, 409 → `VersionConflictError` (écran de conflit), 422 → `DraftRejectedError` avec les **findings du serveur** (fusionnés au scan local dans l'éditeur, `mergeFindings`), 401 → `UnauthorizedError` (la garde `ui/app/auth/AuthenticatedLayout.tsx` revérifie la session et renvoie vers `/login`), réseau / 5xx → `RepositoryUnavailableError`.
 - `VITE_DATA_SOURCE` est comparé **dans `main.tsx`** sur `import.meta.env` : Vite remplace la valeur au build et la branche inutilisée sort du bundle (les fixtures en mode http, le client HTTP en mode memory). L'in-memory est chargé par `import()` (chunk à part) : importé statiquement, `InMemoryStore` était évalué et ses fixtures restaient dans le bundle principal du mode http (audit phase 10 F-P2-1). Le domaine est `sideEffects: false` pour la même raison.
-- **Connexion** : session cookie de l'UI (HttpOnly, posée par le serveur), jamais de jeton dans le front ni injecté par un proxy. `SessionRepository` (port) : `current` (`GET /api/auth/me`, qui fournit aussi le jeton CSRF), `providers`, `loginUrl` (GitHub, navigation du navigateur), `devLogin`, `logout`. Le jeton CSRF reste en mémoire (`http/csrf.ts`) et part en `X-Chub-CSRF` sur chaque mutation. Routes : `/login` publique (`features/login`), tout le reste derrière `AuthenticatedLayout` ; un 401 d'une requête ou d'une mutation fait revérifier la session. `returnTo` passe par `safeReturnTo` (domaine). In-memory : connecté, sauf `?mock=signed-out`.
+- **Connexion** : session cookie de l'UI (HttpOnly, posée par le serveur), jamais de jeton dans le front ni injecté par un proxy. `SessionRepository` (port) : `current` (`GET /api/auth/me`, qui fournit aussi le jeton CSRF), `providers`, `loginUrl` (GitHub, navigation du navigateur), `devLogin`, `logout`. Le jeton CSRF reste en mémoire (`http/csrf.ts`) et part en `X-Mnemo-CSRF` sur chaque mutation. Routes : `/login` publique (`features/login`), tout le reste derrière `AuthenticatedLayout` ; un 401 d'une requête ou d'une mutation fait revérifier la session. `returnTo` passe par `safeReturnTo` (domaine). In-memory : connecté, sauf `?mock=signed-out`.
 - **Jetons d'agent** : `TokenRepository` (port), panneau « Mes jetons d'agent » de la page Connexion MCP (`features/mcp/TokensPanel.tsx`) : émission (jeton affiché une seule fois, jamais mis en cache ni relu), liste avec statut, révocation confirmée. In-memory : deux jetons de démo, un actif, un révoqué.
-- Dev : `pnpm dev` à la racine lance serveur et front. Le proxy Vite envoie `/api` vers `CONTEXT_HUB_API_TARGET` (défaut `http://127.0.0.1:8787`) sans rien injecter ; « Connexion de dev » demande `CONTEXT_HUB_AUTH_DEV_LOGIN=1` côté serveur. Voir `.env.example`.
+- Dev : `pnpm dev` à la racine lance serveur et front. Le proxy Vite envoie `/api` vers `MNEMO_API_TARGET` (défaut `http://127.0.0.1:8787`) sans rien injecter ; « Connexion de dev » demande `MNEMO_AUTH_DEV_LOGIN=1` côté serveur. Voir `.env.example`.
 - `VITE_MCP_URL` : URL du serveur MCP du bloc « Utiliser dans Claude Code » (absente : `https://[HÔTE]/mcp`).
 - **Suite de contrat unique** (`src/test/contract/servicesContract.ts`) : mêmes scénarios contre l'in-memory (`inMemory.contract.test.ts`, projet `unit`) et contre l'adapter HTTP sur un vrai serveur seedé neuf à chaque test (`tests/contract/http.contract.test.ts`, projet `contract`, lancé après `unit` pour ne pas disputer le CPU aux tests d'UI). Toute évolution d'un port s'y teste pour les deux adapters. Le harnais fournit aussi `sessions` (ce qu'une session fait hors du port de l'UI : prise, fin) : in-memory par `takeAsSession` / `completeAsSession`, HTTP par `POST /api/missions/take` et l'outil MCP `mission_complete` (`tests/contract/missionSessions.ts`, client JSON-RPC minimal). Cette suite parle au serveur en Bearer (jeton du seed) ; la session cookie de l'UI (connexion de dev, CSRF, déconnexion) a son contrat à part, `tests/contract/session.contract.test.ts`.
 
 ## Temps réel
 
 - Port `LiveUpdates` (`application/ports/`) : l'UI s'abonne à des domaines (`contexts`, `taxonomy`, `workspaces`, `journal`, `missions`) et suit l'état de la connexion. Le flux n'apporte **aucune donnée** : un événement ne fait qu'invalider des requêtes.
-- `SharedLiveUpdates` (HTTP) : **un seul** `EventSource` `/api/events` pour tous les onglets. Le leader est élu par `navigator.locks` et relaie par `BroadcastChannel('context-hub-live')` ; sans l'une de ces API, chaque onglet ouvre son flux. Si le navigateur abandonne la reconnexion, le flux est rouvert après 5 s. `resync` (ou reconnexion) invalide tout **sauf** le cache de pages du journal, rattrapé par son `tail`. Lecture **tolérante** d'un `changed` (onglet resté ouvert pendant une mise à jour du serveur) : champs en trop acceptés, domaines inconnus écartés, événement ignoré seulement s'il ne reste aucun domaine connu ; le serveur émet selon le schéma strict `LiveChangedSchema`.
+- `SharedLiveUpdates` (HTTP) : **un seul** `EventSource` `/api/events` pour tous les onglets. Le leader est élu par `navigator.locks` et relaie par `BroadcastChannel('mnemo-live')` ; sans l'une de ces API, chaque onglet ouvre son flux. Si le navigateur abandonne la reconnexion, le flux est rouvert après 5 s. `resync` (ou reconnexion) invalide tout **sauf** le cache de pages du journal, rattrapé par son `tail`. Lecture **tolérante** d'un `changed` (onglet resté ouvert pendant une mise à jour du serveur) : champs en trop acceptés, domaines inconnus écartés, événement ignoré seulement s'il ne reste aucun domaine connu ; le serveur émet selon le schéma strict `LiveChangedSchema`.
 - `InMemoryLiveUpdates` (`emit`, `setConnected`) dans `InMemoryAppServices` : les tests simulent un événement ou une coupure.
 - `LiveUpdatesBridge` (dans `AppProviders`) → `useLiveUpdates` : chaque domaine invalide ses requêtes (`liveInvalidation.ts`, testé), chaque filtre une seule fois par événement (`['taxonomy', 'contexts']` ne relit la vue d'ensemble qu'une fois). Le **cache de pages du journal n'est jamais invalidé** (il se fusionne, voir Workspaces). `refetchOnWindowFocus: true` n'est qu'un filet de sécurité (écart au démarrage du flux, écoute Postgres coupée côté serveur) : un onglet masqué reçoit bien les événements ; au retour, seules les requêtes périmées (plus de 30 s) sont relues.
 - Mise en évidence : `useRecentlyChanged` (`ui/lib/`) marque brièvement les lignes nouvelles ou modifiées des listes Bibliothèque, Missions et Workspaces.
@@ -100,7 +100,7 @@ Le filtre de statut de la Bibliothèque vaut `active` par défaut (publiés et b
 - `rehype-raw` et `dangerouslySetInnerHTML` : le contenu d'un contexte est une **donnée non fiable**. Le Markdown passe par `react-markdown` + `remark-gfm` + `rehype-sanitize` (ESLint bloque les deux interdits).
 - Rendu Markdown ailleurs que par `MarkdownView` (`src/ui/components/Markdown/`) : HTML brut ignoré (`skipHtml`), arbre assaini, titres décalés d'un niveau, images distantes jamais chargées (exfiltration possible par URL), liens `noopener noreferrer`, secrets masqués.
 - Couleurs en dur hors tokens : toute couleur passe par une custom property de `src/ui/styles/` (`var(--…)`).
-- Le jeton MCP n'est jamais lu ni affiché par l'UI : la config affichée référence `$CONTEXT_HUB_TOKEN`.
+- Le jeton MCP n'est jamais lu ni affiché par l'UI : la config affichée référence `$MNEMO_TOKEN`.
 - Pas de lib de composants UI, pas de Tailwind, pas d'emoji dans l'UI (icônes SVG inline).
 - `any`, assertions non nulles (`!`) et assertions `as` (sauf `as const` et le constructeur d'un type brandé, ex. `toContextId`).
 
@@ -152,7 +152,7 @@ Le filtre de statut de la Bibliothèque vaut `active` par défaut (publiés et b
 - **Menus Tags, Repo et Lot** (`FacetFilter`, valeurs tirées de `facets` de la file) : les trois menus ne proposent que les missions de l'onglet affiché (statuts du filtre ; « À traiter » n'offre pas un lot clos). Tags et Repo listent les valeurs du lot filtré ; Lot liste les lots quels que soient les autres filtres (sinon on ne pourrait plus en changer), au plus 50, dans l'ordre servi (création la plus récente d'une de leurs missions en tête), libellé de leur première mission tous statuts (stable d'un onglet à l'autre). Lot : sélection unique, première entrée « Tous les lots », valeur dans `?batch=`, libellé d'origine affiché (donnée non fiable, rendue en texte). Deux lots au même libellé : identifiant ajouté (« Audit · lot-2 ») dans l'entrée (en secondaire, nom accessible avec séparateur) et dans la puce active (`toBatchOptions`, `facetOptionText`). Libellés longs : menu borné (`max-width` de `Menu`), puce bornée et tronquée, croix toujours visible, texte complet en `title` et dans le nom accessible. Un `?batch=` absent des facettes (lot invisible ou au-delà des 50) reste proposé, nommé par son identifiant.
 - **« Supprimer le lot »** : dans l'en-tête « Origine », sous réserve d'un lot clos (aucune mission vivante) ; désactivé avec info-bulle sinon (le serveur refuse aussi : 409 `batch-not-closed`). Dialogue de confirmation ; `usePurgeBatch` retire d'abord le filtre `?batch=`, puis invalide les files et l'aperçu (compteurs). Au retour sur un lot purgé, le bloc affiche une alerte « Lot de missions introuvable » (`useMissionBatch` : `gcTime: 0`).
 - **Maquette 31 : 4 → 7 missions à traiter.** Les fixtures ajoutent le lot « Migration auth » (API en cours, web débloqué, iOS en attente) : la file et le compteur de la barre latérale passent de 4 à 7 (« Prêtes » 2 → 4, « Toutes » 6 → 10). Filtrée par `?batch=audit-perf-home-2026-11`, la file retrouve les chiffres de la maquette.
-- **Journal de `migration-auth`** : le lot de démo n'y a **aucune** entrée `system/mission` (les fixtures n'en écrivent pas), pour ne pas décaler les `seq` des maquettes 26-27 (#42 à #48). Une mission créée ou modifiée ensuite, elle, y écrit (source affichée « context-hub · mission », `SYSTEM_SOURCE_LABELS`).
+- **Journal de `migration-auth`** : le lot de démo n'y a **aucune** entrée `system/mission` (les fixtures n'en écrivent pas), pour ne pas décaler les `seq` des maquettes 26-27 (#42 à #48). Une mission créée ou modifiée ensuite, elle, y écrit (source affichée « mnemo · mission », `SYSTEM_SOURCE_LABELS`).
 
 ### Erreurs
 
@@ -162,7 +162,7 @@ Le filtre de statut de la Bibliothèque vaut `active` par défaut (publiés et b
 
 - TypeScript strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`). Exports nommés uniquement. Imports relatifs avec extension `.ts` / `.tsx`.
 - Prettier : sans point-virgule, guillemets simples, 100 colonnes.
-- Le scan de contenu côté UI (`@context-hub/domain/context/scan.ts`) est indicatif : le serveur fait autorité (422 avec ses findings).
+- Le scan de contenu côté UI (`@mnemo/domain/context/scan.ts`) est indicatif : le serveur fait autorité (422 avec ses findings).
 
 ## Décisions validées (phase 0)
 

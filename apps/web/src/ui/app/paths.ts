@@ -1,4 +1,4 @@
-import type { ContextId } from '@context-hub/domain/context/types.ts'
+import type { ContextId } from '@mnemo/domain/context/types.ts'
 
 /** Chemins de l'application (SPEC §1), en un seul endroit. */
 export const paths = {

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 
-import type { MissionList, MissionQueueFilter } from '@context-hub/domain/missions/types.ts'
+import type { MissionList, MissionQueueFilter } from '@mnemo/domain/missions/types.ts'
 
 import type { MissionListQuery } from '../../../../application/ports/MissionRepository.ts'
 import { paths } from '../../../app/paths.ts'
@@ -80,7 +80,7 @@ export function MissionsPage() {
 
   return (
     <>
-      <title>Missions · Context Hub</title>
+      <title>Missions · Mnémosyne</title>
       <header className={styles.header}>
         <div className={styles.heading}>
           <h1 className={styles.title}>Missions</h1>
@@ -170,7 +170,7 @@ export function MissionsPage() {
             title="Impossible de charger les missions"
             onRetry={() => void list.refetch()}
           >
-            Le serveur Context Hub n’a pas répondu. Les missions déjà prises par une session
+            Le serveur Mnémosyne n’a pas répondu. Les missions déjà prises par une session
             continuent d’être traitées.
           </LoadErrorState>
         )}
@@ -238,8 +238,8 @@ function EmptyMissions({ onCreate, archivedHref }: EmptyMissionsProps) {
     >
       Une session qui identifie du travail à faire plus tard (axes d’un audit, dette repérée, suite
       d’une tâche) le consigne en mission : un prompt autonome, rattaché au code de départ. Une
-      autre session la prend avec <code className={styles.inlineCode}>/context-hub:next</code>, la
-      traite, puis enregistre son résultat.
+      autre session la prend avec <code className={styles.inlineCode}>/mnemo:next</code>, la traite,
+      puis enregistre son résultat.
     </EmptyState>
   )
 }

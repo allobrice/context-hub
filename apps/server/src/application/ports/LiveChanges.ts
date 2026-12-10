@@ -1,4 +1,4 @@
-import type { LiveDomain } from '@context-hub/domain/live/events.ts'
+import type { LiveDomain } from '@mnemo/domain/live/events.ts'
 
 /** Signal émis vers l'UI : jamais de contenu ni d'identifiant, seulement des domaines à rafraîchir. */
 export type LiveSignal =

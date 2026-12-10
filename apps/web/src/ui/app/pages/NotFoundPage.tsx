@@ -9,7 +9,7 @@ export function NotFoundPage() {
   const { pathname } = useLocation()
   return (
     <div className={styles.page}>
-      <title>Page introuvable · Context Hub</title>
+      <title>Page introuvable · Mnémosyne</title>
       <EmptyState
         icon="search"
         title="Page introuvable"

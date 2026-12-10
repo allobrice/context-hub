@@ -2,7 +2,7 @@
  * Libellés et tons des écrans Missions (SPEC §8.4, maquettes 31–39) : fonctions pures, horloge
  * injectée. Partagés par la file et le détail.
  */
-import type { Scope } from '@context-hub/domain/context/types.ts'
+import type { Scope } from '@mnemo/domain/context/types.ts'
 import type {
   Mission,
   MissionEvent,
@@ -13,13 +13,13 @@ import type {
   MissionSummary,
   MissionView,
   Priority,
-} from '@context-hub/domain/missions/types.ts'
+} from '@mnemo/domain/missions/types.ts'
 import {
   livePrerequisites,
   pendingPrerequisites,
   type MissionPrerequisite,
-} from '@context-hub/domain/missions/dependencies.ts'
-import { isLeaseExpired } from '@context-hub/domain/sessions/lease.ts'
+} from '@mnemo/domain/missions/dependencies.ts'
+import { isLeaseExpired } from '@mnemo/domain/sessions/lease.ts'
 
 import type { BadgeTone } from '../../../components/Badge/Badge.tsx'
 import { formatRelativeDate, plural } from '../../../lib/format.ts'

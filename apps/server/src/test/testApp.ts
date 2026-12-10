@@ -2,7 +2,7 @@
  * Support de test HTTP : l'app complète (composition.ts) sur une base de test seedée (PGlite), avec un
  * journal capturé (pour vérifier qu'aucun contenu n'y fuit) et des helpers de requête authentifiée.
  */
-import { toContextId, type ContextId } from '@context-hub/domain/context/types.ts'
+import { toContextId, type ContextId } from '@mnemo/domain/context/types.ts'
 
 import { hashApiToken } from '../application/auth/apiToken.ts'
 import type { AuthChannel } from '../application/auth/channel.ts'
@@ -24,7 +24,7 @@ import { createTestDatabase, TEST_TOKEN, type TestDatabase } from './testDatabas
 
 export const WEB_ORIGIN = 'http://localhost:5173'
 /** Jeton de Camille, créé par `createTestApp` : pour vérifier les portées entre utilisateurs. */
-export const CAMILLE_TOKEN = 'chub_camille-test-token-for-test-databases-only'
+export const CAMILLE_TOKEN = 'mnemo_camille-test-token-for-test-databases-only'
 
 export interface CapturedLog {
   readonly level: 'info' | 'error'

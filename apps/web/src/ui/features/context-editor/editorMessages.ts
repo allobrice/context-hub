@@ -1,4 +1,4 @@
-import type { DraftRejection } from '@context-hub/domain/shared/errors.ts'
+import type { DraftRejection } from '@mnemo/domain/shared/errors.ts'
 import { formatRelativeDate } from '../../lib/format.ts'
 
 const REJECTION_LABELS: Readonly<Record<DraftRejection, string>> = {

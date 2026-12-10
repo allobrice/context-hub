@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { AUTH_BATCH_ID, MISSION_FIXTURES } from '@context-hub/domain/fixtures/missions.ts'
-import { MIGRATION_AUTH_ID } from '@context-hub/domain/fixtures/workspaces.ts'
+import { AUTH_BATCH_ID, MISSION_FIXTURES } from '@mnemo/domain/fixtures/missions.ts'
+import { MIGRATION_AUTH_ID } from '@mnemo/domain/fixtures/workspaces.ts'
 
 import { BRICE, createTestDatabase, type TestDatabase } from '../../../test/testDatabase.ts'
 

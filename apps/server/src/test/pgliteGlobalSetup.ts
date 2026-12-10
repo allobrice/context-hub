@@ -13,7 +13,7 @@ import { migratedDataDir } from './pgliteDatabase.ts'
 let directory: string | undefined
 
 export async function setup(project: TestProject): Promise<void> {
-  directory = await mkdtemp(join(tmpdir(), 'context-hub-pglite-'))
+  directory = await mkdtemp(join(tmpdir(), 'mnemo-pglite-'))
   const file = join(directory, 'migrated.tar')
   const dataDir = await migratedDataDir()
   await writeFile(file, Buffer.from(await dataDir.arrayBuffer()))

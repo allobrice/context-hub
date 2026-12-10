@@ -1,6 +1,6 @@
-import type { ContextDraftInput, FalsePositive } from '@context-hub/domain/context/editing.ts'
-import type { Context, ContextId, ContextVersion } from '@context-hub/domain/context/types.ts'
-import type { LibraryCriteria, Page, StatusCounts } from '@context-hub/domain/library/criteria.ts'
+import type { ContextDraftInput, FalsePositive } from '@mnemo/domain/context/editing.ts'
+import type { Context, ContextId, ContextVersion } from '@mnemo/domain/context/types.ts'
+import type { LibraryCriteria, Page, StatusCounts } from '@mnemo/domain/library/criteria.ts'
 
 export interface LibrarySearchResult {
   readonly page: Page<Context>

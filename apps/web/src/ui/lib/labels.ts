@@ -1,5 +1,5 @@
-import type { ContextStatus, ScopeKind } from '@context-hub/domain/context/types.ts'
-import type { LibraryStatusFilter } from '@context-hub/domain/library/criteria.ts'
+import type { ContextStatus, ScopeKind } from '@mnemo/domain/context/types.ts'
+import type { LibraryStatusFilter } from '@mnemo/domain/library/criteria.ts'
 
 export const STATUS_LABELS: Readonly<Record<ContextStatus, string>> = {
   published: 'Publié',

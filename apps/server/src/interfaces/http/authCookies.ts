@@ -18,7 +18,7 @@ export interface AuthCookies {
 export function authCookies(webOrigin: string): AuthCookies {
   const secure = new URL(webOrigin).protocol === 'https:'
   const prefix = secure ? '__Host-' : ''
-  return { session: `${prefix}chub_session`, pending: `${prefix}chub_login`, secure }
+  return { session: `${prefix}mnemo_session`, pending: `${prefix}mnemo_login`, secure }
 }
 
 const PendingSchema = z.object({

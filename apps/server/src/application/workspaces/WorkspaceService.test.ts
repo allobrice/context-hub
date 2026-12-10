@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
+import { DEMO_NOW } from '@mnemo/domain/fixtures/now.ts'
 import {
   ClaimConflictError,
   WorkspaceClosedError,
   WorkspaceForbiddenError,
   WorkspaceNotFoundError,
   WorkspaceRuleError,
-} from '@context-hub/domain/shared/errors.ts'
-import { DIGEST_BUDGET_TOKENS } from '@context-hub/domain/workspaces/types.ts'
-import { estimateTokens } from '@context-hub/domain/context/tokens.ts'
+} from '@mnemo/domain/shared/errors.ts'
+import { DIGEST_BUDGET_TOKENS } from '@mnemo/domain/workspaces/types.ts'
+import { estimateTokens } from '@mnemo/domain/context/tokens.ts'
 
 import { createTestApp, type TestApp } from '../../test/testApp.ts'
 import { BRICE, CAMILLE } from '../../test/testDatabase.ts'

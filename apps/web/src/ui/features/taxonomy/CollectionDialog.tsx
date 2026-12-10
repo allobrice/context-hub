@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 
 import type { NewCollection } from '../../../application/ports/TaxonomyRepository.ts'
-import type { Collection } from '@context-hub/domain/taxonomy/types.ts'
+import type { Collection } from '@mnemo/domain/taxonomy/types.ts'
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog.tsx'
 import { Field, TextInput } from '../../components/Field/Field.tsx'
 

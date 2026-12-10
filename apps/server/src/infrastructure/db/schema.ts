@@ -1,5 +1,5 @@
 /**
- * Schéma Drizzle de Context Hub (Postgres).
+ * Schéma Drizzle de Mnémosyne (Postgres).
  *
  * Volontairement proche du schéma SQLite d'origine (import sans transformation) : dates en ISO 8601
  * UTC dans du `text` (`Date#toISOString()`, triables lexicographiquement sous la collation `C`),
@@ -18,12 +18,8 @@ import {
   text,
 } from 'drizzle-orm/pg-core'
 
-import { SCOPE_KINDS } from '@context-hub/domain/context/types.ts'
-import {
-  MISSION_EVENT_TYPES,
-  MISSION_STATUSES,
-  PRIORITIES,
-} from '@context-hub/domain/missions/types.ts'
+import { SCOPE_KINDS } from '@mnemo/domain/context/types.ts'
+import { MISSION_EVENT_TYPES, MISSION_STATUSES, PRIORITIES } from '@mnemo/domain/missions/types.ts'
 
 import { API_TOKEN_SCOPES } from '../../application/auth/apiToken.ts'
 

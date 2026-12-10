@@ -1,10 +1,7 @@
 import { useState } from 'react'
 
-import {
-  canDeleteCollection,
-  canRenameCollection,
-} from '@context-hub/domain/taxonomy/collections.ts'
-import type { Collection } from '@context-hub/domain/taxonomy/types.ts'
+import { canDeleteCollection, canRenameCollection } from '@mnemo/domain/taxonomy/collections.ts'
+import type { Collection } from '@mnemo/domain/taxonomy/types.ts'
 import { Button } from '../../components/Button/Button.tsx'
 import { EmptyState } from '../../components/EmptyState/EmptyState.tsx'
 import { LoadErrorState } from '../../components/LoadErrorState/LoadErrorState.tsx'

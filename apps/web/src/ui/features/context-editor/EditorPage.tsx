@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 
-import { ContextNotFoundError } from '@context-hub/domain/shared/errors.ts'
+import { ContextNotFoundError } from '@mnemo/domain/shared/errors.ts'
 import { useWorkspaceOverview } from '../../app/queries.ts'
 import { LoadErrorState } from '../../components/LoadErrorState/LoadErrorState.tsx'
 import { Skeleton } from '../../components/Skeleton/Skeleton.tsx'

@@ -1,4 +1,4 @@
-import type { FalsePositive } from '@context-hub/domain/context/editing.ts'
+import type { FalsePositive } from '@mnemo/domain/context/editing.ts'
 import type {
   Context,
   ContextId,
@@ -6,8 +6,8 @@ import type {
   ContextVersion,
   Scope,
   ScopeKind,
-} from '@context-hub/domain/context/types.ts'
-import type { LibraryCriteria, Page, StatusCounts } from '@context-hub/domain/library/criteria.ts'
+} from '@mnemo/domain/context/types.ts'
+import type { LibraryCriteria, Page, StatusCounts } from '@mnemo/domain/library/criteria.ts'
 
 import type { UserId, Viewer } from '../viewer.ts'
 
@@ -122,7 +122,7 @@ export interface PublishedSearch {
   /** Identifiant de collection ; « none » = Sans collection ; null = toutes. */
   readonly collectionId: string | null
   /**
-   * Repo du projet appelant (`X-Context-Hub-Repo`), ou null. Filtre de PERTINENCE, pas de sécurité :
+   * Repo du projet appelant (`X-Mnemo-Repo`), ou null. Filtre de PERTINENCE, pas de sécurité :
    * les contextes `project` de ce repo passent en tête, ceux des autres repos sont exclus.
    */
   readonly repo: string | null

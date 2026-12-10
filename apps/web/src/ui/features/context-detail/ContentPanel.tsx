@@ -1,8 +1,8 @@
 import { useState } from 'react'
 
-import { maskSecretsIn } from '@context-hub/domain/context/scan.ts'
-import type { Context } from '@context-hub/domain/context/types.ts'
-import { listedVersion } from '@context-hub/domain/context/types.ts'
+import { maskSecretsIn } from '@mnemo/domain/context/scan.ts'
+import type { Context } from '@mnemo/domain/context/types.ts'
+import { listedVersion } from '@mnemo/domain/context/types.ts'
 import { MarkdownView } from '../../components/Markdown/MarkdownView.tsx'
 import { Segmented } from '../../components/Segmented/Segmented.tsx'
 import { formatDateTime } from '../../lib/format.ts'

@@ -1,15 +1,15 @@
 # syntax=docker/dockerfile:1
 # Frontal de production : Caddy (TLS par challenge DNS-01, délégué à acme-dns) qui sert l'UI et
 # relaie /api et /mcp vers le serveur. Contexte de build : la racine du dépôt.
-#   docker build -f deploy/proxy/Dockerfile --build-arg CONTEXT_HUB_DOMAIN=mnemosyne.example.com .
+#   docker build -f deploy/proxy/Dockerfile --build-arg MNEMO_DOMAIN=mnemosyne.example.com .
 ARG NODE_VERSION=24.22.1
 ARG CADDY_VERSION=2.11
 
 # ── UI : build Vite en mode HTTP, même origine que l'API ──
 FROM node:${NODE_VERSION}-bookworm-slim AS web
-ARG CONTEXT_HUB_DOMAIN
+ARG MNEMO_DOMAIN
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN test -n "$CONTEXT_HUB_DOMAIN" || (echo 'build-arg CONTEXT_HUB_DOMAIN requis' >&2 && exit 1)
+RUN test -n "$MNEMO_DOMAIN" || (echo 'build-arg MNEMO_DOMAIN requis' >&2 && exit 1)
 RUN corepack enable
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -17,12 +17,12 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm fetch
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --filter "@context-hub/web..."
+    pnpm install --frozen-lockfile --filter "@mnemo/web..."
 # URL MCP affichée dans l'UI pour configurer Claude Code : celle du frontal.
 ENV VITE_DATA_SOURCE=http \
     VITE_API_BASE_URL= \
-    VITE_MCP_URL=https://${CONTEXT_HUB_DOMAIN}/mcp
-RUN pnpm --filter @context-hub/web build
+    VITE_MCP_URL=https://${MNEMO_DOMAIN}/mcp
+RUN pnpm --filter @mnemo/web build
 
 # ── Caddy avec le fournisseur DNS acme-dns (version épinglée) ──
 FROM caddy:${CADDY_VERSION}-builder-alpine AS caddy

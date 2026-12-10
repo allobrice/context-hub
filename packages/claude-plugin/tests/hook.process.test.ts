@@ -21,7 +21,7 @@ let server: Server | null
 let received: { path: string; authorization: string | undefined; body: string }[]
 
 beforeEach(() => {
-  dataDir = mkdtempSync(join(tmpdir(), 'context-hub-hook-'))
+  dataDir = mkdtempSync(join(tmpdir(), 'mnemo-hook-'))
   server = null
   received = []
   writeState(dataDir, SESSION, {
@@ -111,8 +111,8 @@ describe('hook.mjs (processus)', () => {
       'PreToolUse',
       preToolUse(`${ROOT}/apps/web/src/auth/useSession.ts`),
       {
-        CONTEXT_HUB_URL: url,
-        CONTEXT_HUB_TOKEN: 'chub_test',
+        MNEMO_URL: url,
+        MNEMO_TOKEN: 'mnemo_test',
       },
     )
     expect(code).toBe(0)
@@ -122,15 +122,15 @@ describe('hook.mjs (processus)', () => {
     })
     expect(received[0]).toMatchObject({
       path: '/api/workspaces/migration-auth/check-write',
-      authorization: 'Bearer chub_test',
+      authorization: 'Bearer mnemo_test',
     })
   })
 
   it('PreToolUse permis : aucune sortie', async () => {
     const url = await startServer()
     const { code, stdout } = await runHook('PreToolUse', preToolUse(`${ROOT}/README.md`), {
-      CONTEXT_HUB_URL: url,
-      CONTEXT_HUB_TOKEN: 'chub_test',
+      MNEMO_URL: url,
+      MNEMO_TOKEN: 'mnemo_test',
     })
     expect(code).toBe(0)
     expect(stdout).toBe('')
@@ -142,13 +142,13 @@ describe('hook.mjs (processus)', () => {
       'PreToolUse',
       preToolUse(`${ROOT}/apps/web/src/auth/a.ts`),
       {
-        CONTEXT_HUB_URL: 'http://127.0.0.1:59999',
-        CONTEXT_HUB_TOKEN: 'chub_test',
+        MNEMO_URL: 'http://127.0.0.1:59999',
+        MNEMO_TOKEN: 'mnemo_test',
       },
     )
     expect(code).toBe(0)
     expect(stdout).toContain(
-      '"systemMessage":"context-hub : écriture de apps/web/src/auth/a.ts non vérifiée',
+      '"systemMessage":"mnemo : écriture de apps/web/src/auth/a.ts non vérifiée',
     )
     expect(stdout).not.toContain('deny')
     expect(stdout).toContain('connexion refusée')
@@ -162,14 +162,14 @@ describe('hook.mjs (processus)', () => {
       cwd: ROOT,
       hook_event_name: 'UserPromptExpansion',
       expansion_type: 'slash_command',
-      command_name: 'context-hub:next',
+      command_name: 'mnemo:next',
       command_args: 'perf',
       command_source: 'plugin',
-      prompt: '/context-hub:next perf',
+      prompt: '/mnemo:next perf',
     })
     const result = await runHook('UserPromptExpansion', stdin, {
-      CONTEXT_HUB_URL: url,
-      CONTEXT_HUB_TOKEN: 'chub_test',
+      MNEMO_URL: url,
+      MNEMO_TOKEN: 'mnemo_test',
     })
     expect(result).toEqual({ code: 0, stdout: '' })
     expect(received).toEqual([])
@@ -181,12 +181,12 @@ describe('hook.mjs (processus)', () => {
     const result = await runHook('UserPromptSubmit', prompt, {}, withoutFetch)
     expect(result.code).toBe(0)
     expect(result.stdout).toBe(
-      JSON.stringify({ systemMessage: 'context-hub : erreur du hook (ReferenceError).' }),
+      JSON.stringify({ systemMessage: 'mnemo : erreur du hook (ReferenceError).' }),
     )
     const closed = await runHook(
       'PreToolUse',
       preToolUse(`${ROOT}/a.ts`),
-      { CONTEXT_HUB_FAIL_MODE: 'closed' },
+      { MNEMO_FAIL_MODE: 'closed' },
       withoutFetch,
     )
     expect(closed.code).toBe(0)

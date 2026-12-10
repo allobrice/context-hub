@@ -3,10 +3,10 @@ import {
   MissionConflictError,
   MissionRuleError,
   MissionTransitionError,
-} from '@context-hub/domain/missions/errors.ts'
-import type { TransitionRejection } from '@context-hub/domain/missions/lifecycle.ts'
-import type { MissionRuleViolation } from '@context-hub/domain/missions/review.ts'
-import { PROMPT_SECTION_TITLES } from '@context-hub/domain/missions/template.ts'
+} from '@mnemo/domain/missions/errors.ts'
+import type { TransitionRejection } from '@mnemo/domain/missions/lifecycle.ts'
+import type { MissionRuleViolation } from '@mnemo/domain/missions/review.ts'
+import { PROMPT_SECTION_TITLES } from '@mnemo/domain/missions/template.ts'
 import {
   MISSION_MAX_DEPENDENCIES,
   MISSION_MAX_FILES,
@@ -14,14 +14,14 @@ import {
   MISSION_PROMPT_MAX_LENGTH,
   MISSION_SUMMARY_MAX_LENGTH,
   MISSION_TITLE_MAX_LENGTH,
-} from '@context-hub/domain/missions/types.ts'
+} from '@mnemo/domain/missions/types.ts'
 import {
   isDomainError,
   TaxonomyRuleError,
   WorkspaceRuleError,
   type TaxonomyRuleViolation,
   type WorkspaceRuleViolation,
-} from '@context-hub/domain/shared/errors.ts'
+} from '@mnemo/domain/shared/errors.ts'
 
 import { formatInteger } from './format.ts'
 
@@ -114,7 +114,7 @@ export const UNAUTHORIZED_TITLE = 'Session expirée'
 
 /** Message du 401 : session fermée, expirée ou compte désactivé. */
 export const UNAUTHORIZED_MESSAGE =
-  'Votre session Context Hub a expiré ou a été fermée. Reconnectez-vous pour continuer.'
+  'Votre session Mnémosyne a expiré ou a été fermée. Reconnectez-vous pour continuer.'
 
 /** Code technique à afficher en mono sous une erreur (stockage), ou undefined. */
 export function technicalCode(error: unknown): string | undefined {

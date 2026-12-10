@@ -2,7 +2,7 @@ import {
   MISSION_QUEUE_FILTERS,
   type MissionBatchFacet,
   type MissionQueueFilter,
-} from '@context-hub/domain/missions/types.ts'
+} from '@mnemo/domain/missions/types.ts'
 
 import type { MissionListQuery } from '../../../../application/ports/MissionRepository.ts'
 
@@ -96,7 +96,7 @@ export function toggleTag(tags: readonly string[], tag: string): string[] {
  * prochaine mission tout court sans filtre de tags (`argument-hint: [tag…]` du plugin).
  */
 export function nextCommand(tags: readonly string[]): string {
-  return ['/context-hub:next', ...tags].join(' ')
+  return ['/mnemo:next', ...tags].join(' ')
 }
 
 /**

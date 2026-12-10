@@ -8,7 +8,7 @@ import { createTestServices, renderApp } from '../../../test/renderApp.tsx'
 describe('Connexion', () => {
   it('sans session, une page protégée redirige vers la connexion en gardant la page demandée', async () => {
     const { location } = renderApp('/missions?filter=ready', { mode: 'signed-out' })
-    expect(await screen.findByRole('heading', { name: 'Context Hub' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Mnémosyne' })).toBeInTheDocument()
     expect(location().pathname).toBe('/login')
     expect(new URLSearchParams(location().search).get('returnTo')).toBe('/missions?filter=ready')
   })

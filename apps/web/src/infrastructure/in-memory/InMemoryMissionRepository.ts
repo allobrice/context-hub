@@ -1,6 +1,6 @@
-import { slugify } from '@context-hub/domain/context/slug.ts'
-import { DEMO_USERS } from '@context-hub/domain/fixtures/workspaces.ts'
-import { toContextId, type Scope } from '@context-hub/domain/context/types.ts'
+import { slugify } from '@mnemo/domain/context/slug.ts'
+import { DEMO_USERS } from '@mnemo/domain/fixtures/workspaces.ts'
+import { toContextId, type Scope } from '@mnemo/domain/context/types.ts'
 import {
   MissionBatchNotFoundError,
   MissionConflictError,
@@ -8,23 +8,16 @@ import {
   MissionReservationError,
   MissionRuleError,
   MissionTransitionError,
-} from '@context-hub/domain/missions/errors.ts'
-import { countStatuses, toFilterCounts } from '@context-hub/domain/missions/counts.ts'
-import {
-  pendingPrerequisites,
-  reviewDependencies,
-} from '@context-hub/domain/missions/dependencies.ts'
+} from '@mnemo/domain/missions/errors.ts'
+import { countStatuses, toFilterCounts } from '@mnemo/domain/missions/counts.ts'
+import { pendingPrerequisites, reviewDependencies } from '@mnemo/domain/missions/dependencies.ts'
 import {
   applyEdit,
   createMission,
   transition,
   type MissionCommand,
-} from '@context-hub/domain/missions/lifecycle.ts'
-import {
-  redactReason,
-  reviewMission,
-  reviewWorkspaceLink,
-} from '@context-hub/domain/missions/review.ts'
+} from '@mnemo/domain/missions/lifecycle.ts'
+import { redactReason, reviewMission, reviewWorkspaceLink } from '@mnemo/domain/missions/review.ts'
 import {
   MISSION_FILTER_STATUSES,
   toMissionSummary,
@@ -43,15 +36,15 @@ import {
   type MissionEvent,
   type MissionEventActor,
   type MissionView,
-} from '@context-hub/domain/missions/types.ts'
-import { canPurgeBatch } from '@context-hub/domain/missions/purge.ts'
-import { toMissionView } from '@context-hub/domain/missions/view.ts'
-import type { SessionRef } from '@context-hub/domain/sessions/session.ts'
+} from '@mnemo/domain/missions/types.ts'
+import { canPurgeBatch } from '@mnemo/domain/missions/purge.ts'
+import { toMissionView } from '@mnemo/domain/missions/view.ts'
+import type { SessionRef } from '@mnemo/domain/sessions/session.ts'
 import {
   WorkspaceClosedError,
   WorkspaceForbiddenError,
   WorkspaceNotFoundError,
-} from '@context-hub/domain/shared/errors.ts'
+} from '@mnemo/domain/shared/errors.ts'
 
 import type { Clock } from '../../application/ports/Clock.ts'
 import type {

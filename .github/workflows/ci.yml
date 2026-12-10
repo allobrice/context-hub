@@ -35,7 +35,7 @@ jobs:
       - run: pnpm -r lint
       # Le `build` de chaque paquet enchaîne son `typecheck` : on lance le typecheck des paquets
       # sans build, puis les builds.
-      - run: pnpm --filter "!@context-hub/web" -r typecheck
+      - run: pnpm --filter "!@mnemo/web" -r typecheck
       - run: pnpm -r build
 
   test:
@@ -85,28 +85,28 @@ jobs:
           openssl rand -base64 32 | sudo tee "$secrets/encryption_key" > /dev/null
           sudo chown root:1000 "$secrets"/* && sudo chmod 0440 "$secrets"/*
           printf '{}' > "$RUNNER_TEMP/acmedns.json"
-          export CONTEXT_HUB_SECRETS_DIR="$secrets"
+          export MNEMO_SECRETS_DIR="$secrets"
           docker compose -f docker-compose.prod.yml config -q
           docker compose -f docker-compose.prod.yml up -d --build --wait db server
-          ! docker compose -f docker-compose.prod.yml exec -T server env | grep -E '^CONTEXT_HUB_(GITHUB_CLIENT_SECRET|ENCRYPTION_KEY|DATABASE_PASSWORD)='
-          sudo env CONTEXT_HUB_SECRETS_DIR="$secrets" CONTEXT_HUB_COMPOSE_ARGS="$CONTEXT_HUB_COMPOSE_ARGS" \
-            CONTEXT_HUB_DOMAIN="$CONTEXT_HUB_DOMAIN" CONTEXT_HUB_BIND_IP="$CONTEXT_HUB_BIND_IP" \
-            CONTEXT_HUB_GITHUB_CLIENT_ID="$CONTEXT_HUB_GITHUB_CLIENT_ID" CONTEXT_HUB_GITHUB_ORG="$CONTEXT_HUB_GITHUB_ORG" \
-            CONTEXT_HUB_ACMEDNS_FILE="$CONTEXT_HUB_ACMEDNS_FILE" \
+          ! docker compose -f docker-compose.prod.yml exec -T server env | grep -E '^MNEMO_(GITHUB_CLIENT_SECRET|ENCRYPTION_KEY|DATABASE_PASSWORD)='
+          sudo env MNEMO_SECRETS_DIR="$secrets" MNEMO_COMPOSE_ARGS="$MNEMO_COMPOSE_ARGS" \
+            MNEMO_DOMAIN="$MNEMO_DOMAIN" MNEMO_BIND_IP="$MNEMO_BIND_IP" \
+            MNEMO_GITHUB_CLIENT_ID="$MNEMO_GITHUB_CLIENT_ID" MNEMO_GITHUB_ORG="$MNEMO_GITHUB_ORG" \
+            MNEMO_ACMEDNS_FILE="$MNEMO_ACMEDNS_FILE" \
             deploy/secrets/rotate-postgres-password.sh
           docker compose -f docker-compose.prod.yml exec -T server node --import tsx src/infrastructure/db/cli/migrate.ts
         env:
-          CONTEXT_HUB_DOMAIN: mnemosyne.example.com
-          CONTEXT_HUB_BIND_IP: 127.0.0.1
-          CONTEXT_HUB_GITHUB_CLIENT_ID: ci
-          CONTEXT_HUB_GITHUB_ORG: ci
-          CONTEXT_HUB_ACMEDNS_FILE: ${{ runner.temp }}/acmedns.json
-          CONTEXT_HUB_COMPOSE_ARGS: -f docker-compose.prod.yml
+          MNEMO_DOMAIN: mnemosyne.example.com
+          MNEMO_BIND_IP: 127.0.0.1
+          MNEMO_GITHUB_CLIENT_ID: ci
+          MNEMO_GITHUB_ORG: ci
+          MNEMO_ACMEDNS_FILE: ${{ runner.temp }}/acmedns.json
+          MNEMO_COMPOSE_ARGS: -f docker-compose.prod.yml
       # Frontal de production : Caddy avec le module acme-dns, Caddyfile validé (modules compris).
       - name: Frontal de production (build + caddy validate)
         run: |
-          docker build -f deploy/proxy/Dockerfile --build-arg CONTEXT_HUB_DOMAIN=mnemosyne.example.com -t context-hub-proxy:ci .
+          docker build -f deploy/proxy/Dockerfile --build-arg MNEMO_DOMAIN=mnemosyne.example.com -t mnemo-proxy:ci .
           printf '{"username":"u","password":"p","subdomain":"s","server_url":"https://acme.example.com"}' > "$RUNNER_TEMP/acmedns.json"
-          docker run --rm -e CONTEXT_HUB_DOMAIN=mnemosyne.example.com \
+          docker run --rm -e MNEMO_DOMAIN=mnemosyne.example.com \
             -v "$RUNNER_TEMP/acmedns.json:/run/secrets/acmedns:ro" \
-            context-hub-proxy:ci caddy validate --config /etc/caddy/Caddyfile
+            mnemo-proxy:ci caddy validate --config /etc/caddy/Caddyfile

@@ -1,6 +1,6 @@
-import { isValidSlug } from '@context-hub/domain/context/slug.ts'
-import { resourceUri } from '@context-hub/domain/context/uri.ts'
-import type { ContextNotFoundError } from '@context-hub/domain/shared/errors.ts'
+import { isValidSlug } from '@mnemo/domain/context/slug.ts'
+import { resourceUri } from '@mnemo/domain/context/uri.ts'
+import type { ContextNotFoundError } from '@mnemo/domain/shared/errors.ts'
 import { paths } from '../../app/paths.ts'
 import { Button } from '../../components/Button/Button.tsx'
 import { ButtonLink } from '../../components/Button/ButtonLink.tsx'
@@ -56,7 +56,7 @@ export function ContextNotFound({ error, onRetry }: ContextNotFoundProps) {
     .join(' · ')
   return (
     <div className={styles.notFound}>
-      <title>Contexte introuvable · Context Hub</title>
+      <title>Contexte introuvable · Mnémosyne</title>
       <EmptyState
         icon="alertTriangle"
         tone="danger"

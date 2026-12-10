@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto'
 
-import { toContextId, type ContextId } from '@context-hub/domain/context/types.ts'
+import { toContextId, type ContextId } from '@mnemo/domain/context/types.ts'
 
 import { AuthService } from './application/auth/AuthService.ts'
 import { RepoAccessPolicy } from './application/auth/RepoAccessPolicy.ts'

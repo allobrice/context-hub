@@ -1,6 +1,6 @@
 import type { MiddlewareHandler } from 'hono'
 
-import type { ApiError } from '@context-hub/domain/schemas/errors.ts'
+import type { ApiError } from '@mnemo/domain/schemas/errors.ts'
 
 import type { AppEnv } from '../env.ts'
 

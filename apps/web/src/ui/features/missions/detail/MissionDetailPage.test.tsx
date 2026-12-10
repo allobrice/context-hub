@@ -2,9 +2,9 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AUTH_BATCH_ID, LCP_PROMPT } from '@context-hub/domain/fixtures/missions.ts'
-import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
-import { MissionNotFoundError } from '@context-hub/domain/missions/errors.ts'
+import { AUTH_BATCH_ID, LCP_PROMPT } from '@mnemo/domain/fixtures/missions.ts'
+import { DEMO_NOW } from '@mnemo/domain/fixtures/now.ts'
+import { MissionNotFoundError } from '@mnemo/domain/missions/errors.ts'
 
 import type { CreateMissionCommand } from '../../../../application/ports/MissionRepository.ts'
 import { RepositoryUnavailableError } from '../../../../application/errors.ts'
@@ -110,8 +110,8 @@ describe('Mission : détail prête (maquette 35)', () => {
     )
 
     const take = region('Prendre depuis Claude Code')
-    expect(within(take).getByText('/context-hub:take perf-lcp-carrousel')).toBeInTheDocument()
-    expect(within(take).getByText('/context-hub:next perf')).toBeInTheDocument()
+    expect(within(take).getByText('/mnemo:take perf-lcp-carrousel')).toBeInTheDocument()
+    expect(within(take).getByText('/mnemo:next perf')).toBeInTheDocument()
     expect(within(take).getAllByRole('listitem')).toHaveLength(4)
     expect(screen.queryByRole('region', { name: 'Prise en charge' })).not.toBeInTheDocument()
 

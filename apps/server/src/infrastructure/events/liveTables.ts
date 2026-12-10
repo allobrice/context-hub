@@ -3,8 +3,9 @@
  * migration `live_events`) et domaines que ce changement invalide côté UI. Chaque table de
  * `schema.ts` figure ici ou dans `UNWATCHED_TABLES` ; `tests/architecture/live-tables.test.ts` le vérifie.
  */
-import type { LiveDomain } from '@context-hub/domain/live/events.ts'
+import type { LiveDomain } from '@mnemo/domain/live/events.ts'
 
+/** Nom d'avant le renommage en Mnémosyne : fixé par la migration `0004`, qui ne change plus. */
 export const LIVE_CHANNEL = 'context_hub_changes'
 
 export const LIVE_TABLES: Readonly<Record<string, readonly LiveDomain[]>> = {
