@@ -670,11 +670,11 @@ missing from the database (“Compte inconnu”).
 **GitHub sign-in refused: "not an active member of the organization"**
 
 The server log gives GitHub's answer (`auth.login_refused`, `detail` field). `org_http_404` or
-`org_http_403`: the GitHub App is not installed on the `CONTEXT_HUB_GITHUB_ORG` organization, or
+`org_http_403`: the GitHub App is not installed on the `MNEMO_GITHUB_ORG` organization, or
 lacks the **Members (read)** permission there; after adding a permission, the organization must
 accept it (installation page, "Review request"). Being an owner is not enough: GitHub only answers
 the App's token where it is installed. `org_state_pending`: invitation not accepted yet.
-`team_http_404`: not in the `CONTEXT_HUB_GITHUB_TEAM` team.
+`team_http_404`: not in the `MNEMO_GITHUB_TEAM` team.
 
 **401 on `/mcp` or in the plugin**
 
