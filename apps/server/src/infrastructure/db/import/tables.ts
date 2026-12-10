@@ -48,6 +48,8 @@ const POSTGRES_ONLY_COLUMNS: ReadonlySet<string> = new Set([
   'users.github_refresh_token_enc',
   'users.membership_checked_at',
   'users.disabled_at',
+  'users.repo_owners',
+  'users.repos_checked_at',
   'api_tokens.id',
   'api_tokens.scope',
   'api_tokens.expires_at',
@@ -105,7 +107,11 @@ function insertionOrder(specs: readonly TableSpec[]): TableSpec[] {
  * Tables nées après la bascule vers Postgres : absentes de toute base SQLite, donc vides après un
  * import (et vidées avec les missions par `TRUNCATE … CASCADE`).
  */
-const POSTGRES_ONLY_TABLES: ReadonlySet<string> = new Set(['mission_dependencies', 'ui_sessions'])
+const POSTGRES_ONLY_TABLES: ReadonlySet<string> = new Set([
+  'mission_dependencies',
+  'ui_sessions',
+  'user_repos',
+])
 
 /** Les tables du schéma présentes dans une base SQLite, dans un ordre d'insertion sûr. */
 export const APP_TABLES: readonly TableSpec[] = insertionOrder(

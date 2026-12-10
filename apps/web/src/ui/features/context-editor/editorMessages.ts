@@ -14,6 +14,7 @@ const REJECTION_LABELS: Readonly<Record<DraftRejection, string>> = {
   'secret-in-metadata': 'secret potentiel dans le titre, la description, la note ou les tags',
   'suspicious-prompt':
     'instruction suspecte dans un modèle réutilisable (prompt MCP) : la justifier comme faux positif ou décocher la case',
+  'repo-forbidden': 'GitHub ne vous donne pas accès à ce repo',
 }
 
 /** Bandeau « modifié ailleurs » : une donnée affichée par l'éditeur a changé sur le serveur. */

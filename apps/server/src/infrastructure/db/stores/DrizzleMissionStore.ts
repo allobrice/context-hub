@@ -109,9 +109,10 @@ import {
   tryLockPrerequisites,
   unblockedSince,
   type PrerequisiteFact,
+  missionVisibleTo as visibleTo,
 } from './missionDependencies.ts'
 import { appendEvent, insertTags, lifecycleColumns, missionRow } from './missionRecords.ts'
-import { scopeOf, visibleIn } from './scopeRecords.ts'
+import { scopeOf } from './scopeRecords.ts'
 import { userNameIn, userNamesIn } from './userRecords.ts'
 
 type MissionRow = typeof missions.$inferSelect
@@ -408,10 +409,6 @@ function tokenColumn(mission: Mission, tokenHash: string | undefined) {
 
 /** Ordre de création de `compareMissionCreation` (domaine) : `created_at`, puis `id`, octet par octet. */
 const CREATION_ORDER = [sql`${missions.createdAt} collate "C"`, sql`${missions.id} collate "C"`]
-
-function visibleTo(viewer: Viewer): SQL {
-  return visibleIn({ kind: missions.scopeKind, value: missions.scopeValue }, viewer)
-}
 
 async function findVisibleIn(
   db: Db,

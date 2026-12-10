@@ -53,6 +53,7 @@ const { app, mcp, maintenance } = composeServer(database.db, {
       [...config.githubLinks].map(([login, userId]) => [login, toUserId(userId)] as const),
     ),
     devLogin: config.devLogin,
+    repoOrg: config.github?.org ?? null,
   },
 })
 consoleLogger.info('auth.config', {

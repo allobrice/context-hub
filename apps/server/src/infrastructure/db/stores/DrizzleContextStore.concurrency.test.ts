@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { toContextId } from '@context-hub/domain/context/types.ts'
 
-import { toUserId } from '../../../application/viewer.ts'
+import { toUserId, unrestrictedViewer } from '../../../application/viewer.ts'
 import {
   createPostgresDatabase,
   type PostgresDatabase,
@@ -70,7 +70,7 @@ describe('DrizzleContextStore en concurrence (workers, une connexion chacun)', (
     const { db, close } = await openDatabase(database.url)
     try {
       const store = new DrizzleContextStore(db, new PgSearchIndex(), { now: () => new Date(AT) })
-      const detail = await store.find({ userId: toUserId('brice') }, CONCURRENT_CONTEXT.id)
+      const detail = await store.find(unrestrictedViewer(toUserId('brice')), CONCURRENT_CONTEXT.id)
       expect(detail?.history.map((version) => version.number)).toEqual([1])
       expect(detail?.context.draft).toBeNull()
     } finally {

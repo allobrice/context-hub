@@ -6,6 +6,7 @@ import { createTestDatabase, TEST_TOKEN, type TestDatabase } from '../../test/te
 import { FakeIdentityProvider, type FakeAccount } from '../../test/fakeIdentityProvider.ts'
 import { ManualClock } from '../../test/manualClock.ts'
 import { AuthService } from './AuthService.ts'
+import { RepoAccessPolicy } from './RepoAccessPolicy.ts'
 import {
   LoginRefusedError,
   SESSION_IDLE_MS,
@@ -37,6 +38,7 @@ function createService(overrides: Partial<ConstructorParameters<typeof UiAuthSer
     cipher: testCipher(),
     githubLinks: new Map([['allobrice', toUserId('brice')]]),
     devLogin: false,
+    repoAccess: null,
     ...overrides,
   })
 }
@@ -308,5 +310,69 @@ describe('UiAuthService : maintenance', () => {
     clock.advance(SESSION_IDLE_MS)
     expect(await service.maintain()).toMatchObject({ expiredSessions: 2 })
     expect(await dev.authenticate(devSession.id)).toBeNull()
+  })
+})
+
+describe('UiAuthService : accès repo GitHub', () => {
+  function policy() {
+    return new RepoAccessPolicy({
+      users: database.users,
+      clock,
+      logger: captureLogger().logger,
+      org: 'AlloVoisins',
+    })
+  }
+
+  it('enregistre les repos accessibles au login, puis à chaque revérification', async () => {
+    const access = policy()
+    service = createService({ repoAccess: access })
+    const lea = account({ repos: ['AlloVoisins/ILokYou-Site'] })
+    await login(lea)
+    const first = await access.viewerFor(toUserId('lea-dev'))
+    expect(first.repoAccess).toEqual({
+      kind: 'restricted',
+      repos: new Set(['allovoisins/ilokyou-site']),
+      owners: new Set(['allovoisins']),
+    })
+
+    lea.repos = ['AlloVoisins/Front']
+    clock.advance(HOUR + 1)
+    expect(await service.maintain()).toMatchObject({ confirmed: 1 })
+    const second = await access.viewerFor(toUserId('lea-dev'))
+    expect(second.repoAccess).toMatchObject({ repos: new Set(['allovoisins/front']) })
+  })
+
+  it('une panne de la lecture des repos ne bloque pas la connexion : aucun repo de l’org (fail closed)', async () => {
+    const access = policy()
+    service = createService({ repoAccess: access })
+    github.reposUnavailable = true
+    const { session } = await login(account({ repos: ['AlloVoisins/ILokYou-Site'] }))
+    expect(await service.authenticate(session.id)).not.toBeNull()
+    const viewer = await access.viewerFor(toUserId('lea-dev'))
+    expect(viewer.repoAccess).toMatchObject({ repos: new Set() })
+  })
+
+  it('accès périmé après 24 h sans relecture ; sans org configurée, aucune restriction', async () => {
+    const access = policy()
+    await database.users.recordRepoAccess(
+      toUserId('brice'),
+      { owners: [], repos: ['AlloVoisins/Front'] },
+      clock.now(),
+    )
+    expect((await access.viewerFor(toUserId('brice'))).repoAccess).toMatchObject({
+      repos: new Set(['allovoisins/front']),
+    })
+    clock.advance(24 * HOUR)
+    expect((await access.viewerFor(toUserId('brice'))).repoAccess).toMatchObject({
+      repos: new Set(),
+      owners: new Set(['allovoisins']),
+    })
+    const open = new RepoAccessPolicy({
+      users: database.users,
+      clock,
+      logger: captureLogger().logger,
+      org: null,
+    })
+    expect((await open.viewerFor(toUserId('brice'))).repoAccess).toEqual({ kind: 'unrestricted' })
   })
 })

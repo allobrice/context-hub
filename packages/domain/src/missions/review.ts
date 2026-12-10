@@ -59,6 +59,8 @@ export type MissionRuleViolation =
   | 'dependency-outside-scope'
   /** Mission personnelle rattachée à un workspace : son titre serait visible de tous les membres. */
   | 'personal-in-workspace'
+  /** Repo vérifiable (org de l'instance) auquel GitHub ne donne pas accès au créateur. */
+  | 'repo-forbidden'
 
 export const MISSION_RULE_VIOLATIONS = [
   'title-empty',
@@ -86,6 +88,7 @@ export const MISSION_RULE_VIOLATIONS = [
   'dependency-closed',
   'dependency-outside-scope',
   'personal-in-workspace',
+  'repo-forbidden',
 ] as const satisfies readonly MissionRuleViolation[]
 
 /** Champs relus : texte libre, tags et référence de code. */

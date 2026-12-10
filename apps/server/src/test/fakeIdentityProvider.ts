@@ -9,11 +9,14 @@ import {
   type ExternalIdentity,
   type IdentityProvider,
   type IdentityTokens,
+  type RepoAccessSnapshot,
 } from '../application/ports/IdentityProvider.ts'
 
 export interface FakeAccount extends ExternalIdentity {
   /** Membre actif de l'org (modifiable en cours de test). */
   member: boolean
+  /** Repos accessibles via l'App (`owner/name`, modifiables en cours de test). */
+  repos?: string[]
 }
 
 export class FakeIdentityProvider implements IdentityProvider {
@@ -25,6 +28,10 @@ export class FakeIdentityProvider implements IdentityProvider {
   unavailable = false
   /** Jetons sans refresh token (App sans jetons expirants). */
   withoutRefreshToken = false
+  /** Propriétaires où l'App est installée. */
+  installationOwners: string[] = ['AlloVoisins']
+  /** Simule une panne de la seule lecture des repos. */
+  reposUnavailable = false
   readonly authorizeCalls: { state: string; codeChallenge: string; redirectUri: string }[] = []
 
   authorizeUrl(input: { state: string; codeChallenge: string; redirectUri: string }): string {
@@ -76,6 +83,17 @@ export class FakeIdentityProvider implements IdentityProvider {
     const account = this.accessTokens.get(accessToken)
     if (account === undefined) return Promise.reject(new IdentityRejectedError('access_token'))
     return Promise.resolve(account.member)
+  }
+
+  listRepoAccess(accessToken: string): Promise<RepoAccessSnapshot> {
+    this.failIfUnavailable()
+    if (this.reposUnavailable) return Promise.reject(new Error('GitHub injoignable (repos)'))
+    const account = this.accessTokens.get(accessToken)
+    if (account === undefined) return Promise.reject(new IdentityRejectedError('access_token'))
+    return Promise.resolve({
+      owners: [...this.installationOwners],
+      repos: [...(account.repos ?? [])],
+    })
   }
 
   /** Révoque l'autorisation de l'App par l'utilisateur : ses refresh tokens sont refusés. */

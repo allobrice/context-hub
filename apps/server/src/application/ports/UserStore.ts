@@ -29,6 +29,14 @@ export interface MembershipCheck {
   readonly refreshTokenEnc: string
 }
 
+/** Accès repo enregistré d'un utilisateur (minuscules), et date de sa dernière lecture. */
+export interface StoredRepoAccess {
+  readonly owners: readonly string[]
+  readonly repos: readonly string[]
+  /** null : jamais lu. */
+  readonly checkedAt: Date | null
+}
+
 export interface UserStore {
   /**
    * Utilisateur porteur du jeton dont c'est le hash, ou null si le jeton est inconnu, révoqué ou
@@ -48,6 +56,13 @@ export interface UserStore {
   /** Utilisateurs actifs à revérifier : rattachés à GitHub, avec refresh token, vérifiés avant `before`. */
   listMembershipChecks(before: Date): Promise<readonly MembershipCheck[]>
   recordMembership(userId: UserId, refreshTokenEnc: string | null, at: Date): Promise<void>
+  /** Remplace en bloc les repos accessibles et les propriétaires vérifiables (mis en minuscules). */
+  recordRepoAccess(
+    userId: UserId,
+    access: { readonly owners: readonly string[]; readonly repos: readonly string[] },
+    at: Date,
+  ): Promise<void>
+  findRepoAccess(userId: UserId): Promise<StoredRepoAccess>
   /** Désactive le compte : ses sessions et ses jetons sont refusés. */
   disable(userId: UserId, at: Date): Promise<void>
 }

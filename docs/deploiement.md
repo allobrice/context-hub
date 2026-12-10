@@ -65,7 +65,8 @@ Org `AlloVoisins` → Settings → Developer settings → GitHub Apps → New Gi
 - **Expire user authorization tokens** : coché. **Request user authorization during installation** :
   décoché. **Webhook** : désactivé.
 - **Permissions** : Repository → Metadata (lecture), Organization → Members (lecture). Rien d'autre.
-- **Installer** l'app sur l'org `AlloVoisins`.
+- **Installer** l'app sur l'org `AlloVoisins`, sur **All repositories** : le filtrage par accès
+  repo (§9) n'ouvre que les repos de l'installation.
 - Transmettre Client ID et client secret par un canal sûr (gestionnaire de mots de passe).
 
 Pour le dev local, une **seconde** app, avec la callback `http://localhost:5173/api/auth/callback`.
@@ -122,6 +123,11 @@ d'un poste) et rattacher un compte à son login GitHub, voir `CONTEXT_HUB_GITHUB
 
 - `curl -sk -o /dev/null -w '%{http_code}\n' -H 'Host: autre.example' https://<IP>/api/workspace`
   → `403` (Host non autorisé).
+- **Accès repo** : un dev sans accès à un repo **privé** de l'org ne voit pas ses missions ni ses
+  contextes de projet, et ne peut pas en créer. Vérifier aussi l'inverse, avec un compte qui a
+  accès à un repo privé : la liste de GitHub (« repositories accessible to the user access
+  token ») omet parfois des repos privés ; s'il en manque, vérifier que l'App est installée sur
+  **All repositories**.
 
 ## 6. Exploitation
 
@@ -281,6 +287,18 @@ contenu : ils se partagent sans précaution.
   des réseaux internes ; conteneurs en lecture seule, sans capacités (sauf l'écoute sur 80/443 pour
   le frontal), `no-new-privileges`.
 - **Connexion de dev** impossible : refusée hors front en http loopback.
+- **Visibilité par accès repo GitHub** : une mission (repo du code et, en portée Projet, repo de
+  la portée) ou un contexte de projet n'est visible que si GitHub ouvre ce repo à l'utilisateur.
+  - Les repos accessibles sont relus au login et à la revérification horaire (fermeture ≤ 1 h
+    après un retrait d'accès), comparés en minuscules.
+  - Repo d'un propriétaire où l'App n'est pas installée (ex. compte personnel) : visible de son
+    créateur seul. Pour en partager un, installer aussi l'App sur ce compte.
+  - **Fail closed** : sans relecture réussie depuis 24 h (ou jamais, comme un compte de
+    `db:token` jamais connecté par GitHub), aucun repo de l'org n'est visible.
+  - Créer une mission ou un contexte de projet sur un repo de l'org inaccessible est refusé
+    (`repo-forbidden`).
+  - Restent visibles de tous les membres : contextes `team`, et workspaces pour leurs membres
+    (l'invitation est un partage explicite).
 - **Secrets en fichiers** : l'environnement des conteneurs ne porte que leurs chemins ; un secret
   défini à la fois en variable et en fichier est refusé au démarrage ; les erreurs de configuration
   citent la variable et le chemin, jamais la valeur.

@@ -31,6 +31,7 @@ export const UNWATCHED_TABLES = [
   'users',
   'api_tokens',
   'ui_sessions',
+  'user_repos',
   'mcp_reads',
   'context_search',
 ] as const

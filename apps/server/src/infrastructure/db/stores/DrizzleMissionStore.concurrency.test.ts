@@ -20,7 +20,7 @@ import {
   type MissionTask,
   type MissionTaskResult,
 } from '../../../test/missionWorker.ts'
-import { toUserId } from '../../../application/viewer.ts'
+import { toUserId, unrestrictedViewer } from '../../../application/viewer.ts'
 import { openDatabase, type Db } from '../connection.ts'
 import { missionDependencies, missionEvents, missions, users } from '../schema.ts'
 import { DrizzleMissionStore } from './DrizzleMissionStore.ts'
@@ -44,7 +44,7 @@ async function seedMissions(slugs: readonly string[]): Promise<void> {
   }
 }
 
-const VIEWER = { userId: toUserId('brice') }
+const VIEWER = unrestrictedViewer(toUserId('brice'))
 const PREP = { userId: 'brice', userName: 'Brice', sessionLabel: 'prep', repo: null }
 const DAY_MS = 24 * 60 * 60 * 1000
 

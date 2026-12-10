@@ -8,7 +8,7 @@ import { eq } from 'drizzle-orm'
 import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
 
 import type { Clock } from '../application/ports/Clock.ts'
-import { toUserId, type Viewer } from '../application/viewer.ts'
+import { toUserId, type Viewer, unrestrictedViewer } from '../application/viewer.ts'
 import type { Db } from '../infrastructure/db/connection.ts'
 import { PgSearchIndex } from '../infrastructure/db/search/PgSearchIndex.ts'
 import { users } from '../infrastructure/db/schema.ts'
@@ -24,8 +24,8 @@ import { createPgliteDatabase, type QueryCapture } from './pgliteDatabase.ts'
 /** Jeton du seed de test : connu des tests, jamais utilisé hors d'une base de test. */
 export const TEST_TOKEN = 'chub_test-token-for-in-memory-databases-only'
 
-export const BRICE: Viewer = { userId: toUserId('brice') }
-export const CAMILLE: Viewer = { userId: toUserId('camille') }
+export const BRICE: Viewer = unrestrictedViewer(toUserId('brice'))
+export const CAMILLE: Viewer = unrestrictedViewer(toUserId('camille'))
 
 export interface TestDatabase {
   readonly db: Db

@@ -28,6 +28,7 @@ import {
   ne,
   notExists,
   or,
+  sql,
   type SQL,
 } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
@@ -42,7 +43,7 @@ import type { FoundPrerequisite } from '../../../application/ports/MissionStore.
 import type { Viewer } from '../../../application/viewer.ts'
 import type { Db } from '../connection.ts'
 import { missionDependencies, missionEvents, missions } from '../schema.ts'
-import { scopeOf, visibleIn } from './scopeRecords.ts'
+import { repoVisibleIn, scopeOf, visibleIn } from './scopeRecords.ts'
 
 /** Prérequis tel qu'il compte pour le cycle de vie : de quoi appliquer les règles du domaine. */
 export interface PrerequisiteFact extends MissionPrerequisite {
@@ -90,6 +91,15 @@ export async function insertDependencies(
     .values(prerequisiteIds.map((prerequisiteId) => ({ missionId, prerequisiteId })))
 }
 
+/** Portée de la mission, puis accès repo : repo du code et, en portée `project`, repo de la portée. */
+export function missionVisibleTo(viewer: Viewer): SQL {
+  const scoped = visibleIn({ kind: missions.scopeKind, value: missions.scopeValue }, viewer)
+  if (viewer.repoAccess.kind === 'unrestricted') return scoped
+  const codeRepo = repoVisibleIn(missions.codeRefRepo, missions.createdBy, viewer)
+  const scopeRepo = repoVisibleIn(missions.scopeValue, missions.createdBy, viewer)
+  return sql`(${scoped} and ${codeRepo} and (${missions.scopeKind} <> 'project' or ${scopeRepo}))`
+}
+
 /** Missions visibles du viewer parmi ces slugs : de quoi relire les dépendances demandées. */
 export async function dependenciesIn(
   db: Db,
@@ -100,12 +110,7 @@ export async function dependenciesIn(
   const rows = await db
     .select(FOUND_COLUMNS)
     .from(missions)
-    .where(
-      and(
-        inArray(missions.slug, [...slugs]),
-        visibleIn({ kind: missions.scopeKind, value: missions.scopeValue }, viewer),
-      ),
-    )
+    .where(and(inArray(missions.slug, [...slugs]), missionVisibleTo(viewer)))
   return rows.map(toFound)
 }
 

@@ -39,7 +39,26 @@ export const users = pgTable('users', {
   membershipCheckedAt: text('membership_checked_at'),
   /** Utilisateur désactivé : ses sessions et ses jetons sont refusés. */
   disabledAt: text('disabled_at'),
+  /** Propriétaires de repos vérifiables (installations de la GitHub App), JSON `string[]`. */
+  repoOwners: text('repo_owners').notNull().default('[]'),
+  /** Dernière lecture des repos accessibles (`user_repos`) ; null : jamais lue. */
+  reposCheckedAt: text('repos_checked_at'),
 })
+
+/**
+ * Repos GitHub accessibles à un utilisateur (`owner/name` en minuscules), d'après la GitHub App :
+ * filtre la visibilité des objets rattachés à un repo. Remplacés en bloc à chaque lecture.
+ */
+export const userRepos = pgTable(
+  'user_repos',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    repo: text('repo').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.repo] })],
+)
 
 /** Jetons d'API : seul le hash sha-256 est stocké, jamais le jeton. */
 export const apiTokens = pgTable(

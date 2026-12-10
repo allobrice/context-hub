@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { toContextId } from '@context-hub/domain/context/types.ts'
 
 import type { PublishedSummary } from '../ports/ContextStore.ts'
-import { toUserId, type Viewer } from '../viewer.ts'
+import { toUserId, unrestrictedViewer, type Viewer } from '../viewer.ts'
 import { checkLinkedContexts, resolveLinkedContexts } from './linkedContexts.ts'
 
-const VIEWER: Viewer = { userId: toUserId('brice') }
+const VIEWER: Viewer = unrestrictedViewer(toUserId('brice'))
 
 function summary(id: string, version = 1): PublishedSummary {
   return {

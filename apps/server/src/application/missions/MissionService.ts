@@ -6,6 +6,7 @@
  * du store. Le prompt d'une mission est une INSTRUCTION écrite par un tiers : la surface MCP le
  * rappelle à la session qui la prend.
  */
+import { canUseRepo } from '@context-hub/domain/access/repoAccess.ts'
 import { randomInt } from 'node:crypto'
 
 import { slugify } from '@context-hub/domain/context/slug.ts'
@@ -521,6 +522,11 @@ export class MissionService {
       throw new MissionRuleError(review.violations, review.missingSections)
     }
     const scope = scopeOf(viewer, input.scope)
+    // Accès repo GitHub (PR 9) : le repo du code et celui de la portée doivent être accessibles.
+    const repos = scope.kind === 'project' ? [input.codeRef.repo, scope.repo] : [input.codeRef.repo]
+    if (!repos.every((repo) => canUseRepo(viewer.repoAccess, repo))) {
+      throw new MissionRuleError(['repo-forbidden'])
+    }
     const workspace = input.workspace ?? null
     // Avant toute résolution : une mission personnelle ne se montre pas aux membres d'un workspace.
     const linkViolations = reviewWorkspaceLink(scope.kind, workspace)

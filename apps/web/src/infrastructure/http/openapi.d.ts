@@ -4731,7 +4731,7 @@ export interface components {
             code: "DRAFT_REJECTED";
             message: string;
             details: {
-                reasons: ("secret-detected" | "title-empty" | "version-note-empty" | "description-too-long" | "slug-invalid" | "slug-taken" | "slug-frozen" | "repo-required" | "personal-scope-forbidden" | "secret-in-metadata" | "suspicious-prompt")[];
+                reasons: ("secret-detected" | "title-empty" | "version-note-empty" | "description-too-long" | "slug-invalid" | "slug-taken" | "slug-frozen" | "repo-required" | "personal-scope-forbidden" | "secret-in-metadata" | "suspicious-prompt" | "repo-forbidden")[];
                 findings: components["schemas"]["ScanFinding"][];
             };
         };
@@ -5305,7 +5305,7 @@ export interface components {
             code: "MISSION_RULE";
             message: string;
             details: {
-                violations: ("title-empty" | "control-character" | "title-too-long" | "summary-empty" | "summary-too-long" | "prompt-too-long" | "template-incomplete" | "secret-detected" | "suspicious-instruction" | "tag-invalid" | "too-many-tags" | "repo-invalid" | "commit-invalid" | "path-invalid" | "too-many-files" | "slug-taken" | "unknown-context" | "team-required" | "too-many-dependencies" | "duplicate-dependency" | "unknown-dependency" | "dependency-outside-batch" | "dependency-closed" | "dependency-outside-scope" | "personal-in-workspace")[];
+                violations: ("title-empty" | "control-character" | "title-too-long" | "summary-empty" | "summary-too-long" | "prompt-too-long" | "template-incomplete" | "secret-detected" | "suspicious-instruction" | "tag-invalid" | "too-many-tags" | "repo-invalid" | "commit-invalid" | "path-invalid" | "too-many-files" | "slug-taken" | "unknown-context" | "team-required" | "too-many-dependencies" | "duplicate-dependency" | "unknown-dependency" | "dependency-outside-batch" | "dependency-closed" | "dependency-outside-scope" | "personal-in-workspace" | "repo-forbidden")[];
                 missingSections: ("objective" | "finding" | "files" | "todo" | "acceptance")[];
             };
         };

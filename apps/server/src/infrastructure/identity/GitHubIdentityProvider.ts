@@ -5,6 +5,7 @@ import {
   type ExternalIdentity,
   type IdentityProvider,
   type IdentityTokens,
+  type RepoAccessSnapshot,
 } from '../../application/ports/IdentityProvider.ts'
 
 export interface GitHubConfig {
@@ -38,6 +39,22 @@ const UserSchema = z.object({
 })
 
 const MembershipSchema = z.object({ state: z.string() })
+
+const InstallationsSchema = z.object({
+  total_count: z.number().int().nonnegative(),
+  installations: z.array(
+    z.object({ id: z.number().int(), account: z.object({ login: z.string() }) }),
+  ),
+})
+
+const InstallationReposSchema = z.object({
+  total_count: z.number().int().nonnegative(),
+  repositories: z.array(z.object({ full_name: z.string() })),
+})
+
+const PAGE_SIZE = 100
+/** Garde-fou : 50 pages de 100 (5 000 installations ou repos par installation). */
+const MAX_PAGES = 50
 
 /** Échec inattendu de GitHub (5xx, réponse illisible, réseau) : à distinguer d'un refus. */
 export class GitHubUnavailableError extends Error {
@@ -100,6 +117,49 @@ export class GitHubIdentityProvider implements IdentityProvider {
     const team = encodeURIComponent(this.config.team)
     const user = encodeURIComponent(login)
     return this.activeMembership(accessToken, `/orgs/${org}/teams/${team}/memberships/${user}`)
+  }
+
+  /**
+   * « List app installations accessible to the user access token », puis les repos de chacune.
+   * Permission requise : Metadata (lecture), sur l'installation de l'org.
+   */
+  async listRepoAccess(accessToken: string): Promise<RepoAccessSnapshot> {
+    const installations = await this.paginate(accessToken, '/user/installations', (body) => {
+      const page = InstallationsSchema.parse(body)
+      return { total: page.total_count, items: page.installations }
+    })
+    const repos: string[] = []
+    for (const installation of installations) {
+      const path = `/user/installations/${String(installation.id)}/repositories`
+      const page = await this.paginate(accessToken, path, (body) => {
+        const parsed = InstallationReposSchema.parse(body)
+        return { total: parsed.total_count, items: parsed.repositories }
+      })
+      repos.push(...page.map((repository) => repository.full_name))
+    }
+    return { owners: installations.map((installation) => installation.account.login), repos }
+  }
+
+  private async paginate<T>(
+    accessToken: string,
+    path: string,
+    read: (body: unknown) => { total: number; items: readonly T[] },
+  ): Promise<T[]> {
+    const items: T[] = []
+    for (let page = 1; page <= MAX_PAGES; page += 1) {
+      const response = await this.api(
+        accessToken,
+        `${path}?per_page=${String(PAGE_SIZE)}&page=${String(page)}`,
+      )
+      if (response.status === 401) throw new IdentityRejectedError('access_token')
+      if (!response.ok && response.status < 500) {
+        throw new GitHubUnavailableError(`GitHub : ${String(response.status)} sur ${path}`)
+      }
+      const { total, items: pageItems } = read(await this.json(response))
+      items.push(...pageItems)
+      if (pageItems.length === 0 || items.length >= total) return items
+    }
+    throw new GitHubUnavailableError(`GitHub : plus de ${String(MAX_PAGES)} pages sur ${path}`)
   }
 
   private async activeMembership(accessToken: string, path: string): Promise<boolean> {
