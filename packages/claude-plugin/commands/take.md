@@ -1,5 +1,5 @@
 ---
-description: Prendre une mission Context Hub précise, par son slug
+description: Prendre une mission Mnémosyne précise, par son slug
 argument-hint: <slug>
 disable-model-invocation: true
 ---

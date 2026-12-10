@@ -9,7 +9,7 @@ export const LOGIN_ERRORS: Readonly<Record<string, string>> = {
   code_rejected: 'GitHub n’a pas accordé l’autorisation. Recommencez si c’était une erreur.',
   not_member: 'Ce compte GitHub n’est pas membre actif de l’organisation autorisée.',
   account_conflict:
-    'Ce compte GitHub ne peut pas être rattaché automatiquement à un compte existant. Contactez la personne qui administre Context Hub.',
+    'Ce compte GitHub ne peut pas être rattaché automatiquement à un compte existant. Contactez la personne qui administre Mnémosyne.',
   provider_error: 'GitHub ne répond pas. Réessayez dans un instant.',
 }
 
@@ -27,5 +27,5 @@ export function providersErrorMessage(error: unknown): string {
     return 'Ce serveur ne propose pas la connexion de l’UI : il est sans doute d’une version antérieure. Mettez-le à jour (en Docker : docker compose up -d --build server web).'
   }
   const code = technicalCode(error)
-  return `Le serveur Context Hub ne répond pas${code === undefined ? '' : ` (${code})`}. Réessayez dans un instant.`
+  return `Le serveur Mnémosyne ne répond pas${code === undefined ? '' : ` (${code})`}. Réessayez dans un instant.`
 }

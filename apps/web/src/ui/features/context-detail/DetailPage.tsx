@@ -38,7 +38,7 @@ export function DetailPage() {
     }
     return (
       <div className={styles.notFound}>
-        <title>Erreur · Context Hub</title>
+        <title>Erreur · Mnémosyne</title>
         <LoadErrorState
           error={error}
           title="Impossible de charger le contexte"
@@ -88,7 +88,7 @@ export function DetailPage() {
 
   return (
     <>
-      <title>{`${context.title} · Context Hub`}</title>
+      <title>{`${context.title} · Mnémosyne`}</title>
       <DetailHeader
         detail={detail}
         now={now}

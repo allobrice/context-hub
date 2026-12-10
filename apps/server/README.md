@@ -1,6 +1,6 @@
-# Context Hub : serveur
+# Mnémosyne : serveur
 
-Serveur Node (Hono) de Context Hub :
+Serveur Node (Hono) de Mnémosyne :
 
 - `/api/*` : API REST de l'UI, contrat OpenAPI sur `/api/openapi.json` (commité dans `openapi.json`) ;
 - `/mcp` : serveur MCP en Streamable HTTP pour les sessions Claude Code ;
@@ -130,7 +130,7 @@ npx @modelcontextprotocol/inspector --cli http://127.0.0.1:8787/mcp --transport 
 
 Les autres méthodes utiles sont `tools/list` et `resources/templates/list`.
 
-Sans jeton, le 401 (`WWW-Authenticate: Bearer`) pousse l'Inspector vers un flux OAuth, que Context Hub ne propose pas en v1 : toujours fournir le header `Authorization`. Commandes vérifiées avec Node 24.22.1 (version épinglée par Volta).
+Sans jeton, le 401 (`WWW-Authenticate: Bearer`) pousse l'Inspector vers un flux OAuth, que Mnémosyne ne propose pas en v1 : toujours fournir le header `Authorization`. Commandes vérifiées avec Node 24.22.1 (version épinglée par Volta).
 
 ## Sécurité, en bref
 

@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import { loadEnv, type ProxyOptions } from 'vite'
 import { defineConfig } from 'vitest/config'
 
-/** API Context Hub en dev (apps/server, `pnpm dev`). */
+/** API Mnémosyne en dev (apps/server, `pnpm dev`). */
 const DEFAULT_API_TARGET = 'http://127.0.0.1:8787'
 
 /**

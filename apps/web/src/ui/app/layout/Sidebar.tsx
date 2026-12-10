@@ -59,7 +59,7 @@ export function Sidebar() {
           ch
         </span>
         <span className={styles.brandText}>
-          <span className={styles.brandName}>Context Hub</span>
+          <span className={styles.brandName}>Mnémosyne</span>
           <span className={styles.brandSub}>{overview?.workspaceName ?? ' '}</span>
         </span>
       </Link>

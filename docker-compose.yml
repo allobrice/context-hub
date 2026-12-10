@@ -1,4 +1,4 @@
-# Context Hub en local : Postgres, serveur (API /api + MCP /mcp) et UI.
+# Mnémosyne en local : Postgres, serveur (API /api + MCP /mcp) et UI.
 #   cp .env.example .env   # puis renseigner POSTGRES_PASSWORD (et un moyen de connexion de l'UI)
 #   docker compose up -d
 # Tous les ports ne sont publiés que sur 127.0.0.1 : rien n'est exposé sur le réseau.

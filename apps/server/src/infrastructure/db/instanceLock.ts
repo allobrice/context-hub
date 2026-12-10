@@ -6,7 +6,7 @@ export const INSTANCE_LOCK_KEY = 4_242_002
 export class InstanceAlreadyRunningError extends Error {
   constructor() {
     super(
-      'Une autre instance du serveur Context Hub tient déjà cette base : une seule à la fois ' +
+      'Une autre instance du serveur Mnémosyne tient déjà cette base : une seule à la fois ' +
         '(état en mémoire : sessions MCP, événements, maintenance).',
     )
     this.name = 'InstanceAlreadyRunningError'

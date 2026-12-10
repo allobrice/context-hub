@@ -59,7 +59,7 @@ export function WorkspacesPage() {
 
   return (
     <>
-      <title>Workspaces · Context Hub</title>
+      <title>Workspaces · Mnémosyne</title>
       <header className={styles.header}>
         <div className={styles.heading}>
           <h1 className={styles.title}>Workspaces</h1>
@@ -113,7 +113,7 @@ export function WorkspacesPage() {
             title="Impossible de charger les workspaces"
             onRetry={() => void query.refetch()}
           >
-            Le serveur Context Hub n’a pas répondu. Les sessions Claude Code continuent de
+            Le serveur Mnémosyne n’a pas répondu. Les sessions Claude Code continuent de
             fonctionner avec leur dernier état connu.
           </LoadErrorState>
         )}

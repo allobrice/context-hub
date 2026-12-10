@@ -1,6 +1,6 @@
-# Sauvegarde nocturne de Context Hub (deploy/backup/backup.sh). Installation : docs/deploiement.md.
+# Sauvegarde nocturne de Mnémosyne (deploy/backup/backup.sh). Installation : docs/deploiement.md.
 [Unit]
-Description=Sauvegarde de la base Context Hub
+Description=Sauvegarde de la base Mnémosyne
 Requires=docker.service
 After=docker.service
 

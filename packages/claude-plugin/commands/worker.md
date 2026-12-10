@@ -1,5 +1,5 @@
 ---
-description: Mode ouvrier Context Hub — dérouler les missions validées d'un lot pour un tag, avec un seul accord (ou l'arrêter)
+description: Mode ouvrier Mnémosyne — dérouler les missions validées d'un lot pour un tag, avec un seul accord (ou l'arrêter)
 argument-hint: '<lot> <tag> | stop'
 disable-model-invocation: true
 ---

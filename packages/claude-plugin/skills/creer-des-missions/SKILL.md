@@ -1,9 +1,9 @@
 ---
 name: creer-des-missions
-description: Créer des missions Context Hub (mission_create) à partir d'une analyse de cette session — audit, revue, diagnostic — pour qu'une autre session, présente ou future, les traite. Une mission par objectif vérifiable, gabarit complet (Objectif, Constat chiffré daté avec commit, Fichiers, À faire, Critères d'acceptation), un batchId par analyse ; prérequis (dependsOn) et workspace de la feature pour un lot à dérouler par des sessions ouvrières après validation humaine. À appliquer avec /mnemo:mission-create, ou quand l'utilisateur demande de transformer des constats en missions.
+description: Créer des missions Mnémosyne (mission_create) à partir d'une analyse de cette session — audit, revue, diagnostic — pour qu'une autre session, présente ou future, les traite. Une mission par objectif vérifiable, gabarit complet (Objectif, Constat chiffré daté avec commit, Fichiers, À faire, Critères d'acceptation), un batchId par analyse ; prérequis (dependsOn) et workspace de la feature pour un lot à dérouler par des sessions ouvrières après validation humaine. À appliquer avec /mnemo:mission-create, ou quand l'utilisateur demande de transformer des constats en missions.
 ---
 
-# Créer des missions Context Hub
+# Créer des missions Mnémosyne
 
 Une mission est du travail préparé pour **une autre session**, qui la lira sans le contexte de celle-ci. Elle doit donc se suffire à elle-même.
 

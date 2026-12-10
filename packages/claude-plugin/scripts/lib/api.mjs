@@ -1,5 +1,5 @@
 // @ts-check
-/** Client REST minimal du serveur Context Hub (fetch natif, délai court, jamais d'exception). */
+/** Client REST minimal du serveur Mnémosyne (fetch natif, délai court, jamais d'exception). */
 
 /**
  * @typedef {{ kind: 'ok', status: number, body: unknown }
@@ -116,11 +116,11 @@ export function createApi(config, fetchImpl) {
  */
 export function apiFailure(result, specific = {}) {
   if (result.kind === 'unreachable') {
-    return `Serveur Context Hub injoignable (${result.reason}). Vérifier MNEMO_URL et MNEMO_TOKEN.`
+    return `Serveur Mnémosyne injoignable (${result.reason}). Vérifier MNEMO_URL et MNEMO_TOKEN.`
   }
   const known = result.code === null ? undefined : specific[result.code]
   if (known !== undefined) return known
   if (result.code === 'UNAUTHORIZED')
-    return 'Jeton Context Hub refusé : vérifier MNEMO_TOKEN.'
-  return `Erreur Context Hub (${result.status} ${result.code ?? ''}) : ${result.message}`
+    return 'Jeton Mnémosyne refusé : vérifier MNEMO_TOKEN.'
+  return `Erreur Mnémosyne (${result.status} ${result.code ?? ''}) : ${result.message}`
 }

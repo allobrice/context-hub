@@ -1,5 +1,5 @@
 ---
-description: Quitter le workspace Context Hub (libère mes zones et poste une passation)
+description: Quitter le workspace Mnémosyne (libère mes zones et poste une passation)
 disable-model-invocation: true
 ---
 

@@ -1,8 +1,8 @@
-# Context Hub
+# Mnémosyne
 
 [Français](README.md) | **English**
 
-Context Hub centralizes **contexts**: reusable, versioned and shared Markdown documents (coding
+Mnémosyne centralizes **contexts**: reusable, versioned and shared Markdown documents (coding
 conventions, architecture rules, procedures…) that **Claude Code** sessions read through an **MCP**
 server. It also coordinates several Claude Code sessions working on the same topic at the same time
 with **Workspaces**: a shared log and reserved areas of code. Finally, **Missions** hand work over
@@ -37,7 +37,7 @@ out, repo by repo, by worker sessions after human validation.
 
 ## What it is for
 
-| Problem                                                                                 | How Context Hub solves it                                                                                                     |
+| Problem                                                                                 | How Mnémosyne solves it                                                                                                     |
 | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Team conventions are copied into every repo or every prompt, and drift apart over time. | A context is written **once**, published, then read by every Claude Code session through MCP.                                 |
 | A modified context changes the agent's behavior without anyone noticing.                | Every publication creates an **immutable version**; a version can be pinned (`…@4`).                                          |
@@ -514,7 +514,7 @@ Postgres 18 through Drizzle (`drizzle-orm/node-postgres`), in the `db` service o
 | `db:token`                                           | Issues a **new** token for a user of an existing database (`--user`, default `brice`; `--label`; `--expires 90d` or `never`, default `never`). Other tokens stay valid. |
 | `db:migrate`                                         | Applies migrations (`apps/server/drizzle/`).                                                                                                                            |
 | `db:generate`                                        | Generates a migration after a Drizzle schema change.                                                                                                                    |
-| `db:import-sqlite`                                   | Imports a Context Hub SQLite database (see [Migrating from SQLite](#migrating-from-sqlite)).                                                                            |
+| `db:import-sqlite`                                   | Imports a Mnémosyne SQLite database (see [Migrating from SQLite](#migrating-from-sqlite)).                                                                            |
 
 - These scripts target `DATABASE_URL` (the root `.env`). Inside the server container:
   `docker compose exec server node --import tsx src/infrastructure/db/cli/<init|seed|token|migrate>.ts`.

@@ -282,7 +282,7 @@ export function ContextEditor({
 
   return (
     <>
-      <title>{`${context ? 'Modifier le contexte' : 'Nouveau contexte'} · Context Hub`}</title>
+      <title>{`${context ? 'Modifier le contexte' : 'Nouveau contexte'} · Mnémosyne`}</title>
       <EditorHeader
         contextTitle={context ? shortTitle(context.title) : null}
         draftNumber={draftNumber}

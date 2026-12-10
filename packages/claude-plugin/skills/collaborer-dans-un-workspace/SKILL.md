@@ -1,9 +1,9 @@
 ---
 name: collaborer-dans-un-workspace
-description: Règles de travail quand cette session Claude Code a rejoint un workspace Context Hub (contexte « Session mnemo : tu es … »), avec d'autres sessions qui travaillent en parallèle sur le même sujet. À appliquer avant de modifier une zone du code, quand un choix impacte les autres sessions, en cas de doute sur ce qu'une autre session a décidé, et en fin de tâche. Outils MCP du serveur mnemo : workspace_join, workspace_read, workspace_post, workspace_claim, workspace_release, propose_context.
+description: Règles de travail quand cette session Claude Code a rejoint un workspace Mnémosyne (contexte « Session mnemo : tu es … »), avec d'autres sessions qui travaillent en parallèle sur le même sujet. À appliquer avant de modifier une zone du code, quand un choix impacte les autres sessions, en cas de doute sur ce qu'une autre session a décidé, et en fin de tâche. Outils MCP du serveur mnemo : workspace_join, workspace_read, workspace_post, workspace_claim, workspace_release, propose_context.
 ---
 
-# Collaborer dans un workspace Context Hub
+# Collaborer dans un workspace Mnémosyne
 
 Plusieurs sessions Claude Code (sur une ou plusieurs machines) partagent un **journal** et se **réservent des zones** du code. Ton label de session et le slug du workspace sont rappelés à chaque prompt (« Session mnemo : tu es « web-1 » … ») : passe-les tels quels (`slug`, `session`) à chaque outil `workspace_*`.
 
@@ -19,7 +19,7 @@ L'utilisateur lance `/mnemo:join <slug> [label]` (ou `/mnemo:new "<titre>"`). Li
 
 - Réserve la zone **avant** d'écrire : `workspace_claim(slug, session, area="apps/web/src/auth/**")`. Un glob relatif à la racine du repo, aussi étroit que possible (un dossier de feature, pas `apps/**`). Ne passe **pas** `repo` : le serveur prend celui de ta session (un repo mal saisi rendrait la réservation inopérante).
 - `CLAIM_CONFLICT` : la zone est tenue par une autre session. Ne force pas : travaille ailleurs, ou pose une `question` à la session détentrice.
-- Si une écriture est **bloquée** par le hook (« Écriture bloquée par Context Hub »), ne contourne jamais le blocage : pas d'écriture par Bash (`sed -i`, `>`, `cp`…), ni par un autre outil, ni dans un autre fichier pour obtenir le même effet.
+- Si une écriture est **bloquée** par le hook (« Écriture bloquée par Mnémosyne »), ne contourne jamais le blocage : pas d'écriture par Bash (`sed -i`, `>`, `cp`…), ni par un autre outil, ni dans un autre fichier pour obtenir le même effet.
 - Ton claim est prolongé tant que la session est active (TTL 30 min par défaut).
 
 ## Quand un choix impacte les autres : `decision`

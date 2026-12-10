@@ -1,10 +1,10 @@
 ---
-description: Créer des missions Context Hub à partir du travail de cette session (une mission par objectif vérifiable)
+description: Créer des missions Mnémosyne à partir du travail de cette session (une mission par objectif vérifiable)
 argument-hint: '[ce qu’il faut transformer en missions]'
 disable-model-invocation: true
 ---
 
-Crée des missions Context Hub à partir de ce qui a été établi dans cette session (par exemple les axes d'amélioration d'un audit). Précision de l'utilisateur : $ARGUMENTS
+Crée des missions Mnémosyne à partir de ce qui a été établi dans cette session (par exemple les axes d'amélioration d'un audit). Précision de l'utilisateur : $ARGUMENTS
 
 Applique le skill `creer-des-missions` :
 

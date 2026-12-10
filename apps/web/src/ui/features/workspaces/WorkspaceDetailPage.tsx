@@ -29,7 +29,7 @@ export function WorkspaceDetailPage() {
           title="Impossible de charger le workspace"
           onRetry={() => void query.refetch()}
         >
-          Le serveur Context Hub n’a pas répondu.
+          Le serveur Mnémosyne n’a pas répondu.
         </LoadErrorState>
       </div>
     )
@@ -43,7 +43,7 @@ function WorkspaceView({ detail }: { detail: WorkspaceDetail }) {
   const journal = useJournal(workspace.slug, open)
   return (
     <>
-      <title>{`${workspace.title} · Workspaces · Context Hub`}</title>
+      <title>{`${workspace.title} · Workspaces · Mnémosyne`}</title>
       <WorkspaceHeader detail={detail} entries={journal.journal.data?.entries ?? []} />
       <div className={styles.body}>
         <Journal detail={detail} journal={journal} />

@@ -1,5 +1,5 @@
 ---
-description: Rejoindre un workspace Context Hub (journal partagé entre sessions, zones réservées)
+description: Rejoindre un workspace Mnémosyne (journal partagé entre sessions, zones réservées)
 argument-hint: <slug> [label]
 disable-model-invocation: true
 ---

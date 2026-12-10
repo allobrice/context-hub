@@ -36,7 +36,7 @@ export function registerPromptSurface(
       prompts: prompts.map(({ name, summary }) => ({
         name,
         title: summary.title,
-        description: `${summary.description} (modèle Context Hub, v${String(summary.version)})`,
+        description: `${summary.description} (modèle Mnémosyne, v${String(summary.version)})`,
       })),
     }
   })

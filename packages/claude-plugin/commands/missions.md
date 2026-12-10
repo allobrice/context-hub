@@ -1,5 +1,5 @@
 ---
-description: File des missions Context Hub à traiter pour le repo courant
+description: File des missions Mnémosyne à traiter pour le repo courant
 disable-model-invocation: true
 ---
 

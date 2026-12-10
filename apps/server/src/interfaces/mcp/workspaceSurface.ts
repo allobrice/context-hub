@@ -395,7 +395,7 @@ export function registerWorkspaceSurface(
       title: 'Proposer un contexte',
       description:
         'Crée un BROUILLON de contexte (portée personnelle) depuis une entrée de workspace ou un texte. ' +
-        'Il n’est JAMAIS publié par cet outil : un humain le relit et le publie dans Context Hub.',
+        'Il n’est JAMAIS publié par cet outil : un humain le relit et le publie dans Mnémosyne.',
       inputSchema: ProposeInput,
       annotations: { readOnlyHint: false, openWorldHint: false },
     },

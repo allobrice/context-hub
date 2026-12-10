@@ -1,4 +1,4 @@
-# UI Context Hub en conteneur : fichiers du build Vite, et /api relayé vers le serveur tel quel. Aucun
+# UI Mnémosyne en conteneur : fichiers du build Vite, et /api relayé vers le serveur tel quel. Aucun
 # jeton n'est injecté : le navigateur s'authentifie par la session cookie de l'UI (connexion GitHub
 # ou connexion de dev), vérifiée par le serveur.
 {

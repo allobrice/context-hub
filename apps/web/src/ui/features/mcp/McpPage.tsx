@@ -6,10 +6,10 @@ import { TokensPanel } from './TokensPanel.tsx'
 export function McpPage() {
   return (
     <>
-      <title>Connexion MCP · Context Hub</title>
+      <title>Connexion MCP · Mnémosyne</title>
       <header className={styles.header}>
         <h1 className={styles.title}>Connexion MCP</h1>
-        <span className={styles.subtitle}>Brancher Claude Code sur le serveur Context Hub</span>
+        <span className={styles.subtitle}>Brancher Claude Code sur le serveur Mnémosyne</span>
       </header>
       <div className={styles.content}>
         <TokensPanel />

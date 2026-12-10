@@ -1,4 +1,4 @@
-# Context Hub
+# Mnémosyne
 
 Des « contextes » Markdown réutilisables, versionnés et partagés, que les sessions Claude Code lisent via un serveur MCP. Monorepo pnpm : une UI React, un serveur Node (Hono, API REST + MCP) et un domaine partagé.
 

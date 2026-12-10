@@ -80,7 +80,7 @@ export function MissionsPage() {
 
   return (
     <>
-      <title>Missions · Context Hub</title>
+      <title>Missions · Mnémosyne</title>
       <header className={styles.header}>
         <div className={styles.heading}>
           <h1 className={styles.title}>Missions</h1>
@@ -170,7 +170,7 @@ export function MissionsPage() {
             title="Impossible de charger les missions"
             onRetry={() => void list.refetch()}
           >
-            Le serveur Context Hub n’a pas répondu. Les missions déjà prises par une session
+            Le serveur Mnémosyne n’a pas répondu. Les missions déjà prises par une session
             continuent d’être traitées.
           </LoadErrorState>
         )}

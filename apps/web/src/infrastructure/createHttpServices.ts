@@ -13,7 +13,7 @@ import { createSharedLiveUpdates } from './live/SharedLiveUpdates.ts'
 import { LocalDraftStorage } from './storage/LocalDraftStorage.ts'
 
 /**
- * Assemble les adapters HTTP sur l'API Context Hub. Authentification par la session cookie de l'UI
+ * Assemble les adapters HTTP sur l'API Mnémosyne. Authentification par la session cookie de l'UI
  * (HttpOnly, même origine : le navigateur l'envoie seul, flux `/api/events` compris) ; le jeton
  * anti-CSRF, lu sur `/api/auth/me`, est ajouté aux mutations.
  */

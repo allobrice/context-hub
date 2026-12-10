@@ -1,4 +1,4 @@
-# Context Hub serveur (`apps/server`)
+# Mnémosyne serveur (`apps/server`)
 
 Serveur Node (Hono) : API REST `/api/*` pour l'UI, serveur MCP Streamable HTTP `/mcp` pour les sessions Claude Code, persistance Postgres (Drizzle + `pg`). Règles communes : `CLAUDE.md` racine.
 

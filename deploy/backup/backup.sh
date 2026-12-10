@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sauvegarde de la base Context Hub : dump Postgres (format custom, compressé), vérifié, rangé, puis
+# Sauvegarde de la base Mnémosyne : dump Postgres (format custom, compressé), vérifié, rangé, puis
 # rotation. Quotidien : 14 conservés ; hebdomadaire (le dimanche, ou s'il n'y en a pas depuis 7
 # jours) : 8 conservés. Lancé chaque nuit par deploy/backup/mnemo-backup.timer.
 #

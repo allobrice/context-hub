@@ -32,7 +32,7 @@ export function MissionDetailPage() {
         title="Impossible de charger la mission"
         onRetry={() => void query.refetch()}
       >
-        Le serveur Context Hub n’a pas répondu.
+        Le serveur Mnémosyne n’a pas répondu.
       </LoadErrorState>
     </div>
   )
@@ -56,7 +56,7 @@ function MissionView({ detail }: { detail: MissionDetail }) {
 
   return (
     <>
-      <title>{`${mission.title} · Missions · Context Hub`}</title>
+      <title>{`${mission.title} · Missions · Mnémosyne`}</title>
       <MissionHeader
         detail={detail}
         action={action}

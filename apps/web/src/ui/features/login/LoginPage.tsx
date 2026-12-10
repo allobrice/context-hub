@@ -52,10 +52,10 @@ export function LoginPage() {
   const offered = providers.data
   return (
     <main className={styles.page}>
-      <title>Connexion · Context Hub</title>
+      <title>Connexion · Mnémosyne</title>
       <section className={styles.card} aria-labelledby="login-title">
         <h1 id="login-title" className={styles.title}>
-          Context Hub
+          Mnémosyne
         </h1>
         <p className={styles.lead}>Connectez-vous pour accéder aux contextes et aux missions.</p>
         {error !== null && (

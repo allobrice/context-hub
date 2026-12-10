@@ -1,8 +1,8 @@
-# Context Hub
+# Mnémosyne
 
 **Français** | [English](README.en.md)
 
-Context Hub centralise des **contextes** : des documents Markdown réutilisables, versionnés et
+Mnémosyne centralise des **contextes** : des documents Markdown réutilisables, versionnés et
 partagés (conventions de code, règles d'architecture, procédures…), que les sessions **Claude Code**
 lisent via un serveur **MCP**. Il coordonne aussi plusieurs sessions Claude Code qui travaillent en
 même temps sur un même sujet grâce aux **Workspaces** : un journal partagé et des zones de code
@@ -35,7 +35,7 @@ sessions ouvrières après validation humaine.
 
 ## À quoi ça sert
 
-| Problème                                                                                               | Réponse de Context Hub                                                                                                               |
+| Problème                                                                                               | Réponse de Mnémosyne                                                                                                               |
 | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Les conventions d'équipe sont recopiées dans chaque repo ou chaque prompt, et divergent avec le temps. | Un contexte est écrit **une fois**, publié, puis lu par toutes les sessions Claude Code via MCP.                                     |
 | Un contexte modifié change le comportement de l'agent sans qu'on le sache.                             | Chaque publication crée une **version immuable** ; on peut figer une version (`…@4`).                                                |
@@ -513,7 +513,7 @@ Postgres 18 via Drizzle (`drizzle-orm/node-postgres`), dans le service `db` du `
 | `db:token`                                             | Émet un **nouveau** jeton pour un utilisateur d'une base existante (`--user`, défaut `brice` ; `--label` ; `--expires 90d` ou `never`, défaut `never`). Les autres jetons restent valides. |
 | `db:migrate`                                           | Applique les migrations (`apps/server/drizzle/`).                                                                                                                                          |
 | `db:generate`                                          | Génère une migration après modification du schéma Drizzle.                                                                                                                                 |
-| `db:import-sqlite`                                     | Importe une base SQLite de Context Hub (voir [Migrer depuis SQLite](#migrer-depuis-sqlite)).                                                                                               |
+| `db:import-sqlite`                                     | Importe une base SQLite de Mnémosyne (voir [Migrer depuis SQLite](#migrer-depuis-sqlite)).                                                                                               |
 
 - Ces scripts visent `DATABASE_URL` (le `.env` racine). Dans le conteneur du serveur :
   `docker compose exec server node --import tsx src/infrastructure/db/cli/<init|seed|token|migrate>.ts`.

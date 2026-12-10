@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Serveur Context Hub (API REST /api, MCP /mcp). Contexte de build : la racine du dépôt.
+# Serveur Mnémosyne (API REST /api, MCP /mcp). Contexte de build : la racine du dépôt.
 #   docker build -f apps/server/Dockerfile .
 # Node aligné sur Volta (package.json) et .nvmrc.
 ARG NODE_VERSION=24.22.1

@@ -1,5 +1,5 @@
 /**
- * Schéma Drizzle de Context Hub (Postgres).
+ * Schéma Drizzle de Mnémosyne (Postgres).
  *
  * Volontairement proche du schéma SQLite d'origine (import sans transformation) : dates en ISO 8601
  * UTC dans du `text` (`Date#toISOString()`, triables lexicographiquement sous la collation `C`),

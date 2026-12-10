@@ -189,7 +189,7 @@ export interface EmptyWorkspaceOptions {
 
 /**
  * Espace de travail VIDE, sans aucune donnée de démo : l'utilisateur de dev, son jeton et la
- * collection système. Pour utiliser Context Hub avec ses propres contextes.
+ * collection système. Pour utiliser Mnémosyne avec ses propres contextes.
  */
 export async function seedEmptyWorkspace(
   db: Db,

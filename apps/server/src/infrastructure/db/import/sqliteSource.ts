@@ -1,5 +1,5 @@
 /**
- * Source de l'import : une base SQLite de Context Hub. Le fichier d'origine n'est JAMAIS modifié : il
+ * Source de l'import : une base SQLite de Mnémosyne. Le fichier d'origine n'est JAMAIS modifié : il
  * n'est ouvert qu'en lecture seule, le temps d'en faire une sauvegarde cohérente (API `backup()` de
  * SQLite, qui intègre le WAL) ; toutes les lectures se font ensuite sur cette sauvegarde.
  */

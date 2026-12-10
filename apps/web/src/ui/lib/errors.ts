@@ -114,7 +114,7 @@ export const UNAUTHORIZED_TITLE = 'Session expirée'
 
 /** Message du 401 : session fermée, expirée ou compte désactivé. */
 export const UNAUTHORIZED_MESSAGE =
-  'Votre session Context Hub a expiré ou a été fermée. Reconnectez-vous pour continuer.'
+  'Votre session Mnémosyne a expiré ou a été fermée. Reconnectez-vous pour continuer.'
 
 /** Code technique à afficher en mono sous une erreur (stockage), ou undefined. */
 export function technicalCode(error: unknown): string | undefined {

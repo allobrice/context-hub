@@ -1,4 +1,4 @@
-# Context Hub en production (VPS derrière le VPN) : Postgres, serveur et frontal Caddy en HTTPS.
+# Mnémosyne en production (VPS derrière le VPN) : Postgres, serveur et frontal Caddy en HTTPS.
 #   cp .env.prod.example .env.prod   # puis renseigner (voir docs/deploiement.md)
 #   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 # Seul le frontal est publié, et seulement sur l'adresse qui fait face au VPN

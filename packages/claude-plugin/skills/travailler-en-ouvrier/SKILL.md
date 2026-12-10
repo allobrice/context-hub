@@ -1,9 +1,9 @@
 ---
 name: travailler-en-ouvrier
-description: Règles d'une session Claude Code en mode ouvrier Context Hub (ouvert par /mnemo:worker <lot> <tag> tapé par l'utilisateur) qui déroule les missions validées d'un lot avec un seul accord — fraîcheur, exécution dans le périmètre de la mission, critères d'acceptation, PR sans fusion ni push sur la branche principale, mission_complete avec la PR, question au workspace plutôt que supposition ; repli sur l'accord par mission quand le compte rendu le demande. À appliquer dès qu'un compte rendu « Mode ouvrier ouvert pour le lot » ou « Mode ouvrier : accord donné par l’utilisateur pour le lot » est dans le contexte.
+description: Règles d'une session Claude Code en mode ouvrier Mnémosyne (ouvert par /mnemo:worker <lot> <tag> tapé par l'utilisateur) qui déroule les missions validées d'un lot avec un seul accord — fraîcheur, exécution dans le périmètre de la mission, critères d'acceptation, PR sans fusion ni push sur la branche principale, mission_complete avec la PR, question au workspace plutôt que supposition ; repli sur l'accord par mission quand le compte rendu le demande. À appliquer dès qu'un compte rendu « Mode ouvrier ouvert pour le lot » ou « Mode ouvrier : accord donné par l’utilisateur pour le lot » est dans le contexte.
 ---
 
-# Travailler en ouvrier sur un lot Context Hub
+# Travailler en ouvrier sur un lot Mnémosyne
 
 Une session mère a découpé une feature en un **lot** de missions (contrat d'API, web, iOS…), un humain l'a validé dans l'UI, et l'utilisateur de cette session a **tapé** `/mnemo:worker <lot> <tag>`. Cette commande tapée est son accord, donné une fois pour les missions validées de ce lot qui portent ce tag, dans ce repo. Le hook prend les missions une à une ; toi, tu les traites **sans redemander l'accord**, mais dans un cadre étroit.
 

@@ -1,6 +1,6 @@
 # Plugin Claude Code `mnemo`
 
-Relie des sessions Claude Code qui travaillent en même temps sur un même sujet, depuis une ou plusieurs machines, à un **workspace** Context Hub : un journal partagé (notes, décisions, questions, passations, statuts) et des **zones réservées** du code (claims). Une session est **bloquée** si elle écrit dans une zone réservée par une autre.
+Relie des sessions Claude Code qui travaillent en même temps sur un même sujet, depuis une ou plusieurs machines, à un **workspace** Mnémosyne : un journal partagé (notes, décisions, questions, passations, statuts) et des **zones réservées** du code (claims). Une session est **bloquée** si elle écrit dans une zone réservée par une autre.
 
 Le plugin donne aussi accès aux **missions** : du travail préparé par une session (ou un humain) pour une autre, prise par une seule session, traitée **après accord de l'utilisateur**, puis close avec son résultat (voir « Missions » ci-dessous). Pour une feature répartie sur plusieurs repos, une **session mère** découpe le travail en un lot de missions avec prérequis (skill `orchestrer-une-feature`) ; un humain le valide dans l'UI ; en **mode ouvrier** (`/mnemo:worker <lot> <tag>`), une session par repo déroule les missions validées de ce lot avec un seul accord, donné par cette commande tapée (voir « Mode ouvrier »).
 
@@ -22,7 +22,7 @@ Les scripts sont du JavaScript ESM **sans dépendance** (Node 18 ou plus récent
 
 ## Installation
 
-Prérequis : un serveur Context Hub qui tourne sur le port `8787` (`docker compose up -d` à la racine de ce monorepo, ou `docker compose up -d db` puis `pnpm dev`) et un jeton d'agent (page « Connexion MCP » de l'UI, ou `pnpm --filter @mnemo/server db:token` en local ; affiché une seule fois).
+Prérequis : un serveur Mnémosyne qui tourne sur le port `8787` (`docker compose up -d` à la racine de ce monorepo, ou `docker compose up -d db` puis `pnpm dev`) et un jeton d'agent (page « Connexion MCP » de l'UI, ou `pnpm --filter @mnemo/server db:token` en local ; affiché une seule fois).
 
 1. Exporter les variables dans le shell qui lance Claude Code (par exemple dans `~/.zshrc`) :
 

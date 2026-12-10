@@ -1,5 +1,5 @@
 ---
-description: Prendre la prochaine mission Context Hub prête (la plus prioritaire, puis la plus ancienne), filtrée par tags
+description: Prendre la prochaine mission Mnémosyne prête (la plus prioritaire, puis la plus ancienne), filtrée par tags
 argument-hint: '[tag…]'
 disable-model-invocation: true
 ---

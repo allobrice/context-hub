@@ -8,7 +8,7 @@ export function RouteErrorPage() {
   const error = useRouteError()
   return (
     <div className={styles.page}>
-      <title>Erreur · Context Hub</title>
+      <title>Erreur · Mnémosyne</title>
       <ErrorState
         title="Cet écran n’a pas pu s’afficher"
         code={error instanceof Error ? error.message : undefined}

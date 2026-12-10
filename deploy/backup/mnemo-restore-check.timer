@@ -1,5 +1,5 @@
 [Unit]
-Description=Vérification hebdomadaire de restauration Context Hub
+Description=Vérification hebdomadaire de restauration Mnémosyne
 
 [Timer]
 OnCalendar=Sun *-*-* 04:30:00

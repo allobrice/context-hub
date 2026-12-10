@@ -147,7 +147,7 @@ export function LibraryPage() {
 
   return (
     <>
-      <title>Bibliothèque · Context Hub</title>
+      <title>Bibliothèque · Mnémosyne</title>
       <header className={styles.header}>
         <div className={styles.heading}>
           <h1 className={styles.title}>Bibliothèque</h1>

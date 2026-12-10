@@ -1,5 +1,5 @@
 /**
- * Client typé de l'API Context Hub, généré depuis le contrat OpenAPI (`openapi.d.ts`) : aucun
+ * Client typé de l'API Mnémosyne, généré depuis le contrat OpenAPI (`openapi.d.ts`) : aucun
  * code serveur n'est importé. Les erreurs de l'API sont traduites en erreurs du domaine, pour que
  * l'UI les traite exactement comme celles de l'adapter in-memory.
  */

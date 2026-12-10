@@ -1,6 +1,6 @@
 # Contrôle hebdomadaire : le dernier dump se restaure (Postgres jetable, migrations, comptes).
 [Unit]
-Description=Vérification de restauration de la dernière sauvegarde Context Hub
+Description=Vérification de restauration de la dernière sauvegarde Mnémosyne
 Requires=docker.service
 After=docker.service
 

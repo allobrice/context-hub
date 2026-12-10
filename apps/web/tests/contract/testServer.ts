@@ -1,5 +1,5 @@
 /**
- * Serveur Context Hub réel pour la suite de contrat HTTP, lancé en PROCESSUS ENFANT (le front
+ * Serveur Mnémosyne réel pour la suite de contrat HTTP, lancé en PROCESSUS ENFANT (le front
  * n'importe jamais le code serveur) : seed d'une base modèle une fois, puis un serveur par test
  * sur une copie neuve de cette base (`CREATE DATABASE … TEMPLATE`), à l'écoute d'un port libre de
  * 127.0.0.1. Le Postgres vient du `globalSetup` (`postgresGlobalSetup.ts`).

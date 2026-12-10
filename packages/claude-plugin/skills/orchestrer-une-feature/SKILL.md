@@ -1,6 +1,6 @@
 ---
 name: orchestrer-une-feature
-description: Rôle de session mère Context Hub — quand l'utilisateur demande à cette session de découper une feature répartie sur plusieurs repos ou plateformes (API, web, iOS, Android…) en missions pour d'autres sessions, de préparer un lot pour des sessions ouvrières, ou d'en suivre l'avancement. Cadrage dans le workspace de la feature, découpage proposé puis validé par l'utilisateur, contrat (decision puis propose_context, tranché par l'humain), lot mission_create (portée team, même batchId, un tag par plateforme, codeRepo, dependsOn, workspace), rappel de la validation humaine dans l'UI et de /mnemo:worker tapé par l'utilisateur dans chaque repo, suivi par mission_list et les entrées system/mission, bilan du lot. Outils MCP du serveur mnemo : workspace_post, workspace_read, propose_context, mission_create, mission_list.
+description: Rôle de session mère Mnémosyne — quand l'utilisateur demande à cette session de découper une feature répartie sur plusieurs repos ou plateformes (API, web, iOS, Android…) en missions pour d'autres sessions, de préparer un lot pour des sessions ouvrières, ou d'en suivre l'avancement. Cadrage dans le workspace de la feature, découpage proposé puis validé par l'utilisateur, contrat (decision puis propose_context, tranché par l'humain), lot mission_create (portée team, même batchId, un tag par plateforme, codeRepo, dependsOn, workspace), rappel de la validation humaine dans l'UI et de /mnemo:worker tapé par l'utilisateur dans chaque repo, suivi par mission_list et les entrées system/mission, bilan du lot. Outils MCP du serveur mnemo : workspace_post, workspace_read, propose_context, mission_create, mission_list.
 ---
 
 # Orchestrer une feature multi-plateformes (session mère)
@@ -33,7 +33,7 @@ Le contrat est ce que toutes les plateformes doivent partager. Il est **tranché
 
 1. Propose le contrat à l'utilisateur (champs, types, nommage, erreurs, cas limites) et obtiens son accord ou ses corrections.
 2. Poste-le dans le workspace : `workspace_post(slug, session, kind="decision", body, files)`, court et factuel, sans secret. Note le numéro (`seq`) de l'entrée.
-3. Capitalise : `propose_context(slug, seq, title, content)` crée un **brouillon** de contexte. Dis à l'utilisateur qu'il doit le relire et le publier dans Context Hub ; ne le présente jamais comme publié.
+3. Capitalise : `propose_context(slug, seq, title, content)` crée un **brouillon** de contexte. Dis à l'utilisateur qu'il doit le relire et le publier dans Mnémosyne ; ne le présente jamais comme publié.
 4. Les missions citent ce contrat (entrée `#seq` du workspace, titre du brouillon) dans `## Contraintes` ou `## Contextes liés`. Une fois le contexte publié, il peut être relié par `linkedContextIds` aux missions créées ensuite.
 
 Si le contrat demande lui-même du code (l'endpoint côté API), c'est la **première mission** du lot (tag `api`), dont dépendent les autres.

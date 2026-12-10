@@ -1,4 +1,4 @@
-# Déployer Context Hub sur un VPS
+# Déployer Mnémosyne sur un VPS
 
 Une instance partagée par les devs, derrière le VPN de l'entreprise, en HTTPS. Trois conteneurs
 (`docker-compose.prod.yml`) :
@@ -118,7 +118,7 @@ d'un poste) et rattacher un compte à son login GitHub, voir `MNEMO_GITHUB_LINKS
 
   ```sh
   docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm --no-deps server
-  # → « Une autre instance du serveur Context Hub tient déjà cette base »
+  # → « Une autre instance du serveur Mnémosyne tient déjà cette base »
   ```
 
 - `curl -sk -o /dev/null -w '%{http_code}\n' -H 'Host: autre.example' https://<IP>/api/workspace`

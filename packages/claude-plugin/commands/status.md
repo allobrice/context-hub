@@ -1,5 +1,5 @@
 ---
-description: État du workspace Context Hub de cette session (mes zones, entrées non lues)
+description: État du workspace Mnémosyne de cette session (mes zones, entrées non lues)
 disable-model-invocation: true
 ---
 

@@ -581,7 +581,7 @@ export async function onPreToolUse(input, deps) {
     const held = isRecord(claim) ? claim : {}
     const holder = isRecord(held.holder) ? held.holder : {}
     return deny(
-      `Écriture bloquée par Context Hub : ${path} est dans la zone ${String(held.area)} (${String(held.repo)}) ` +
+      `Écriture bloquée par Mnémosyne : ${path} est dans la zone ${String(held.area)} (${String(held.repo)}) ` +
         `réservée par la session ${String(holder.sessionLabel)} (${String(holder.userName)}) jusqu’à ` +
         `${clockTime(String(held.expiresAt), { zone: true })}. Ne contourne pas ce blocage (ni par un autre outil, ni par Bash) : ` +
         `poste une question à ${String(holder.sessionLabel)} avec workspace_post(slug="${state.workspace}", ` +
@@ -596,7 +596,7 @@ export async function onPreToolUse(input, deps) {
     result.kind === 'ok' ? 'réponse inattendue du serveur' : failure(result, state.workspace)
   if (deps.config.failMode === 'closed') {
     return deny(
-      `Écriture bloquée : vérification Context Hub impossible (${why}) et MNEMO_FAIL_MODE=closed.`,
+      `Écriture bloquée : vérification Mnémosyne impossible (${why}) et MNEMO_FAIL_MODE=closed.`,
     )
   }
   const unverified = [...new Set([...(state.unverified ?? []), path])].slice(-MAX_UNVERIFIED)
@@ -612,7 +612,7 @@ export async function onPreToolUse(input, deps) {
  */
 function unverifiedNotice(state, paths) {
   return (
-    `Écritures faites pendant que Context Hub était injoignable, NON vérifiées contre les zones réservées : ` +
+    `Écritures faites pendant que Mnémosyne était injoignable, NON vérifiées contre les zones réservées : ` +
     `${paths.join(', ')}. Signale-les à l’utilisateur, vérifie qu’aucune autre session ne réservait ces ` +
     `fichiers, et poste une note : workspace_post(slug="${state.workspace}", session="${state.label}", ` +
     `kind="note", files=[…]).`

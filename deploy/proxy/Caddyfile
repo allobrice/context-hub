@@ -1,4 +1,4 @@
-# Frontal de production de Context Hub. Un seul nom ({$MNEMO_DOMAIN}), servi en HTTPS :
+# Frontal de production de Mnémosyne. Un seul nom ({$MNEMO_DOMAIN}), servi en HTTPS :
 #   /mcp        → serveur (sessions Claude Code, jeton d'agent en Bearer)
 #   /api/*      → serveur (UI : session cookie ; plugin : Bearer)
 #   le reste    → UI (fichiers du build Vite)

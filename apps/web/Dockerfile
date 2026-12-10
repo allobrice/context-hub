@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# UI Context Hub : build Vite (données HTTP), servi par Caddy. Contexte de build : la racine du dépôt.
+# UI Mnémosyne : build Vite (données HTTP), servi par Caddy. Contexte de build : la racine du dépôt.
 #   docker build -f apps/web/Dockerfile .
 ARG NODE_VERSION=24.22.1
 

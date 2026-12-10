@@ -10,7 +10,7 @@ const backToList = <ButtonLink to={paths.workspaces()}>Retour aux workspaces</Bu
 export function WorkspaceForbidden({ slug }: { slug: string }) {
   return (
     <div className={styles.statePage}>
-      <title>Accès refusé · Context Hub</title>
+      <title>Accès refusé · Mnémosyne</title>
       <EmptyState
         icon="lock"
         tone="danger"
@@ -28,7 +28,7 @@ export function WorkspaceForbidden({ slug }: { slug: string }) {
 export function WorkspaceNotFound({ slug }: { slug: string }) {
   return (
     <div className={styles.statePage}>
-      <title>Workspace introuvable · Context Hub</title>
+      <title>Workspace introuvable · Mnémosyne</title>
       <EmptyState
         icon="workspace"
         tone="danger"

@@ -56,7 +56,7 @@ export function ContextNotFound({ error, onRetry }: ContextNotFoundProps) {
     .join(' · ')
   return (
     <div className={styles.notFound}>
-      <title>Contexte introuvable · Context Hub</title>
+      <title>Contexte introuvable · Mnémosyne</title>
       <EmptyState
         icon="alertTriangle"
         tone="danger"

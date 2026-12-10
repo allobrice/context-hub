@@ -161,7 +161,7 @@ describe('scanContent : temps de calcul borné (ReDoS, audit phase 6)', () => {
   })
 })
 
-describe('scanContent : jetons Context Hub', () => {
+describe('scanContent : jetons Mnémosyne', () => {
   it('détecte un jeton mnemo_', () => {
     expect(scanContent('MNEMO_TOKEN=mnemo_Abc123def456ghi789jkl012mno345')).toEqual([
       { kind: 'secret', line: 1, pattern: 'mnemo_', label: 'jeton Mnémosyne' },

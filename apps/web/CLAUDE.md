@@ -1,6 +1,6 @@
-# Context Hub UI (`apps/web`)
+# Mnémosyne UI (`apps/web`)
 
-UI de gestion de Context Hub : des « contextes » Markdown réutilisables, versionnés et partagés, que les sessions Claude Code lisent via un serveur MCP. Règles communes au monorepo (paquets, gate de fin de tâche) : `CLAUDE.md` racine. Deux sources de données, choisies au build par `VITE_DATA_SOURCE` : `memory` (défaut : fixtures, `?mock=*`) ou `http` (API `apps/server`).
+UI de gestion de Mnémosyne : des « contextes » Markdown réutilisables, versionnés et partagés, que les sessions Claude Code lisent via un serveur MCP. Règles communes au monorepo (paquets, gate de fin de tâche) : `CLAUDE.md` racine. Deux sources de données, choisies au build par `VITE_DATA_SOURCE` : `memory` (défaut : fixtures, `?mock=*`) ou `http` (API `apps/server`).
 
 ## Commandes
 
