@@ -12,14 +12,22 @@ const VERSION = 'v1'
 /**
  * AES-256-GCM (chiffrement authentifié). Format : `v1.<iv>.<tag>.<chiffré>`, en base64url. La clé
  * (32 octets) vient de la configuration, jamais de la base : un dump seul ne livre aucun secret.
+ *
+ * Rotation : `previousKeys` déchiffrent encore ce qui a été chiffré avant le changement de clé ;
+ * seule la clé courante chiffre. Le tag GCM authentifie : une mauvaise clé échoue, jamais ne
+ * déchiffre de travers.
  */
 export class AesGcmCipher implements Cipher {
   private readonly key: Buffer
+  private readonly previousKeys: readonly Buffer[]
 
-  constructor(key: Buffer) {
-    if (key.length !== KEY_BYTES)
-      throw new Error(`Clé de chiffrement : ${KEY_BYTES} octets attendus`)
+  constructor(key: Buffer, previousKeys: readonly Buffer[] = []) {
+    for (const candidate of [key, ...previousKeys]) {
+      if (candidate.length !== KEY_BYTES)
+        throw new Error(`Clé de chiffrement : ${KEY_BYTES} octets attendus`)
+    }
     this.key = Buffer.from(key)
+    this.previousKeys = previousKeys.map((previous) => Buffer.from(previous))
   }
 
   encrypt(plaintext: string): string {
@@ -42,13 +50,25 @@ export class AesGcmCipher implements Cipher {
     ) {
       throw new Error('Secret chiffré illisible')
     }
-    const decipher = createDecipheriv(ALGORITHM, this.key, Buffer.from(iv, 'base64url'), {
-      authTagLength: TAG_BYTES,
-    })
-    decipher.setAuthTag(Buffer.from(tag, 'base64url'))
-    return Buffer.concat([
-      decipher.update(Buffer.from(body, 'base64url')),
-      decipher.final(),
-    ]).toString('utf8')
+    for (const key of [this.key, ...this.previousKeys]) {
+      const plaintext = this.tryDecrypt(key, iv, tag, body)
+      if (plaintext !== null) return plaintext
+    }
+    throw new Error('Secret chiffré illisible : aucune clé ne convient')
+  }
+
+  private tryDecrypt(key: Buffer, iv: string, tag: string, body: string): string | null {
+    try {
+      const decipher = createDecipheriv(ALGORITHM, key, Buffer.from(iv, 'base64url'), {
+        authTagLength: TAG_BYTES,
+      })
+      decipher.setAuthTag(Buffer.from(tag, 'base64url'))
+      return Buffer.concat([
+        decipher.update(Buffer.from(body, 'base64url')),
+        decipher.final(),
+      ]).toString('utf8')
+    } catch {
+      return null
+    }
   }
 }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { captureLogger } from '../../test/testApp.ts'
-import { testCipher } from '../../test/testCipher.ts'
+import { cipherWith, testCipher } from '../../test/testCipher.ts'
 import { createTestDatabase, TEST_TOKEN, type TestDatabase } from '../../test/testDatabase.ts'
 import { FakeIdentityProvider, type FakeAccount } from '../../test/fakeIdentityProvider.ts'
 import { ManualClock } from '../../test/manualClock.ts'
@@ -240,6 +240,27 @@ describe('UiAuthService : maintenance', () => {
     expect(github.refreshTokenOf(who)).not.toBe(before)
     clock.advance(HOUR + 1)
     expect(await service.maintain()).toMatchObject({ confirmed: 1 })
+  })
+
+  it('rotation de la clé : l’ancienne déchiffre encore, la vérification rechiffre avec la nouvelle', async () => {
+    const oldKey = Buffer.alloc(32, 1)
+    const newKey = Buffer.alloc(32, 2)
+    service = createService({ cipher: cipherWith(oldKey) })
+    await login(account({ login: 'allobrice', id: 7 }))
+
+    // Nouvelle clé seule : le refresh token stocké est illisible, l’échec n’est pas une révocation.
+    clock.advance(HOUR + 1)
+    service = createService({ cipher: cipherWith(newKey) })
+    expect(await service.maintain()).toMatchObject({ confirmed: 0, failed: 1, revoked: 0 })
+
+    // Pendant la rotation : nouvelle clé + ancienne en lecture.
+    service = createService({ cipher: cipherWith(newKey, [oldKey]) })
+    expect(await service.maintain()).toMatchObject({ confirmed: 1, failed: 0 })
+
+    // Ancienne clé retirée : le jeton a été rechiffré avec la nouvelle.
+    clock.advance(HOUR + 1)
+    service = createService({ cipher: cipherWith(newKey) })
+    expect(await service.maintain()).toMatchObject({ confirmed: 1, failed: 0, revoked: 0 })
   })
 
   it('désactive un compte retiré de l’org : sessions et jetons d’agent refusés', async () => {

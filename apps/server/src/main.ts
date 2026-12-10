@@ -45,7 +45,10 @@ const { app, mcp, maintenance } = composeServer(database.db, {
   allowedHosts: config.allowedHosts,
   uiAuth: {
     identity: config.github === null ? null : new GitHubIdentityProvider(config.github),
-    cipher: config.encryptionKey === null ? null : new AesGcmCipher(config.encryptionKey),
+    cipher:
+      config.encryptionKey === null
+        ? null
+        : new AesGcmCipher(config.encryptionKey, config.previousEncryptionKeys),
     githubLinks: new Map(
       [...config.githubLinks].map(([login, userId]) => [login, toUserId(userId)] as const),
     ),

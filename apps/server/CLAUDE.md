@@ -198,3 +198,5 @@ Ne pas confondre : `OverviewService` / `GET /api/workspace` (singulier) = naviga
 
 - `docs/deploiement.md`, `docker-compose.prod.yml`, `deploy/proxy/` (Caddy + acme-dns, CSP). Config : `CONTEXT_HUB_WEB_ORIGIN` en `https://` hors loopback, sinon refus de démarrer ; `CONTEXT_HUB_ALLOWED_HOSTS` par défaut = hôte du front.
 - **Une seule instance** : `acquireInstanceLock` (`infrastructure/db/instanceLock.ts`) prend `pg_try_advisory_lock` sur une connexion dédiée avant les migrations ; refusé, le démarrage échoue ; connexion perdue, le processus s'arrête (`instance_lock.lost`) pour être relancé.
+- **Secrets en fichiers** (`infrastructure/config/secretFiles.ts`) : `<VARIABLE>_FILE` pour `CONTEXT_HUB_GITHUB_CLIENT_SECRET`, `CONTEXT_HUB_ENCRYPTION_KEY(_PREVIOUS)`, et `CONTEXT_HUB_DATABASE_PASSWORD_FILE` qui complète `DATABASE_URL` (serveur et CLI `db:*`). Les deux formes à la fois : refus. Messages d'erreur : variable et chemin, jamais la valeur.
+- **Rotation de la clé** : `AesGcmCipher(key, previousKeys)` chiffre avec `key`, déchiffre avec toutes ; la vérification horaire d'appartenance rechiffre chaque refresh token avec la clé courante.

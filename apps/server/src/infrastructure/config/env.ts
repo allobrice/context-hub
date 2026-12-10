@@ -1,5 +1,12 @@
 import { z } from 'zod'
 
+import {
+  readSecretFile,
+  resolveSecretFiles,
+  withDatabasePassword,
+  type ReadSecretFile,
+} from './secretFiles.ts'
+
 /**
  * Configuration du serveur, lue une fois au démarrage et validée : une valeur invalide arrête le
  * démarrage avec un message clair plutôt qu'un comportement dégradé.
@@ -42,6 +49,11 @@ const EnvSchema = z.object({
   CONTEXT_HUB_GITHUB_LINKS: z.string().default(''),
   /** Clé AES-256 (32 octets en base64) des refresh tokens GitHub stockés : `openssl rand -base64 32`. */
   CONTEXT_HUB_ENCRYPTION_KEY: optional,
+  /**
+   * Rotation de la clé : anciennes clés (base64, séparées par des virgules), acceptées en lecture
+   * seulement. La vérification horaire rechiffre chaque refresh token avec la clé courante.
+   */
+  CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS: optional,
   /** `1` : connexion de dev sans GitHub (`POST /api/auth/dev-login`), front en http loopback seulement. */
   CONTEXT_HUB_AUTH_DEV_LOGIN: z.enum(['', '0', '1', 'false', 'true']).default(''),
 })
@@ -67,6 +79,8 @@ export interface ServerConfig {
   /** Login GitHub (minuscules) → identifiant d'un compte existant. */
   readonly githubLinks: ReadonlyMap<string, string>
   readonly encryptionKey: Buffer | null
+  /** Anciennes clés, pour déchiffrer pendant une rotation (jamais pour chiffrer). */
+  readonly previousEncryptionKeys: readonly Buffer[]
   readonly devLogin: boolean
 }
 
@@ -92,14 +106,37 @@ function parseLinks(raw: string, issues: string[]): Map<string, string> {
   return links
 }
 
-function parseKey(raw: string | undefined, issues: string[]): Buffer | null {
+function parseKey(
+  raw: string | undefined,
+  issues: string[],
+  variable = 'CONTEXT_HUB_ENCRYPTION_KEY',
+): Buffer | null {
   if (raw === undefined) return null
   const key = Buffer.from(raw, 'base64')
   if (key.length !== KEY_BYTES) {
-    issues.push(`CONTEXT_HUB_ENCRYPTION_KEY : ${KEY_BYTES} octets en base64 attendus`)
+    issues.push(`${variable} : ${KEY_BYTES} octets en base64 attendus`)
     return null
   }
   return key
+}
+
+function parsePreviousKeys(
+  raw: string | undefined,
+  current: Buffer | null,
+  issues: string[],
+): Buffer[] {
+  if (raw === undefined) return []
+  if (current === null) {
+    issues.push(
+      'CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS : sans CONTEXT_HUB_ENCRYPTION_KEY (la nouvelle clé)',
+    )
+    return []
+  }
+  return raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .flatMap((part) => parseKey(part, issues, 'CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS') ?? [])
 }
 
 function parseGitHub(data: Env, hasKey: boolean, issues: string[]): GitHubAuthConfig | null {
@@ -125,16 +162,26 @@ function parseGitHub(data: Env, hasKey: boolean, issues: string[]): GitHubAuthCo
 }
 
 /** @throws Error listant les variables invalides */
-export function readServerConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
-  const parsed = EnvSchema.safeParse(env)
+export function readServerConfig(
+  env: NodeJS.ProcessEnv = process.env,
+  read: ReadSecretFile = readSecretFile,
+): ServerConfig {
+  const issues: string[] = []
+  const resolved = resolveSecretFiles(env, read, issues)
+  const parsed = EnvSchema.safeParse(resolved)
   if (!parsed.success) {
-    const issues = parsed.error.issues.map((issue) => `${issue.path.join('.')} : ${issue.message}`)
+    issues.push(...parsed.error.issues.map((issue) => `${issue.path.join('.')} : ${issue.message}`))
     throw new Error(`Configuration invalide\n${issues.join('\n')}`)
   }
   const { data } = parsed
-  const issues: string[] = []
+  const databaseUrl = withDatabasePassword(data.DATABASE_URL, env, read, issues)
   const web = new URL(data.CONTEXT_HUB_WEB_ORIGIN)
   const encryptionKey = parseKey(data.CONTEXT_HUB_ENCRYPTION_KEY, issues)
+  const previousEncryptionKeys = parsePreviousKeys(
+    data.CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS,
+    encryptionKey,
+    issues,
+  )
   const github = parseGitHub(data, encryptionKey !== null, issues)
   const githubLinks = parseLinks(data.CONTEXT_HUB_GITHUB_LINKS, issues)
   const devLogin =
@@ -161,7 +208,7 @@ export function readServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
   }
   if (issues.length > 0) throw new Error(`Configuration invalide\n${issues.join('\n')}`)
   return {
-    databaseUrl: data.DATABASE_URL,
+    databaseUrl,
     host: data.CONTEXT_HUB_HOST,
     port: data.CONTEXT_HUB_PORT,
     webOrigin: web.origin,
@@ -170,6 +217,7 @@ export function readServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     github,
     githubLinks,
     encryptionKey,
+    previousEncryptionKeys,
     devLogin,
   }
 }

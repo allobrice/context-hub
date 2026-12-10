@@ -9,8 +9,8 @@ Une instance partagée par les devs, derrière le VPN de l'entreprise, en HTTPS.
 | `server` | API REST et MCP, une seule instance.                                 | non (réseau interne)                        |
 | `db`     | Postgres 18.                                                         | non (réseau interne, sans route sortante)   |
 
-Pas encore couvert ici : secrets en fichiers et procédure de rotation (chantier suivant, voir
-[`ROADMAP.md`](../ROADMAP.md)).
+Les secrets sont des **fichiers** (`/etc/context-hub/secrets/`), montés en lecture seule : jamais
+dans `.env.prod`, dans l'environnement des conteneurs (`docker inspect`) ni dans les journaux.
 
 ## 1. Prérequis
 
@@ -74,11 +74,23 @@ Pour le dev local, une **seconde** app, avec la callback `http://localhost:5173/
 
 ```sh
 git clone https://github.com/allobrice/context-hub.git /opt/context-hub && cd /opt/context-hub
-cp .env.prod.example .env.prod && chmod 0600 .env.prod
-# Renseigner .env.prod : domaine, adresse côté VPN, mot de passe Postgres, GitHub App, clé.
-#   POSTGRES_PASSWORD           openssl rand -hex 24
-#   CONTEXT_HUB_ENCRYPTION_KEY  openssl rand -base64 32 (à conserver À PART des sauvegardes)
+cp .env.prod.example .env.prod   # domaine, adresse côté VPN, Client ID : aucun secret
 ```
+
+**Secrets** : un fichier par secret, dans un dossier lisible par root et par le groupe 1000
+(l'utilisateur `node` du conteneur serveur ; Postgres lit le sien en root à l'initialisation) :
+
+```sh
+d=/etc/context-hub/secrets
+sudo install -d -o root -g 1000 -m 0750 "$d"
+openssl rand -hex 24      | sudo tee "$d/postgres_password"    >/dev/null
+openssl rand -base64 32   | sudo tee "$d/encryption_key"       >/dev/null
+sudo tee "$d/github_client_secret" >/dev/null   # coller le secret de la GitHub App, puis Ctrl-D
+sudo chown root:1000 "$d"/* && sudo chmod 0440 "$d"/*
+```
+
+Copier aussitôt `encryption_key` dans le gestionnaire de secrets de l'équipe, **à part** des
+sauvegardes : sans elle, une base restaurée oblige chacun à se reconnecter.
 
 Pour la première mise en route, décommenter `CONTEXT_HUB_ACME_CA` (staging Let's Encrypt) : le
 navigateur affichera un certificat non reconnu, mais une erreur de configuration DNS ne consommera
@@ -185,7 +197,77 @@ refresh tokens GitHub stockés sont illisibles, et chacun doit se reconnecter.
 deploy/backup/backup.sh` ; la vérification demande l'image locale
 (`CONTEXT_HUB_SERVER_IMAGE=context-hub-server:local`).
 
-## 8. Ce que le déploiement garantit
+## 8. Secrets : inventaire et rotation
+
+| Secret                    | Fichier (`/etc/context-hub/secrets/`) | Effet d'une fuite                             | Rotation                                    |
+| ------------------------- | ------------------------------------- | --------------------------------------------- | ------------------------------------------- |
+| Mot de passe Postgres     | `postgres_password`                   | Base lisible depuis le réseau interne         | Script, sans coupure notable                |
+| Secret de la GitHub App   | `github_client_secret`                | Usurpation de l'app (échange de codes)        | Deux secrets possibles côté GitHub          |
+| Clé de chiffrement        | `encryption_key`                      | Refresh tokens GitHub lisibles (avec un dump) | Ancienne clé en lecture, rechiffrement auto |
+| Identifiants acme-dns     | `/etc/context-hub/acmedns.json`       | Émission de certificats pour le sous-domaine  | Nouvel enregistrement acme-dns + CNAME      |
+| Jetons d'agent (`chub_…`) | base (hash seulement)                 | Accès agent au nom de son propriétaire        | Révocation dans l'UI, nouveau jeton         |
+| Sessions de l'UI          | base (hash seulement)                 | Session volée jusqu'à expiration (8 h / 7 j)  | Déconnexion forcée                          |
+
+Toutes les commandes se lancent depuis `/opt/context-hub`, avec :
+
+```sh
+export CONTEXT_HUB_COMPOSE_ARGS="-f docker-compose.prod.yml --env-file .env.prod"
+alias dc="docker compose $CONTEXT_HUB_COMPOSE_ARGS"
+```
+
+**Mot de passe Postgres** (tiré au hasard, `ALTER ROLE`, fichier réécrit en place, serveur relancé) :
+
+```sh
+sudo env CONTEXT_HUB_SECRETS_DIR=/etc/context-hub/secrets \
+  CONTEXT_HUB_COMPOSE_ARGS="$CONTEXT_HUB_COMPOSE_ARGS" \
+  deploy/secrets/rotate-postgres-password.sh
+```
+
+**Secret de la GitHub App** (aucune coupure) :
+
+1. GitHub → l'app → **Generate a new client secret** (l'ancien reste valide).
+2. Le réécrire **en place** : `sudo tee /etc/context-hub/secrets/github_client_secret >/dev/null`.
+3. `dc restart server`, puis se connecter à l'UI pour vérifier.
+4. GitHub → supprimer l'ancien secret.
+
+**Clé de chiffrement** (refresh tokens GitHub stockés ; aucune reconnexion) :
+
+1. `sudo mv` de `encryption_key` vers `encryption_key_previous` dans le dossier des secrets, puis une
+   nouvelle clé : `openssl rand -base64 32 | sudo tee …/encryption_key`, droits `root:1000 0440`.
+2. Dans `.env.prod`, décommenter `CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS_FILE`, puis
+   `dc up -d server`. L'ancienne clé ne sert plus qu'à lire.
+3. Attendre une vérification d'appartenance (toutes les heures) : chaque refresh token est
+   rechiffré avec la nouvelle clé. Vérifier dans `dc logs server` qu'`auth.maintenance` ne compte
+   aucun `failed`.
+4. Recommenter la ligne, `dc up -d server`, supprimer `encryption_key_previous` et mettre à jour le
+   gestionnaire de secrets. Un compte qui n'a pas été vérifié entre-temps (refresh token illisible)
+   devra simplement se reconnecter.
+
+**Jetons d'agent** : chacun révoque les siens dans l'UI (page Connexion MCP). En urgence, tous les
+jetons d'un utilisateur :
+
+```sh
+dc exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+UPDATE api_tokens
+SET revoked_at = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+WHERE user_id = 'login-du-compte' AND revoked_at IS NULL;
+SQL
+```
+
+Un départ de l'org désactive déjà le compte (sessions et jetons) à la vérification horaire.
+
+**Sessions de l'UI** (déconnexion forcée de tous) :
+
+```sh
+dc exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DELETE FROM ui_sessions"'
+```
+
+**Après une fuite** : faire tourner le secret concerné, puis vérifier dans les journaux
+(`dc logs server`) les connexions et refus (`auth.login`, `auth.login_refused`), et dans l'UI la
+dernière utilisation des jetons. Les journaux ne contiennent jamais de secret, de jeton ni de
+contenu : ils se partagent sans précaution.
+
+## 9. Ce que le déploiement garantit
 
 - **HTTPS seulement** : le serveur refuse de démarrer si `CONTEXT_HUB_WEB_ORIGIN` n'est pas en
   `https://` hors de la machine locale. HSTS sur le frontal.
@@ -199,3 +281,6 @@ deploy/backup/backup.sh` ; la vérification demande l'image locale
   des réseaux internes ; conteneurs en lecture seule, sans capacités (sauf l'écoute sur 80/443 pour
   le frontal), `no-new-privileges`.
 - **Connexion de dev** impossible : refusée hors front en http loopback.
+- **Secrets en fichiers** : l'environnement des conteneurs ne porte que leurs chemins ; un secret
+  défini à la fois en variable et en fichier est refusé au démarrage ; les erreurs de configuration
+  citent la variable et le chemin, jamais la valeur.
