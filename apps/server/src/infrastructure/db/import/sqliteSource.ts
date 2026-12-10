@@ -68,7 +68,7 @@ function fileTimestamp(at: Date): string {
  * @returns le chemin de la sauvegarde
  */
 export async function backupSqlite(source: string, directory: string, at: Date): Promise<string> {
-  const target = join(directory, `context-hub.backup-${fileTimestamp(at)}.db`)
+  const target = join(directory, `mnemo.backup-${fileTimestamp(at)}.db`)
   if (existsSync(target)) throw new Error(`La sauvegarde ${target} existe déjà`)
   const database = new Database(source, { readonly: true, fileMustExist: true })
   try {

@@ -19,7 +19,7 @@ const optional = z
 const EnvSchema = z.object({
   /** Base Postgres (`postgres://utilisateur:mot-de-passe@hôte:port/base`). */
   DATABASE_URL: z
-    .string({ error: 'requise (ex. postgres://context_hub:…@127.0.0.1:5432/context_hub)' })
+    .string({ error: 'requise (ex. postgres://mnemo:…@127.0.0.1:5432/mnemo)' })
     .min(1),
   /**
    * Écoute locale par défaut (dev) : jamais exposé sur le réseau sans le décider. Dans le conteneur,

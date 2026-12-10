@@ -15,13 +15,13 @@ describe('databaseUrl (scripts db:*)', () => {
   it('complète le mot de passe depuis MNEMO_DATABASE_PASSWORD_FILE', () => {
     const url = databaseUrl(
       {
-        DATABASE_URL: 'postgres://context_hub@db:5432/context_hub',
+        DATABASE_URL: 'postgres://mnemo@db:5432/mnemo',
         MNEMO_DATABASE_PASSWORD_FILE: '/run/secrets/db',
       },
       read,
     )
     expect(new URL(url).password).toBe('s3cret')
-    expect(describeDatabase(url)).toBe('postgres://db:5432/context_hub')
+    expect(describeDatabase(url)).toBe('postgres://db:5432/mnemo')
   })
 
   it('échoue clairement sans URL ou sans fichier lisible', () => {

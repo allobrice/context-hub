@@ -4,7 +4,7 @@
 # Seul le frontal est publié, et seulement sur l'adresse qui fait face au VPN
 # (MNEMO_BIND_IP, jamais 0.0.0.0 par défaut). Postgres et le serveur ne sont joignables que
 # par le réseau interne de compose.
-name: context-hub-prod
+name: mnemo-prod
 
 x-logging: &logging
   driver: json-file
@@ -19,11 +19,11 @@ services:
     logging: *logging
     networks: [backend]
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-context_hub}
+      POSTGRES_USER: ${POSTGRES_USER:-mnemo}
       # Lu par l'entrypoint (root) à l'initialisation de la base seulement : changer le mot de
       # passe ensuite, c'est `ALTER ROLE` (deploy/secrets/rotate-postgres-password.sh).
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
-      POSTGRES_DB: ${POSTGRES_DB:-context_hub}
+      POSTGRES_DB: ${POSTGRES_DB:-mnemo}
       POSTGRES_INITDB_ARGS: --locale-provider=builtin --builtin-locale=C.UTF-8
     volumes:
       - pgdata:/var/lib/postgresql
@@ -39,7 +39,7 @@ services:
     build:
       context: .
       dockerfile: apps/server/Dockerfile
-    image: context-hub-server:prod
+    image: mnemo-server:prod
     restart: unless-stopped
     stop_grace_period: 15s
     logging: *logging
@@ -55,23 +55,23 @@ services:
         condition: service_healthy
     # Secrets : fichiers d'un dossier hors dépôt, en lecture seule (jamais dans l'environnement).
     volumes:
-      - ${MNEMO_SECRETS_DIR}:/run/context-hub-secrets:ro
+      - ${MNEMO_SECRETS_DIR}:/run/mnemo-secrets:ro
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-context_hub}@db:5432/${POSTGRES_DB:-context_hub}
-      MNEMO_DATABASE_PASSWORD_FILE: /run/context-hub-secrets/postgres_password
+      DATABASE_URL: postgres://${POSTGRES_USER:-mnemo}@db:5432/${POSTGRES_DB:-mnemo}
+      MNEMO_DATABASE_PASSWORD_FILE: /run/mnemo-secrets/postgres_password
       MNEMO_HOST: 0.0.0.0
       MNEMO_PORT: 8787
       # HTTPS obligatoire hors loopback. `Host` accepté sur /api et /mcp : ce nom seul.
       MNEMO_WEB_ORIGIN: https://${MNEMO_DOMAIN:?MNEMO_DOMAIN manquant}
       MNEMO_WORKSPACE_NAME: ${MNEMO_WORKSPACE_NAME:-Espace AlloVoisins}
       MNEMO_GITHUB_CLIENT_ID: ${MNEMO_GITHUB_CLIENT_ID:?GitHub App requise}
-      MNEMO_GITHUB_CLIENT_SECRET_FILE: /run/context-hub-secrets/github_client_secret
+      MNEMO_GITHUB_CLIENT_SECRET_FILE: /run/mnemo-secrets/github_client_secret
       MNEMO_GITHUB_ORG: ${MNEMO_GITHUB_ORG:?MNEMO_GITHUB_ORG manquant}
       MNEMO_GITHUB_TEAM: ${MNEMO_GITHUB_TEAM:-}
       MNEMO_GITHUB_LINKS: ${MNEMO_GITHUB_LINKS:-}
-      MNEMO_ENCRYPTION_KEY_FILE: /run/context-hub-secrets/encryption_key
+      MNEMO_ENCRYPTION_KEY_FILE: /run/mnemo-secrets/encryption_key
       # Rotation de la clé seulement (docs/deploiement.md) :
-      # /run/context-hub-secrets/encryption_key_previous, retiré une fois les jetons rechiffrés.
+      # /run/mnemo-secrets/encryption_key_previous, retiré une fois les jetons rechiffrés.
       MNEMO_ENCRYPTION_KEY_PREVIOUS_FILE: ${MNEMO_ENCRYPTION_KEY_PREVIOUS_FILE:-}
       # Pas de connexion de dev en production (le serveur la refuse hors loopback).
 
@@ -81,7 +81,7 @@ services:
       dockerfile: deploy/proxy/Dockerfile
       args:
         MNEMO_DOMAIN: ${MNEMO_DOMAIN}
-    image: context-hub-proxy:prod
+    image: mnemo-proxy:prod
     restart: unless-stopped
     logging: *logging
     networks: [frontend]

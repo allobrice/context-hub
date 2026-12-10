@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Sauvegarde de la base Context Hub : dump Postgres (format custom, compressé), vérifié, rangé, puis
 # rotation. Quotidien : 14 conservés ; hebdomadaire (le dimanche, ou s'il n'y en a pas depuis 7
-# jours) : 8 conservés. Lancé chaque nuit par deploy/backup/context-hub-backup.timer.
+# jours) : 8 conservés. Lancé chaque nuit par deploy/backup/mnemo-backup.timer.
 #
-#   MNEMO_BACKUP_DIR=/var/backups/context-hub deploy/backup/backup.sh
+#   MNEMO_BACKUP_DIR=/var/backups/mnemo deploy/backup/backup.sh
 #
 # Variables :
 #   MNEMO_BACKUP_DIR        dossier des sauvegardes (obligatoire)
@@ -29,7 +29,7 @@ umask 077
 mkdir -p "$dir/daily" "$dir/weekly"
 
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
-name="context-hub-$stamp.dump"
+name="mnemo-$stamp.dump"
 tmp="$dir/.partial-$name"
 trap 'rm -f "$tmp"' EXIT
 
@@ -46,7 +46,7 @@ trap - EXIT
 log "dump OK : $(du -h "$dir/daily/$name" | cut -f1), $(($(date +%s) - started)) s"
 
 # Hebdomadaire : le dimanche, ou si la dernière a plus de 7 jours (serveur éteint le dimanche).
-latest_weekly=$(find "$dir/weekly" -maxdepth 1 -name 'context-hub-*.dump' -mtime -7 -print -quit)
+latest_weekly=$(find "$dir/weekly" -maxdepth 1 -name 'mnemo-*.dump' -mtime -7 -print -quit)
 if [ "$(date -u +%u)" = 7 ] || [ -z "$latest_weekly" ]; then
 	cp -p "$dir/daily/$name" "$dir/weekly/$name"
 	log "copie hebdomadaire : weekly/$name"
@@ -55,7 +55,7 @@ fi
 # Rotation : les plus récents d'abord (le nom porte la date UTC, l'ordre lexical est chronologique).
 prune() {
 	local folder=$1 keep=$2
-	find "$folder" -maxdepth 1 -name 'context-hub-*.dump' -printf '%f\n' | sort -r |
+	find "$folder" -maxdepth 1 -name 'mnemo-*.dump' -printf '%f\n' | sort -r |
 		tail -n +"$((keep + 1))" | while read -r old; do
 		rm -f "$folder/$old"
 		log "rotation : $(basename "$folder")/$old supprimé"

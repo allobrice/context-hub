@@ -105,8 +105,8 @@ jobs:
       # Frontal de production : Caddy avec le module acme-dns, Caddyfile validé (modules compris).
       - name: Frontal de production (build + caddy validate)
         run: |
-          docker build -f deploy/proxy/Dockerfile --build-arg MNEMO_DOMAIN=mnemosyne.example.com -t context-hub-proxy:ci .
+          docker build -f deploy/proxy/Dockerfile --build-arg MNEMO_DOMAIN=mnemosyne.example.com -t mnemo-proxy:ci .
           printf '{"username":"u","password":"p","subdomain":"s","server_url":"https://acme.example.com"}' > "$RUNNER_TEMP/acmedns.json"
           docker run --rm -e MNEMO_DOMAIN=mnemosyne.example.com \
             -v "$RUNNER_TEMP/acmedns.json:/run/secrets/acmedns:ro" \
-            context-hub-proxy:ci caddy validate --config /etc/caddy/Caddyfile
+            mnemo-proxy:ci caddy validate --config /etc/caddy/Caddyfile

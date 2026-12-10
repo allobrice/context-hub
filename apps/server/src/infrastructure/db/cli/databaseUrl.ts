@@ -15,7 +15,7 @@ export function databaseUrl(
   const url = env.DATABASE_URL?.trim()
   if (!url) {
     throw new Error(
-      'DATABASE_URL manquante : la définir (voir .env.example), ex. postgres://context_hub:…@127.0.0.1:5432/context_hub',
+      'DATABASE_URL manquante : la définir (voir .env.example), ex. postgres://mnemo:…@127.0.0.1:5432/mnemo',
     )
   }
   const issues: string[] = []

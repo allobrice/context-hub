@@ -6,11 +6,11 @@ After=docker.service
 
 [Service]
 Type=oneshot
-WorkingDirectory=/opt/context-hub
+WorkingDirectory=/opt/mnemo
 Environment="MNEMO_COMPOSE_ARGS=-f docker-compose.prod.yml --env-file .env.prod"
-Environment=MNEMO_BACKUP_DIR=/var/backups/context-hub
+Environment=MNEMO_BACKUP_DIR=/var/backups/mnemo
 # Facultatif : MNEMO_BACKUP_POST_HOOK (copie hors du VPS), rétention.
-EnvironmentFile=-/etc/context-hub/backup.env
-ExecStart=/opt/context-hub/deploy/backup/backup.sh
+EnvironmentFile=-/etc/mnemo/backup.env
+ExecStart=/opt/mnemo/deploy/backup/backup.sh
 Nice=10
 IOSchedulingClass=idle

@@ -3,7 +3,7 @@
 # remplacée. Le serveur est arrêté pendant l'opération, puis relancé (il applique les migrations au
 # démarrage). Une sauvegarde de la base actuelle est faite d'abord, sauf --no-backup.
 #
-#   deploy/backup/restore.sh --yes /var/backups/context-hub/daily/context-hub-….dump
+#   deploy/backup/restore.sh --yes /var/backups/mnemo/daily/mnemo-….dump
 #
 # Variables : MNEMO_COMPOSE_ARGS (instance), MNEMO_BACKUP_DIR (sauvegarde préalable).
 set -euo pipefail

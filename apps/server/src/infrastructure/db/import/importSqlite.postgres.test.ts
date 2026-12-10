@@ -109,8 +109,8 @@ async function targetCounts(): Promise<number[]> {
 }
 
 beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), 'context-hub-import-'))
-  sourcePath = join(directory, 'context-hub.db')
+  directory = mkdtempSync(join(tmpdir(), 'mnemo-import-'))
+  sourcePath = join(directory, 'mnemo.db')
   seeded = await createPostgresDatabase()
   const source = await openDatabase(seeded.url)
   try {

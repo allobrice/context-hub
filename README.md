@@ -294,7 +294,7 @@ que sur `127.0.0.1`.
    curl http://127.0.0.1:8787/api/health   # {"status":"ok"}
    ```
 
-Les données vivent dans le volume Docker `context-hub_pgdata` : `docker compose down` puis `up -d`
+Les données vivent dans le volume Docker `mnemo_pgdata` : `docker compose down` puis `up -d`
 les conserve. `docker compose down -v` **supprime** le volume, donc toutes les données.
 
 ### Option C : développement (rechargement à chaud)
@@ -325,8 +325,8 @@ depuis l'hôte (`pnpm dev`, `db:*`).
 | Variable                     | Défaut               | Rôle                                                                          |
 | ---------------------------- | -------------------- | ----------------------------------------------------------------------------- |
 | `POSTGRES_PASSWORD`          | (obligatoire)        | Mot de passe Postgres. Sans caractère spécial d'URL (`openssl rand -hex 24`). |
-| `POSTGRES_USER`              | `context_hub`        | Utilisateur Postgres.                                                         |
-| `POSTGRES_DB`                | `context_hub`        | Base Postgres.                                                                |
+| `POSTGRES_USER`              | `mnemo`        | Utilisateur Postgres.                                                         |
+| `POSTGRES_DB`                | `mnemo`        | Base Postgres.                                                                |
 | `POSTGRES_PORT`              | `5432`               | Port publié sur `127.0.0.1` de l'hôte.                                        |
 | `DATABASE_URL`               | (obligatoire)        | Base vue depuis l'hôte (`…@127.0.0.1:5432/…`), pour les scripts `pnpm`.       |
 | `MNEMO_WEB_PORT`       | `8080`               | Port de l'UI conteneurisée (et origine autorisée par le serveur).             |
@@ -504,7 +504,7 @@ moment-là).
 ## Base de données
 
 Postgres 18 via Drizzle (`drizzle-orm/node-postgres`), dans le service `db` du `docker compose`
-(volume nommé `context-hub_pgdata`, collation `C.UTF-8`, port publié sur `127.0.0.1:5432`).
+(volume nommé `mnemo_pgdata`, collation `C.UTF-8`, port publié sur `127.0.0.1:5432`).
 
 | Commande (préfixe `pnpm --filter @mnemo/server`) | Rôle                                                                                                                                                                                       |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -522,12 +522,12 @@ Postgres 18 via Drizzle (`drizzle-orm/node-postgres`), dans le service `db` du `
 - **Repartir de zéro** : `docker compose down -v` (supprime le volume, donc **toutes** les données),
   `docker compose up -d`, puis `db:init` ou `db:seed`, et reporter le nouveau jeton dans
   `MNEMO_TOKEN`.
-- **Sauvegarder** : `MNEMO_BACKUP_DIR=~/context-hub-backups deploy/backup/backup.sh` (dump vérifié,
+- **Sauvegarder** : `MNEMO_BACKUP_DIR=~/mnemo-backups deploy/backup/backup.sh` (dump vérifié,
   rotation) ; restauration et planification : [`docs/deploiement.md`](docs/deploiement.md).
 
 ## Migrer depuis SQLite
 
-Pour reprendre une base SQLite d'avant la bascule (`apps/server/data/context-hub.db`) : contextes,
+Pour reprendre une base SQLite d'avant la bascule (`apps/server/data/mnemo.db`) : contextes,
 versions, brouillons, tags, collections, workspaces, missions, jetons et lectures MCP. Les jetons
 existants et la configuration de Claude Code continuent de marcher.
 
@@ -550,16 +550,16 @@ Pas à pas, depuis la racine du dépôt :
 ```sh
 # 0. Arrêter `pnpm dev` (serveur SQLite) : la base ne doit plus changer pendant l'import.
 cp .env.example .env                     # POSTGRES_PASSWORD, et le même dans DATABASE_URL
-sha256sum apps/server/data/context-hub.db   # empreinte avant (facultatif)
+sha256sum apps/server/data/mnemo.db   # empreinte avant (facultatif)
 
 # 1. Postgres et serveur (base migrée, vide)
 docker compose up -d
 
 # 2. Répétition : tout vérifier sans rien écrire
-pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/context-hub.db --dry-run
+pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/mnemo.db --dry-run
 
 # 3. Import réel (même commande, sans --dry-run) : rapport 100 % identique attendu
-pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/context-hub.db
+pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/mnemo.db
 
 # 4. Contrôle avec le jeton existant (200 attendu)
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $MNEMO_TOKEN" \

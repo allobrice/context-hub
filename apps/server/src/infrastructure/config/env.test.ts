@@ -145,7 +145,7 @@ describe('readServerConfig : secrets en fichiers', () => {
   it('complète DATABASE_URL par le fichier de mot de passe, caractères réservés encodés', () => {
     const config = readServerConfig(
       {
-        DATABASE_URL: 'postgres://context_hub@db:5432/context_hub',
+        DATABASE_URL: 'postgres://mnemo@db:5432/mnemo',
         MNEMO_DATABASE_PASSWORD_FILE: '/run/secrets/db',
       },
       read,
@@ -153,7 +153,7 @@ describe('readServerConfig : secrets en fichiers', () => {
     const url = new URL(config.databaseUrl)
     expect(decodeURIComponent(url.password)).toBe('p@ss/w:rd#1')
     expect(url.host).toBe('db:5432')
-    expect(url.pathname).toBe('/context_hub')
+    expect(url.pathname).toBe('/mnemo')
   })
 
   it('refuse les deux formes à la fois, un fichier absent ou vide, sans jamais citer un secret', () => {

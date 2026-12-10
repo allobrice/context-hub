@@ -44,7 +44,7 @@ jobs:
     env:
       POSTGRES_PASSWORD: ci-backup
       MNEMO_BACKUP_DIR: ${{ github.workspace }}/.backups
-      MNEMO_SERVER_IMAGE: context-hub-server:local
+      MNEMO_SERVER_IMAGE: mnemo-server:local
     steps:
       - uses: actions/checkout@v7
         with:
@@ -65,7 +65,7 @@ jobs:
           pnpm --filter @mnemo/server exec tsx src/infrastructure/db/cli/seed.ts > /dev/null
           deploy/backup/counts.sh | tee "$RUNNER_TEMP/expected.txt"
         env:
-          DATABASE_URL: postgres://context_hub:ci-backup@127.0.0.1:5432/context_hub
+          DATABASE_URL: postgres://mnemo:ci-backup@127.0.0.1:5432/mnemo
       - name: Image du serveur (migrations)
         run: docker compose build server
       - name: Sauvegarde
@@ -74,6 +74,6 @@ jobs:
         run: deploy/backup/restore-check.sh "$MNEMO_BACKUP_DIR" "$RUNNER_TEMP/expected.txt"
       - name: Restauration réelle
         run: |
-          docker compose exec -T db psql -U context_hub -d context_hub -c 'DELETE FROM context_drafts'
+          docker compose exec -T db psql -U mnemo -d mnemo -c 'DELETE FROM context_drafts'
           deploy/backup/restore.sh --yes --no-backup "$(ls "$MNEMO_BACKUP_DIR"/weekly/*.dump)"
           deploy/backup/counts.sh | diff "$RUNNER_TEMP/expected.txt" -
