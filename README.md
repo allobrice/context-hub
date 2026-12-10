@@ -384,6 +384,15 @@ ensuite dans le shell qui lance Claude Code (ex. `~/.zshrc`), jamais dans un fic
 export MNEMO_TOKEN=mnemo_…
 ```
 
+Pourquoi une variable d'environnement : la configuration MCP (celle du plugin comme un `.mcp.json`)
+ne contient pas le jeton, seulement `Bearer ${MNEMO_TOKEN}`, que Claude Code remplace au démarrage
+par la valeur de la variable. Le jeton n'est ainsi écrit dans aucun fichier de configuration, et le
+changer ne demande que de modifier cette ligne. Claude Code hérite des variables du terminal qui le
+lance, et un terminal ne lit `~/.zshrc` (ou `~/.bashrc` sous bash) qu'à son ouverture : après
+l'ajout, ouvrir un **nouveau terminal** (ou `source ~/.zshrc`), vérifier avec
+`echo ${MNEMO_TOKEN:0:6}` (affiche `mnemo_`), puis lancer `claude` depuis ce terminal. Une session
+lancée avant n'a pas le jeton : le serveur répond 401 (voir [Dépannage](#dépannage)).
+
 La connexion se fait **une fois pour toutes** : Claude Code relit sa configuration MCP à chaque
 démarrage. Trois façons de la déclarer :
 
@@ -678,7 +687,11 @@ ne suffit pas : GitHub ne répond au jeton de l'App que là où elle est install
 
 **401 sur `/mcp` ou dans le plugin**
 
-Le jeton de `MNEMO_TOKEN` n'existe pas dans la base du serveur (base recréée, `DATABASE_URL`
+Cause la plus fréquente : la session Claude Code a été lancée depuis un terminal qui n'a pas
+`MNEMO_TOKEN` (`echo ${MNEMO_TOKEN:0:6}` n'affiche rien). Ouvrir un nouveau terminal, puis relancer
+`claude`.
+
+Sinon, le jeton de `MNEMO_TOKEN` n'existe pas dans la base du serveur (base recréée, `DATABASE_URL`
 changée), ou il est expiré ou révoqué. En émettre un nouveau, sans perdre de données :
 
 ```sh
