@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @context-hub/server db:init` : migre puis prépare une base VIDE, sans données de
+ * `pnpm --filter @mnemo/server db:init` : migre puis prépare une base VIDE, sans données de
  * démo (utilisateur de dev, son jeton, collection système), et affiche une seule fois le jeton.
  * Pour la démo des maquettes (42 contextes), utiliser `db:seed`.
  */

@@ -12,7 +12,7 @@ import {
   WorkspaceClosedErrorSchema,
   WorkspaceForbiddenErrorSchema,
   WorkspaceRuleErrorSchema,
-} from '@context-hub/domain/schemas/errors.ts'
+} from '@mnemo/domain/schemas/errors.ts'
 import {
   CheckWriteInputSchema,
   CheckWriteResultSchema,
@@ -33,8 +33,8 @@ import {
   WorkspaceEntrySchema,
   WorkspaceListSchema,
   WorkspaceSlugSchema,
-} from '@context-hub/domain/schemas/workspaces.ts'
-import { SessionInputSchema, SessionLabelSchema } from '@context-hub/domain/schemas/sessions.ts'
+} from '@mnemo/domain/schemas/workspaces.ts'
+import { SessionInputSchema, SessionLabelSchema } from '@mnemo/domain/schemas/sessions.ts'
 
 import type { WorkspaceService } from '../../../application/workspaces/WorkspaceService.ts'
 import type { AppEnv } from '../env.ts'

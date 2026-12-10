@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { toContextId } from '@context-hub/domain/context/types.ts'
+import { toContextId } from '@mnemo/domain/context/types.ts'
 
 import { toUserId, unrestrictedViewer } from '../../../application/viewer.ts'
 import {

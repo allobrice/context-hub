@@ -5,8 +5,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiErrorSchema } from '@context-hub/domain/schemas/errors.ts'
-import { EntryPageSchema } from '@context-hub/domain/schemas/workspaces.ts'
+import { ApiErrorSchema } from '@mnemo/domain/schemas/errors.ts'
+import { EntryPageSchema } from '@mnemo/domain/schemas/workspaces.ts'
 import {
   MissionBatchPurgeSchema,
   MissionBatchSchema,
@@ -14,8 +14,8 @@ import {
   MissionEventSchema,
   MissionListSchema,
   TakeMissionResultSchema,
-} from '@context-hub/domain/schemas/missions.ts'
-import { promptTokens } from '@context-hub/domain/missions/types.ts'
+} from '@mnemo/domain/schemas/missions.ts'
+import { promptTokens } from '@mnemo/domain/missions/types.ts'
 
 import { ManualClock } from '../../../test/manualClock.ts'
 import { MISSION_NOW, PROMPT } from '../../../test/missionFixtures.ts'

@@ -1,12 +1,12 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 
-import { toContextId } from '@context-hub/domain/context/types.ts'
+import { toContextId } from '@mnemo/domain/context/types.ts'
 import {
   joinCommand,
   type Claim,
   type WorkspaceDetail,
-} from '@context-hub/domain/workspaces/types.ts'
+} from '@mnemo/domain/workspaces/types.ts'
 import { paths } from '../../app/paths.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { Button } from '../../components/Button/Button.tsx'

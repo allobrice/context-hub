@@ -1,4 +1,4 @@
-import type { Mission, MissionDetail } from '@context-hub/domain/missions/types.ts'
+import type { Mission, MissionDetail } from '@mnemo/domain/missions/types.ts'
 
 import { useServices } from '../../../app/providers/servicesContext.ts'
 import { Icon } from '../../../components/Icon/Icon.tsx'

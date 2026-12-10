@@ -224,15 +224,15 @@ importers:
 
   apps/server:
     dependencies:
-      '@context-hub/domain':
-        specifier: workspace:*
-        version: link:../../packages/domain
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@4.13.21)
       '@hono/zod-openapi':
         specifier: 1.6.3
         version: 1.6.3(hono@4.13.21)(zod@4.6.7)
+      '@mnemo/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@modelcontextprotocol/hono':
         specifier: 2.0.2
         version: 2.0.2(@modelcontextprotocol/server@2.4.0)(hono@4.13.21)
@@ -291,15 +291,15 @@ importers:
 
   apps/web:
     dependencies:
-      '@context-hub/domain':
-        specifier: workspace:*
-        version: link:../../packages/domain
       '@fontsource/inter':
         specifier: 5.3.0
         version: 5.3.0
       '@fontsource/jetbrains-mono':
         specifier: 5.3.0
         version: 5.3.0
+      '@mnemo/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@tanstack/react-query':
         specifier: 5.108.3
         version: 5.108.3(@types/react@19.3.0)(react@19.3.1)

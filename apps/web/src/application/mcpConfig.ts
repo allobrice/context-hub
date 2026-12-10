@@ -1,4 +1,4 @@
-import { MCP_SERVER_NAME } from '@context-hub/domain/context/uri.ts'
+import { MCP_SERVER_NAME } from '@mnemo/domain/context/uri.ts'
 
 /** Placeholder affiché tant que `VITE_MCP_URL` n'est pas défini (SPEC §5.2). */
 export const MCP_HOST_PLACEHOLDER = '[HÔTE]'

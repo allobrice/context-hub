@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @context-hub/server db:token [--user <id>] [--label <libellé>] [--expires 90d|never]` :
+ * `pnpm --filter @mnemo/server db:token [--user <id>] [--label <libellé>] [--expires 90d|never]` :
  * émet un NOUVEAU jeton d'API (portée `agent`) pour un utilisateur d'une base existante, sans toucher
  * aux données ni aux autres jetons. Le jeton n'est affiché qu'une fois (seul son hash est stocké).
  * Sans `--expires`, le jeton n'expire pas.

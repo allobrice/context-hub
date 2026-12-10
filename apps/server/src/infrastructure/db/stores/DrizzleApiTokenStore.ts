@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull } from 'drizzle-orm'
 
-import type { ApiToken } from '@context-hub/domain/tokens/apiTokens.ts'
+import type { ApiToken } from '@mnemo/domain/tokens/apiTokens.ts'
 
 import type { ApiTokenStore } from '../../../application/ports/ApiTokenStore.ts'
 import type { NewApiToken } from '../../../application/ports/UserStore.ts'

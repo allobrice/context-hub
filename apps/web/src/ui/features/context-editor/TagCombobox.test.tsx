@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 
-import type { Tag } from '@context-hub/domain/taxonomy/types.ts'
+import type { Tag } from '@mnemo/domain/taxonomy/types.ts'
 import { TagCombobox } from './TagCombobox.tsx'
 
 const tag = (name: string, contextCount: number): Tag => ({

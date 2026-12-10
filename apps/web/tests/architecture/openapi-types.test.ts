@@ -1,7 +1,7 @@
 /**
  * Les types du client HTTP (`src/infrastructure/http/openapi.d.ts`) sont générés depuis le contrat
  * commité du serveur (`apps/server/openapi.json`). En cas d'échec :
- * `pnpm --filter @context-hub/server openapi:export && pnpm --filter @context-hub/web api:generate`.
+ * `pnpm --filter @mnemo/server openapi:export && pnpm --filter @mnemo/web api:generate`.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

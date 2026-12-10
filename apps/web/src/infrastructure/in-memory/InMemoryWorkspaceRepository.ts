@@ -10,18 +10,18 @@ import {
   WorkspaceForbiddenError,
   WorkspaceNotFoundError,
   WorkspaceRuleError,
-} from '@context-hub/domain/shared/errors.ts'
-import { containsSecret } from '@context-hub/domain/context/scan.ts'
+} from '@mnemo/domain/shared/errors.ts'
+import { containsSecret } from '@mnemo/domain/context/scan.ts'
 import {
   isSessionActive,
   UI_SESSION_LABEL,
   type SessionRef,
-} from '@context-hub/domain/sessions/session.ts'
-import { LIVING_STATUSES } from '@context-hub/domain/missions/purge.ts'
-import { canDeleteWorkspace } from '@context-hub/domain/workspaces/delete.ts'
-import { deriveWorkspaceStatus } from '@context-hub/domain/workspaces/activity.ts'
-import { isClaimExpired } from '@context-hub/domain/workspaces/claims.ts'
-import { redactEntry } from '@context-hub/domain/workspaces/redaction.ts'
+} from '@mnemo/domain/sessions/session.ts'
+import { LIVING_STATUSES } from '@mnemo/domain/missions/purge.ts'
+import { canDeleteWorkspace } from '@mnemo/domain/workspaces/delete.ts'
+import { deriveWorkspaceStatus } from '@mnemo/domain/workspaces/activity.ts'
+import { isClaimExpired } from '@mnemo/domain/workspaces/claims.ts'
+import { redactEntry } from '@mnemo/domain/workspaces/redaction.ts'
 import {
   ENTRY_KINDS,
   ENTRY_MAX_LENGTH,
@@ -35,8 +35,8 @@ import {
   type WorkspaceDetail,
   type WorkspaceEntry,
   type WorkspaceList,
-} from '@context-hub/domain/workspaces/types.ts'
-import { DEMO_USERS } from '@context-hub/domain/fixtures/workspaces.ts'
+} from '@mnemo/domain/workspaces/types.ts'
+import { DEMO_USERS } from '@mnemo/domain/fixtures/workspaces.ts'
 import {
   appendEntry,
   isReaderMember,

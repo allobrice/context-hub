@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo } from 'react'
 
-import type { StatusCounts } from '@context-hub/domain/library/criteria.ts'
+import type { StatusCounts } from '@mnemo/domain/library/criteria.ts'
 import { paths } from '../../app/paths.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { useWorkspaceOverview } from '../../app/queries.ts'

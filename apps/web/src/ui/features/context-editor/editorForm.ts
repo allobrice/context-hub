@@ -1,10 +1,10 @@
-import { DESCRIPTION_MAX_LENGTH } from '@context-hub/domain/context/types.ts'
+import { DESCRIPTION_MAX_LENGTH } from '@mnemo/domain/context/types.ts'
 import type { ContextDetail } from '../../../application/ports/ContextRepository.ts'
 import type { LocalDraft } from '../../../application/ports/DraftStorage.ts'
-import type { ContextDraftInput, FalsePositive } from '@context-hub/domain/context/editing.ts'
-import { generateSlug } from '@context-hub/domain/context/slug.ts'
-import type { Scope, ScopeKind } from '@context-hub/domain/context/types.ts'
-import { normalizeTagName } from '@context-hub/domain/taxonomy/tags.ts'
+import type { ContextDraftInput, FalsePositive } from '@mnemo/domain/context/editing.ts'
+import { generateSlug } from '@mnemo/domain/context/slug.ts'
+import type { Scope, ScopeKind } from '@mnemo/domain/context/types.ts'
+import { normalizeTagName } from '@mnemo/domain/taxonomy/tags.ts'
 
 /** Équipe par défaut de la portée « Équipe » (seul espace de la démo). */
 export const DEFAULT_TEAM = 'allovoisins'

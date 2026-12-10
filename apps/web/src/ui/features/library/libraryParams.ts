@@ -1,5 +1,5 @@
-import type { ScopeKind } from '@context-hub/domain/context/types.ts'
-import { SCOPE_KINDS } from '@context-hub/domain/context/types.ts'
+import type { ScopeKind } from '@mnemo/domain/context/types.ts'
+import { SCOPE_KINDS } from '@mnemo/domain/context/types.ts'
 import {
   DEFAULT_LIBRARY_CRITERIA,
   LIBRARY_SORTS,
@@ -7,7 +7,7 @@ import {
   type LibraryCriteria,
   type LibrarySort,
   type LibraryStatusFilter,
-} from '@context-hub/domain/library/criteria.ts'
+} from '@mnemo/domain/library/criteria.ts'
 
 /**
  * État de la Bibliothèque sérialisé dans l'URL (SPEC §5.1) : filtres, tri, recherche, page et vue.

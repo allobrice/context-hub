@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ScanFinding } from '@context-hub/domain/context/scan.ts'
+import type { ScanFinding } from '@mnemo/domain/context/scan.ts'
 import { scanSummary } from './scanSummary.ts'
 
 const secret: ScanFinding = { kind: 'secret', line: 1, pattern: 'sk_live_', label: 'clé d’API' }

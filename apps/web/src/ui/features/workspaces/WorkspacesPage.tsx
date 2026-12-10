@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 
 import type { WorkspaceListFilter } from '../../../application/ports/WorkspaceRepository.ts'
-import type { WorkspaceSummary } from '@context-hub/domain/workspaces/types.ts'
+import type { WorkspaceSummary } from '@mnemo/domain/workspaces/types.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { paths } from '../../app/paths.ts'
 import { Badge } from '../../components/Badge/Badge.tsx'

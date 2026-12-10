@@ -62,7 +62,7 @@ jobs:
       - name: Base de démo
         run: |
           docker compose up -d --wait db
-          pnpm --filter @context-hub/server exec tsx src/infrastructure/db/cli/seed.ts > /dev/null
+          pnpm --filter @mnemo/server exec tsx src/infrastructure/db/cli/seed.ts > /dev/null
           deploy/backup/counts.sh | tee "$RUNNER_TEMP/expected.txt"
         env:
           DATABASE_URL: postgres://context_hub:ci-backup@127.0.0.1:5432/context_hub

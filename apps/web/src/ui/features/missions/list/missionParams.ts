@@ -2,7 +2,7 @@ import {
   MISSION_QUEUE_FILTERS,
   type MissionBatchFacet,
   type MissionQueueFilter,
-} from '@context-hub/domain/missions/types.ts'
+} from '@mnemo/domain/missions/types.ts'
 
 import type { MissionListQuery } from '../../../../application/ports/MissionRepository.ts'
 

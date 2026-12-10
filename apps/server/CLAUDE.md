@@ -6,7 +6,7 @@ Serveur Node (Hono) : API REST `/api/*` pour l'UI, serveur MCP Streamable HTTP `
 
 ## Commandes
 
-Depuis `apps/server` (ou `pnpm --filter @context-hub/server <script>` depuis la racine) :
+Depuis `apps/server` (ou `pnpm --filter @mnemo/server <script>` depuis la racine) :
 
 | Commande                | Rôle                                                                                                         |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -67,7 +67,7 @@ tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal 
 
 ## Règle de couches
 
-`interfaces/http` et `interfaces/mcp` → `application` → `@context-hub/domain` ; `infrastructure` → `application` → domain. Seuls `main.ts`, `composition.ts` et `cli/` assemblent ; seul `src/test/` assemble l'infrastructure pour les tests. Appliquée par `eslint-plugin-boundaries` (éléments `server-*` de l'`eslint.config.js` racine), vérifiée par `tests/architecture/layers.test.ts`.
+`interfaces/http` et `interfaces/mcp` → `application` → `@mnemo/domain` ; `infrastructure` → `application` → domain. Seuls `main.ts`, `composition.ts` et `cli/` assemblent ; seul `src/test/` assemble l'infrastructure pour les tests. Appliquée par `eslint-plugin-boundaries` (éléments `server-*` de l'`eslint.config.js` racine), vérifiée par `tests/architecture/layers.test.ts`.
 
 ## Persistance : règles
 
@@ -106,7 +106,7 @@ tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal 
 
 ## API REST : règles
 
-- Contrat : `@hono/zod-openapi`, servi sur `/api/openapi.json` et commité dans `openapi.json` (`openapi.test.ts` échoue s'il dérive : relancer `pnpm openapi:export`). Les schémas viennent de `@context-hub/domain/schemas/*` (Zod nu, nommés par `.meta({ id })`) ; `interfaces/http/schemas.ts` ne fait que les composer pour le transport (query, params, corps).
+- Contrat : `@hono/zod-openapi`, servi sur `/api/openapi.json` et commité dans `openapi.json` (`openapi.test.ts` échoue s'il dérive : relancer `pnpm openapi:export`). Les schémas viennent de `@mnemo/domain/schemas/*` (Zod nu, nommés par `.meta({ id })`) ; `interfaces/http/schemas.ts` ne fait que les composer pour le transport (query, params, corps).
 - **Erreurs** : format unique `{ code, message, details? }` (`ApiErrorSchema`, union discriminée par `code`). Toute erreur passe par `errors.ts` : `knownErrorResponse` (404, 409 `VERSION_CONFLICT` / `NO_DRAFT`, 422 `DRAFT_REJECTED` / `TAXONOMY_RULE`, 400), `validationHook` (Zod), `notFound`, et un 500 générique qui ne journalise que le nom de l'erreur.
 - **Auth** : `Authorization: Bearer <jeton>` sur tout `/api/*` sauf `/api/health` ; le jeton est haché (sha-256) puis cherché en base (`AuthService`). 401 avec `WWW-Authenticate`.
 - **Portées** : appliquées par les stores (`visibleTo`) ; hors portée = 404. Une portée `personal` est toujours attribuée à son auteur (`ContextService`).
@@ -138,7 +138,7 @@ tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal 
 
 ## Temps réel de l'UI
 
-L'UI est prévenue des changements par un flux SSE ; le serveur ne dit **jamais** quoi a changé, seulement quels domaines (`contexts`, `taxonomy`, `workspaces`, `journal`, `missions`, `@context-hub/domain/live/events.ts`) : le client relit par l'API, qui applique la portée et l'authentification.
+L'UI est prévenue des changements par un flux SSE ; le serveur ne dit **jamais** quoi a changé, seulement quels domaines (`contexts`, `taxonomy`, `workspaces`, `journal`, `missions`, `@mnemo/domain/live/events.ts`) : le client relit par l'API, qui applique la portée et l'authentification.
 
 - **Source** : migration `0004_live_events.sql` (idempotente : `CREATE OR REPLACE FUNCTION`, `DROP TRIGGER IF EXISTS` avant chaque trigger ; numérotée 0003 sur la branche d'origine). `context_hub_notify_change()` fait `pg_notify('context_hub_changes', TG_TABLE_NAME)` ; triggers par instruction (`AFTER INSERT/UPDATE/DELETE`) sur les tables de `LIVE_TABLES`, donc un seul NOTIFY par instruction, même pour un lot. Les `UPDATE` de présence ne notifient pas (triggers par ligne avec `WHEN`) : `workspace_participants.last_seen_at` / `cursor`, `workspace_claims.expires_at`, `missions.claim_expires_at` (heartbeats). Sans cela, chaque heartbeat de session relirait l'UI.
 - **Écoute** : `LiveChanges` (port) ← `PgListenSource` (client `pg` **dédié**, hors du pool, `LISTEN`, keepalive TCP ; en cas de coupure, reconnexion avec attente doublée de 0,5 à 5 s au plus, puis `resync`) ; `PgliteListenSource` en test ; de bout en bout sur un vrai Postgres (écriture d'une autre connexion → client SSE) : `routes/events.postgres.test.ts`. `LiveRelay` (`createLiveRelay`) traduit table → domaines et regroupe sur 200 ms.
@@ -170,7 +170,7 @@ Ne pas confondre : `OverviewService` / `GET /api/workspace` (singulier) = naviga
 
 ## Missions (phase 10, SPEC §8)
 
-- **Domaine** : `@context-hub/domain/missions/` (`types.ts` : union discriminée par statut ; `lifecycle.ts` : `transition(mission, command, actor, now) → Result<Transition, TransitionError>`, table `MISSION_TRANSITIONS` ; `template.ts` : `validatePromptTemplate`). Le store n'a aucune règle de cycle de vie propre : il applique `transition`.
+- **Domaine** : `@mnemo/domain/missions/` (`types.ts` : union discriminée par statut ; `lifecycle.ts` : `transition(mission, command, actor, now) → Result<Transition, TransitionError>`, table `MISSION_TRANSITIONS` ; `template.ts` : `validatePromptTemplate`). Le store n'a aucune règle de cycle de vie propre : il applique `transition`.
 - **Atomicité** : chaque écriture (`take`, `apply`, `renew`, `update`, `expireDue`) est UNE transaction : lecture de la mission sous `SELECT … FOR UPDATE` (`SKIP LOCKED` pour `next` et le balayage), `transition`, écriture de la mission et de son événement.
 - **Échu balayé en transaction** : `take` et `expireDue` libèrent d'abord les réservations échues (événement `released`, détail « réservation expirée ») et expirent les missions non prises arrivées à échéance. Une mission ne reste jamais bloquée jusqu'au job (tâche `missions` de la maintenance).
 - **File (`list`)** : résumés seulement, colonnes explicites sans `prompt` ni empreinte du jeton (`SUMMARY_COLUMNS`). Les filtres « Archivées » et « Toutes » ne listent que les `MISSION_ARCHIVE_LIMIT` (100) missions closes le plus récemment (`closed_at`) ; les missions ouvertes ne sont pas bornées (expiration à 14 jours) et les compteurs restent exacts (requête de comptage séparée). Écart assumé à SPEC §8.4, qui ne prévoit pas de limite (audit phase 10 F-P2-4).

@@ -2,7 +2,7 @@ import Markdown, { type Components } from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
 
-import { maskSecretsIn } from '@context-hub/domain/context/scan.ts'
+import { maskSecretsIn } from '@mnemo/domain/context/scan.ts'
 import { cx } from '../../lib/cx.ts'
 import styles from './Markdown.module.scss'
 

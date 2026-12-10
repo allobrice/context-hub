@@ -1,4 +1,4 @@
-import type { ContextDraftInput, FalsePositive } from '@context-hub/domain/context/editing.ts'
+import type { ContextDraftInput, FalsePositive } from '@mnemo/domain/context/editing.ts'
 
 /** Copie locale d'un brouillon (autosave, conflit de version) : survit au rechargement de la page. */
 export interface LocalDraft {

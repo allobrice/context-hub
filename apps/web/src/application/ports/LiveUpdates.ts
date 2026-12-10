@@ -1,4 +1,4 @@
-import type { LiveDomain } from '@context-hub/domain/live/events.ts'
+import type { LiveDomain } from '@mnemo/domain/live/events.ts'
 
 /**
  * Événement temps réel reçu par l'UI : `changed` nomme les domaines modifiés côté serveur (jamais de

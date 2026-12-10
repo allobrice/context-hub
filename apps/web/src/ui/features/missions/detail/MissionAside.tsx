@@ -7,9 +7,9 @@ import {
   type Mission,
   type MissionDetail,
   type MissionView,
-} from '@context-hub/domain/missions/types.ts'
-import { pendingPrerequisites } from '@context-hub/domain/missions/dependencies.ts'
-import { isLeaseExpired } from '@context-hub/domain/sessions/lease.ts'
+} from '@mnemo/domain/missions/types.ts'
+import { pendingPrerequisites } from '@mnemo/domain/missions/dependencies.ts'
+import { isLeaseExpired } from '@mnemo/domain/sessions/lease.ts'
 
 import { paths } from '../../../app/paths.ts'
 import { useServices } from '../../../app/providers/servicesContext.ts'

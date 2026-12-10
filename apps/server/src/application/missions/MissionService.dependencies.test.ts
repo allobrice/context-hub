@@ -9,7 +9,7 @@ import {
   MissionPrerequisitesUnstableError,
   MissionRuleError,
   MissionTransitionError,
-} from '@context-hub/domain/missions/errors.ts'
+} from '@mnemo/domain/missions/errors.ts'
 
 import { ManualClock } from '../../test/manualClock.ts'
 import { MISSION_NOW, PROMPT } from '../../test/missionFixtures.ts'

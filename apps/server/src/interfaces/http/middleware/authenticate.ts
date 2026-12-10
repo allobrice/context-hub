@@ -1,6 +1,6 @@
 import type { Context, MiddlewareHandler } from 'hono'
 
-import type { ApiError } from '@context-hub/domain/schemas/errors.ts'
+import type { ApiError } from '@mnemo/domain/schemas/errors.ts'
 
 import type { AuthService } from '../../../application/auth/AuthService.ts'
 import { sameSecret, type UiAuthService } from '../../../application/auth/UiAuthService.ts'

@@ -1,7 +1,7 @@
 import { useId, useState, type KeyboardEvent } from 'react'
 
-import { suggestTags } from '@context-hub/domain/taxonomy/tags.ts'
-import type { Tag as TagModel } from '@context-hub/domain/taxonomy/types.ts'
+import { suggestTags } from '@mnemo/domain/taxonomy/tags.ts'
+import type { Tag as TagModel } from '@mnemo/domain/taxonomy/types.ts'
 import { Icon } from '../../components/Icon/Icon.tsx'
 import { Tag } from '../../components/Tag/Tag.tsx'
 import { cx } from '../../lib/cx.ts'

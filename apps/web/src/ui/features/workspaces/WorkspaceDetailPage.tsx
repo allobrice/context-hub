@@ -3,8 +3,8 @@ import { useParams } from 'react-router'
 import {
   WorkspaceForbiddenError,
   WorkspaceNotFoundError,
-} from '@context-hub/domain/shared/errors.ts'
-import type { WorkspaceDetail } from '@context-hub/domain/workspaces/types.ts'
+} from '@mnemo/domain/shared/errors.ts'
+import type { WorkspaceDetail } from '@mnemo/domain/workspaces/types.ts'
 import { LoadErrorState } from '../../components/LoadErrorState/LoadErrorState.tsx'
 import { Journal } from './Journal.tsx'
 import { WorkspaceAside } from './WorkspaceAside.tsx'

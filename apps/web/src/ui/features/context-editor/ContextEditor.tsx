@@ -11,16 +11,16 @@ import {
   publishRejections,
   remainingFindings,
   shortTitle,
-} from '@context-hub/domain/context/editing.ts'
-import { nextDraftNumber } from '@context-hub/domain/context/lifecycle.ts'
+} from '@mnemo/domain/context/editing.ts'
+import { nextDraftNumber } from '@mnemo/domain/context/lifecycle.ts'
 import {
   findingKey,
   mergeFindings,
   scanContent,
   type ScanFinding,
-} from '@context-hub/domain/context/scan.ts'
-import { DraftRejectedError, VersionConflictError } from '@context-hub/domain/shared/errors.ts'
-import type { Collection, Tag } from '@context-hub/domain/taxonomy/types.ts'
+} from '@mnemo/domain/context/scan.ts'
+import { DraftRejectedError, VersionConflictError } from '@mnemo/domain/shared/errors.ts'
+import type { Collection, Tag } from '@mnemo/domain/taxonomy/types.ts'
 import { paths } from '../../app/paths.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { Button } from '../../components/Button/Button.tsx'

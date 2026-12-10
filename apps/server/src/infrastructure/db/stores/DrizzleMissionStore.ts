@@ -23,20 +23,20 @@ import {
 } from 'drizzle-orm'
 import { z } from 'zod'
 
-import { toContextId } from '@context-hub/domain/context/types.ts'
-import { emptyStatusCounts } from '@context-hub/domain/missions/counts.ts'
+import { toContextId } from '@mnemo/domain/context/types.ts'
+import { emptyStatusCounts } from '@mnemo/domain/missions/counts.ts'
 import {
   livePrerequisites,
   pendingPrerequisites,
   type MissionPrerequisite,
-} from '@context-hub/domain/missions/dependencies.ts'
+} from '@mnemo/domain/missions/dependencies.ts'
 import {
   applyEdit,
   renewClaim,
   transition,
   type MissionCommand,
   type Transition,
-} from '@context-hub/domain/missions/lifecycle.ts'
+} from '@mnemo/domain/missions/lifecycle.ts'
 import {
   MISSION_BATCH_FACET_LIMIT,
   MISSION_FILTER_STATUSES,
@@ -59,11 +59,11 @@ import {
   type MissionSummary,
   type ReadyMission,
   type Validation,
-} from '@context-hub/domain/missions/types.ts'
-import { canPurgeBatch, purgedEvent } from '@context-hub/domain/missions/purge.ts'
-import { toMissionView } from '@context-hub/domain/missions/view.ts'
-import { MissionResultSchema } from '@context-hub/domain/schemas/missions.ts'
-import { isSameSession, type SessionRef } from '@context-hub/domain/sessions/session.ts'
+} from '@mnemo/domain/missions/types.ts'
+import { canPurgeBatch, purgedEvent } from '@mnemo/domain/missions/purge.ts'
+import { toMissionView } from '@mnemo/domain/missions/view.ts'
+import { MissionResultSchema } from '@mnemo/domain/schemas/missions.ts'
+import { isSameSession, type SessionRef } from '@mnemo/domain/sessions/session.ts'
 
 import type {
   ApplyCommand,

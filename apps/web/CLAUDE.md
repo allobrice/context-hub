@@ -4,7 +4,7 @@ UI de gestion de Context Hub : des « contextes » Markdown réutilisables, vers
 
 ## Commandes
 
-Depuis `apps/web` (ou depuis la racine avec `pnpm --filter @context-hub/web <script>`) :
+Depuis `apps/web` (ou depuis la racine avec `pnpm --filter @mnemo/web <script>`) :
 
 | Commande             | Rôle                                                                                  |
 | -------------------- | ------------------------------------------------------------------------------------- |
@@ -44,7 +44,7 @@ tests/architecture # garde-fous : couches, dépendances du paquet, couleurs en d
 tests/contract     # suite de contrat contre un vrai serveur (Node : processus enfants)
 ```
 
-Le domaine (types et règles pures, SPEC §2) est le paquet `packages/domain`, importé par `@context-hub/domain/<chemin>.ts` (ex. `@context-hub/domain/context/types.ts`), jamais par un chemin relatif.
+Le domaine (types et règles pures, SPEC §2) est le paquet `packages/domain`, importé par `@mnemo/domain/<chemin>.ts` (ex. `@mnemo/domain/context/types.ts`), jamais par un chemin relatif.
 
 ## Règle de dépendance entre couches
 
@@ -162,7 +162,7 @@ Le filtre de statut de la Bibliothèque vaut `active` par défaut (publiés et b
 
 - TypeScript strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`). Exports nommés uniquement. Imports relatifs avec extension `.ts` / `.tsx`.
 - Prettier : sans point-virgule, guillemets simples, 100 colonnes.
-- Le scan de contenu côté UI (`@context-hub/domain/context/scan.ts`) est indicatif : le serveur fait autorité (422 avec ses findings).
+- Le scan de contenu côté UI (`@mnemo/domain/context/scan.ts`) est indicatif : le serveur fait autorité (422 avec ses findings).
 
 ## Décisions validées (phase 0)
 

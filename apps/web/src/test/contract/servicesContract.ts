@@ -6,17 +6,17 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import type { ContextDraftInput } from '@context-hub/domain/context/editing.ts'
-import { NUXT4_CONTEXT_ID } from '@context-hub/domain/fixtures/contexts.ts'
-import { AUDIT_BATCH_ID, AUTH_BATCH_ID, LCP_PROMPT } from '@context-hub/domain/fixtures/missions.ts'
-import { MIGRATION_AUTH_ID } from '@context-hub/domain/fixtures/workspaces.ts'
+import type { ContextDraftInput } from '@mnemo/domain/context/editing.ts'
+import { NUXT4_CONTEXT_ID } from '@mnemo/domain/fixtures/contexts.ts'
+import { AUDIT_BATCH_ID, AUTH_BATCH_ID, LCP_PROMPT } from '@mnemo/domain/fixtures/missions.ts'
+import { MIGRATION_AUTH_ID } from '@mnemo/domain/fixtures/workspaces.ts'
 import {
   MissionBatchNotFoundError,
   MissionConflictError,
   MissionNotFoundError,
   MissionRuleError,
   MissionTransitionError,
-} from '@context-hub/domain/missions/errors.ts'
+} from '@mnemo/domain/missions/errors.ts'
 import {
   ContextNotFoundError,
   DraftRejectedError,
@@ -24,12 +24,12 @@ import {
   VersionConflictError,
   WorkspaceClosedError,
   WorkspaceNotFoundError,
-} from '@context-hub/domain/shared/errors.ts'
+} from '@mnemo/domain/shared/errors.ts'
 import {
   DEFAULT_LIBRARY_CRITERIA,
   type LibraryCriteria,
-} from '@context-hub/domain/library/criteria.ts'
-import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
+} from '@mnemo/domain/library/criteria.ts'
+import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 
 import type { SaveDraftCommand } from '../../application/ports/ContextRepository.ts'
 import type { CreateMissionCommand } from '../../application/ports/MissionRepository.ts'

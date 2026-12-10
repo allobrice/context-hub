@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import type { ContextDraftInput } from '@context-hub/domain/context/editing.ts'
-import { CONTEXT_FIXTURES } from '@context-hub/domain/fixtures/contexts.ts'
-import { ContextDetailSchema } from '@context-hub/domain/schemas/context.ts'
-import { ApiErrorSchema, type ApiError } from '@context-hub/domain/schemas/errors.ts'
-import { LibrarySearchResultSchema } from '@context-hub/domain/schemas/library.ts'
+import type { ContextDraftInput } from '@mnemo/domain/context/editing.ts'
+import { CONTEXT_FIXTURES } from '@mnemo/domain/fixtures/contexts.ts'
+import { ContextDetailSchema } from '@mnemo/domain/schemas/context.ts'
+import { ApiErrorSchema, type ApiError } from '@mnemo/domain/schemas/errors.ts'
+import { LibrarySearchResultSchema } from '@mnemo/domain/schemas/library.ts'
 
 import { CAMILLE_TOKEN, createTestApp, type TestApp } from '../../../test/testApp.ts'
 

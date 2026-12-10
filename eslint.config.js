@@ -14,7 +14,7 @@ const SERVER = 'apps/server'
 
 /**
  * Couches du front (voir CLAUDE.md) : ui → application → domain ; infrastructure implémente les ports
- * d'application. Le domaine est le paquet `packages/domain` (`@context-hub/domain`).
+ * d'application. Le domaine est le paquet `packages/domain` (`@mnemo/domain`).
  * `apps/web/src/main.tsx` est le point d'assemblage : seul fichier autorisé à importer infrastructure ET ui.
  */
 export const LAYER_ELEMENTS = [
@@ -56,7 +56,7 @@ export const LAYER_TSCONFIGS = [
  */
 const DOMAIN_PACKAGE_RESTRICTIONS = [
   {
-    group: ['@context-hub/*', '**/apps/**'],
+    group: ['@mnemo/*', '**/apps/**'],
     message: 'packages/domain ne dépend d’aucun paquet du workspace.',
   },
   {
@@ -76,13 +76,13 @@ const DOMAIN_PACKAGE_RESTRICTIONS = [
 
 const APP_PACKAGE_RESTRICTIONS = [
   {
-    group: ['@context-hub/server', '@context-hub/web'],
+    group: ['@mnemo/server', '@mnemo/web'],
     message: 'Une app n’importe jamais une autre app.',
   },
   {
     group: ['**/apps/server/**', '**/apps/web/**', '**/packages/domain/**'],
     message:
-      'Passer par le paquet (@context-hub/domain/…), jamais par un chemin relatif vers un autre paquet.',
+      'Passer par le paquet (@mnemo/domain/…), jamais par un chemin relatif vers un autre paquet.',
   },
 ]
 
@@ -188,7 +188,7 @@ export default tseslint.config(
       'dist/**',
       'coverage/**',
       'node_modules/**',
-      // Types générés depuis apps/server/openapi.json (pnpm --filter @context-hub/web api:generate).
+      // Types générés depuis apps/server/openapi.json (pnpm --filter @mnemo/web api:generate).
       '**/infrastructure/http/openapi.d.ts',
     ],
   },

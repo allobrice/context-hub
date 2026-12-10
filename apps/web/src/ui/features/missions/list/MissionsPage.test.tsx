@@ -2,8 +2,8 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { LCP_PROMPT } from '@context-hub/domain/fixtures/missions.ts'
-import { MissionTransitionError } from '@context-hub/domain/missions/errors.ts'
+import { LCP_PROMPT } from '@mnemo/domain/fixtures/missions.ts'
+import { MissionTransitionError } from '@mnemo/domain/missions/errors.ts'
 
 import { RepositoryUnavailableError } from '../../../../application/errors.ts'
 import { finishAsSession } from '../../../../test/missionSession.ts'

@@ -2,12 +2,12 @@
  * Libellés du détail d'une mission (SPEC §8.4, maquettes 34–39) : historique, code d'origine,
  * fraîcheur, auteurs. Fonctions pures ; les textes d'une session (raisons, détails) restent du texte.
  */
-import { pendingPrerequisites } from '@context-hub/domain/missions/dependencies.ts'
+import { pendingPrerequisites } from '@mnemo/domain/missions/dependencies.ts'
 import {
   freshnessChangedCount,
   isClaimExpiry,
   isValidationWithdrawal,
-} from '@context-hub/domain/missions/eventDetails.ts'
+} from '@mnemo/domain/missions/eventDetails.ts'
 import type {
   Deliverable,
   Mission,
@@ -15,8 +15,8 @@ import type {
   MissionEvent,
   MissionEventActor,
   MissionView,
-} from '@context-hub/domain/missions/types.ts'
-import { isSameSession, type SessionRef } from '@context-hub/domain/sessions/session.ts'
+} from '@mnemo/domain/missions/types.ts'
+import { isSameSession, type SessionRef } from '@mnemo/domain/sessions/session.ts'
 
 import { plural } from '../../../lib/format.ts'
 import { changedCodeFiles, closedPrerequisites } from '../shared/missionPresentation.ts'

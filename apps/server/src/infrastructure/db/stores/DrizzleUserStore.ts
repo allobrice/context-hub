@@ -10,7 +10,7 @@ import type {
   UserStore,
 } from '../../../application/ports/UserStore.ts'
 import { toUserId, type User, type UserId } from '../../../application/viewer.ts'
-import { repoKey } from '@context-hub/domain/access/repoAccess.ts'
+import { repoKey } from '@mnemo/domain/access/repoAccess.ts'
 
 import type { Db } from '../connection.ts'
 import { isoDate } from '../dates.ts'

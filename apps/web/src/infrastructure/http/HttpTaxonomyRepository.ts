@@ -1,7 +1,7 @@
-import { TaxonomyRuleError } from '@context-hub/domain/shared/errors.ts'
-import type { CollectionDeletionRequest } from '@context-hub/domain/taxonomy/collections.ts'
-import type { MergeImpact } from '@context-hub/domain/taxonomy/tags.ts'
-import type { Collection, Tag } from '@context-hub/domain/taxonomy/types.ts'
+import { TaxonomyRuleError } from '@mnemo/domain/shared/errors.ts'
+import type { CollectionDeletionRequest } from '@mnemo/domain/taxonomy/collections.ts'
+import type { MergeImpact } from '@mnemo/domain/taxonomy/tags.ts'
+import type { Collection, Tag } from '@mnemo/domain/taxonomy/types.ts'
 
 import type {
   NewCollection,

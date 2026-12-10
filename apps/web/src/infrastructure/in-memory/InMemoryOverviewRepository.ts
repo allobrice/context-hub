@@ -1,13 +1,13 @@
-import { countStatuses, toFilterCounts } from '@context-hub/domain/missions/counts.ts'
+import { countStatuses, toFilterCounts } from '@mnemo/domain/missions/counts.ts'
 import type {
   WorkspaceOverview,
   OverviewRepository,
 } from '../../application/ports/OverviewRepository.ts'
-import type { Context } from '@context-hub/domain/context/types.ts'
-import { countBy } from '@context-hub/domain/library/criteria.ts'
-import type { Collection } from '@context-hub/domain/taxonomy/types.ts'
-import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
-import type { CollectionRecord } from '@context-hub/domain/fixtures/collections.ts'
+import type { Context } from '@mnemo/domain/context/types.ts'
+import { countBy } from '@mnemo/domain/library/criteria.ts'
+import type { Collection } from '@mnemo/domain/taxonomy/types.ts'
+import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
+import type { CollectionRecord } from '@mnemo/domain/fixtures/collections.ts'
 import { isReaderMember, visibleState, type InMemoryState } from './InMemoryStore.ts'
 import { simulateSecondary, type SimulationOptions } from './simulation.ts'
 

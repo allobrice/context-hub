@@ -2,7 +2,7 @@
  * Journal chargé côté UI : fusion incrémentale des pages (polling `since`, pagination `before`).
  * Les entrées sont indexées par `seq` : une entrée reçue deux fois n'est gardée qu'une fois.
  */
-import type { WorkspaceEntry } from '@context-hub/domain/workspaces/types.ts'
+import type { WorkspaceEntry } from '@mnemo/domain/workspaces/types.ts'
 
 /** Taille d'une page du journal (chargement initial et « entrées précédentes »). */
 export const JOURNAL_PAGE_SIZE = 20

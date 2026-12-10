@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Context } from '@context-hub/domain/context/types.ts'
-import { aContext, aVersion } from '@context-hub/domain/test-utils/fixtures.ts'
+import type { Context } from '@mnemo/domain/context/types.ts'
+import { aContext, aVersion } from '@mnemo/domain/test-utils/fixtures.ts'
 
 import {
   editorReducer,

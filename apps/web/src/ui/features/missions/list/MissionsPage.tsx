@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 
-import type { MissionList, MissionQueueFilter } from '@context-hub/domain/missions/types.ts'
+import type { MissionList, MissionQueueFilter } from '@mnemo/domain/missions/types.ts'
 
 import type { MissionListQuery } from '../../../../application/ports/MissionRepository.ts'
 import { paths } from '../../../app/paths.ts'

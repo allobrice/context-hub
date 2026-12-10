@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 
-import type { WorkspaceDetail, WorkspaceEntry } from '@context-hub/domain/workspaces/types.ts'
+import type { WorkspaceDetail, WorkspaceEntry } from '@mnemo/domain/workspaces/types.ts'
 import { paths } from '../../app/paths.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { Badge } from '../../components/Badge/Badge.tsx'

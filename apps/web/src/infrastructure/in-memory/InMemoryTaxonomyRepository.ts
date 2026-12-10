@@ -2,13 +2,13 @@ import type {
   NewCollection,
   TaxonomyRepository,
 } from '../../application/ports/TaxonomyRepository.ts'
-import { slugify } from '@context-hub/domain/context/slug.ts'
-import { TaxonomyRuleError } from '@context-hub/domain/shared/errors.ts'
+import { slugify } from '@mnemo/domain/context/slug.ts'
+import { TaxonomyRuleError } from '@mnemo/domain/shared/errors.ts'
 import {
   canRenameCollection,
   planCollectionDeletion,
   type CollectionDeletionRequest,
-} from '@context-hub/domain/taxonomy/collections.ts'
+} from '@mnemo/domain/taxonomy/collections.ts'
 import {
   applyTagMerge,
   isValidTagName,
@@ -16,9 +16,9 @@ import {
   normalizeTagName,
   planTagRename,
   type MergeImpact,
-} from '@context-hub/domain/taxonomy/tags.ts'
-import type { Collection, Tag } from '@context-hub/domain/taxonomy/types.ts'
-import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
+} from '@mnemo/domain/taxonomy/tags.ts'
+import type { Collection, Tag } from '@mnemo/domain/taxonomy/types.ts'
+import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 import type { Clock } from '../../application/ports/Clock.ts'
 import type { InMemoryState } from './InMemoryStore.ts'
 import { visibleState } from './InMemoryStore.ts'

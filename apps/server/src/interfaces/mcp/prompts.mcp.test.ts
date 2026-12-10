@@ -5,7 +5,7 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { ContextDetailSchema } from '@context-hub/domain/schemas/context.ts'
+import { ContextDetailSchema } from '@mnemo/domain/schemas/context.ts'
 
 import { CAMILLE_TOKEN, createTestApp, type TestApp } from '../../test/testApp.ts'
 import { TEST_TOKEN } from '../../test/testDatabase.ts'

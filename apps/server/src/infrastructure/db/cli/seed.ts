@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @context-hub/server db:seed` : migre puis remplit une base VIDE avec les données
+ * `pnpm --filter @mnemo/server db:seed` : migre puis remplit une base VIDE avec les données
  * de démo, et affiche une seule fois le jeton de dev (seul son hash est stocké).
  */
 import { openDatabase } from '../connection.ts'

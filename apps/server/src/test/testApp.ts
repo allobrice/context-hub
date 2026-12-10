@@ -2,7 +2,7 @@
  * Support de test HTTP : l'app complète (composition.ts) sur une base de test seedée (PGlite), avec un
  * journal capturé (pour vérifier qu'aucun contenu n'y fuit) et des helpers de requête authentifiée.
  */
-import { toContextId, type ContextId } from '@context-hub/domain/context/types.ts'
+import { toContextId, type ContextId } from '@mnemo/domain/context/types.ts'
 
 import { hashApiToken } from '../application/auth/apiToken.ts'
 import type { AuthChannel } from '../application/auth/channel.ts'

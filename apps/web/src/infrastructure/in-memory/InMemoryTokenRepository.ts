@@ -2,8 +2,8 @@ import {
   apiTokenExpiry,
   apiTokenStatus,
   type ApiToken,
-} from '@context-hub/domain/tokens/apiTokens.ts'
-import { ContextNotFoundError } from '@context-hub/domain/shared/errors.ts'
+} from '@mnemo/domain/tokens/apiTokens.ts'
+import { ContextNotFoundError } from '@mnemo/domain/shared/errors.ts'
 
 import type { Clock } from '../../application/ports/Clock.ts'
 import type {

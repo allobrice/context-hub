@@ -1,5 +1,5 @@
 import type { DraftStorage, LocalDraft } from '../../application/ports/DraftStorage.ts'
-import type { ContextDraftInput } from '@context-hub/domain/context/editing.ts'
+import type { ContextDraftInput } from '@mnemo/domain/context/editing.ts'
 
 const PREFIX = 'context-hub:draft:'
 

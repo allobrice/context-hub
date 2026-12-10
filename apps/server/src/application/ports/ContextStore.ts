@@ -1,4 +1,4 @@
-import type { FalsePositive } from '@context-hub/domain/context/editing.ts'
+import type { FalsePositive } from '@mnemo/domain/context/editing.ts'
 import type {
   Context,
   ContextId,
@@ -6,8 +6,8 @@ import type {
   ContextVersion,
   Scope,
   ScopeKind,
-} from '@context-hub/domain/context/types.ts'
-import type { LibraryCriteria, Page, StatusCounts } from '@context-hub/domain/library/criteria.ts'
+} from '@mnemo/domain/context/types.ts'
+import type { LibraryCriteria, Page, StatusCounts } from '@mnemo/domain/library/criteria.ts'
 
 import type { UserId, Viewer } from '../viewer.ts'
 

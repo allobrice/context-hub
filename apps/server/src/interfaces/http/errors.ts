@@ -9,7 +9,7 @@ import { routePath } from 'hono/route'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { z } from 'zod'
 
-import type { ApiError } from '@context-hub/domain/schemas/errors.ts'
+import type { ApiError } from '@mnemo/domain/schemas/errors.ts'
 import {
   ClaimConflictError,
   ApiTokenNotFoundError,
@@ -21,7 +21,7 @@ import {
   WorkspaceForbiddenError,
   WorkspaceNotFoundError,
   WorkspaceRuleError,
-} from '@context-hub/domain/shared/errors.ts'
+} from '@mnemo/domain/shared/errors.ts'
 
 import {
   MissionBatchNotFoundError,
@@ -31,7 +31,7 @@ import {
   MissionReservationError,
   MissionRuleError,
   MissionTransitionError,
-} from '@context-hub/domain/missions/errors.ts'
+} from '@mnemo/domain/missions/errors.ts'
 
 import { NoDraftError } from '../../application/errors.ts'
 import type { Logger } from '../../application/ports/Logger.ts'

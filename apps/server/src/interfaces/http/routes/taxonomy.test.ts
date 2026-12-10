@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { CONTEXT_FIXTURES } from '@context-hub/domain/fixtures/contexts.ts'
-import { ApiErrorSchema } from '@context-hub/domain/schemas/errors.ts'
+import { CONTEXT_FIXTURES } from '@mnemo/domain/fixtures/contexts.ts'
+import { ApiErrorSchema } from '@mnemo/domain/schemas/errors.ts'
 import {
   CollectionListSchema,
   CollectionSchema,
   MergeImpactSchema,
   TagListSchema,
-} from '@context-hub/domain/schemas/taxonomy.ts'
-import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
+} from '@mnemo/domain/schemas/taxonomy.ts'
+import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 
 import { createTestApp, type TestApp } from '../../../test/testApp.ts'
 

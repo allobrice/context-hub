@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { toContextId } from '@context-hub/domain/context/types.ts'
+import { toContextId } from '@mnemo/domain/context/types.ts'
 
 import type { PublishedSummary } from '../ports/ContextStore.ts'
 import { toUserId, unrestrictedViewer, type Viewer } from '../viewer.ts'

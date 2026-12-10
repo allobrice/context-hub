@@ -4,7 +4,7 @@ import type {
   MissionList,
   MissionQueueFilter,
   Priority,
-} from '@context-hub/domain/missions/types.ts'
+} from '@mnemo/domain/missions/types.ts'
 
 /** Filtres de la file (dans l'URL : `?filter=&tags=&repo=&batch=`). */
 export interface MissionListQuery {

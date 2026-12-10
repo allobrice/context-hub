@@ -183,7 +183,7 @@ workspace).
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`               | React UI. Two data sources: `memory` (fixtures, no server) or `http` (server API). Layers `ui → application → domain` and `infrastructure → application`. |
 | `apps/server`            | Node server (Hono): REST API `/api`, MCP server `/mcp`, Postgres persistence (Drizzle), hourly workspace and mission maintenance.                         |
-| `packages/domain`        | `@context-hub/domain`: types, zod schemas and pure business rules (scan, versions, claims, digest…), demo fixtures. Only dependency: `zod`.               |
+| `packages/domain`        | `@mnemo/domain`: types, zod schemas and pure business rules (scan, versions, claims, digest…), demo fixtures. Only dependency: `zod`.               |
 | `packages/claude-plugin` | Claude Code plugin `context-hub`: dependency-free ESM JavaScript, run by `node` in users' repos.                                                          |
 | `design-kit/`            | Read-only design reference: `SPEC.md` (source of truth), 39 PNG and HTML mockups, tokens.                                                                 |
 
@@ -225,7 +225,7 @@ Ideal to discover the UI: data comes from the mockup fixtures, and the clock is 
 
 ```sh
 pnpm install
-pnpm --filter @context-hub/web dev     # http://localhost:5173
+pnpm --filter @mnemo/web dev     # http://localhost:5173
 ```
 
 Without `apps/web/.env.local`, the data source is `memory`. The `?mock=` URL parameter reproduces the
@@ -305,7 +305,7 @@ Postgres in a container, server and web app started by `pnpm dev`:
 
 1. `pnpm install`, then `cp .env.example .env` (Postgres password, as in option B).
 2. `docker compose up -d db`: Postgres only, published on `127.0.0.1:5432`.
-3. `pnpm --filter @context-hub/server db:seed` (or `db:init`): the agent token is printed once
+3. `pnpm --filter @mnemo/server db:seed` (or `db:init`): the agent token is printed once
    (`CONTEXT_HUB_TOKEN`, for Claude Code).
 4. Web app: `cp apps/web/.env.example apps/web/.env.local`, then `VITE_DATA_SOURCE=http`.
 5. `pnpm dev`: UI on <http://localhost:5173> (“Connexion de dev” with `brice`, thanks to
@@ -507,7 +507,7 @@ in the UI, switch the scope to `project` if needed, then publish (the secret sca
 Postgres 18 through Drizzle (`drizzle-orm/node-postgres`), in the `db` service of `docker compose`
 (named volume `context-hub_pgdata`, `C.UTF-8` collation, port published on `127.0.0.1:5432`).
 
-| Command (prefix `pnpm --filter @context-hub/server`) | Role                                                                                                                                                                    |
+| Command (prefix `pnpm --filter @mnemo/server`) | Role                                                                                                                                                                    |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `db:init`                                            | Migrates then prepares an **empty** database and prints a token. Refuses a database that already holds data.                                                            |
 | `db:seed`                                            | Migrates then loads the mockup demo data and prints a token. Empty database only.                                                                                       |
@@ -557,10 +557,10 @@ sha256sum apps/server/data/context-hub.db   # fingerprint before (optional)
 docker compose up -d
 
 # 2. Rehearsal: check everything without writing anything
-pnpm --filter @context-hub/server db:import-sqlite -- --from apps/server/data/context-hub.db --dry-run
+pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/context-hub.db --dry-run
 
 # 3. Real import (same command, without --dry-run): a 100 % identical report is expected
-pnpm --filter @context-hub/server db:import-sqlite -- --from apps/server/data/context-hub.db
+pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/context-hub.db
 
 # 4. Check with the existing token (expect 200)
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $CONTEXT_HUB_TOKEN" \
@@ -594,7 +594,7 @@ At the root:
 | `pnpm -r test`         | Vitest for every package, one package at a time.                           |
 | `pnpm format`          | Prettier on the whole repo (`pnpm format:check` in CI).                    |
 
-Per package (`pnpm --filter @context-hub/<package> <script>`):
+Per package (`pnpm --filter @mnemo/<package> <script>`):
 
 | Package         | Useful scripts                                                                                                  |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -603,8 +603,8 @@ Per package (`pnpm --filter @context-hub/<package> <script>`):
 | `domain`        | `test`, `test:watch`, `typecheck`, `lint`                                                                       |
 | `claude-plugin` | `test`, `typecheck` (`tsc --checkJs`), `lint`; validation: `claude plugin validate packages/claude-plugin`      |
 
-**After an API change**: `pnpm --filter @context-hub/server openapi:export`, then
-`pnpm --filter @context-hub/web api:generate`. An architecture test fails if the generated types are
+**After an API change**: `pnpm --filter @mnemo/server openapi:export`, then
+`pnpm --filter @mnemo/web api:generate`. An architecture test fails if the generated types are
 out of date.
 
 ## Quality and tests
@@ -673,7 +673,7 @@ The `CONTEXT_HUB_TOKEN` token does not exist in the server's database (recreated
 `DATABASE_URL`), or it is expired or revoked. Issue a new one, without losing any data:
 
 ```sh
-pnpm --filter @context-hub/server db:token   # prints the new token only once
+pnpm --filter @mnemo/server db:token   # prints the new token only once
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer <token>" \
   http://127.0.0.1:8787/api/workspaces      # expect 200
 ```
@@ -733,7 +733,7 @@ context-hub/
 │       ├── Dockerfile          #   server image
 │       └── openapi.json        #   API contract (committed)
 ├── packages/
-│   ├── domain/                 # @context-hub/domain: types, zod schemas, pure rules, fixtures
+│   ├── domain/                 # @mnemo/domain: types, zod schemas, pure rules, fixtures
 │   └── claude-plugin/          # Claude Code plugin (commands, hooks, scripts, skills)
 ├── design-kit/                 # SPEC.md, mockups, tokens (read-only)
 ├── .claude-plugin/             # local plugin marketplace

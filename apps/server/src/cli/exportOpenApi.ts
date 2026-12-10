@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @context-hub/server openapi:export` : écrit le contrat OpenAPI dans
+ * `pnpm --filter @mnemo/server openapi:export` : écrit le contrat OpenAPI dans
  * `apps/server/openapi.json`, source des types générés du front (sans démarrer le serveur).
  */
 import { writeFileSync } from 'node:fs'

@@ -1,5 +1,5 @@
-import type { ContextStatus } from '@context-hub/domain/context/types.ts'
-import type { Collection, Tag } from '@context-hub/domain/taxonomy/types.ts'
+import type { ContextStatus } from '@mnemo/domain/context/types.ts'
+import type { Collection, Tag } from '@mnemo/domain/taxonomy/types.ts'
 
 import type { Viewer } from '../viewer.ts'
 

@@ -3,7 +3,7 @@
  * migration `live_events`) et domaines que ce changement invalide côté UI. Chaque table de
  * `schema.ts` figure ici ou dans `UNWATCHED_TABLES` ; `tests/architecture/live-tables.test.ts` le vérifie.
  */
-import type { LiveDomain } from '@context-hub/domain/live/events.ts'
+import type { LiveDomain } from '@mnemo/domain/live/events.ts'
 
 export const LIVE_CHANNEL = 'context_hub_changes'
 

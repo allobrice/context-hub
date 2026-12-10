@@ -1,5 +1,5 @@
-import type { ScopeKind } from '@context-hub/domain/context/types.ts'
-import type { Collection } from '@context-hub/domain/taxonomy/types.ts'
+import type { ScopeKind } from '@mnemo/domain/context/types.ts'
+import type { Collection } from '@mnemo/domain/taxonomy/types.ts'
 
 import type { ContextStore } from '../ports/ContextStore.ts'
 import type { MissionService } from '../missions/MissionService.ts'

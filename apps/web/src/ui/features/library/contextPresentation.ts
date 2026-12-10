@@ -1,5 +1,5 @@
-import type { Collection } from '@context-hub/domain/taxonomy/types.ts'
-import { listedVersion, scopeTarget, type Context } from '@context-hub/domain/context/types.ts'
+import type { Collection } from '@mnemo/domain/taxonomy/types.ts'
+import { listedVersion, scopeTarget, type Context } from '@mnemo/domain/context/types.ts'
 import { formatTokensCompact } from '../../lib/format.ts'
 import { SCOPE_LABELS } from '../../lib/labels.ts'
 

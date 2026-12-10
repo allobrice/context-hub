@@ -6,10 +6,10 @@
  * - Toute écriture passe par le scan : secrets REMPLACÉS, injection suspecte signalée.
  * - Les invariants de concurrence (seq, claims) sont tenus par le store, dans une transaction.
  */
-import { containsSecret } from '@context-hub/domain/context/scan.ts'
-import { slugify } from '@context-hub/domain/context/slug.ts'
-import type { ContextId } from '@context-hub/domain/context/types.ts'
-import { resourceUri } from '@context-hub/domain/context/uri.ts'
+import { containsSecret } from '@mnemo/domain/context/scan.ts'
+import { slugify } from '@mnemo/domain/context/slug.ts'
+import type { ContextId } from '@mnemo/domain/context/types.ts'
+import { resourceUri } from '@mnemo/domain/context/uri.ts'
 import {
   ClaimConflictError,
   DraftRejectedError,
@@ -17,17 +17,17 @@ import {
   WorkspaceForbiddenError,
   WorkspaceNotFoundError,
   WorkspaceRuleError,
-} from '@context-hub/domain/shared/errors.ts'
+} from '@mnemo/domain/shared/errors.ts'
 import {
   isSameSession,
   isSessionActive,
   UI_SESSION_LABEL,
-} from '@context-hub/domain/sessions/session.ts'
-import { normalizeRepoPath } from '@context-hub/domain/shared/repo.ts'
-import { deriveWorkspaceStatus } from '@context-hub/domain/workspaces/activity.ts'
-import { claimCovers, normalizeArea } from '@context-hub/domain/workspaces/claims.ts'
-import { buildDelta, buildDigest, type Delta } from '@context-hub/domain/workspaces/digest.ts'
-import { redactEntry } from '@context-hub/domain/workspaces/redaction.ts'
+} from '@mnemo/domain/sessions/session.ts'
+import { normalizeRepoPath } from '@mnemo/domain/shared/repo.ts'
+import { deriveWorkspaceStatus } from '@mnemo/domain/workspaces/activity.ts'
+import { claimCovers, normalizeArea } from '@mnemo/domain/workspaces/claims.ts'
+import { buildDelta, buildDigest, type Delta } from '@mnemo/domain/workspaces/digest.ts'
+import { redactEntry } from '@mnemo/domain/workspaces/redaction.ts'
 import {
   CLAIM_TTL_DEFAULT_MINUTES,
   DELTA_BUDGET_TOKENS,
@@ -50,7 +50,7 @@ import {
   type WorkspaceEntry,
   type WorkspaceList,
   type WorkspaceStatus,
-} from '@context-hub/domain/workspaces/types.ts'
+} from '@mnemo/domain/workspaces/types.ts'
 
 import type { ContextService } from '../contexts/ContextService.ts'
 import { checkLinkedContexts, resolveLinkedContexts } from '../contexts/linkedContexts.ts'

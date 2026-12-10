@@ -4,9 +4,9 @@
  */
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, sql, type SQL } from 'drizzle-orm'
 
-import type { Context, ContextVersion } from '@context-hub/domain/context/types.ts'
-import { toContextId } from '@context-hub/domain/context/types.ts'
-import { titleSortKey } from '@context-hub/domain/library/criteria.ts'
+import type { Context, ContextVersion } from '@mnemo/domain/context/types.ts'
+import { toContextId } from '@mnemo/domain/context/types.ts'
+import { titleSortKey } from '@mnemo/domain/library/criteria.ts'
 
 import type { ContextMetadata } from '../../../application/ports/ContextStore.ts'
 import type { Viewer } from '../../../application/viewer.ts'

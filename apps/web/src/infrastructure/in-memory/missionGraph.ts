@@ -5,7 +5,7 @@
 import type {
   FoundDependency,
   MissionPrerequisite,
-} from '@context-hub/domain/missions/dependencies.ts'
+} from '@mnemo/domain/missions/dependencies.ts'
 
 import type { InMemoryState, MissionRecord } from './InMemoryStore.ts'
 

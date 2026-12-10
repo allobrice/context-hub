@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useParams } from 'react-router'
 
-import { MissionNotFoundError } from '@context-hub/domain/missions/errors.ts'
-import type { MissionDetail } from '@context-hub/domain/missions/types.ts'
+import { MissionNotFoundError } from '@mnemo/domain/missions/errors.ts'
+import type { MissionDetail } from '@mnemo/domain/missions/types.ts'
 
 import { LoadErrorState } from '../../../components/LoadErrorState/LoadErrorState.tsx'
 import { useMission, useMissionAction, useVisibleDependents } from '../shared/useMissions.ts'

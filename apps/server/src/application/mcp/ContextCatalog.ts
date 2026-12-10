@@ -1,6 +1,6 @@
-import { isValidSlug } from '@context-hub/domain/context/slug.ts'
-import { promptName } from '@context-hub/domain/context/uri.ts'
-import type { ContextVersion } from '@context-hub/domain/context/types.ts'
+import { isValidSlug } from '@mnemo/domain/context/slug.ts'
+import { promptName } from '@mnemo/domain/context/uri.ts'
+import type { ContextVersion } from '@mnemo/domain/context/types.ts'
 
 import type { Clock } from '../ports/Clock.ts'
 import type { ContextStore, PublishedSearch, PublishedSummary } from '../ports/ContextStore.ts'

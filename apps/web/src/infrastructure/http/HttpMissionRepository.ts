@@ -1,13 +1,13 @@
 import {
   MissionBatchNotFoundError,
   MissionNotFoundError,
-} from '@context-hub/domain/missions/errors.ts'
+} from '@mnemo/domain/missions/errors.ts'
 import type {
   MissionBatch,
   MissionDetail,
   MissionList,
-} from '@context-hub/domain/missions/types.ts'
-import { ContextNotFoundError, WorkspaceNotFoundError } from '@context-hub/domain/shared/errors.ts'
+} from '@mnemo/domain/missions/types.ts'
+import { ContextNotFoundError, WorkspaceNotFoundError } from '@mnemo/domain/shared/errors.ts'
 
 import type {
   CreateMissionCommand,

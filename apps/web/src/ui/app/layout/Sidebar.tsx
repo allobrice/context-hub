@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 
-import { isCollectionListed } from '@context-hub/domain/taxonomy/collections.ts'
-import type { ScopeKind } from '@context-hub/domain/context/types.ts'
-import { SCOPE_KINDS } from '@context-hub/domain/context/types.ts'
+import { isCollectionListed } from '@mnemo/domain/taxonomy/collections.ts'
+import type { ScopeKind } from '@mnemo/domain/context/types.ts'
+import { SCOPE_KINDS } from '@mnemo/domain/context/types.ts'
 import { IconButton } from '../../components/IconButton/IconButton.tsx'
 import { Icon } from '../../components/Icon/Icon.tsx'
 import type { IconName } from '../../components/Icon/icons.ts'

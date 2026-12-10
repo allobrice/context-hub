@@ -1,5 +1,5 @@
 /**
- * `pnpm --filter @context-hub/server db:import-sqlite -- --from <fichier.db> [--dry-run] [--force]
+ * `pnpm --filter @mnemo/server db:import-sqlite -- --from <fichier.db> [--dry-run] [--force]
  * [--backup-dir <dossier>]` : importe une base SQLite de Context Hub dans la base Postgres de
  * `DATABASE_URL`, en une transaction vérifiée (voir `import/importSqlite.ts`). Le fichier SQLite n'est
  * jamais modifié ; une sauvegarde horodatée est faite avant tout (`--backup-dir`, défaut : à côté).

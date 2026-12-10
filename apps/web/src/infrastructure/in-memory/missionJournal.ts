@@ -3,8 +3,8 @@
  * `system/mission` par événement (`missionJournalLine` du domaine, jamais le prompt). Un workspace
  * fermé est ignoré ; un acteur non membre n'écrit que la ligne d'état, sans texte libre.
  */
-import { missionJournalLine } from '@context-hub/domain/missions/journal.ts'
-import type { Mission, MissionEvent } from '@context-hub/domain/missions/types.ts'
+import { missionJournalLine } from '@mnemo/domain/missions/journal.ts'
+import type { Mission, MissionEvent } from '@mnemo/domain/missions/types.ts'
 
 import { appendEntry, type InMemoryState } from './InMemoryStore.ts'
 

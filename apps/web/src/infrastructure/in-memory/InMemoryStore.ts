@@ -1,22 +1,22 @@
 import {
   COLLECTION_FIXTURES,
   type CollectionRecord,
-} from '@context-hub/domain/fixtures/collections.ts'
-import { CONTEXT_FIXTURES, type ContextRecord } from '@context-hub/domain/fixtures/contexts.ts'
-import { MISSION_FIXTURES } from '@context-hub/domain/fixtures/missions.ts'
-import { TAG_FIXTURES, type TagRecord } from '@context-hub/domain/fixtures/tags.ts'
-import type { Mission, MissionEvent } from '@context-hub/domain/missions/types.ts'
+} from '@mnemo/domain/fixtures/collections.ts'
+import { CONTEXT_FIXTURES, type ContextRecord } from '@mnemo/domain/fixtures/contexts.ts'
+import { MISSION_FIXTURES } from '@mnemo/domain/fixtures/missions.ts'
+import { TAG_FIXTURES, type TagRecord } from '@mnemo/domain/fixtures/tags.ts'
+import type { Mission, MissionEvent } from '@mnemo/domain/missions/types.ts'
 import {
   DEMO_USERS,
   WORKSPACE_FIXTURES,
   type WorkspaceMemberFixture,
-} from '@context-hub/domain/fixtures/workspaces.ts'
+} from '@mnemo/domain/fixtures/workspaces.ts'
 import type {
   Claim,
   Participant,
   Workspace,
   WorkspaceEntry,
-} from '@context-hub/domain/workspaces/types.ts'
+} from '@mnemo/domain/workspaces/types.ts'
 import type { MockMode } from './mockMode.ts'
 
 /** État en mémoire partagé par les repositories (perdu au rechargement, voir CLAUDE.md). */

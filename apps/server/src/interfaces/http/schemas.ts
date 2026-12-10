@@ -9,7 +9,7 @@ import {
   LibraryStatusFilterSchema,
   FalsePositiveSchema,
   ScopeKindSchema,
-} from '@context-hub/domain/schemas/context.ts'
+} from '@mnemo/domain/schemas/context.ts'
 import {
   DraftRejectedErrorSchema,
   ForbiddenOriginErrorSchema,
@@ -21,8 +21,8 @@ import {
   UnauthorizedErrorSchema,
   ValidationErrorSchema,
   VersionConflictErrorSchema,
-} from '@context-hub/domain/schemas/errors.ts'
-import { LIBRARY_SORTS } from '@context-hub/domain/library/criteria.ts'
+} from '@mnemo/domain/schemas/errors.ts'
+import { LIBRARY_SORTS } from '@mnemo/domain/library/criteria.ts'
 
 /** Un paramètre de query répété (`tags=a&tags=b`) arrive en tableau, un seul en chaîne. */
 const repeated = z.preprocess(

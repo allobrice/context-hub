@@ -1,5 +1,5 @@
-import type { ContextId } from '@context-hub/domain/context/types.ts'
-import type { LibraryCriteria } from '@context-hub/domain/library/criteria.ts'
+import type { ContextId } from '@mnemo/domain/context/types.ts'
+import type { LibraryCriteria } from '@mnemo/domain/library/criteria.ts'
 
 import type {
   ContextDetail,

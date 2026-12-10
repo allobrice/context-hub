@@ -15,8 +15,8 @@ import {
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
-import { MCP_SERVER_NAME, pinnedUri, resourceUri } from '@context-hub/domain/context/uri.ts'
-import { REPO_PATTERN } from '@context-hub/domain/shared/repo.ts'
+import { MCP_SERVER_NAME, pinnedUri, resourceUri } from '@mnemo/domain/context/uri.ts'
+import { REPO_PATTERN } from '@mnemo/domain/shared/repo.ts'
 
 import type { ContextCatalog } from '../../application/mcp/ContextCatalog.ts'
 import type { PublishedSummary } from '../../application/ports/ContextStore.ts'

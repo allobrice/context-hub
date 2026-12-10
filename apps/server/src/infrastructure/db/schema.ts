@@ -18,12 +18,12 @@ import {
   text,
 } from 'drizzle-orm/pg-core'
 
-import { SCOPE_KINDS } from '@context-hub/domain/context/types.ts'
+import { SCOPE_KINDS } from '@mnemo/domain/context/types.ts'
 import {
   MISSION_EVENT_TYPES,
   MISSION_STATUSES,
   PRIORITIES,
-} from '@context-hub/domain/missions/types.ts'
+} from '@mnemo/domain/missions/types.ts'
 
 import { API_TOKEN_SCOPES } from '../../application/auth/apiToken.ts'
 

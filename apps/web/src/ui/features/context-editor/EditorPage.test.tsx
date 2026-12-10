@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { DraftRejectedError } from '@context-hub/domain/shared/errors.ts'
+import { DraftRejectedError } from '@mnemo/domain/shared/errors.ts'
 
 import { createTestServices, renderApp } from '../../../test/renderApp.tsx'
 import { stateFromDetail } from './editorForm.ts'

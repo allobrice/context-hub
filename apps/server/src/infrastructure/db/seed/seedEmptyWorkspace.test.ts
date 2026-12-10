@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
+import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 
 import { hashApiToken } from '../../../application/auth/apiToken.ts'
 import { BRICE, createTestDatabase, type TestDatabase } from '../../../test/testDatabase.ts'

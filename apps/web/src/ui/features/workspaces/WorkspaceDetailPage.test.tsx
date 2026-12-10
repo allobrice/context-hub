@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AUTH_BATCH_ID, LCP_PROMPT } from '@context-hub/domain/fixtures/missions.ts'
+import { AUTH_BATCH_ID, LCP_PROMPT } from '@mnemo/domain/fixtures/missions.ts'
 
 import { completeAsSession, finishAsSession, takeAsSession } from '../../../test/missionSession.ts'
 import { createTestServices, renderApp } from '../../../test/renderApp.tsx'

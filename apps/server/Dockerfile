@@ -17,7 +17,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
 FROM deps AS build
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm --filter @context-hub/server deploy --prod /out
+    pnpm --filter @mnemo/server deploy --prod /out
 
 # ── Image d'exécution ──
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime

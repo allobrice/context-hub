@@ -15,14 +15,14 @@ import {
   WorkspaceClosedError,
   WorkspaceForbiddenError,
   WorkspaceRuleError,
-} from '@context-hub/domain/shared/errors.ts'
+} from '@mnemo/domain/shared/errors.ts'
 import {
   MissionConflictError,
   MissionPrerequisitesUnstableError,
   MissionReservationError,
   MissionRuleError,
   MissionTransitionError,
-} from '@context-hub/domain/missions/errors.ts'
+} from '@mnemo/domain/missions/errors.ts'
 import { toClaim } from './mappers.ts'
 import type { components, paths } from './openapi.d.ts'
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEMO_USERS } from '@context-hub/domain/fixtures/workspaces.ts'
-import { WorkspaceForbiddenError } from '@context-hub/domain/shared/errors.ts'
+import { DEMO_USERS } from '@mnemo/domain/fixtures/workspaces.ts'
+import { WorkspaceForbiddenError } from '@mnemo/domain/shared/errors.ts'
 
 import { demoClock } from '../fixtures/clock.ts'
 import { InMemoryOverviewRepository } from './InMemoryOverviewRepository.ts'

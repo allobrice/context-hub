@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
-import { MISSION_FIXTURES, fixturePrerequisites } from '@context-hub/domain/fixtures/missions.ts'
+import { DEMO_NOW } from '@mnemo/domain/fixtures/now.ts'
+import { MISSION_FIXTURES, fixturePrerequisites } from '@mnemo/domain/fixtures/missions.ts'
 import {
   toMissionSummary,
   type Mission,
   type MissionEvent,
   type MissionEventActor,
-} from '@context-hub/domain/missions/types.ts'
-import { toMissionView } from '@context-hub/domain/missions/view.ts'
+} from '@mnemo/domain/missions/types.ts'
+import { toMissionView } from '@mnemo/domain/missions/view.ts'
 
 import { actorName } from '../detail/missionDetailPresentation.ts'
 import {

@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm'
 import { customType, pgTable, text } from 'drizzle-orm/pg-core'
 
-import { queryTerms } from '@context-hub/domain/library/criteria.ts'
+import { queryTerms } from '@mnemo/domain/library/criteria.ts'
 
 import type { Db } from '../connection.ts'
 import type { ContextSearchIndex, SearchDocument, SearchScope } from './ContextSearchIndex.ts'

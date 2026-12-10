@@ -12,7 +12,7 @@ import {
   type PostgresDatabase,
 } from '../../../test/concurrency/postgresDatabase.ts'
 import { failuresOf, runConcurrently } from '../../../test/concurrency/runConcurrently.ts'
-import { createMission } from '@context-hub/domain/missions/lifecycle.ts'
+import { createMission } from '@mnemo/domain/missions/lifecycle.ts'
 
 import { MISSION_NOW, newMission, readyMission, sessionRef } from '../../../test/missionFixtures.ts'
 import {

@@ -4,9 +4,9 @@ import {
   DESCRIPTION_MAX_LENGTH,
   SCOPE_KINDS,
   type ScopeKind,
-} from '@context-hub/domain/context/types.ts'
-import type { Collection, Tag } from '@context-hub/domain/taxonomy/types.ts'
-import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
+} from '@mnemo/domain/context/types.ts'
+import type { Collection, Tag } from '@mnemo/domain/taxonomy/types.ts'
+import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 import { Field, Select, TextInput } from '../../components/Field/Field.tsx'
 import { fieldHintId } from '../../components/Field/fieldIds.ts'
 import { Segmented } from '../../components/Segmented/Segmented.tsx'

@@ -2,7 +2,7 @@
  * « Proposer comme contexte » (mission terminée, maquette 38) : préremplit l'éditeur avec le résultat.
  * Le contexte reste un brouillon, relu et publié par un humain après le scan du serveur.
  */
-import type { DoneMission } from '@context-hub/domain/missions/types.ts'
+import type { DoneMission } from '@mnemo/domain/missions/types.ts'
 
 import { deliverableLabel } from './missionDetailPresentation.ts'
 

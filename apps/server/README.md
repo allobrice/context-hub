@@ -14,14 +14,14 @@ Règles de développement : `CLAUDE.md` (ce dossier) et `CLAUDE.md` à la racine
 pnpm install                                   # à la racine
 cp .env.example .env                           # à la racine : POSTGRES_PASSWORD et DATABASE_URL
 docker compose up -d db                        # Postgres seul, publié sur 127.0.0.1:5432
-pnpm --filter @context-hub/server db:init      # base VIDE + jeton de dev, affiché UNE fois
+pnpm --filter @mnemo/server db:init      # base VIDE + jeton de dev, affiché UNE fois
 # ou : db:seed pour la démo des maquettes (42 contextes, tags et collections de démo)
-pnpm --filter @context-hub/server dev          # http://127.0.0.1:8787
+pnpm --filter @mnemo/server dev          # http://127.0.0.1:8787
 ```
 
 Tout en conteneurs (Postgres, serveur, UI) : `docker compose up -d` (voir le README racine).
 
-Le seed n'écrit que dans une base vide (celle de `DATABASE_URL`). Pour repartir des données de démo, utiliser une base vide (par exemple `docker compose down -v`, qui supprime le volume et donc **toutes** les données) puis relancer `db:seed`. Seul le hash sha-256 du jeton est stocké : un jeton perdu ne se retrouve pas, mais `pnpm --filter @context-hub/server db:token [--user <id>] [--label <libellé>] [--expires 90d|never]` en émet un nouveau sur la base existante, sans toucher aux données ni aux autres jetons.
+Le seed n'écrit que dans une base vide (celle de `DATABASE_URL`). Pour repartir des données de démo, utiliser une base vide (par exemple `docker compose down -v`, qui supprime le volume et donc **toutes** les données) puis relancer `db:seed`. Seul le hash sha-256 du jeton est stocké : un jeton perdu ne se retrouve pas, mais `pnpm --filter @mnemo/server db:token [--user <id>] [--label <libellé>] [--expires 90d|never]` en émet un nouveau sur la base existante, sans toucher aux données ni aux autres jetons.
 
 Pour l'UI branchée sur ce serveur : dans `apps/web/.env.local`, `VITE_DATA_SOURCE=http`, puis `pnpm dev` à la racine et « Connexion de dev » (`CONTEXT_HUB_AUTH_DEV_LOGIN=1` dans `.env`). Le jeton sert aux sessions Claude Code (`CONTEXT_HUB_TOKEN`), pas à l'UI.
 

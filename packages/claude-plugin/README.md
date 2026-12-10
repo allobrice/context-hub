@@ -22,7 +22,7 @@ Les scripts sont du JavaScript ESM **sans dépendance** (Node 18 ou plus récent
 
 ## Installation
 
-Prérequis : un serveur Context Hub qui tourne sur le port `8787` (`docker compose up -d` à la racine de ce monorepo, ou `docker compose up -d db` puis `pnpm dev`) et un jeton d'agent (page « Connexion MCP » de l'UI, ou `pnpm --filter @context-hub/server db:token` en local ; affiché une seule fois).
+Prérequis : un serveur Context Hub qui tourne sur le port `8787` (`docker compose up -d` à la racine de ce monorepo, ou `docker compose up -d db` puis `pnpm dev`) et un jeton d'agent (page « Connexion MCP » de l'UI, ou `pnpm --filter @mnemo/server db:token` en local ; affiché une seule fois).
 
 1. Exporter les variables dans le shell qui lance Claude Code (par exemple dans `~/.zshrc`) :
 
@@ -136,9 +136,9 @@ Le mode ouvrier exige le hook `UserPromptExpansion` (vérifié avec Claude Code 
 ## Développement
 
 ```sh
-pnpm --filter @context-hub/claude-plugin typecheck   # tsc --checkJs sur les scripts (JSDoc)
-pnpm --filter @context-hub/claude-plugin lint
-pnpm --filter @context-hub/claude-plugin test        # handlers + hook.mjs lancé comme processus
+pnpm --filter @mnemo/claude-plugin typecheck   # tsc --checkJs sur les scripts (JSDoc)
+pnpm --filter @mnemo/claude-plugin lint
+pnpm --filter @mnemo/claude-plugin test        # handlers + hook.mjs lancé comme processus
 claude plugin validate packages/claude-plugin
 ```
 

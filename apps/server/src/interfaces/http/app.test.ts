@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { CONTEXT_FIXTURES } from '@context-hub/domain/fixtures/contexts.ts'
-import { ApiErrorSchema } from '@context-hub/domain/schemas/errors.ts'
+import { CONTEXT_FIXTURES } from '@mnemo/domain/fixtures/contexts.ts'
+import { ApiErrorSchema } from '@mnemo/domain/schemas/errors.ts'
 
 import { TEST_TOKEN } from '../../test/testDatabase.ts'
 import { createTestApp, WEB_ORIGIN, type TestApp } from '../../test/testApp.ts'

@@ -2,9 +2,9 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AUTH_BATCH_ID, LCP_PROMPT } from '@context-hub/domain/fixtures/missions.ts'
-import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
-import { MissionNotFoundError } from '@context-hub/domain/missions/errors.ts'
+import { AUTH_BATCH_ID, LCP_PROMPT } from '@mnemo/domain/fixtures/missions.ts'
+import { DEMO_NOW } from '@mnemo/domain/fixtures/now.ts'
+import { MissionNotFoundError } from '@mnemo/domain/missions/errors.ts'
 
 import type { CreateMissionCommand } from '../../../../application/ports/MissionRepository.ts'
 import { RepositoryUnavailableError } from '../../../../application/errors.ts'

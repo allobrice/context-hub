@@ -33,11 +33,11 @@ import {
 } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
-import type { ScopeKind } from '@context-hub/domain/context/types.ts'
+import type { ScopeKind } from '@mnemo/domain/context/types.ts'
 import {
   LIVE_PREREQUISITE_STATUSES,
   type MissionPrerequisite,
-} from '@context-hub/domain/missions/dependencies.ts'
+} from '@mnemo/domain/missions/dependencies.ts'
 
 import type { FoundPrerequisite } from '../../../application/ports/MissionStore.ts'
 import type { Viewer } from '../../../application/viewer.ts'

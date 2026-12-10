@@ -71,11 +71,11 @@ describe('règle de dépendance entre couches', () => {
   })
 
   it.each([
-    ['ui → domain (paquet)', `${WEB}/ui/probe.ts`, '@context-hub/domain/context/types.ts'],
+    ['ui → domain (paquet)', `${WEB}/ui/probe.ts`, '@mnemo/domain/context/types.ts'],
     [
       'application → domain (paquet)',
       `${WEB}/application/probe.ts`,
-      '@context-hub/domain/context/types.ts',
+      '@mnemo/domain/context/types.ts',
     ],
     ['domain → domain', `${DOMAIN}/probe.ts`, './context/types.ts'],
     ['point d’assemblage → ui', `${WEB}/main.tsx`, './ui/app/App.tsx'],

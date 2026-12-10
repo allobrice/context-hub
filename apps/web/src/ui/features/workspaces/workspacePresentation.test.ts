@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { WorkspaceEntry } from '@context-hub/domain/workspaces/types.ts'
+import type { WorkspaceEntry } from '@mnemo/domain/workspaces/types.ts'
 
 import {
   authorLines,

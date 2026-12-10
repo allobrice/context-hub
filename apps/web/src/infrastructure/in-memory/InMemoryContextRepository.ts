@@ -8,35 +8,35 @@ import {
   draftRejections,
   publishRejections,
   type ContextDraftInput,
-} from '@context-hub/domain/context/editing.ts'
+} from '@mnemo/domain/context/editing.ts'
 import {
   canArchive,
   nextDraftNumber,
   restoreAsDraft,
   unarchivedStatus,
-} from '@context-hub/domain/context/lifecycle.ts'
-import { slugify } from '@context-hub/domain/context/slug.ts'
-import { estimateTokens } from '@context-hub/domain/context/tokens.ts'
+} from '@mnemo/domain/context/lifecycle.ts'
+import { slugify } from '@mnemo/domain/context/slug.ts'
+import { estimateTokens } from '@mnemo/domain/context/tokens.ts'
 import {
   toContextId,
   type Context,
   type ContextId,
   type ContextVersion,
-} from '@context-hub/domain/context/types.ts'
+} from '@mnemo/domain/context/types.ts'
 import {
   countByStatus,
   filterContexts,
   paginate,
   sortContexts,
   type LibraryCriteria,
-} from '@context-hub/domain/library/criteria.ts'
+} from '@mnemo/domain/library/criteria.ts'
 import {
   ContextNotFoundError,
   DraftRejectedError,
   VersionConflictError,
-} from '@context-hub/domain/shared/errors.ts'
+} from '@mnemo/domain/shared/errors.ts'
 import type { Clock } from '../../application/ports/Clock.ts'
-import type { ContextRecord } from '@context-hub/domain/fixtures/contexts.ts'
+import type { ContextRecord } from '@mnemo/domain/fixtures/contexts.ts'
 import type { InMemoryState } from './InMemoryStore.ts'
 import { visibleState } from './InMemoryStore.ts'
 import { simulateMutation, simulatePrimary, type SimulationOptions } from './simulation.ts'

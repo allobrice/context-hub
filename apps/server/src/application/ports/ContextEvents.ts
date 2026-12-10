@@ -1,4 +1,4 @@
-import type { ContextId } from '@context-hub/domain/context/types.ts'
+import type { ContextId } from '@mnemo/domain/context/types.ts'
 
 /** Changement de la liste des contextes lisibles par MCP : publication, archivage, désarchivage. */
 export interface ContextListChanged {

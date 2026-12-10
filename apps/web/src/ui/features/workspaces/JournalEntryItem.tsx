@@ -1,4 +1,4 @@
-import type { Workspace, WorkspaceEntry } from '@context-hub/domain/workspaces/types.ts'
+import type { Workspace, WorkspaceEntry } from '@mnemo/domain/workspaces/types.ts'
 import { paths } from '../../app/paths.ts'
 import { Badge } from '../../components/Badge/Badge.tsx'
 import { ButtonLink } from '../../components/Button/ButtonLink.tsx'

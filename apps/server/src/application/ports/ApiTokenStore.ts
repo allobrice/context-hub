@@ -1,4 +1,4 @@
-import type { ApiToken } from '@context-hub/domain/tokens/apiTokens.ts'
+import type { ApiToken } from '@mnemo/domain/tokens/apiTokens.ts'
 
 import type { UserId } from '../viewer.ts'
 import type { NewApiToken } from './UserStore.ts'

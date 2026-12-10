@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { claimsOverlap } from '@context-hub/domain/workspaces/claims.ts'
+import { claimsOverlap } from '@mnemo/domain/workspaces/claims.ts'
 
 import { toUserId } from '../../../application/viewer.ts'
 import {

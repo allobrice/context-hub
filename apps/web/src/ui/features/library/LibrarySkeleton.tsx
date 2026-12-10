@@ -1,4 +1,4 @@
-import type { LibrarySort } from '@context-hub/domain/library/criteria.ts'
+import type { LibrarySort } from '@mnemo/domain/library/criteria.ts'
 import { Skeleton } from '../../components/Skeleton/Skeleton.tsx'
 import cardStyles from './ContextCards.module.scss'
 import { ContextTableColumns, ContextTableHead } from './ContextTable.tsx'

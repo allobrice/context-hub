@@ -7,7 +7,7 @@ import {
   type SystemSource,
   type WorkspaceDisplayStatus,
   type WorkspaceEntry,
-} from '@context-hub/domain/workspaces/types.ts'
+} from '@mnemo/domain/workspaces/types.ts'
 
 import type { BadgeTone } from '../../components/Badge/Badge.tsx'
 import { formatRelativeDate, plural } from '../../lib/format.ts'

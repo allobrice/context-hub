@@ -1,5 +1,5 @@
-import { UNRESTRICTED_REPO_ACCESS, type RepoAccess } from '@context-hub/domain/access/repoAccess.ts'
-import type { Brand } from '@context-hub/domain/shared/brand.ts'
+import { UNRESTRICTED_REPO_ACCESS, type RepoAccess } from '@mnemo/domain/access/repoAccess.ts'
+import type { Brand } from '@mnemo/domain/shared/brand.ts'
 
 /** Identifiant d'un utilisateur (ex. « brice »). C'est aussi le propriétaire d'une portée `personal`. */
 export type UserId = Brand<string, 'UserId'>

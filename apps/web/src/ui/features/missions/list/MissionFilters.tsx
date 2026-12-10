@@ -4,7 +4,7 @@ import {
   MISSION_QUEUE_FILTERS,
   type MissionFilterCounts,
   type MissionQueueFilter,
-} from '@context-hub/domain/missions/types.ts'
+} from '@mnemo/domain/missions/types.ts'
 
 import { Icon } from '../../../components/Icon/Icon.tsx'
 import { Menu, type MenuItem, type MenuSelection } from '../../../components/Menu/Menu.tsx'

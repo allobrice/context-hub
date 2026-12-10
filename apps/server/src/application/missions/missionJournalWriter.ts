@@ -11,9 +11,9 @@
 import {
   missionJournalLine,
   type MissionJournalSubject,
-} from '@context-hub/domain/missions/journal.ts'
-import type { MissionEvent, MissionEventActor } from '@context-hub/domain/missions/types.ts'
-import { WorkspaceClosedError } from '@context-hub/domain/shared/errors.ts'
+} from '@mnemo/domain/missions/journal.ts'
+import type { MissionEvent, MissionEventActor } from '@mnemo/domain/missions/types.ts'
+import { WorkspaceClosedError } from '@mnemo/domain/shared/errors.ts'
 
 import type { Logger } from '../ports/Logger.ts'
 import type { MissionJournal } from '../ports/MissionJournal.ts'

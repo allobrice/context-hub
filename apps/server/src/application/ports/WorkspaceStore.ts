@@ -4,7 +4,7 @@
  * - `seq` attribué depuis `workspaces.next_seq` dans la transaction de l'insertion (sans trou) ;
  * - claims : purge des expirés, vérification du chevauchement et insertion dans une seule transaction.
  */
-import type { WorkspaceDeleteVerdict } from '@context-hub/domain/workspaces/delete.ts'
+import type { WorkspaceDeleteVerdict } from '@mnemo/domain/workspaces/delete.ts'
 import type {
   Claim,
   EntryCounts,
@@ -14,7 +14,7 @@ import type {
   Workspace,
   WorkspaceEntry,
   WorkspaceMember,
-} from '@context-hub/domain/workspaces/types.ts'
+} from '@mnemo/domain/workspaces/types.ts'
 
 import type { SessionKey } from '../sessionKey.ts'
 import type { UserId } from '../viewer.ts'

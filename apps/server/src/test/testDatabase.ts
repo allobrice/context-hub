@@ -5,7 +5,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import { eq } from 'drizzle-orm'
 
-import { DEMO_NOW } from '@context-hub/domain/fixtures/now.ts'
+import { DEMO_NOW } from '@mnemo/domain/fixtures/now.ts'
 
 import type { Clock } from '../application/ports/Clock.ts'
 import { toUserId, type Viewer, unrestrictedViewer } from '../application/viewer.ts'

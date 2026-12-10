@@ -1,4 +1,4 @@
-import type { ContextStatus } from '@context-hub/domain/context/types.ts'
+import type { ContextStatus } from '@mnemo/domain/context/types.ts'
 import { STATUS_LABELS } from '../../lib/labels.ts'
 import { Badge, type BadgeTone } from '../Badge/Badge.tsx'
 

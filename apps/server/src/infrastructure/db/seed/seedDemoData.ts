@@ -2,13 +2,13 @@
  * Seed de démo : reprend exactement les fixtures du front (packages/domain/src/fixtures), pour que
  * tous les compteurs des maquettes se retrouvent côté serveur.
  */
-import { slugify } from '@context-hub/domain/context/slug.ts'
-import type { ContextVersion } from '@context-hub/domain/context/types.ts'
-import { titleSortKey } from '@context-hub/domain/library/criteria.ts'
-import { COLLECTION_FIXTURES } from '@context-hub/domain/fixtures/collections.ts'
-import { CONTEXT_FIXTURES, type ContextRecord } from '@context-hub/domain/fixtures/contexts.ts'
-import { TAG_FIXTURES } from '@context-hub/domain/fixtures/tags.ts'
-import { UNCATEGORIZED_COLLECTION_ID } from '@context-hub/domain/taxonomy/types.ts'
+import { slugify } from '@mnemo/domain/context/slug.ts'
+import type { ContextVersion } from '@mnemo/domain/context/types.ts'
+import { titleSortKey } from '@mnemo/domain/library/criteria.ts'
+import { COLLECTION_FIXTURES } from '@mnemo/domain/fixtures/collections.ts'
+import { CONTEXT_FIXTURES, type ContextRecord } from '@mnemo/domain/fixtures/contexts.ts'
+import { TAG_FIXTURES } from '@mnemo/domain/fixtures/tags.ts'
+import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 
 import { generateApiToken } from '../../../application/auth/apiToken.ts'
 import type { Db } from '../connection.ts'

@@ -6,9 +6,9 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
-import { CONTEXT_FIXTURES } from '@context-hub/domain/fixtures/contexts.ts'
-import { ContextDetailSchema } from '@context-hub/domain/schemas/context.ts'
-import { ApiErrorSchema } from '@context-hub/domain/schemas/errors.ts'
+import { CONTEXT_FIXTURES } from '@mnemo/domain/fixtures/contexts.ts'
+import { ContextDetailSchema } from '@mnemo/domain/schemas/context.ts'
+import { ApiErrorSchema } from '@mnemo/domain/schemas/errors.ts'
 
 import { TEST_TOKEN } from '../../test/testDatabase.ts'
 import { CAMILLE_TOKEN, createTestApp, type TestApp } from '../../test/testApp.ts'

@@ -6,7 +6,7 @@ import {
   ApiTokenSchema,
   CreateApiTokenInputSchema,
   IssuedApiTokenSchema,
-} from '@context-hub/domain/schemas/apiTokens.ts'
+} from '@mnemo/domain/schemas/apiTokens.ts'
 
 import type { ApiTokenService } from '../../../application/auth/ApiTokenService.ts'
 import { HUMAN_CHANNEL_REQUIRED } from '../channelPolicy.ts'

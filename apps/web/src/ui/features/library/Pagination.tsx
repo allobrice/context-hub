@@ -1,4 +1,4 @@
-import type { Page } from '@context-hub/domain/library/criteria.ts'
+import type { Page } from '@mnemo/domain/library/criteria.ts'
 import { Button } from '../../components/Button/Button.tsx'
 import styles from './Pagination.module.scss'
 

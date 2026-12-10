@@ -1,4 +1,4 @@
-import type { Priority } from '@context-hub/domain/missions/types.ts'
+import type { Priority } from '@mnemo/domain/missions/types.ts'
 
 import { Badge } from '../../../components/Badge/Badge.tsx'
 import { cx } from '../../../lib/cx.ts'

@@ -6,7 +6,7 @@ import {
   DEFAULT_API_TOKEN_LIFETIME,
   type ApiTokenLifetime,
   type ApiTokenStatus,
-} from '@context-hub/domain/tokens/apiTokens.ts'
+} from '@mnemo/domain/tokens/apiTokens.ts'
 import type { AgentToken } from '../../../application/ports/TokenRepository.ts'
 import { Badge, type BadgeTone } from '../../components/Badge/Badge.tsx'
 import { Button } from '../../components/Button/Button.tsx'

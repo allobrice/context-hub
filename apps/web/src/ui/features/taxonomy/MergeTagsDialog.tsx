@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 
-import { isValidTagName, normalizeTagName } from '@context-hub/domain/taxonomy/tags.ts'
-import type { Tag as TagModel } from '@context-hub/domain/taxonomy/types.ts'
+import { isValidTagName, normalizeTagName } from '@mnemo/domain/taxonomy/tags.ts'
+import type { Tag as TagModel } from '@mnemo/domain/taxonomy/types.ts'
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog.tsx'
 import { TextInput } from '../../components/Field/Field.tsx'
 import { Tag } from '../../components/Tag/Tag.tsx'

@@ -1,28 +1,28 @@
-import { canUseRepo } from '@context-hub/domain/access/repoAccess.ts'
+import { canUseRepo } from '@mnemo/domain/access/repoAccess.ts'
 import {
   draftRejections,
   reviewPublication,
   type ContextDraftInput,
   type DraftCheck,
   type FalsePositive,
-} from '@context-hub/domain/context/editing.ts'
+} from '@mnemo/domain/context/editing.ts'
 import {
   canArchive,
   nextDraftNumber,
   restoreAsDraft,
   unarchivedStatus,
-} from '@context-hub/domain/context/lifecycle.ts'
-import { findingKey, scanContent } from '@context-hub/domain/context/scan.ts'
-import { estimateTokens } from '@context-hub/domain/context/tokens.ts'
-import type { Context, ContextId, ContextVersion } from '@context-hub/domain/context/types.ts'
-import type { LibraryCriteria } from '@context-hub/domain/library/criteria.ts'
+} from '@mnemo/domain/context/lifecycle.ts'
+import { findingKey, scanContent } from '@mnemo/domain/context/scan.ts'
+import { estimateTokens } from '@mnemo/domain/context/tokens.ts'
+import type { Context, ContextId, ContextVersion } from '@mnemo/domain/context/types.ts'
+import type { LibraryCriteria } from '@mnemo/domain/library/criteria.ts'
 import {
   ContextNotFoundError,
   DraftRejectedError,
   TaxonomyRuleError,
   VersionConflictError,
   type DraftRejection,
-} from '@context-hub/domain/shared/errors.ts'
+} from '@mnemo/domain/shared/errors.ts'
 
 import { NoDraftError } from '../errors.ts'
 import type { Clock } from '../ports/Clock.ts'

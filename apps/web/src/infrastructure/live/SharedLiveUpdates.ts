@@ -1,4 +1,4 @@
-import { LiveDomainSchema, type LiveDomain } from '@context-hub/domain/live/events.ts'
+import { LiveDomainSchema, type LiveDomain } from '@mnemo/domain/live/events.ts'
 
 import type { LiveEvent, LiveUpdates } from '../../application/ports/LiveUpdates.ts'
 import { notifyAll } from './listeners.ts'

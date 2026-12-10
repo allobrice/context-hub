@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, type SubmitEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 
-import { safeReturnTo } from '@context-hub/domain/shared/returnTo.ts'
+import { safeReturnTo } from '@mnemo/domain/shared/returnTo.ts'
 import { isUnauthorized } from '../../../application/errors.ts'
 import { Button } from '../../components/Button/Button.tsx'
 import { buttonClassName } from '../../components/Button/buttonClassName.ts'

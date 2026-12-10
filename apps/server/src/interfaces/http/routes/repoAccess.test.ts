@@ -5,9 +5,9 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import type { ContextDraftInput } from '@context-hub/domain/context/editing.ts'
-import { ApiErrorSchema } from '@context-hub/domain/schemas/errors.ts'
-import { MissionDetailSchema, MissionListSchema } from '@context-hub/domain/schemas/missions.ts'
+import type { ContextDraftInput } from '@mnemo/domain/context/editing.ts'
+import { ApiErrorSchema } from '@mnemo/domain/schemas/errors.ts'
+import { MissionDetailSchema, MissionListSchema } from '@mnemo/domain/schemas/missions.ts'
 
 import { toUserId } from '../../../application/viewer.ts'
 import { ManualClock } from '../../../test/manualClock.ts'

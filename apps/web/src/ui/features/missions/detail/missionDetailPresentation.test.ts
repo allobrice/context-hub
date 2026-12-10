@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { MISSION_FIXTURES, type MissionFixture } from '@context-hub/domain/fixtures/missions.ts'
-import type { Mission, MissionEvent } from '@context-hub/domain/missions/types.ts'
-import { toMissionView } from '@context-hub/domain/missions/view.ts'
+import { MISSION_FIXTURES, type MissionFixture } from '@mnemo/domain/fixtures/missions.ts'
+import type { Mission, MissionEvent } from '@mnemo/domain/missions/types.ts'
+import { toMissionView } from '@mnemo/domain/missions/view.ts'
 
 import {
   codeFileStates,

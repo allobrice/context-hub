@@ -6,9 +6,9 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
-import type { ContextDraftInput } from '@context-hub/domain/context/editing.ts'
-import { CONTEXT_FIXTURES } from '@context-hub/domain/fixtures/contexts.ts'
-import { ContextDetailSchema } from '@context-hub/domain/schemas/context.ts'
+import type { ContextDraftInput } from '@mnemo/domain/context/editing.ts'
+import { CONTEXT_FIXTURES } from '@mnemo/domain/fixtures/contexts.ts'
+import { ContextDetailSchema } from '@mnemo/domain/schemas/context.ts'
 
 import { TEST_TOKEN } from '../../test/testDatabase.ts'
 import { MAX_LEGACY_SESSIONS_PER_USER } from './legacySessions.ts'

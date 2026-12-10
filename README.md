@@ -181,7 +181,7 @@ vivant ne disparaît** (une mission à valider, prête ou en cours, le journal d
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `apps/web`               | UI React. Deux sources de données : `memory` (fixtures, sans serveur) ou `http` (API du serveur). Couches `ui → application → domain` et `infrastructure → application`. |
 | `apps/server`            | Serveur Node (Hono) : API REST `/api`, serveur MCP `/mcp`, persistance Postgres (Drizzle), maintenance horaire des workspaces et des missions.                           |
-| `packages/domain`        | `@context-hub/domain` : types, schémas zod et règles métier pures (scan, versions, claims, digest…), fixtures de démo. Seule dépendance : `zod`.                         |
+| `packages/domain`        | `@mnemo/domain` : types, schémas zod et règles métier pures (scan, versions, claims, digest…), fixtures de démo. Seule dépendance : `zod`.                         |
 | `packages/claude-plugin` | Plugin Claude Code `context-hub` : JavaScript ESM sans aucune dépendance, exécuté par `node` dans les repos des utilisateurs.                                            |
 | `design-kit/`            | Référence de design en lecture seule : `SPEC.md` (source de vérité), 39 maquettes PNG et HTML, tokens.                                                                   |
 
@@ -223,7 +223,7 @@ Idéal pour découvrir l'UI : les données sont les fixtures des maquettes, et l
 
 ```sh
 pnpm install
-pnpm --filter @context-hub/web dev     # http://localhost:5173
+pnpm --filter @mnemo/web dev     # http://localhost:5173
 ```
 
 Sans `apps/web/.env.local`, la source de données est `memory`. Le paramètre d'URL `?mock=` reproduit
@@ -303,7 +303,7 @@ Postgres en conteneur, serveur et front lancés par `pnpm dev` :
 
 1. `pnpm install`, puis `cp .env.example .env` (mot de passe Postgres, comme en option B).
 2. `docker compose up -d db` : Postgres seul, publié sur `127.0.0.1:5432`.
-3. `pnpm --filter @context-hub/server db:seed` (ou `db:init`) : le jeton d'agent s'affiche une fois
+3. `pnpm --filter @mnemo/server db:seed` (ou `db:init`) : le jeton d'agent s'affiche une fois
    (`CONTEXT_HUB_TOKEN`, pour Claude Code).
 4. Front : `cp apps/web/.env.example apps/web/.env.local`, puis `VITE_DATA_SOURCE=http`.
 5. `pnpm dev` : UI sur <http://localhost:5173> (« Connexion de dev » avec `brice`, grâce à
@@ -506,7 +506,7 @@ moment-là).
 Postgres 18 via Drizzle (`drizzle-orm/node-postgres`), dans le service `db` du `docker compose`
 (volume nommé `context-hub_pgdata`, collation `C.UTF-8`, port publié sur `127.0.0.1:5432`).
 
-| Commande (préfixe `pnpm --filter @context-hub/server`) | Rôle                                                                                                                                                                                       |
+| Commande (préfixe `pnpm --filter @mnemo/server`) | Rôle                                                                                                                                                                                       |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `db:init`                                              | Migre puis prépare une base **vide** et affiche un jeton. Refuse une base qui contient déjà des données.                                                                                   |
 | `db:seed`                                              | Migre puis charge les données de démo des maquettes et affiche un jeton. Base vide uniquement.                                                                                             |
@@ -556,10 +556,10 @@ sha256sum apps/server/data/context-hub.db   # empreinte avant (facultatif)
 docker compose up -d
 
 # 2. Répétition : tout vérifier sans rien écrire
-pnpm --filter @context-hub/server db:import-sqlite -- --from apps/server/data/context-hub.db --dry-run
+pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/context-hub.db --dry-run
 
 # 3. Import réel (même commande, sans --dry-run) : rapport 100 % identique attendu
-pnpm --filter @context-hub/server db:import-sqlite -- --from apps/server/data/context-hub.db
+pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/context-hub.db
 
 # 4. Contrôle avec le jeton existant (200 attendu)
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $CONTEXT_HUB_TOKEN" \
@@ -592,7 +592,7 @@ même base.
 | `pnpm -r test`         | Vitest de chaque paquet, un paquet à la fois.                             |
 | `pnpm format`          | Prettier sur tout le dépôt (`pnpm format:check` en CI).                   |
 
-Par paquet (`pnpm --filter @context-hub/<paquet> <script>`) :
+Par paquet (`pnpm --filter @mnemo/<paquet> <script>`) :
 
 | Paquet          | Scripts utiles                                                                                                |
 | --------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -601,8 +601,8 @@ Par paquet (`pnpm --filter @context-hub/<paquet> <script>`) :
 | `domain`        | `test`, `test:watch`, `typecheck`, `lint`                                                                     |
 | `claude-plugin` | `test`, `typecheck` (`tsc --checkJs`), `lint` ; validation : `claude plugin validate packages/claude-plugin`  |
 
-**Après une modification de l'API** : `pnpm --filter @context-hub/server openapi:export`, puis
-`pnpm --filter @context-hub/web api:generate`. Un test d'architecture échoue si les types générés
+**Après une modification de l'API** : `pnpm --filter @mnemo/server openapi:export`, puis
+`pnpm --filter @mnemo/web api:generate`. Un test d'architecture échoue si les types générés
 ne sont pas à jour.
 
 ## Qualité et tests
@@ -672,7 +672,7 @@ Le jeton de `CONTEXT_HUB_TOKEN` n'existe pas dans la base du serveur (base recr�
 changée), ou il est expiré ou révoqué. En émettre un nouveau, sans perdre de données :
 
 ```sh
-pnpm --filter @context-hub/server db:token   # affiche le nouveau jeton une seule fois
+pnpm --filter @mnemo/server db:token   # affiche le nouveau jeton une seule fois
 curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer <jeton>" \
   http://127.0.0.1:8787/api/workspaces      # 200 attendu
 ```
@@ -732,7 +732,7 @@ context-hub/
 │       ├── Dockerfile          #   image du serveur
 │       └── openapi.json        #   contrat de l'API (commité)
 ├── packages/
-│   ├── domain/                 # @context-hub/domain : types, schémas zod, règles pures, fixtures
+│   ├── domain/                 # @mnemo/domain : types, schémas zod, règles pures, fixtures
 │   └── claude-plugin/          # plugin Claude Code (commands, hooks, scripts, skills)
 ├── design-kit/                 # SPEC.md, maquettes, tokens (lecture seule)
 ├── .claude-plugin/             # marketplace locale du plugin

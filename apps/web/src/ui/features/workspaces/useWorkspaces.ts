@@ -6,7 +6,7 @@ import type {
   CreateWorkspaceCommand,
   WorkspaceListFilter,
 } from '../../../application/ports/WorkspaceRepository.ts'
-import type { AuthoredEntryKind, WorkspaceDetail } from '@context-hub/domain/workspaces/types.ts'
+import type { AuthoredEntryKind, WorkspaceDetail } from '@mnemo/domain/workspaces/types.ts'
 import { paths } from '../../app/paths.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { useLiveConnected } from '../../app/live/useLiveUpdates.ts'

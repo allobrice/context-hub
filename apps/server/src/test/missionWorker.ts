@@ -6,7 +6,7 @@
 import {
   reviewDependencies,
   type FoundDependency,
-} from '@context-hub/domain/missions/dependencies.ts'
+} from '@mnemo/domain/missions/dependencies.ts'
 
 import type { ApplyCommand } from '../application/ports/MissionStore.ts'
 import { toUserId, unrestrictedViewer } from '../application/viewer.ts'

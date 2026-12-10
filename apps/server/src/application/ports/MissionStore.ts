@@ -13,16 +13,16 @@
  * appliquées par le job (balayage, déblocage) sont renvoyées, mission et événement, pour être
  * journalisées par l'appelant.
  */
-import type { BatchPurgeVerdict } from '@context-hub/domain/missions/purge.ts'
+import type { BatchPurgeVerdict } from '@mnemo/domain/missions/purge.ts'
 import type {
   MissionCommand,
   Transition,
   TransitionError,
-} from '@context-hub/domain/missions/lifecycle.ts'
+} from '@mnemo/domain/missions/lifecycle.ts'
 import type {
   FoundDependency,
   MissionPrerequisite,
-} from '@context-hub/domain/missions/dependencies.ts'
+} from '@mnemo/domain/missions/dependencies.ts'
 import type {
   DraftMission,
   InProgressMission,
@@ -36,8 +36,8 @@ import type {
   MissionSummary,
   Priority,
   ReadyMission,
-} from '@context-hub/domain/missions/types.ts'
-import type { SessionRef } from '@context-hub/domain/sessions/session.ts'
+} from '@mnemo/domain/missions/types.ts'
+import type { SessionRef } from '@mnemo/domain/sessions/session.ts'
 
 import type { Viewer } from '../viewer.ts'
 

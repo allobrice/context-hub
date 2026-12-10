@@ -17,12 +17,12 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm fetch
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --filter "@context-hub/web..."
+    pnpm install --frozen-lockfile --filter "@mnemo/web..."
 # URL MCP affichée dans l'UI pour configurer Claude Code : celle du frontal.
 ENV VITE_DATA_SOURCE=http \
     VITE_API_BASE_URL= \
     VITE_MCP_URL=https://${CONTEXT_HUB_DOMAIN}/mcp
-RUN pnpm --filter @context-hub/web build
+RUN pnpm --filter @mnemo/web build
 
 # ── Caddy avec le fournisseur DNS acme-dns (version épinglée) ──
 FROM caddy:${CADDY_VERSION}-builder-alpine AS caddy
