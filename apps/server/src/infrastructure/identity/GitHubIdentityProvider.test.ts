@@ -143,24 +143,29 @@ describe('GitHubIdentityProvider', () => {
   })
 
   it.each([
-    ['membre actif', 'active', true],
-    ['invitation en attente', 'pending', false],
-    ['hors de l’org', null, false],
-  ] as const)('appartenance à l’org : %s', async (_label, orgState, allowed) => {
-    expect(await fakeGitHub(CONFIG, { orgState }).provider.isAllowed('ghu_access', 'Lea-Dev')).toBe(
-      allowed,
-    )
+    ['membre actif', 'active', { allowed: true }],
+    ['invitation en attente', 'pending', { allowed: false, detail: 'org_state_pending' }],
+    ['hors de l’org (ou App non installée)', null, { allowed: false, detail: 'org_http_404' }],
+  ] as const)('appartenance à l’org : %s', async (_label, orgState, verdict) => {
+    expect(
+      await fakeGitHub(CONFIG, { orgState }).provider.isAllowed('ghu_access', 'Lea-Dev'),
+    ).toEqual(verdict)
   })
 
   it('vérifie aussi la team si elle est configurée', async () => {
     const withTeam = { ...CONFIG, team: 'dev' }
     const github = fakeGitHub(withTeam, { teamState: null })
-    expect(await github.provider.isAllowed('ghu_access', 'Lea-Dev')).toBe(false)
+    expect(await github.provider.isAllowed('ghu_access', 'Lea-Dev')).toEqual({
+      allowed: false,
+      detail: 'team_http_404',
+    })
     expect(github.apiRequests.map((request) => request.path)).toEqual([
       '/user/memberships/orgs/AlloVoisins',
       '/orgs/AlloVoisins/teams/dev/memberships/Lea-Dev',
     ])
-    expect(await fakeGitHub(withTeam).provider.isAllowed('ghu_access', 'Lea-Dev')).toBe(true)
+    expect(await fakeGitHub(withTeam).provider.isAllowed('ghu_access', 'Lea-Dev')).toEqual({
+      allowed: true,
+    })
   })
 
   it('liste les repos accessibles de toutes les installations, pages comprises', async () => {

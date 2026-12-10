@@ -9,6 +9,7 @@ import {
   type ExternalIdentity,
   type IdentityProvider,
   type IdentityTokens,
+  type MembershipVerdict,
   type RepoAccessSnapshot,
 } from '../application/ports/IdentityProvider.ts'
 
@@ -78,11 +79,13 @@ export class FakeIdentityProvider implements IdentityProvider {
     return Promise.resolve({ id: account.id, login: account.login, name: account.name })
   }
 
-  isAllowed(accessToken: string): Promise<boolean> {
+  isAllowed(accessToken: string): Promise<MembershipVerdict> {
     this.failIfUnavailable()
     const account = this.accessTokens.get(accessToken)
     if (account === undefined) return Promise.reject(new IdentityRejectedError('access_token'))
-    return Promise.resolve(account.member)
+    return Promise.resolve(
+      account.member ? { allowed: true } : { allowed: false, detail: 'org_http_404' },
+    )
   }
 
   listRepoAccess(accessToken: string): Promise<RepoAccessSnapshot> {
