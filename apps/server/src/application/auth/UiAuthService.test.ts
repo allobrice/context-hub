@@ -109,9 +109,16 @@ describe('UiAuthService : connexion GitHub', () => {
     expect((await service.authenticate(session.id))?.user.id).toBe('old-login')
   })
 
-  it('refuse un non-membre de l’org', async () => {
+  it('refuse un non-membre de l’org, avec la réponse de GitHub dans le journal', async () => {
+    const { logger, logs } = captureLogger()
+    service = createService({ logger })
     expect(await refusal(login(account({ member: false })))).toBe('not_member')
     expect(await database.users.find(toUserId('lea-dev'))).toBeNull()
+    expect(logs.find((log) => log.event === 'auth.login_refused')?.fields).toEqual({
+      reason: 'not_member',
+      login: 'Lea-Dev',
+      detail: 'org_http_404',
+    })
   })
 
   it('refuse un state différent ou une connexion en cours absente', async () => {
@@ -271,7 +278,13 @@ describe('UiAuthService : maintenance', () => {
     expect(await bearer()).not.toBeNull()
     who.member = false
     clock.advance(HOUR + 1)
+    const { logger, logs } = captureLogger()
+    service = createService({ logger })
     expect(await service.maintain()).toMatchObject({ revoked: 1 })
+    expect(logs.find((log) => log.event === 'auth.user_disabled')?.fields).toMatchObject({
+      reason: 'membership',
+      detail: 'org_http_404',
+    })
     expect(await service.authenticate(session.id)).toBeNull()
     expect(await bearer()).toBeNull()
     expect(await database.client.query('SELECT 1 FROM ui_sessions')).toMatchObject({ rows: [] })

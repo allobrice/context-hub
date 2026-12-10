@@ -24,6 +24,13 @@ export interface RepoAccessSnapshot {
   readonly repos: readonly string[]
 }
 
+/**
+ * Verdict d'appartenance. Un refus porte `detail`, la réponse du fournisseur sans aucun jeton
+ * (ex. `org_http_404`, `org_state_pending`, `team_http_404`), pour diagnostiquer dans les journaux.
+ */
+export type MembershipVerdict =
+  { readonly allowed: true } | { readonly allowed: false; readonly detail: string }
+
 /** Le fournisseur refuse un code ou un refresh token (expiré, révoqué, autorisation retirée). */
 export class IdentityRejectedError extends Error {
   constructor(readonly reason: string) {
@@ -49,7 +56,7 @@ export interface IdentityProvider {
   /** @throws IdentityRejectedError si le jeton d'accès est refusé */
   identify(accessToken: string): Promise<ExternalIdentity>
   /** Membre actif de l'org (et de la team si elle est configurée). @throws IdentityRejectedError */
-  isAllowed(accessToken: string, login: string): Promise<boolean>
+  isAllowed(accessToken: string, login: string): Promise<MembershipVerdict>
   /** Repos accessibles à l'utilisateur via les installations de l'App. @throws IdentityRejectedError */
   listRepoAccess(accessToken: string): Promise<RepoAccessSnapshot>
 }

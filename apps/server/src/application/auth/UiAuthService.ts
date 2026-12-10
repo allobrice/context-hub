@@ -158,8 +158,9 @@ export class UiAuthService {
         redirectUri: input.redirectUri,
       })
       const external = await identity.identify(tokens.accessToken)
-      if (!(await identity.isAllowed(tokens.accessToken, external.login))) {
-        throw this.refuse('not_member', { login: external.login })
+      const membership = await identity.isAllowed(tokens.accessToken, external.login)
+      if (!membership.allowed) {
+        throw this.refuse('not_member', { login: external.login, detail: membership.detail })
       }
       const existing = await users.findByGitHubId(external.id)
       const linked = this.deps.githubLinks.get(external.login.toLowerCase())
@@ -252,15 +253,18 @@ export class UiAuthService {
     refreshTokenEnc: string,
     now: Date,
   ): Promise<'confirmed' | 'revoked' | 'failed'> {
+    let detail = 'refresh_rejected'
     try {
       const tokens = await identity.refresh(cipher.decrypt(refreshTokenEnc))
       const external = await identity.identify(tokens.accessToken)
-      if (await identity.isAllowed(tokens.accessToken, external.login)) {
+      const membership = await identity.isAllowed(tokens.accessToken, external.login)
+      if (membership.allowed) {
         const next = tokens.refreshToken === null ? null : cipher.encrypt(tokens.refreshToken)
         await this.deps.users.recordMembership(userId, next, now)
         await this.deps.repoAccess?.refresh(identity, userId, tokens.accessToken)
         return 'confirmed'
       }
+      detail = membership.detail
     } catch (error) {
       if (!(error instanceof IdentityRejectedError)) {
         this.deps.logger.error('auth.membership_check_failed', {
@@ -272,7 +276,7 @@ export class UiAuthService {
     }
     await this.deps.users.disable(userId, now)
     await this.deps.sessions.deleteForUser(userId)
-    this.deps.logger.info('auth.user_disabled', { userId, reason: 'membership' })
+    this.deps.logger.info('auth.user_disabled', { userId, reason: 'membership', detail })
     return 'revoked'
   }
 

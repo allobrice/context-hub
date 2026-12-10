@@ -666,6 +666,16 @@ Se reconnecter. Si l'écran n'offre aucun moyen de connexion, le serveur n'en a 
 `MNEMO_AUTH_DEV_LOGIN=1` (local) ou les variables `MNEMO_GITHUB_*`, puis relancer le
 serveur. La connexion de dev refuse un identifiant absent de la base (« Compte inconnu »).
 
+**Connexion GitHub refusée : « pas membre actif de l'organisation »**
+
+Le journal du serveur donne la réponse de GitHub (`auth.login_refused`, champ `detail`).
+`org_http_404` ou `org_http_403` : la GitHub App n'est pas installée sur l'org de
+`CONTEXT_HUB_GITHUB_ORG`, ou n'y a pas la permission **Members (lecture)** ; après l'ajout d'une
+permission, l'org doit l'accepter (page de l'installation, « Review request »). Être owner de l'org
+ne suffit pas : GitHub ne répond au jeton de l'App que là où elle est installée.
+`org_state_pending` : invitation à l'org pas encore acceptée. `team_http_404` : hors de la team de
+`CONTEXT_HUB_GITHUB_TEAM`.
+
 **401 sur `/mcp` ou dans le plugin**
 
 Le jeton de `MNEMO_TOKEN` n'existe pas dans la base du serveur (base recréée, `DATABASE_URL`
