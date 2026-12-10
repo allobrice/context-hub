@@ -41,7 +41,7 @@ const STATUS: Readonly<Record<ApiTokenStatus, { label: string; tone: BadgeTone }
 
 /**
  * Jetons d'agent de l'utilisateur : émission (affichée une seule fois), liste, révocation. Un jeton
- * sert à une session Claude Code (`CONTEXT_HUB_TOKEN`) ; jamais à l'UI, qui a sa session.
+ * sert à une session Claude Code (`MNEMO_TOKEN`) ; jamais à l'UI, qui a sa session.
  */
 export function TokensPanel() {
   const tokens = useTokens()
@@ -79,7 +79,7 @@ export function TokensPanel() {
           </p>
           <CopyField value={issued.token} copyLabel="Copier le jeton" />
           <p className={styles.hint}>
-            Puis, dans votre shell : <span className={styles.mono}>export CONTEXT_HUB_TOKEN=…</span>{' '}
+            Puis, dans votre shell : <span className={styles.mono}>export MNEMO_TOKEN=…</span>{' '}
             (jamais dans un fichier versionné).
           </p>
           <Button

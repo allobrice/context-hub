@@ -392,7 +392,7 @@ export async function takeMission(input, deps, target, location) {
 
 /**
  * `/context-hub:mission-create` : identité à passer à `mission_create` (le modèle ne connaît pas le
- * label par défaut d'une session sans workspace, ni un repo imposé par CONTEXT_HUB_REPO).
+ * label par défaut d'une session sans workspace, ni un repo imposé par MNEMO_REPO).
  * @param {HookInput} input
  * @param {Deps} deps
  * @param {string} repo

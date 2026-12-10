@@ -10,7 +10,7 @@
 # du dump), échoue si un compte diffère.
 #
 # Variables :
-#   CONTEXT_HUB_SERVER_IMAGE  image du serveur qui applique les migrations
+#   MNEMO_SERVER_IMAGE  image du serveur qui applique les migrations
 #                             (défaut context-hub-server:prod ; en local : context-hub-server:local)
 set -euo pipefail
 
@@ -26,7 +26,7 @@ if [ -d "$dump" ]; then
 	dump="$dump/daily/$latest"
 fi
 [ -r "$dump" ] || die "dump introuvable : $dump"
-server_image=${CONTEXT_HUB_SERVER_IMAGE:-context-hub-server:prod}
+server_image=${MNEMO_SERVER_IMAGE:-context-hub-server:prod}
 
 id=$$
 network="chub-restore-check-$id"

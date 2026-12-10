@@ -166,7 +166,7 @@ export function ComponentGallery() {
             multiline
             copyLabel="Copier la commande"
             value={
-              'claude mcp add --transport http --scope user context-hub https://[HÔTE]/mcp --header "Authorization: Bearer $CONTEXT_HUB_TOKEN"'
+              'claude mcp add --transport http --scope user context-hub https://[HÔTE]/mcp --header "Authorization: Bearer $MNEMO_TOKEN"'
             }
           />
         </div>

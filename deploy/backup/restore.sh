@@ -5,7 +5,7 @@
 #
 #   deploy/backup/restore.sh --yes /var/backups/context-hub/daily/context-hub-….dump
 #
-# Variables : CONTEXT_HUB_COMPOSE_ARGS (instance), CONTEXT_HUB_BACKUP_DIR (sauvegarde préalable).
+# Variables : MNEMO_COMPOSE_ARGS (instance), MNEMO_BACKUP_DIR (sauvegarde préalable).
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)

@@ -551,7 +551,7 @@ function isPluginState(resolved, deps) {
 /**
  * Écriture d'un fichier : refusée dans le dossier d'état du plugin ; dans le repo de la session,
  * refusée si un claim d'une AUTRE session le couvre. Serveur injoignable : avertir sans bloquer
- * (`CONTEXT_HUB_FAIL_MODE=open`, défaut) ou bloquer (`closed`).
+ * (`MNEMO_FAIL_MODE=open`, défaut) ou bloquer (`closed`).
  * @param {HookInput} input
  * @param {Deps} deps
  * @returns {Promise<HookOutput | null>}
@@ -596,7 +596,7 @@ export async function onPreToolUse(input, deps) {
     result.kind === 'ok' ? 'réponse inattendue du serveur' : failure(result, state.workspace)
   if (deps.config.failMode === 'closed') {
     return deny(
-      `Écriture bloquée : vérification Context Hub impossible (${why}) et CONTEXT_HUB_FAIL_MODE=closed.`,
+      `Écriture bloquée : vérification Context Hub impossible (${why}) et MNEMO_FAIL_MODE=closed.`,
     )
   }
   const unverified = [...new Set([...(state.unverified ?? []), path])].slice(-MAX_UNVERIFIED)

@@ -111,8 +111,8 @@ describe('hook.mjs (processus)', () => {
       'PreToolUse',
       preToolUse(`${ROOT}/apps/web/src/auth/useSession.ts`),
       {
-        CONTEXT_HUB_URL: url,
-        CONTEXT_HUB_TOKEN: 'chub_test',
+        MNEMO_URL: url,
+        MNEMO_TOKEN: 'chub_test',
       },
     )
     expect(code).toBe(0)
@@ -129,8 +129,8 @@ describe('hook.mjs (processus)', () => {
   it('PreToolUse permis : aucune sortie', async () => {
     const url = await startServer()
     const { code, stdout } = await runHook('PreToolUse', preToolUse(`${ROOT}/README.md`), {
-      CONTEXT_HUB_URL: url,
-      CONTEXT_HUB_TOKEN: 'chub_test',
+      MNEMO_URL: url,
+      MNEMO_TOKEN: 'chub_test',
     })
     expect(code).toBe(0)
     expect(stdout).toBe('')
@@ -142,8 +142,8 @@ describe('hook.mjs (processus)', () => {
       'PreToolUse',
       preToolUse(`${ROOT}/apps/web/src/auth/a.ts`),
       {
-        CONTEXT_HUB_URL: 'http://127.0.0.1:59999',
-        CONTEXT_HUB_TOKEN: 'chub_test',
+        MNEMO_URL: 'http://127.0.0.1:59999',
+        MNEMO_TOKEN: 'chub_test',
       },
     )
     expect(code).toBe(0)
@@ -168,8 +168,8 @@ describe('hook.mjs (processus)', () => {
       prompt: '/context-hub:next perf',
     })
     const result = await runHook('UserPromptExpansion', stdin, {
-      CONTEXT_HUB_URL: url,
-      CONTEXT_HUB_TOKEN: 'chub_test',
+      MNEMO_URL: url,
+      MNEMO_TOKEN: 'chub_test',
     })
     expect(result).toEqual({ code: 0, stdout: '' })
     expect(received).toEqual([])
@@ -186,7 +186,7 @@ describe('hook.mjs (processus)', () => {
     const closed = await runHook(
       'PreToolUse',
       preToolUse(`${ROOT}/a.ts`),
-      { CONTEXT_HUB_FAIL_MODE: 'closed' },
+      { MNEMO_FAIL_MODE: 'closed' },
       withoutFetch,
     )
     expect(closed.code).toBe(0)

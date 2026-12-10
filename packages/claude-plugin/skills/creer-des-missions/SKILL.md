@@ -11,7 +11,7 @@ Une mission est du travail préparé pour **une autre session**, qui la lira san
 
 - Propose la liste des missions envisagées à l'utilisateur (titre, priorité, tags, portée) et attends son accord. Ne crée rien de ta propre initiative.
 - **Une mission = un objectif vérifiable.** Un audit avec quatre axes donne quatre missions, pas une.
-- Relève le contexte du code : `git rev-parse HEAD` (commit) et les fichiers concernés (chemins relatifs à la racine du repo). Le repo `owner/name` est celui du compte rendu du hook (il tient compte de `CONTEXT_HUB_REPO`) ; à défaut, `git remote get-url origin`.
+- Relève le contexte du code : `git rev-parse HEAD` (commit) et les fichiers concernés (chemins relatifs à la racine du repo). Le repo `owner/name` est celui du compte rendu du hook (il tient compte de `MNEMO_REPO`) ; à défaut, `git remote get-url origin`.
 
 ## Gabarit du prompt (refusé sinon)
 

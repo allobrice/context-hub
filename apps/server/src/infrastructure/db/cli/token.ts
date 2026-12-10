@@ -51,7 +51,7 @@ try {
       console.info(
         expiresAt === null ? 'Sans expiration.' : `Expire le ${expiresAt.toISOString()}.`,
       )
-      console.info('Jeton d’agent (sessions Claude Code) : à placer dans CONTEXT_HUB_TOKEN.')
+      console.info('Jeton d’agent (sessions Claude Code) : à placer dans MNEMO_TOKEN.')
       console.info('Les jetons déjà émis restent valides.')
     }
   }

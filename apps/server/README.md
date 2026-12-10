@@ -23,14 +23,14 @@ Tout en conteneurs (Postgres, serveur, UI) : `docker compose up -d` (voir le REA
 
 Le seed n'écrit que dans une base vide (celle de `DATABASE_URL`). Pour repartir des données de démo, utiliser une base vide (par exemple `docker compose down -v`, qui supprime le volume et donc **toutes** les données) puis relancer `db:seed`. Seul le hash sha-256 du jeton est stocké : un jeton perdu ne se retrouve pas, mais `pnpm --filter @mnemo/server db:token [--user <id>] [--label <libellé>] [--expires 90d|never]` en émet un nouveau sur la base existante, sans toucher aux données ni aux autres jetons.
 
-Pour l'UI branchée sur ce serveur : dans `apps/web/.env.local`, `VITE_DATA_SOURCE=http`, puis `pnpm dev` à la racine et « Connexion de dev » (`CONTEXT_HUB_AUTH_DEV_LOGIN=1` dans `.env`). Le jeton sert aux sessions Claude Code (`CONTEXT_HUB_TOKEN`), pas à l'UI.
+Pour l'UI branchée sur ce serveur : dans `apps/web/.env.local`, `VITE_DATA_SOURCE=http`, puis `pnpm dev` à la racine et « Connexion de dev » (`MNEMO_AUTH_DEV_LOGIN=1` dans `.env`). Le jeton sert aux sessions Claude Code (`MNEMO_TOKEN`), pas à l'UI.
 
 Configuration : `DATABASE_URL` (obligatoire, dans le `.env` racine ou `apps/server/.env.local`) ; facultatifs dans `apps/server/.env.local` (voir `.env.example`) : hôte, port, origine du front pour CORS, hôtes acceptés sur `/mcp`.
 
 Le jeton se garde dans l'environnement, jamais dans un fichier versionné :
 
 ```sh
-export CONTEXT_HUB_TOKEN=chub_…   # jeton affiché par db:seed
+export MNEMO_TOKEN=chub_…   # jeton affiché par db:seed
 ```
 
 ## Surface MCP
@@ -76,12 +76,12 @@ Un `.mcp.json` de projet peut envoyer `X-Context-Hub-Repo: <org>/<repo>`. `searc
 
 ```sh
 claude mcp add --transport http --scope user context-hub http://127.0.0.1:8787/mcp \
-  --header "Authorization: Bearer $CONTEXT_HUB_TOKEN"
+  --header "Authorization: Bearer $MNEMO_TOKEN"
 ```
 
 Les options valides de `--scope` sont `local` (défaut), `user` et `project`. `--header` (forme courte `-H`) peut être répété : `claude mcp add --help`.
 
-> ⚠️ Entre guillemets doubles, `$CONTEXT_HUB_TOKEN` est développé **par le shell** au moment de la commande. Le jeton est alors écrit en clair dans la configuration utilisateur de Claude Code (`~/.claude.json`). Pour ne jamais écrire le jeton dans un fichier, préférer le `.mcp.json` ci-dessous : Claude Code y développe `${CONTEXT_HUB_TOKEN}` à l'exécution.
+> ⚠️ Entre guillemets doubles, `$MNEMO_TOKEN` est développé **par le shell** au moment de la commande. Le jeton est alors écrit en clair dans la configuration utilisateur de Claude Code (`~/.claude.json`). Pour ne jamais écrire le jeton dans un fichier, préférer le `.mcp.json` ci-dessous : Claude Code y développe `${MNEMO_TOKEN}` à l'exécution.
 
 ### Scope project : `.mcp.json` versionné dans le repo
 
@@ -90,9 +90,9 @@ Les options valides de `--scope` sont `local` (défaut), `user` et `project`. `-
   "mcpServers": {
     "context-hub": {
       "type": "http",
-      "url": "${CONTEXT_HUB_URL:-http://127.0.0.1:8787}/mcp",
+      "url": "${MNEMO_URL:-http://127.0.0.1:8787}/mcp",
       "headers": {
-        "Authorization": "Bearer ${CONTEXT_HUB_TOKEN}",
+        "Authorization": "Bearer ${MNEMO_TOKEN}",
         "X-Context-Hub-Repo": "allovoisins/front"
       }
     }
@@ -100,7 +100,7 @@ Les options valides de `--scope` sont `local` (défaut), `user` et `project`. `-
 }
 ```
 
-- Claude Code développe `${VAR}` et `${VAR:-défaut}` dans `url` et `headers`. Si `CONTEXT_HUB_TOKEN` n'est pas défini, `claude mcp list` affiche un avertissement et la requête part avec le texte `${CONTEXT_HUB_TOKEN}` : le serveur répond 401.
+- Claude Code développe `${VAR}` et `${VAR:-défaut}` dans `url` et `headers`. Si `MNEMO_TOKEN` n'est pas défini, `claude mcp list` affiche un avertissement et la requête part avec le texte `${MNEMO_TOKEN}` : le serveur répond 401.
 - En session interactive, Claude Code demande une approbation avant d'utiliser un serveur déclaré par `.mcp.json`. Pour revenir sur ce choix : `claude mcp reset-project-choices`.
 
 ### Utiliser un contexte dans un prompt
@@ -125,7 +125,7 @@ En ligne de commande :
 
 ```sh
 npx @modelcontextprotocol/inspector --cli http://127.0.0.1:8787/mcp --transport http \
-  --header "Authorization: Bearer $CONTEXT_HUB_TOKEN" --method resources/list
+  --header "Authorization: Bearer $MNEMO_TOKEN" --method resources/list
 ```
 
 Les autres méthodes utiles sont `tools/list` et `resources/templates/list`.
@@ -135,7 +135,7 @@ Sans jeton, le 401 (`WWW-Authenticate: Bearer`) pousse l'Inspector vers un flux 
 ## Sécurité, en bref
 
 - Jetons comparés à leur hash sha-256 en base ; toutes les routes exigent `Authorization: Bearer`, sauf `/api/health`.
-- `/api` et `/mcp` : validation du `Host` (protection contre le DNS rebinding : `CONTEXT_HUB_ALLOWED_HOSTS`, par défaut l'hôte du front), et de l'`Origin` sur `/mcp`. Une session MCP est liée à l'utilisateur qui l'a ouverte.
+- `/api` et `/mcp` : validation du `Host` (protection contre le DNS rebinding : `MNEMO_ALLOWED_HOSTS`, par défaut l'hôte du front), et de l'`Origin` sur `/mcp`. Une session MCP est liée à l'utilisateur qui l'a ouverte.
 - CORS de `/api` limité à l'origine du front ; écoute sur `127.0.0.1` par défaut.
 - Le serveur rescanne le contenu à la publication et refuse un secret (422).
 - Aucun contenu de contexte, corps de requête ni jeton dans les journaux.

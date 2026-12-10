@@ -280,10 +280,10 @@ on `127.0.0.1`.
    [Migrating from SQLite](#migrating-from-sqlite) instead of this step.
 
 4. **Open the UI**: `docker compose up -d web`, then sign in. Locally, the dev login
-   (`CONTEXT_HUB_AUTH_DEV_LOGIN=1`, set in `.env.example`) opens a session on an account of the
+   (`MNEMO_AUTH_DEV_LOGIN=1`, set in `.env.example`) opens a session on an account of the
    database (`brice` after `db:seed` or `db:init`); for a team, the GitHub login (see
-   `CONTEXT_HUB_GITHUB_*`). The token printed in step 3 is for Claude Code sessions
-   (`CONTEXT_HUB_TOKEN`), not for the UI.
+   `MNEMO_GITHUB_*`). The token printed in step 3 is for Claude Code sessions
+   (`MNEMO_TOKEN`), not for the UI.
 
    - UI: <http://127.0.0.1:8080> (use `127.0.0.1`, not `localhost`: it is the origin allowed for
      changes)
@@ -306,10 +306,10 @@ Postgres in a container, server and web app started by `pnpm dev`:
 1. `pnpm install`, then `cp .env.example .env` (Postgres password, as in option B).
 2. `docker compose up -d db`: Postgres only, published on `127.0.0.1:5432`.
 3. `pnpm --filter @mnemo/server db:seed` (or `db:init`): the agent token is printed once
-   (`CONTEXT_HUB_TOKEN`, for Claude Code).
+   (`MNEMO_TOKEN`, for Claude Code).
 4. Web app: `cp apps/web/.env.example apps/web/.env.local`, then `VITE_DATA_SOURCE=http`.
 5. `pnpm dev`: UI on <http://localhost:5173> (“Connexion de dev” with `brice`, thanks to
-   `CONTEXT_HUB_AUTH_DEV_LOGIN=1` in `.env`), API and MCP on `:8787`.
+   `MNEMO_AUTH_DEV_LOGIN=1` in `.env`), API and MCP on `:8787`.
 
 The `server` container and `pnpm dev` use the same port (8787): stop one before starting the other
 (`docker compose stop server web`).
@@ -330,8 +330,8 @@ from the host (`pnpm dev`, `db:*`).
 | `POSTGRES_DB`                | `context_hub`        | Postgres database.                                                             |
 | `POSTGRES_PORT`              | `5432`               | Port published on the host's `127.0.0.1`.                                      |
 | `DATABASE_URL`               | (required)           | Database as seen from the host (`…@127.0.0.1:5432/…`), for the `pnpm` scripts. |
-| `CONTEXT_HUB_WEB_PORT`       | `8080`               | Port of the containerized UI (and origin allowed by the server).               |
-| `CONTEXT_HUB_WORKSPACE_NAME` | `Espace AlloVoisins` | Space name displayed in the UI.                                                |
+| `MNEMO_WEB_PORT`       | `8080`               | Port of the containerized UI (and origin allowed by the server).               |
+| `MNEMO_WORKSPACE_NAME` | `Espace AlloVoisins` | Space name displayed in the UI.                                                |
 
 ### Server: `apps/server/.env.local`
 
@@ -341,20 +341,20 @@ from the host (`pnpm dev`, `db:*`).
 | Variable                                                           | Default                 | Role                                                                                                            |
 | ------------------------------------------------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`                                                     | (required)              | Postgres database (`postgres://user:password@host:port/database`).                                              |
-| `CONTEXT_HUB_HOST`                                                 | `127.0.0.1`             | Listening interface (local only by default).                                                                    |
-| `CONTEXT_HUB_PORT`                                                 | `8787`                  | HTTP port.                                                                                                      |
-| `CONTEXT_HUB_WEB_ORIGIN`                                           | `http://localhost:5173` | Only origin allowed by CORS on `/api`. `https://` required outside the local machine.                           |
-| `CONTEXT_HUB_WORKSPACE_NAME`                                       | `Espace AlloVoisins`    | Space name displayed in the UI.                                                                                 |
-| `CONTEXT_HUB_ALLOWED_HOSTS`                                        | web app host            | Hosts accepted in the `Host` header on `/api` and `/mcp` (DNS rebinding). Locally: loopback names.              |
-| `CONTEXT_HUB_GITHUB_CLIENT_ID`, `CONTEXT_HUB_GITHUB_CLIENT_SECRET` | (none)                  | GitHub App for UI sign-in. Together with `CONTEXT_HUB_GITHUB_ORG` and `CONTEXT_HUB_ENCRYPTION_KEY`.             |
-| `CONTEXT_HUB_GITHUB_ORG`                                           | (none)                  | Org the user must be an active member of (e.g. `AlloVoisins`).                                                  |
-| `CONTEXT_HUB_GITHUB_TEAM`                                          | (none)                  | Slug of a team of the org to restrict access to (optional).                                                     |
-| `CONTEXT_HUB_GITHUB_LINKS`                                         | (empty)                 | Existing accounts to link on first sign-in: `brice=allobrice,…` (id=GitHub login).                              |
-| `CONTEXT_HUB_ENCRYPTION_KEY`                                       | (none)                  | AES-256 key for stored GitHub refresh tokens (`openssl rand -base64 32`), kept out of the database and backups. |
-| `CONTEXT_HUB_AUTH_DEV_LOGIN`                                       | (empty)                 | `1`: dev sign-in without GitHub (`POST /api/auth/dev-login`), refused unless the front is plain-http loopback.  |
-| `CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS`                              | (none)                  | Rotation: previous keys (base64, comma-separated), read-only while re-encrypting.                               |
-| `…_FILE`                                                           | (none)                  | Secret read from a file: `CONTEXT_HUB_GITHUB_CLIENT_SECRET`, `CONTEXT_HUB_ENCRYPTION_KEY(_PREVIOUS)`.           |
-| `CONTEXT_HUB_DATABASE_PASSWORD_FILE`                               | (none)                  | `DATABASE_URL` password read from a file (the URL then carries none).                                           |
+| `MNEMO_HOST`                                                 | `127.0.0.1`             | Listening interface (local only by default).                                                                    |
+| `MNEMO_PORT`                                                 | `8787`                  | HTTP port.                                                                                                      |
+| `MNEMO_WEB_ORIGIN`                                           | `http://localhost:5173` | Only origin allowed by CORS on `/api`. `https://` required outside the local machine.                           |
+| `MNEMO_WORKSPACE_NAME`                                       | `Espace AlloVoisins`    | Space name displayed in the UI.                                                                                 |
+| `MNEMO_ALLOWED_HOSTS`                                        | web app host            | Hosts accepted in the `Host` header on `/api` and `/mcp` (DNS rebinding). Locally: loopback names.              |
+| `MNEMO_GITHUB_CLIENT_ID`, `MNEMO_GITHUB_CLIENT_SECRET` | (none)                  | GitHub App for UI sign-in. Together with `MNEMO_GITHUB_ORG` and `MNEMO_ENCRYPTION_KEY`.             |
+| `MNEMO_GITHUB_ORG`                                           | (none)                  | Org the user must be an active member of (e.g. `AlloVoisins`).                                                  |
+| `MNEMO_GITHUB_TEAM`                                          | (none)                  | Slug of a team of the org to restrict access to (optional).                                                     |
+| `MNEMO_GITHUB_LINKS`                                         | (empty)                 | Existing accounts to link on first sign-in: `brice=allobrice,…` (id=GitHub login).                              |
+| `MNEMO_ENCRYPTION_KEY`                                       | (none)                  | AES-256 key for stored GitHub refresh tokens (`openssl rand -base64 32`), kept out of the database and backups. |
+| `MNEMO_AUTH_DEV_LOGIN`                                       | (empty)                 | `1`: dev sign-in without GitHub (`POST /api/auth/dev-login`), refused unless the front is plain-http loopback.  |
+| `MNEMO_ENCRYPTION_KEY_PREVIOUS`                              | (none)                  | Rotation: previous keys (base64, comma-separated), read-only while re-encrypting.                               |
+| `…_FILE`                                                           | (none)                  | Secret read from a file: `MNEMO_GITHUB_CLIENT_SECRET`, `MNEMO_ENCRYPTION_KEY(_PREVIOUS)`.           |
+| `MNEMO_DATABASE_PASSWORD_FILE`                               | (none)                  | `DATABASE_URL` password read from a file (the URL then carries none).                                           |
 
 ### Web: `apps/web/.env.local`
 
@@ -362,7 +362,7 @@ from the host (`pnpm dev`, `db:*`).
 | ------------------------ | ----------------------- | ------------------------------------------------------------------------------- |
 | `VITE_DATA_SOURCE`       | `memory`                | `memory` (fixtures, `?mock=*`) or `http` (server API through the `/api` proxy). |
 | `VITE_MCP_URL`           | (placeholder `[HÔTE]`)  | MCP server URL shown in “Utiliser dans Claude Code”.                            |
-| `CONTEXT_HUB_API_TARGET` | `http://127.0.0.1:8787` | Target of the `/api` proxy.                                                     |
+| `MNEMO_API_TARGET` | `http://127.0.0.1:8787` | Target of the `/api` proxy.                                                     |
 
 Vite only reads these variables at startup: restart `pnpm dev` after a change.
 
@@ -370,10 +370,10 @@ Vite only reads these variables at startup: restart `pnpm dev` after a change.
 
 | Variable                | Default                 | Role                                                                               |
 | ----------------------- | ----------------------- | ---------------------------------------------------------------------------------- |
-| `CONTEXT_HUB_TOKEN`     | (none)                  | API token sent as `Authorization: Bearer` by the MCP server and the hooks.         |
-| `CONTEXT_HUB_URL`       | `http://127.0.0.1:8787` | Server URL, without `/mcp`.                                                        |
-| `CONTEXT_HUB_FAIL_MODE` | `open`                  | Server unreachable during a write: `open` warns without blocking, `closed` blocks. |
-| `CONTEXT_HUB_REPO`      | (derived from git)      | Session repo `org/name`; otherwise `git remote get-url origin`.                    |
+| `MNEMO_TOKEN`     | (none)                  | API token sent as `Authorization: Bearer` by the MCP server and the hooks.         |
+| `MNEMO_URL`       | `http://127.0.0.1:8787` | Server URL, without `/mcp`.                                                        |
+| `MNEMO_FAIL_MODE` | `open`                  | Server unreachable during a write: `open` warns without blocking, `closed` blocks. |
+| `MNEMO_REPO`      | (derived from git)      | Session repo `org/name`; otherwise `git remote get-url origin`.                    |
 
 ## Connecting Claude Code
 
@@ -382,7 +382,7 @@ only once, revocable at any time). Locally, `db:token` issues one too. Then expo
 that starts Claude Code (e.g. `~/.zshrc`), never in a versioned file:
 
 ```sh
-export CONTEXT_HUB_TOKEN=chub_…
+export MNEMO_TOKEN=chub_…
 ```
 
 You connect **once and for all**: Claude Code reloads its MCP configuration on every start. There
@@ -402,7 +402,7 @@ methods: the server would be declared twice.
 On each use, whatever the method, all that remains is:
 
 1. the server running on `:8787` (`docker compose up -d`, or `pnpm dev`);
-2. `CONTEXT_HUB_TOKEN` exported (one line in `~/.zshrc` is enough);
+2. `MNEMO_TOKEN` exported (one line in `~/.zshrc` is enough);
 3. if the server starts after Claude Code: `/mcp`, then reconnect `context-hub` (or restart
    `claude`).
 
@@ -416,8 +416,8 @@ nowhere):
   "mcpServers": {
     "context-hub": {
       "type": "http",
-      "url": "${CONTEXT_HUB_URL:-http://127.0.0.1:8787}/mcp",
-      "headers": { "Authorization": "Bearer ${CONTEXT_HUB_TOKEN}" }
+      "url": "${MNEMO_URL:-http://127.0.0.1:8787}/mcp",
+      "headers": { "Authorization": "Bearer ${MNEMO_TOKEN}" }
     }
   }
 }
@@ -428,7 +428,7 @@ text to `~/.claude.json`.
 
 ```sh
 claude mcp add --transport http --scope user context-hub http://127.0.0.1:8787/mcp \
-  --header "Authorization: Bearer $CONTEXT_HUB_TOKEN"
+  --header "Authorization: Bearer $MNEMO_TOKEN"
 ```
 
 MCP surface:
@@ -522,8 +522,8 @@ Postgres 18 through Drizzle (`drizzle-orm/node-postgres`), in the `db` service o
 - An hourly job closes workspaces inactive for 30 days and purges expired claims.
 - **Start from scratch**: `docker compose down -v` (deletes the volume, and therefore **all** the
   data), `docker compose up -d`, then `db:init` or `db:seed`, and copy the new token into
-  `CONTEXT_HUB_TOKEN`.
-- **Back up**: `CONTEXT_HUB_BACKUP_DIR=~/context-hub-backups deploy/backup/backup.sh` (verified dump,
+  `MNEMO_TOKEN`.
+- **Back up**: `MNEMO_BACKUP_DIR=~/context-hub-backups deploy/backup/backup.sh` (verified dump,
   rotation); restore and scheduling: [`docs/deploiement.md`](docs/deploiement.md) (French).
 
 ## Migrating from SQLite
@@ -563,12 +563,12 @@ pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/context-
 pnpm --filter @mnemo/server db:import-sqlite -- --from apps/server/data/context-hub.db
 
 # 4. Check with the existing token (expect 200)
-curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $CONTEXT_HUB_TOKEN" \
+curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $MNEMO_TOKEN" \
   http://127.0.0.1:8787/api/workspaces
 ```
 
 Then: `docker compose up -d web` and sign in to the UI (<http://127.0.0.1:8080>). In Claude Code, `/mcp` must show `context-hub` connected (same URL
-`http://127.0.0.1:8787/mcp`, same `CONTEXT_HUB_TOKEN`).
+`http://127.0.0.1:8787/mcp`, same `MNEMO_TOKEN`).
 
 Relative paths are resolved from the folder where the command is run. `--backup-dir <dossier>`
 chooses where to write the backup (default: next to the database). The tool runs on the host (the
@@ -663,13 +663,13 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs on every PR and every push t
 
 The server refuses the session. Possible causes: expired session (8 h of inactivity, 7 days at most),
 disabled account (left the GitHub org), or recreated database (sessions live in the database). Sign in
-again. If the screen offers no sign-in method, the server has none: set `CONTEXT_HUB_AUTH_DEV_LOGIN=1`
-(local) or the `CONTEXT_HUB_GITHUB_*` variables, then restart the server. The dev login refuses an id
+again. If the screen offers no sign-in method, the server has none: set `MNEMO_AUTH_DEV_LOGIN=1`
+(local) or the `MNEMO_GITHUB_*` variables, then restart the server. The dev login refuses an id
 missing from the database (“Compte inconnu”).
 
 **401 on `/mcp` or in the plugin**
 
-The `CONTEXT_HUB_TOKEN` token does not exist in the server's database (recreated database, changed
+The `MNEMO_TOKEN` token does not exist in the server's database (recreated database, changed
 `DATABASE_URL`), or it is expired or revoked. Issue a new one, without losing any data:
 
 ```sh
@@ -683,7 +683,7 @@ The command must target the same database as the server (`DATABASE_URL`).
 **403 `FORBIDDEN_ORIGIN` on a change in the containerized UI**
 
 The UI was opened on `http://localhost:8080`: open <http://127.0.0.1:8080>, the allowed origin
-(`CONTEXT_HUB_WEB_ORIGIN`).
+(`MNEMO_WEB_ORIGIN`).
 
 **The server does not start: `DATABASE_URL` missing or Postgres unreachable**
 
@@ -693,7 +693,7 @@ The UI was opened on `http://localhost:8080`: open <http://127.0.0.1:8080>, the 
 **The `context-hub` MCP server does not show up or fails in Claude Code**
 
 - Check that the server is running: `curl http://127.0.0.1:8787/api/health`.
-- Check that `CONTEXT_HUB_TOKEN` is **exported** in the shell that started Claude Code.
+- Check that `MNEMO_TOKEN` is **exported** in the shell that started Claude Code.
 - `/mcp` in Claude Code shows the connection status.
 - A server declared in `.mcp.json` must be approved (`claude mcp reset-project-choices` to undo a
   refusal).
@@ -702,7 +702,7 @@ The UI was opened on `http://localhost:8080`: open <http://127.0.0.1:8080>, the 
 
 An old server is still running, or the `server` container already holds 8787 during `pnpm dev`
 (`docker compose stop server web`). `ss -ltnp | grep -E '8787|5173'` gives the PID of a local
-process. Otherwise, change `CONTEXT_HUB_PORT`, and update `CONTEXT_HUB_API_TARGET` and
+process. Otherwise, change `MNEMO_PORT`, and update `MNEMO_API_TARGET` and
 `VITE_MCP_URL` accordingly.
 
 **`pnpm install` refuses a build script**

@@ -43,8 +43,8 @@ jobs:
       contents: read
     env:
       POSTGRES_PASSWORD: ci-backup
-      CONTEXT_HUB_BACKUP_DIR: ${{ github.workspace }}/.backups
-      CONTEXT_HUB_SERVER_IMAGE: context-hub-server:local
+      MNEMO_BACKUP_DIR: ${{ github.workspace }}/.backups
+      MNEMO_SERVER_IMAGE: context-hub-server:local
     steps:
       - uses: actions/checkout@v7
         with:
@@ -71,9 +71,9 @@ jobs:
       - name: Sauvegarde
         run: deploy/backup/backup.sh
       - name: Restauration vérifiée (Postgres jetable)
-        run: deploy/backup/restore-check.sh "$CONTEXT_HUB_BACKUP_DIR" "$RUNNER_TEMP/expected.txt"
+        run: deploy/backup/restore-check.sh "$MNEMO_BACKUP_DIR" "$RUNNER_TEMP/expected.txt"
       - name: Restauration réelle
         run: |
           docker compose exec -T db psql -U context_hub -d context_hub -c 'DELETE FROM context_drafts'
-          deploy/backup/restore.sh --yes --no-backup "$(ls "$CONTEXT_HUB_BACKUP_DIR"/weekly/*.dump)"
+          deploy/backup/restore.sh --yes --no-backup "$(ls "$MNEMO_BACKUP_DIR"/weekly/*.dump)"
           deploy/backup/counts.sh | diff "$RUNNER_TEMP/expected.txt" -

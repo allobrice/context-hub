@@ -5,7 +5,7 @@ export const MCP_HOST_PLACEHOLDER = '[HÔTE]'
 const PLACEHOLDER_URL = `https://${MCP_HOST_PLACEHOLDER}/mcp`
 
 /** Le jeton n'est jamais lu par l'UI : la configuration référence la variable d'environnement. */
-export const TOKEN_ENV_VAR = 'CONTEXT_HUB_TOKEN'
+export const TOKEN_ENV_VAR = 'MNEMO_TOKEN'
 
 export type McpConfigFormat = 'cli' | 'mcp-json'
 

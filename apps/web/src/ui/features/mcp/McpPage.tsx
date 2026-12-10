@@ -19,7 +19,7 @@ export function McpPage() {
         <ol className={styles.steps}>
           <li>
             Créez un jeton ci-dessus et exportez-le dans{' '}
-            <span className={styles.mono}>CONTEXT_HUB_TOKEN</span> (jamais dans un fichier
+            <span className={styles.mono}>MNEMO_TOKEN</span> (jamais dans un fichier
             versionné).
           </li>
           <li>

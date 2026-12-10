@@ -27,8 +27,8 @@ Prérequis : un serveur Context Hub qui tourne sur le port `8787` (`docker compo
 1. Exporter les variables dans le shell qui lance Claude Code (par exemple dans `~/.zshrc`) :
 
    ```sh
-   export CONTEXT_HUB_TOKEN=chub_…          # obligatoire
-   export CONTEXT_HUB_URL=http://127.0.0.1:8787   # défaut
+   export MNEMO_TOKEN=chub_…          # obligatoire
+   export MNEMO_URL=http://127.0.0.1:8787   # défaut
    ```
 
 2. Ajouter la marketplace du dépôt GitHub, puis installer le plugin (dans Claude Code) :
@@ -52,10 +52,10 @@ Prérequis : un serveur Context Hub qui tourne sur le port `8787` (`docker compo
 
 | Variable                | Défaut                  | Rôle                                                                                                                       |
 | ----------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `CONTEXT_HUB_TOKEN`     | (aucun)                 | Jeton d'API, envoyé en `Authorization: Bearer` par le serveur MCP et par les hooks. Jamais écrit sur disque par le plugin. |
-| `CONTEXT_HUB_URL`       | `http://127.0.0.1:8787` | URL du serveur (sans `/mcp`).                                                                                              |
-| `CONTEXT_HUB_FAIL_MODE` | `open`                  | Serveur injoignable lors d'une écriture : `open` avertit sans bloquer, `closed` bloque.                                    |
-| `CONTEXT_HUB_REPO`      | (déduit)                | Repo `owner/name` de la session ; sinon déduit de `git remote get-url origin`, ou `local/<dossier>`.                       |
+| `MNEMO_TOKEN`     | (aucun)                 | Jeton d'API, envoyé en `Authorization: Bearer` par le serveur MCP et par les hooks. Jamais écrit sur disque par le plugin. |
+| `MNEMO_URL`       | `http://127.0.0.1:8787` | URL du serveur (sans `/mcp`).                                                                                              |
+| `MNEMO_FAIL_MODE` | `open`                  | Serveur injoignable lors d'une écriture : `open` avertit sans bloquer, `closed` bloque.                                    |
+| `MNEMO_REPO`      | (déduit)                | Repo `owner/name` de la session ; sinon déduit de `git remote get-url origin`, ou `local/<dossier>`.                       |
 
 ## Identité de session
 

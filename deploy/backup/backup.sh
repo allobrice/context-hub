@@ -3,17 +3,17 @@
 # rotation. Quotidien : 14 conservés ; hebdomadaire (le dimanche, ou s'il n'y en a pas depuis 7
 # jours) : 8 conservés. Lancé chaque nuit par deploy/backup/context-hub-backup.timer.
 #
-#   CONTEXT_HUB_BACKUP_DIR=/var/backups/context-hub deploy/backup/backup.sh
+#   MNEMO_BACKUP_DIR=/var/backups/context-hub deploy/backup/backup.sh
 #
 # Variables :
-#   CONTEXT_HUB_BACKUP_DIR        dossier des sauvegardes (obligatoire)
-#   CONTEXT_HUB_COMPOSE_ARGS      instance visée (voir lib.sh)
-#   CONTEXT_HUB_BACKUP_DAILY      sauvegardes quotidiennes gardées (défaut 14)
-#   CONTEXT_HUB_BACKUP_WEEKLY     sauvegardes hebdomadaires gardées (défaut 8)
-#   CONTEXT_HUB_BACKUP_POST_HOOK  commande appelée avec le chemin du dump (copie chiffrée hors du
+#   MNEMO_BACKUP_DIR        dossier des sauvegardes (obligatoire)
+#   MNEMO_COMPOSE_ARGS      instance visée (voir lib.sh)
+#   MNEMO_BACKUP_DAILY      sauvegardes quotidiennes gardées (défaut 14)
+#   MNEMO_BACKUP_WEEKLY     sauvegardes hebdomadaires gardées (défaut 8)
+#   MNEMO_BACKUP_POST_HOOK  commande appelée avec le chemin du dump (copie chiffrée hors du
 #                                 VPS : voir docs/deploiement.md) ; son échec fait échouer le script
 #
-# Le dump ne contient pas la clé CONTEXT_HUB_ENCRYPTION_KEY (elle vit dans .env.prod) : sauvegardez
+# Le dump ne contient pas la clé MNEMO_ENCRYPTION_KEY (elle vit dans .env.prod) : sauvegardez
 # la clé À PART, jamais avec les dumps.
 set -euo pipefail
 
@@ -21,9 +21,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=lib.sh
 . "$here/lib.sh"
 
-dir=${CONTEXT_HUB_BACKUP_DIR:?CONTEXT_HUB_BACKUP_DIR requis (dossier des sauvegardes)}
-keep_daily=${CONTEXT_HUB_BACKUP_DAILY:-14}
-keep_weekly=${CONTEXT_HUB_BACKUP_WEEKLY:-8}
+dir=${MNEMO_BACKUP_DIR:?MNEMO_BACKUP_DIR requis (dossier des sauvegardes)}
+keep_daily=${MNEMO_BACKUP_DAILY:-14}
+keep_weekly=${MNEMO_BACKUP_WEEKLY:-8}
 
 umask 077
 mkdir -p "$dir/daily" "$dir/weekly"
@@ -64,10 +64,10 @@ prune() {
 prune "$dir/daily" "$keep_daily"
 prune "$dir/weekly" "$keep_weekly"
 
-if [ -n "${CONTEXT_HUB_BACKUP_POST_HOOK:-}" ]; then
-	log "copie hors site : $CONTEXT_HUB_BACKUP_POST_HOOK"
+if [ -n "${MNEMO_BACKUP_POST_HOOK:-}" ]; then
+	log "copie hors site : $MNEMO_BACKUP_POST_HOOK"
 	# shellcheck disable=SC2086
-	$CONTEXT_HUB_BACKUP_POST_HOOK "$dir/daily/$name"
+	$MNEMO_BACKUP_POST_HOOK "$dir/daily/$name"
 fi
 
 echo "$dir/daily/$name"

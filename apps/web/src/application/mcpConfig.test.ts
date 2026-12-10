@@ -8,7 +8,7 @@ describe('configuration MCP (SPEC §5.2)', () => {
       [
         'claude mcp add --transport http --scope user \\',
         '  context-hub https://[HÔTE]/mcp \\',
-        '  --header "Authorization: Bearer $CONTEXT_HUB_TOKEN"',
+        '  --header "Authorization: Bearer $MNEMO_TOKEN"',
       ].join('\n'),
     )
   })
@@ -20,7 +20,7 @@ describe('configuration MCP (SPEC §5.2)', () => {
         'context-hub': {
           type: 'http',
           url: 'https://hub.example.com/mcp',
-          headers: { Authorization: 'Bearer ${CONTEXT_HUB_TOKEN}' },
+          headers: { Authorization: 'Bearer ${MNEMO_TOKEN}' },
         },
       },
     })
@@ -34,7 +34,7 @@ describe('configuration MCP (SPEC §5.2)', () => {
 
   it('ne contient jamais de jeton en clair', () => {
     for (const format of ['cli', 'mcp-json'] as const) {
-      expect(mcpConfig(format, 'http://127.0.0.1:8787/mcp')).toMatch(/\$\{?CONTEXT_HUB_TOKEN\}?/)
+      expect(mcpConfig(format, 'http://127.0.0.1:8787/mcp')).toMatch(/\$\{?MNEMO_TOKEN\}?/)
     }
   })
 })

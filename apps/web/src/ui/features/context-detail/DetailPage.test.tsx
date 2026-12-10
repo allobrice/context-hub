@@ -66,7 +66,7 @@ describe('Détail (maquette 08)', () => {
     await findTitle()
     expect(screen.getByText(/claude mcp add --transport http --scope user/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: '.mcp.json' }))
-    expect(screen.getByText(/"mcpServers"/)).toHaveTextContent('Bearer ${CONTEXT_HUB_TOKEN}')
+    expect(screen.getByText(/"mcpServers"/)).toHaveTextContent('Bearer ${MNEMO_TOKEN}')
   })
 
   it('affiche métadonnées et historique ; « Comparer… » est indisponible avec une explication', async () => {

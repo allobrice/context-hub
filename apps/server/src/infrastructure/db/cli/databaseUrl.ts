@@ -6,7 +6,7 @@ import {
 
 /**
  * Base visée par les scripts `db:*` : `DATABASE_URL` (chargée depuis `.env` ou `.env.local`),
- * complétée par `CONTEXT_HUB_DATABASE_PASSWORD_FILE` s'il est défini (conteneur de production).
+ * complétée par `MNEMO_DATABASE_PASSWORD_FILE` s'il est défini (conteneur de production).
  */
 export function databaseUrl(
   env: NodeJS.ProcessEnv = process.env,

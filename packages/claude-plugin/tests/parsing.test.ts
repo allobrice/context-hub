@@ -83,10 +83,10 @@ describe('utilitaires', () => {
     })
     expect(
       readConfig({
-        CONTEXT_HUB_URL: 'https://hub.example/',
-        CONTEXT_HUB_TOKEN: 'chub_x',
-        CONTEXT_HUB_FAIL_MODE: 'closed',
-        CONTEXT_HUB_REPO: 'allovoisins/front',
+        MNEMO_URL: 'https://hub.example/',
+        MNEMO_TOKEN: 'chub_x',
+        MNEMO_FAIL_MODE: 'closed',
+        MNEMO_REPO: 'allovoisins/front',
       }),
     ).toMatchObject({
       url: 'https://hub.example',

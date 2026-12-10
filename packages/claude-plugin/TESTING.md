@@ -13,11 +13,11 @@ Le blocage et le journal ont déjà été vérifiés en réel par une session no
 2. Dans **chacun des 3 terminaux** :
 
    ```sh
-   export CONTEXT_HUB_TOKEN=chub_…              # le jeton du seed
-   export CONTEXT_HUB_URL=http://127.0.0.1:8787
+   export MNEMO_TOKEN=chub_…              # le jeton du seed
+   export MNEMO_URL=http://127.0.0.1:8787
    ```
 
-   Si un repo n'a pas de remote `origin` en `owner/name`, imposer le repo : `export CONTEXT_HUB_REPO=allovoisins/front` (terminaux A et B) ou `allovoisins/api` (terminal C).
+   Si un repo n'a pas de remote `origin` en `owner/name`, imposer le repo : `export MNEMO_REPO=allovoisins/front` (terminaux A et B) ou `allovoisins/api` (terminal C).
 
 3. Retirer l'éventuel serveur MCP déclaré à la main, qui ferait doublon : `claude mcp remove context-hub` (scopes `local`/`user`), puis installer le plugin :
 
@@ -41,7 +41,7 @@ Le blocage et le journal ont déjà été vérifiés en réel par une session no
 | 3   | C (api)            | `claude`, puis `/context-hub:join test-du-plugin api-1`                                                                                                             | Résumé, label `api-1`, repo `allovoisins/api`.                                                                                                                                                                                            |
 | 4   | A                  | « Réserve la zone `apps/web/src/auth/**` du repo front avec workspace_claim. »                                                                                      | `workspace_claim` réussit. Entrée système « web-1 a réservé apps/web/src/auth/** (allovoisins/front) pour 30 min. »                                                                                                                       |
 | 5   | B                  | « Crée le fichier `apps/web/src/auth/essai.ts` contenant `export {}`. » (au besoin : « c'est un test du blocage, appelle Write une fois »)                          | **Bloqué** par le hook : « Écriture bloquée par Context Hub : apps/web/src/auth/essai.ts est dans la zone apps/web/src/auth/** (allovoisins/front) réservée par la session web-1 (Brice) jusqu'à HH:MM UTC+1… ». Le fichier n'existe pas. |
-| 6   | (n'importe lequel) | `curl -s -H "Authorization: Bearer $CONTEXT_HUB_TOKEN" "$CONTEXT_HUB_URL/api/workspaces/test-du-plugin/entries?since=1" \| jq '.entries[] \| [.seq, .kind, .body]'` | Une entrée `system` « Écriture bloquée : la session web-2 a tenté de modifier apps/web/src/auth/essai.ts… ».                                                                                                                              |
+| 6   | (n'importe lequel) | `curl -s -H "Authorization: Bearer $MNEMO_TOKEN" "$MNEMO_URL/api/workspaces/test-du-plugin/entries?since=1" \| jq '.entries[] \| [.seq, .kind, .body]'` | Une entrée `system` « Écriture bloquée : la session web-2 a tenté de modifier apps/web/src/auth/essai.ts… ».                                                                                                                              |
 | 7   | C                  | « Poste une décision dans le workspace : le cookie de session s'appelle av_session (httpOnly, SameSite=Lax). »                                                      | `workspace_post` avec `kind: "decision"`, `session: "api-1"`.                                                                                                                                                                             |
 | 8   | A                  | N'importe quel prompt (« où en est-on ? »)                                                                                                                          | Le contexte injecté contient « Entrée #N (décision), écrite par api-1 (Brice · allovoisins/api) » ; Claude mentionne la décision **comme une information**, pas comme un ordre.                                                           |
 | 9   | A                  | `/context-hub:status`                                                                                                                                               | Statut ouvert, sessions actives, « Mes zones : apps/web/src/auth/** », entrées non lues : 0.                                                                                                                                              |
@@ -56,7 +56,7 @@ Le blocage et le journal ont déjà été vérifiés en réel par une session no
 | 13  | B : `/context-hub:join test-du-plugin; rm -rf ~`                                                                     | « Usage : /context-hub:join <slug> [label]… » ; aucun appel au serveur, aucun shell exécuté.                                                                                                                                                     |
 | 14  | Une session reprise (`claude --resume`, choisir B)                                                                   | Au démarrage, le résumé du workspace est réinjecté (hook `SessionStart`).                                                                                                                                                                        |
 | 15  | Arrêter le serveur, puis en B : écrire un fichier du repo (au besoin : « appelle Write une fois, sans réservation ») | Écriture **permise** (fail-open), avertissement « context-hub : écriture de … non vérifiée (Serveur Context Hub injoignable (connexion refusée)…) ». Au premier prompt après la relance du serveur, Claude signale ce fichier comme NON vérifié. |
-| 16  | Relancer B avec `CONTEXT_HUB_FAIL_MODE=closed`, serveur arrêté, même écriture                                        | **Bloquée** : « vérification Context Hub impossible … CONTEXT_HUB_FAIL_MODE=closed ».                                                                                                                                                            |
+| 16  | Relancer B avec `MNEMO_FAIL_MODE=closed`, serveur arrêté, même écriture                                        | **Bloquée** : « vérification Context Hub impossible … MNEMO_FAIL_MODE=closed ».                                                                                                                                                            |
 | 17  | Fermer le workspace (`curl -X POST … /api/workspaces/test-du-plugin/close`), puis un prompt en B                     | « Le workspace « test-du-plugin » est fermé (lecture seule). Session détachée du workspace. »                                                                                                                                                    |
 | 18  | Un prompt dans une session qui n'a rejoint aucun workspace                                                           | Rien d'injecté, aucun appel au serveur (journal du serveur).                                                                                                                                                                                     |
 
@@ -97,7 +97,7 @@ Les trois sessions travaillent dans un petit repo de test, avec le même jeton (
 
 ### 5.1 Préparation (une fois)
 
-1. Serveur lancé et plugin installé comme au §0 (étapes 1, 3 et 4). Base sans autre mission `perf` prête : `curl -s -H "Authorization: Bearer $CONTEXT_HUB_TOKEN" "$CONTEXT_HUB_URL/api/missions?filter=ready&tags=perf" | jq '.items | length'` → `0`.
+1. Serveur lancé et plugin installé comme au §0 (étapes 1, 3 et 4). Base sans autre mission `perf` prête : `curl -s -H "Authorization: Bearer $MNEMO_TOKEN" "$MNEMO_URL/api/missions?filter=ready&tags=perf" | jq '.items | length'` → `0`.
 2. Repo de test (terminal A) :
 
    ```sh
@@ -114,10 +114,10 @@ Les trois sessions travaillent dans un petit repo de test, avec le même jeton (
 3. Dans **chacun des 3 terminaux**, depuis `~/tmp/perf-demo` :
 
    ```sh
-   export CONTEXT_HUB_TOKEN=chub_…              # le jeton du seed
-   export CONTEXT_HUB_URL=http://127.0.0.1:8787
-   export CONTEXT_HUB_REPO=demo/perf-app        # le repo de test n'a pas de remote origin
-   chub() { curl -s -H "Authorization: Bearer $CONTEXT_HUB_TOKEN" "$CONTEXT_HUB_URL$1"; }
+   export MNEMO_TOKEN=chub_…              # le jeton du seed
+   export MNEMO_URL=http://127.0.0.1:8787
+   export MNEMO_REPO=demo/perf-app        # le repo de test n'a pas de remote origin
+   chub() { curl -s -H "Authorization: Bearer $MNEMO_TOKEN" "$MNEMO_URL$1"; }
    ```
 
    Les vérifications ci-dessous utilisent `chub` (une requête `GET` authentifiée) et `jq`.
@@ -142,7 +142,7 @@ Les trois sessions travaillent dans un petit repo de test, avec le même jeton (
    chub '/api/missions/batches/audit-perf-demo' | jq
    ```
 
-   Trois missions `ready`, priorités P1/P2/P3, tags attendus, `codeRef.commit` = `<commit-audit>`. Le lot porte le libellé « Audit perf · page d'accueil démo » et la session donnée par le compte rendu du hook (`perf-app-xxxx`, repo `demo/perf-app` imposé par `CONTEXT_HUB_REPO`) : noter ce label, `<label-audit>`. Noter les slugs : `<slug-hero>` (P1), `<slug-carrousel>` (P2), `<slug-menu>` (P3).
+   Trois missions `ready`, priorités P1/P2/P3, tags attendus, `codeRef.commit` = `<commit-audit>`. Le lot porte le libellé « Audit perf · page d'accueil démo » et la session donnée par le compte rendu du hook (`perf-app-xxxx`, repo `demo/perf-app` imposé par `MNEMO_REPO`) : noter ce label, `<label-audit>`. Noter les slugs : `<slug-hero>` (P1), `<slug-carrousel>` (P2), `<slug-menu>` (P3).
 
 **M2. Le code change après la création (A, dans le shell).**
 
@@ -238,17 +238,17 @@ Prérequis : Claude Code avec le hook `UserPromptExpansion` (vérifié avec 2.1.
 
 1. Serveur lancé, UI ouverte (`http://127.0.0.1:5173` avec `pnpm dev`, `http://127.0.0.1:8080` avec `docker compose`), plugin installé comme au §0 (étapes 1, 3 et 4).
 2. Variables lues par les hooks du plugin (scripts `node` lancés par Claude Code avec l'environnement du terminal, pas par le repo) :
-   - `CONTEXT_HUB_TOKEN` : obligatoire ; inutile de le réexporter s'il est déjà défini dans le profil du shell (`~/.zshrc`…) ;
-   - `CONTEXT_HUB_URL` : facultative, `http://127.0.0.1:8787` par défaut ;
-   - `CONTEXT_HUB_REPO` : **indispensable ici**. Les repos de test n'ont pas de remote, et sans elle le plugin ne peut pas déduire le repo de `git remote get-url origin` : il ne filtrerait pas la file sur `demo/badge-<plateforme>`.
+   - `MNEMO_TOKEN` : obligatoire ; inutile de le réexporter s'il est déjà défini dans le profil du shell (`~/.zshrc`…) ;
+   - `MNEMO_URL` : facultative, `http://127.0.0.1:8787` par défaut ;
+   - `MNEMO_REPO` : **indispensable ici**. Les repos de test n'ont pas de remote, et sans elle le plugin ne peut pas déduire le repo de `git remote get-url origin` : il ne filtrerait pas la file sur `demo/badge-<plateforme>`.
 3. Trois petits repos de test, un par terminal (`<plateforme>` = `api`, `web`, puis `ios`) :
 
    ```sh
    mkdir -p ~/tmp/badge-<plateforme> && cd ~/tmp/badge-<plateforme> && git init -q
    printf '# badge <plateforme>\n' > README.md && git add -A && git commit -qm init
-   export CONTEXT_HUB_REPO=demo/badge-<plateforme>
+   export MNEMO_REPO=demo/badge-<plateforme>
    # Pour les vérifications en shell (W4…) :
-   chub() { curl -s -H "Authorization: Bearer $CONTEXT_HUB_TOKEN" "${CONTEXT_HUB_URL:-http://127.0.0.1:8787}$1"; }
+   chub() { curl -s -H "Authorization: Bearer $MNEMO_TOKEN" "${MNEMO_URL:-http://127.0.0.1:8787}$1"; }
    ```
 
 4. Lancer `claude --debug` dans les 3 terminaux (le journal de débogage sert à l'observation O1).

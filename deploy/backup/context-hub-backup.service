@@ -7,9 +7,9 @@ After=docker.service
 [Service]
 Type=oneshot
 WorkingDirectory=/opt/context-hub
-Environment="CONTEXT_HUB_COMPOSE_ARGS=-f docker-compose.prod.yml --env-file .env.prod"
-Environment=CONTEXT_HUB_BACKUP_DIR=/var/backups/context-hub
-# Facultatif : CONTEXT_HUB_BACKUP_POST_HOOK (copie hors du VPS), rétention.
+Environment="MNEMO_COMPOSE_ARGS=-f docker-compose.prod.yml --env-file .env.prod"
+Environment=MNEMO_BACKUP_DIR=/var/backups/context-hub
+# Facultatif : MNEMO_BACKUP_POST_HOOK (copie hors du VPS), rétention.
 EnvironmentFile=-/etc/context-hub/backup.env
 ExecStart=/opt/context-hub/deploy/backup/backup.sh
 Nice=10

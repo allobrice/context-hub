@@ -7,6 +7,6 @@ After=docker.service
 [Service]
 Type=oneshot
 WorkingDirectory=/opt/context-hub
-Environment=CONTEXT_HUB_SERVER_IMAGE=context-hub-server:prod
+Environment=MNEMO_SERVER_IMAGE=context-hub-server:prod
 ExecStart=/opt/context-hub/deploy/backup/restore-check.sh /var/backups/context-hub
 Nice=10

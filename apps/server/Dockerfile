@@ -22,8 +22,8 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
 # ── Image d'exécution ──
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime
 ENV NODE_ENV=production \
-    CONTEXT_HUB_HOST=0.0.0.0 \
-    CONTEXT_HUB_PORT=8787
+    MNEMO_HOST=0.0.0.0 \
+    MNEMO_PORT=8787
 WORKDIR /app
 # Fichiers à root, en lecture seule pour l'utilisateur qui exécute le serveur.
 COPY --from=build /out ./

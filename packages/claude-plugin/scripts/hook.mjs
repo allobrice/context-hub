@@ -58,7 +58,7 @@ async function main() {
     // Configuration illisible : le mode de panne est relu tel quel dans l'environnement.
     const failMode =
       config?.failMode ??
-      (process.env.CONTEXT_HUB_FAIL_MODE?.trim() === 'closed' ? 'closed' : 'open')
+      (process.env.MNEMO_FAIL_MODE?.trim() === 'closed' ? 'closed' : 'open')
     if (event === 'Stop') {
       // Fin de tour : une panne du plugin laisse la session s'arrêter, sans message.
       return
@@ -69,7 +69,7 @@ async function main() {
           hookSpecificOutput: {
             hookEventName: 'PreToolUse',
             permissionDecision: 'deny',
-            permissionDecisionReason: `Écriture bloquée : erreur du hook context-hub (${reason}) et CONTEXT_HUB_FAIL_MODE=closed.`,
+            permissionDecisionReason: `Écriture bloquée : erreur du hook context-hub (${reason}) et MNEMO_FAIL_MODE=closed.`,
           },
         }),
       )

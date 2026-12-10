@@ -12,11 +12,11 @@ describe('databaseUrl (scripts db:*)', () => {
     expect(databaseUrl({ DATABASE_URL: ' postgres://u:p@h/db ' }, read)).toBe('postgres://u:p@h/db')
   })
 
-  it('complète le mot de passe depuis CONTEXT_HUB_DATABASE_PASSWORD_FILE', () => {
+  it('complète le mot de passe depuis MNEMO_DATABASE_PASSWORD_FILE', () => {
     const url = databaseUrl(
       {
         DATABASE_URL: 'postgres://context_hub@db:5432/context_hub',
-        CONTEXT_HUB_DATABASE_PASSWORD_FILE: '/run/secrets/db',
+        MNEMO_DATABASE_PASSWORD_FILE: '/run/secrets/db',
       },
       read,
     )
@@ -28,7 +28,7 @@ describe('databaseUrl (scripts db:*)', () => {
     expect(() => databaseUrl({}, read)).toThrow('DATABASE_URL manquante')
     expect(() =>
       databaseUrl(
-        { DATABASE_URL: 'postgres://u@h/db', CONTEXT_HUB_DATABASE_PASSWORD_FILE: '/absent' },
+        { DATABASE_URL: 'postgres://u@h/db', MNEMO_DATABASE_PASSWORD_FILE: '/absent' },
         read,
       ),
     ).toThrow('fichier illisible (/absent)')

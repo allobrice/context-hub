@@ -93,7 +93,7 @@ sudo chown root:1000 "$d"/* && sudo chmod 0440 "$d"/*
 Copier aussitôt `encryption_key` dans le gestionnaire de secrets de l'équipe, **à part** des
 sauvegardes : sans elle, une base restaurée oblige chacun à se reconnecter.
 
-Pour la première mise en route, décommenter `CONTEXT_HUB_ACME_CA` (staging Let's Encrypt) : le
+Pour la première mise en route, décommenter `MNEMO_ACME_CA` (staging Let's Encrypt) : le
 navigateur affichera un certificat non reconnu, mais une erreur de configuration DNS ne consommera
 pas le quota de production. Une fois le certificat de staging obtenu, recommenter la ligne, puis
 supprimer le volume `caddy_data` et relancer.
@@ -105,14 +105,14 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f proxy   #
 
 Le serveur applique les migrations au démarrage. Sur une base vide, aucun compte n'existe : chaque
 membre de l'org crée le sien en se connectant avec GitHub. Pour reprendre une base existante (dump
-d'un poste) et rattacher un compte à son login GitHub, voir `CONTEXT_HUB_GITHUB_LINKS`.
+d'un poste) et rattacher un compte à son login GitHub, voir `MNEMO_GITHUB_LINKS`.
 
 ## 5. Vérifications de recette
 
 - `https://mnemosyne.allovoisins.com` depuis un poste sur le VPN : certificat valide, écran de
   connexion, puis connexion GitHub.
 - Hors VPN : le nom ne résout pas, ou ne répond pas.
-- Page **Connexion MCP** : créer un jeton d'agent, l'exporter dans `CONTEXT_HUB_TOKEN`, puis dans
+- Page **Connexion MCP** : créer un jeton d'agent, l'exporter dans `MNEMO_TOKEN`, puis dans
   Claude Code (URL MCP affichée par la page, `https://…/mcp`) : `search_contexts` répond.
 - Une deuxième instance du serveur sur la même base s'arrête aussitôt :
 
@@ -151,11 +151,11 @@ une restauration de la base de démo prend une dizaine de secondes).
 | --------------------------------- | ------------------------------------------------------------------------------------- |
 | Dumps quotidiens (14)             | `/var/backups/context-hub/daily/`, chaque nuit vers 3 h 15 (`pg_dump`, format custom) |
 | Dumps hebdomadaires (8)           | `/var/backups/context-hub/weekly/`, le dimanche                                       |
-| Copie hors du VPS                 | `CONTEXT_HUB_BACKUP_POST_HOOK` (destination à choisir avec l'IT, chiffrée)            |
+| Copie hors du VPS                 | `MNEMO_BACKUP_POST_HOOK` (destination à choisir avec l'IT, chiffrée)            |
 | Clé `ENCRYPTION_KEY`, `.env.prod` | **À part** des dumps (gestionnaire de secrets) : un dump seul ne la contient pas      |
 | Vérification                      | Chaque dimanche sur le VPS (dernier dump) et en CI (`.github/workflows/backup.yml`)   |
 
-Les scripts (`deploy/backup/`) visent l'instance donnée par `CONTEXT_HUB_COMPOSE_ARGS`
+Les scripts (`deploy/backup/`) visent l'instance donnée par `MNEMO_COMPOSE_ARGS`
 (`-f docker-compose.prod.yml --env-file .env.prod` en production, vide pour le compose local).
 
 **Installer les timers** (une fois) :
@@ -175,7 +175,7 @@ journalctl -u context-hub-backup -u context-hub-restore-check   # résultats
 `/etc/context-hub/backup.env` (droits 0600) :
 
 ```sh
-CONTEXT_HUB_BACKUP_POST_HOOK=/usr/local/bin/context-hub-offsite
+MNEMO_BACKUP_POST_HOOK=/usr/local/bin/context-hub-offsite
 ```
 
 Son échec fait échouer la sauvegarde (visible dans `systemctl --failed`) ; le dump local reste.
@@ -190,18 +190,18 @@ deploy/backup/restore-check.sh /var/backups/context-hub/weekly/context-hub-….d
 **Restaurer** (remplace la base ; une sauvegarde de la base actuelle est faite avant) :
 
 ```sh
-export CONTEXT_HUB_COMPOSE_ARGS="-f docker-compose.prod.yml --env-file .env.prod"
-export CONTEXT_HUB_BACKUP_DIR=/var/backups/context-hub
+export MNEMO_COMPOSE_ARGS="-f docker-compose.prod.yml --env-file .env.prod"
+export MNEMO_BACKUP_DIR=/var/backups/context-hub
 deploy/backup/restore.sh --yes /var/backups/context-hub/daily/context-hub-….dump
 ```
 
 Le serveur est arrêté pendant l'opération puis relancé (migrations au démarrage). Avec un autre
-`.env.prod` (VPS reconstruit), reprendre **la même** `CONTEXT_HUB_ENCRYPTION_KEY` : sinon les
+`.env.prod` (VPS reconstruit), reprendre **la même** `MNEMO_ENCRYPTION_KEY` : sinon les
 refresh tokens GitHub stockés sont illisibles, et chacun doit se reconnecter.
 
-**Sur un poste** (compose local) : `CONTEXT_HUB_BACKUP_DIR=~/context-hub-backups
+**Sur un poste** (compose local) : `MNEMO_BACKUP_DIR=~/context-hub-backups
 deploy/backup/backup.sh` ; la vérification demande l'image locale
-(`CONTEXT_HUB_SERVER_IMAGE=context-hub-server:local`).
+(`MNEMO_SERVER_IMAGE=context-hub-server:local`).
 
 ## 8. Secrets : inventaire et rotation
 
@@ -217,15 +217,15 @@ deploy/backup/backup.sh` ; la vérification demande l'image locale
 Toutes les commandes se lancent depuis `/opt/context-hub`, avec :
 
 ```sh
-export CONTEXT_HUB_COMPOSE_ARGS="-f docker-compose.prod.yml --env-file .env.prod"
-alias dc="docker compose $CONTEXT_HUB_COMPOSE_ARGS"
+export MNEMO_COMPOSE_ARGS="-f docker-compose.prod.yml --env-file .env.prod"
+alias dc="docker compose $MNEMO_COMPOSE_ARGS"
 ```
 
 **Mot de passe Postgres** (tiré au hasard, `ALTER ROLE`, fichier réécrit en place, serveur relancé) :
 
 ```sh
-sudo env CONTEXT_HUB_SECRETS_DIR=/etc/context-hub/secrets \
-  CONTEXT_HUB_COMPOSE_ARGS="$CONTEXT_HUB_COMPOSE_ARGS" \
+sudo env MNEMO_SECRETS_DIR=/etc/context-hub/secrets \
+  MNEMO_COMPOSE_ARGS="$MNEMO_COMPOSE_ARGS" \
   deploy/secrets/rotate-postgres-password.sh
 ```
 
@@ -240,7 +240,7 @@ sudo env CONTEXT_HUB_SECRETS_DIR=/etc/context-hub/secrets \
 
 1. `sudo mv` de `encryption_key` vers `encryption_key_previous` dans le dossier des secrets, puis une
    nouvelle clé : `openssl rand -base64 32 | sudo tee …/encryption_key`, droits `root:1000 0440`.
-2. Dans `.env.prod`, décommenter `CONTEXT_HUB_ENCRYPTION_KEY_PREVIOUS_FILE`, puis
+2. Dans `.env.prod`, décommenter `MNEMO_ENCRYPTION_KEY_PREVIOUS_FILE`, puis
    `dc up -d server`. L'ancienne clé ne sert plus qu'à lire.
 3. Attendre une vérification d'appartenance (toutes les heures) : chaque refresh token est
    rechiffré avec la nouvelle clé. Vérifier dans `dc logs server` qu'`auth.maintenance` ne compte
@@ -275,7 +275,7 @@ contenu : ils se partagent sans précaution.
 
 ## 9. Ce que le déploiement garantit
 
-- **HTTPS seulement** : le serveur refuse de démarrer si `CONTEXT_HUB_WEB_ORIGIN` n'est pas en
+- **HTTPS seulement** : le serveur refuse de démarrer si `MNEMO_WEB_ORIGIN` n'est pas en
   `https://` hors de la machine locale. HSTS sur le frontal.
 - **`Host` validé sur `/api` et `/mcp`** : seul le nom du déploiement est accepté (DNS rebinding,
   requêtes adressées à un autre nom). La sonde de santé `/api/health` reste ouverte.
