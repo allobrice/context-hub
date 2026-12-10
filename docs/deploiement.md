@@ -131,7 +131,7 @@ d'un poste) et rattacher un compte à son login GitHub, voir `MNEMO_GITHUB_LINKS
 
 ## 6. Exploitation
 
-| Action                   | Commande (depuis `/opt/mnemo`)                                                                                                |
+| Action                   | Commande (depuis `/opt/mnemo`)                                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Mettre à jour            | `git pull && docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build`                                          |
 | Journaux du serveur      | `docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f server`                                                     |
@@ -147,13 +147,13 @@ redémarré), il s'arrête et Docker le relance. Ne jamais ajouter de `replicas`
 Objectifs : perte de données au plus **24 h** (RPO), remise en service en moins d'**1 h** (RTO ;
 une restauration de la base de démo prend une dizaine de secondes).
 
-| Élément                           | Où                                                                                    |
-| --------------------------------- | ------------------------------------------------------------------------------------- |
-| Dumps quotidiens (14)             | `/var/backups/mnemo/daily/`, chaque nuit vers 3 h 15 (`pg_dump`, format custom) |
-| Dumps hebdomadaires (8)           | `/var/backups/mnemo/weekly/`, le dimanche                                       |
-| Copie hors du VPS                 | `MNEMO_BACKUP_POST_HOOK` (destination à choisir avec l'IT, chiffrée)            |
-| Clé `ENCRYPTION_KEY`, `.env.prod` | **À part** des dumps (gestionnaire de secrets) : un dump seul ne la contient pas      |
-| Vérification                      | Chaque dimanche sur le VPS (dernier dump) et en CI (`.github/workflows/backup.yml`)   |
+| Élément                           | Où                                                                                  |
+| --------------------------------- | ----------------------------------------------------------------------------------- |
+| Dumps quotidiens (14)             | `/var/backups/mnemo/daily/`, chaque nuit vers 3 h 15 (`pg_dump`, format custom)     |
+| Dumps hebdomadaires (8)           | `/var/backups/mnemo/weekly/`, le dimanche                                           |
+| Copie hors du VPS                 | `MNEMO_BACKUP_POST_HOOK` (destination à choisir avec l'IT, chiffrée)                |
+| Clé `ENCRYPTION_KEY`, `.env.prod` | **À part** des dumps (gestionnaire de secrets) : un dump seul ne la contient pas    |
+| Vérification                      | Chaque dimanche sur le VPS (dernier dump) et en CI (`.github/workflows/backup.yml`) |
 
 Les scripts (`deploy/backup/`) visent l'instance donnée par `MNEMO_COMPOSE_ARGS`
 (`-f docker-compose.prod.yml --env-file .env.prod` en production, vide pour le compose local).
@@ -205,14 +205,14 @@ deploy/backup/backup.sh` ; la vérification demande l'image locale
 
 ## 8. Secrets : inventaire et rotation
 
-| Secret                    | Fichier (`/etc/mnemo/secrets/`) | Effet d'une fuite                             | Rotation                                    |
-| ------------------------- | ------------------------------------- | --------------------------------------------- | ------------------------------------------- |
-| Mot de passe Postgres     | `postgres_password`                   | Base lisible depuis le réseau interne         | Script, sans coupure notable                |
-| Secret de la GitHub App   | `github_client_secret`                | Usurpation de l'app (échange de codes)        | Deux secrets possibles côté GitHub          |
-| Clé de chiffrement        | `encryption_key`                      | Refresh tokens GitHub lisibles (avec un dump) | Ancienne clé en lecture, rechiffrement auto |
-| Identifiants acme-dns     | `/etc/mnemo/acmedns.json`       | Émission de certificats pour le sous-domaine  | Nouvel enregistrement acme-dns + CNAME      |
-| Jetons d'agent (`mnemo_…`) | base (hash seulement)                 | Accès agent au nom de son propriétaire        | Révocation dans l'UI, nouveau jeton         |
-| Sessions de l'UI          | base (hash seulement)                 | Session volée jusqu'à expiration (8 h / 7 j)  | Déconnexion forcée                          |
+| Secret                     | Fichier (`/etc/mnemo/secrets/`) | Effet d'une fuite                             | Rotation                                    |
+| -------------------------- | ------------------------------- | --------------------------------------------- | ------------------------------------------- |
+| Mot de passe Postgres      | `postgres_password`             | Base lisible depuis le réseau interne         | Script, sans coupure notable                |
+| Secret de la GitHub App    | `github_client_secret`          | Usurpation de l'app (échange de codes)        | Deux secrets possibles côté GitHub          |
+| Clé de chiffrement         | `encryption_key`                | Refresh tokens GitHub lisibles (avec un dump) | Ancienne clé en lecture, rechiffrement auto |
+| Identifiants acme-dns      | `/etc/mnemo/acmedns.json`       | Émission de certificats pour le sous-domaine  | Nouvel enregistrement acme-dns + CNAME      |
+| Jetons d'agent (`mnemo_…`) | base (hash seulement)           | Accès agent au nom de son propriétaire        | Révocation dans l'UI, nouveau jeton         |
+| Sessions de l'UI           | base (hash seulement)           | Session volée jusqu'à expiration (8 h / 7 j)  | Déconnexion forcée                          |
 
 Toutes les commandes se lancent depuis `/opt/mnemo`, avec :
 

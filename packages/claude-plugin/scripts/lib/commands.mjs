@@ -144,8 +144,7 @@ export function parseWorker(args) {
     return {
       kind: 'invalid',
       command: 'worker',
-      message:
-        'Usage : /mnemo:worker <lot> <tag> (ex. badge-verifie web), ou /mnemo:worker stop.',
+      message: 'Usage : /mnemo:worker <lot> <tag> (ex. badge-verifie web), ou /mnemo:worker stop.',
     }
   }
   return { kind: 'worker', batch, tag }

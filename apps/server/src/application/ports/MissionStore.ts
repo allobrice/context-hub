@@ -19,10 +19,7 @@ import type {
   Transition,
   TransitionError,
 } from '@mnemo/domain/missions/lifecycle.ts'
-import type {
-  FoundDependency,
-  MissionPrerequisite,
-} from '@mnemo/domain/missions/dependencies.ts'
+import type { FoundDependency, MissionPrerequisite } from '@mnemo/domain/missions/dependencies.ts'
 import type {
   DraftMission,
   InProgressMission,

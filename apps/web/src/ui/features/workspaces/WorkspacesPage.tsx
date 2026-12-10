@@ -113,8 +113,8 @@ export function WorkspacesPage() {
             title="Impossible de charger les workspaces"
             onRetry={() => void query.refetch()}
           >
-            Le serveur Mnémosyne n’a pas répondu. Les sessions Claude Code continuent de
-            fonctionner avec leur dernier état connu.
+            Le serveur Mnémosyne n’a pas répondu. Les sessions Claude Code continuent de fonctionner
+            avec leur dernier état connu.
           </LoadErrorState>
         )}
         {query.data &&

@@ -1,8 +1,4 @@
-import type {
-  ApiToken,
-  ApiTokenLifetime,
-  ApiTokenStatus,
-} from '@mnemo/domain/tokens/apiTokens.ts'
+import type { ApiToken, ApiTokenLifetime, ApiTokenStatus } from '@mnemo/domain/tokens/apiTokens.ts'
 
 /** Jeton d'agent tel que le serveur le décrit (statut calculé à la lecture). */
 export type AgentToken = ApiToken & { readonly status: ApiTokenStatus }

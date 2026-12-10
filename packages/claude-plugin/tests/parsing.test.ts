@@ -128,10 +128,7 @@ describe('parseCommand : missions', () => {
 
 describe('parseCommand : worker', () => {
   it.each([
-    [
-      '/mnemo:worker badge-verifie web',
-      { kind: 'worker', batch: 'badge-verifie', tag: 'web' },
-    ],
+    ['/mnemo:worker badge-verifie web', { kind: 'worker', batch: 'badge-verifie', tag: 'web' }],
     [
       '  /mnemo:worker audit_perf.2026-11-25 Web ',
       { kind: 'worker', batch: 'audit_perf.2026-11-25', tag: 'web' },

@@ -25,10 +25,7 @@ import {
   WorkspaceClosedError,
   WorkspaceNotFoundError,
 } from '@mnemo/domain/shared/errors.ts'
-import {
-  DEFAULT_LIBRARY_CRITERIA,
-  type LibraryCriteria,
-} from '@mnemo/domain/library/criteria.ts'
+import { DEFAULT_LIBRARY_CRITERIA, type LibraryCriteria } from '@mnemo/domain/library/criteria.ts'
 import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 
 import type { SaveDraftCommand } from '../../application/ports/ContextRepository.ts'

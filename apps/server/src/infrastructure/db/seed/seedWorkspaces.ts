@@ -4,10 +4,7 @@
  * statut « Inactif » gardent le sens des maquettes quel que soit le jour où l'on seede.
  */
 import { DEMO_NOW } from '@mnemo/domain/fixtures/now.ts'
-import {
-  WORKSPACE_FIXTURES,
-  type WorkspaceFixture,
-} from '@mnemo/domain/fixtures/workspaces.ts'
+import { WORKSPACE_FIXTURES, type WorkspaceFixture } from '@mnemo/domain/fixtures/workspaces.ts'
 import { isSystemAuthor, type WorkspaceEntry } from '@mnemo/domain/workspaces/types.ts'
 
 import type { Db } from '../connection.ts'

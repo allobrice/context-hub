@@ -17,7 +17,7 @@ describe('configuration MCP (SPEC §5.2)', () => {
     const json: unknown = JSON.parse(mcpJsonConfig('https://hub.example.com/mcp'))
     expect(json).toEqual({
       mcpServers: {
-        'mnemo': {
+        mnemo: {
           type: 'http',
           url: 'https://hub.example.com/mcp',
           headers: { Authorization: 'Bearer ${MNEMO_TOKEN}' },
@@ -27,9 +27,7 @@ describe('configuration MCP (SPEC §5.2)', () => {
   })
 
   it('affiche l’URL réelle du serveur en dev', () => {
-    expect(cliConfig('http://127.0.0.1:8787/mcp')).toContain(
-      'mnemo http://127.0.0.1:8787/mcp \\',
-    )
+    expect(cliConfig('http://127.0.0.1:8787/mcp')).toContain('mnemo http://127.0.0.1:8787/mcp \\')
   })
 
   it('ne contient jamais de jeton en clair', () => {

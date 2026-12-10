@@ -818,10 +818,7 @@ async function emptyQueue(input, deps, worker) {
       ? null
       : `${String(unapproved.length)} mission(s) non servie(s) au mode ouvrier : créée(s) par une session sans validation humaine, à prendre une à une, avec l’accord de l’utilisateur pour chacune : ${unapproved
           .slice(0, MAX_LISTED)
-          .map(
-            (item) =>
-              `/mnemo:take ${typeof item.slug === 'string' ? oneLine(item.slug) : '?'}`,
-          )
+          .map((item) => `/mnemo:take ${typeof item.slug === 'string' ? oneLine(item.slug) : '?'}`)
           .join(', ')}`
   if (pending.length === 0) {
     deleteWorkerStateIf(deps.config.dataDir, input.session_id, worker)

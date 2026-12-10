@@ -2,11 +2,7 @@ import { useId, useState } from 'react'
 import { Link } from 'react-router'
 
 import { toContextId } from '@mnemo/domain/context/types.ts'
-import {
-  joinCommand,
-  type Claim,
-  type WorkspaceDetail,
-} from '@mnemo/domain/workspaces/types.ts'
+import { joinCommand, type Claim, type WorkspaceDetail } from '@mnemo/domain/workspaces/types.ts'
 import { paths } from '../../app/paths.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { Button } from '../../components/Button/Button.tsx'
@@ -50,9 +46,9 @@ function JoinPanel({ slug }: { slug: string }) {
       </div>
       <CopyField value={joinCommand(slug)} copyLabel="Copier la commande" />
       <span className={styles.note}>
-        Nécessite le plugin <span className={styles.mono}>mnemo</span>. Il injecte le résumé
-        du workspace au démarrage de la session, puis les nouvelles entrées à chaque prompt, et
-        bloque l’écriture dans une zone réservée par une autre session.
+        Nécessite le plugin <span className={styles.mono}>mnemo</span>. Il injecte le résumé du
+        workspace au démarrage de la session, puis les nouvelles entrées à chaque prompt, et bloque
+        l’écriture dans une zone réservée par une autre session.
       </span>
     </section>
   )

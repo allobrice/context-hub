@@ -11,10 +11,7 @@ import { z } from 'zod'
 
 import { resourceUri } from '@mnemo/domain/context/uri.ts'
 import { MissionRuleError } from '@mnemo/domain/missions/errors.ts'
-import {
-  PROMPT_SECTION_TITLES,
-  REQUIRED_PROMPT_SECTIONS,
-} from '@mnemo/domain/missions/template.ts'
+import { PROMPT_SECTION_TITLES, REQUIRED_PROMPT_SECTIONS } from '@mnemo/domain/missions/template.ts'
 import {
   MISSION_MAX_FILES,
   MISSION_QUEUE_FILTERS,

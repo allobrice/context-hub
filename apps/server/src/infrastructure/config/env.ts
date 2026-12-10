@@ -18,9 +18,7 @@ const optional = z
 
 const EnvSchema = z.object({
   /** Base Postgres (`postgres://utilisateur:mot-de-passe@hôte:port/base`). */
-  DATABASE_URL: z
-    .string({ error: 'requise (ex. postgres://mnemo:…@127.0.0.1:5432/mnemo)' })
-    .min(1),
+  DATABASE_URL: z.string({ error: 'requise (ex. postgres://mnemo:…@127.0.0.1:5432/mnemo)' }).min(1),
   /**
    * Écoute locale par défaut (dev) : jamais exposé sur le réseau sans le décider. Dans le conteneur,
    * `0.0.0.0` : le port n'est publié que sur `127.0.0.1` de l'hôte (docker-compose.yml).
@@ -127,9 +125,7 @@ function parsePreviousKeys(
 ): Buffer[] {
   if (raw === undefined) return []
   if (current === null) {
-    issues.push(
-      'MNEMO_ENCRYPTION_KEY_PREVIOUS : sans MNEMO_ENCRYPTION_KEY (la nouvelle clé)',
-    )
+    issues.push('MNEMO_ENCRYPTION_KEY_PREVIOUS : sans MNEMO_ENCRYPTION_KEY (la nouvelle clé)')
     return []
   }
   return raw
@@ -140,8 +136,7 @@ function parsePreviousKeys(
 }
 
 function parseGitHub(data: Env, hasKey: boolean, issues: string[]): GitHubAuthConfig | null {
-  const { MNEMO_GITHUB_CLIENT_ID: clientId, MNEMO_GITHUB_CLIENT_SECRET: clientSecret } =
-    data
+  const { MNEMO_GITHUB_CLIENT_ID: clientId, MNEMO_GITHUB_CLIENT_SECRET: clientSecret } = data
   const org = data.MNEMO_GITHUB_ORG
   if (clientId === undefined && clientSecret === undefined && org === undefined) return null
   if (clientId === undefined || clientSecret === undefined || org === undefined || !hasKey) {
@@ -184,12 +179,9 @@ export function readServerConfig(
   )
   const github = parseGitHub(data, encryptionKey !== null, issues)
   const githubLinks = parseLinks(data.MNEMO_GITHUB_LINKS, issues)
-  const devLogin =
-    data.MNEMO_AUTH_DEV_LOGIN === '1' || data.MNEMO_AUTH_DEV_LOGIN === 'true'
+  const devLogin = data.MNEMO_AUTH_DEV_LOGIN === '1' || data.MNEMO_AUTH_DEV_LOGIN === 'true'
   if (devLogin && (web.protocol !== 'http:' || !LOOPBACK.has(web.hostname))) {
-    issues.push(
-      'MNEMO_AUTH_DEV_LOGIN : réservé au dev, avec MNEMO_WEB_ORIGIN en http loopback',
-    )
+    issues.push('MNEMO_AUTH_DEV_LOGIN : réservé au dev, avec MNEMO_WEB_ORIGIN en http loopback')
   }
   const loopback = LOOPBACK.has(web.hostname)
   if (web.protocol !== 'https:' && !loopback) {

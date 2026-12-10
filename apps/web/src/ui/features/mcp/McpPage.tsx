@@ -19,8 +19,7 @@ export function McpPage() {
         <ol className={styles.steps}>
           <li>
             Créez un jeton ci-dessus et exportez-le dans{' '}
-            <span className={styles.mono}>MNEMO_TOKEN</span> (jamais dans un fichier
-            versionné).
+            <span className={styles.mono}>MNEMO_TOKEN</span> (jamais dans un fichier versionné).
           </li>
           <li>
             Ajoutez le serveur avec la commande CLI, ou versionnez le fichier .mcp.json dans le
@@ -28,8 +27,7 @@ export function McpPage() {
           </li>
           <li>
             Dans une session, mentionnez un contexte avec{' '}
-            <span className={styles.mono}>@mnemo:context://…</span> ou laissez Claude le
-            chercher.
+            <span className={styles.mono}>@mnemo:context://…</span> ou laissez Claude le chercher.
           </li>
         </ol>
       </div>

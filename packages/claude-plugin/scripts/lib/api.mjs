@@ -120,7 +120,6 @@ export function apiFailure(result, specific = {}) {
   }
   const known = result.code === null ? undefined : specific[result.code]
   if (known !== undefined) return known
-  if (result.code === 'UNAUTHORIZED')
-    return 'Jeton Mnémosyne refusé : vérifier MNEMO_TOKEN.'
+  if (result.code === 'UNAUTHORIZED') return 'Jeton Mnémosyne refusé : vérifier MNEMO_TOKEN.'
   return `Erreur Mnémosyne (${result.status} ${result.code ?? ''}) : ${result.message}`
 }

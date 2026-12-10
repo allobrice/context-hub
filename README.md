@@ -35,7 +35,7 @@ sessions ouvrières après validation humaine.
 
 ## À quoi ça sert
 
-| Problème                                                                                               | Réponse de Mnémosyne                                                                                                               |
+| Problème                                                                                               | Réponse de Mnémosyne                                                                                                                 |
 | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Les conventions d'équipe sont recopiées dans chaque repo ou chaque prompt, et divergent avec le temps. | Un contexte est écrit **une fois**, publié, puis lu par toutes les sessions Claude Code via MCP.                                     |
 | Un contexte modifié change le comportement de l'agent sans qu'on le sache.                             | Chaque publication crée une **version immuable** ; on peut figer une version (`…@4`).                                                |
@@ -181,8 +181,8 @@ vivant ne disparaît** (une mission à valider, prête ou en cours, le journal d
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `apps/web`               | UI React. Deux sources de données : `memory` (fixtures, sans serveur) ou `http` (API du serveur). Couches `ui → application → domain` et `infrastructure → application`. |
 | `apps/server`            | Serveur Node (Hono) : API REST `/api`, serveur MCP `/mcp`, persistance Postgres (Drizzle), maintenance horaire des workspaces et des missions.                           |
-| `packages/domain`        | `@mnemo/domain` : types, schémas zod et règles métier pures (scan, versions, claims, digest…), fixtures de démo. Seule dépendance : `zod`.                         |
-| `packages/claude-plugin` | Plugin Claude Code `mnemo` : JavaScript ESM sans aucune dépendance, exécuté par `node` dans les repos des utilisateurs.                                            |
+| `packages/domain`        | `@mnemo/domain` : types, schémas zod et règles métier pures (scan, versions, claims, digest…), fixtures de démo. Seule dépendance : `zod`.                               |
+| `packages/claude-plugin` | Plugin Claude Code `mnemo` : JavaScript ESM sans aucune dépendance, exécuté par `node` dans les repos des utilisateurs.                                                  |
 | `design-kit/`            | Référence de design en lecture seule : `SPEC.md` (source de vérité), 39 maquettes PNG et HTML, tokens.                                                                   |
 
 Règles :
@@ -322,13 +322,13 @@ par défaut.
 Copié de `.env.example`, ignoré par git. Lu par `docker compose`, et par les scripts du serveur lancés
 depuis l'hôte (`pnpm dev`, `db:*`).
 
-| Variable                     | Défaut               | Rôle                                                                          |
-| ---------------------------- | -------------------- | ----------------------------------------------------------------------------- |
-| `POSTGRES_PASSWORD`          | (obligatoire)        | Mot de passe Postgres. Sans caractère spécial d'URL (`openssl rand -hex 24`). |
-| `POSTGRES_USER`              | `mnemo`        | Utilisateur Postgres.                                                         |
-| `POSTGRES_DB`                | `mnemo`        | Base Postgres.                                                                |
-| `POSTGRES_PORT`              | `5432`               | Port publié sur `127.0.0.1` de l'hôte.                                        |
-| `DATABASE_URL`               | (obligatoire)        | Base vue depuis l'hôte (`…@127.0.0.1:5432/…`), pour les scripts `pnpm`.       |
+| Variable               | Défaut               | Rôle                                                                          |
+| ---------------------- | -------------------- | ----------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`    | (obligatoire)        | Mot de passe Postgres. Sans caractère spécial d'URL (`openssl rand -hex 24`). |
+| `POSTGRES_USER`        | `mnemo`              | Utilisateur Postgres.                                                         |
+| `POSTGRES_DB`          | `mnemo`              | Base Postgres.                                                                |
+| `POSTGRES_PORT`        | `5432`               | Port publié sur `127.0.0.1` de l'hôte.                                        |
+| `DATABASE_URL`         | (obligatoire)        | Base vue depuis l'hôte (`…@127.0.0.1:5432/…`), pour les scripts `pnpm`.       |
 | `MNEMO_WEB_PORT`       | `8080`               | Port de l'UI conteneurisée (et origine autorisée par le serveur).             |
 | `MNEMO_WORKSPACE_NAME` | `Espace AlloVoisins` | Nom de l'espace affiché dans l'UI.                                            |
 
@@ -337,38 +337,38 @@ depuis l'hôte (`pnpm dev`, `db:*`).
 > Hors conteneur, le serveur lit le `.env` racine puis `apps/server/.env.local` (qui l'emporte). Dans le
 > conteneur, `docker-compose.yml` fournit ces variables.
 
-| Variable                                                           | Défaut                  | Rôle                                                                                                      |
-| ------------------------------------------------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                     | (obligatoire)           | Base Postgres (`postgres://utilisateur:mot-de-passe@hôte:port/base`).                                     |
-| `MNEMO_HOST`                                                 | `127.0.0.1`             | Interface d'écoute (locale uniquement par défaut).                                                        |
-| `MNEMO_PORT`                                                 | `8787`                  | Port HTTP.                                                                                                |
-| `MNEMO_WEB_ORIGIN`                                           | `http://localhost:5173` | Seule origine autorisée par CORS sur `/api`. `https://` obligatoire hors de la machine locale.            |
-| `MNEMO_WORKSPACE_NAME`                                       | `Espace AlloVoisins`    | Nom de l'espace affiché dans l'UI.                                                                        |
-| `MNEMO_ALLOWED_HOSTS`                                        | hôte du front           | Hôtes acceptés dans le header `Host` sur `/api` et `/mcp` (DNS rebinding). Local : noms loopback.         |
-| `MNEMO_GITHUB_CLIENT_ID`, `MNEMO_GITHUB_CLIENT_SECRET` | (aucun)                 | GitHub App de connexion de l'UI. Avec `MNEMO_GITHUB_ORG` et `MNEMO_ENCRYPTION_KEY`.           |
-| `MNEMO_GITHUB_ORG`                                           | (aucun)                 | Org dont il faut être membre actif (ex. `AlloVoisins`).                                                   |
-| `MNEMO_GITHUB_TEAM`                                          | (aucun)                 | Slug d'une team de l'org pour restreindre l'accès (facultatif).                                           |
-| `MNEMO_GITHUB_LINKS`                                         | (vide)                  | Comptes existants à rattacher au premier login : `brice=allobrice,…` (identifiant=login GitHub).          |
-| `MNEMO_ENCRYPTION_KEY`                                       | (aucun)                 | Clé AES-256 des refresh tokens GitHub stockés (`openssl rand -base64 32`), hors base et hors sauvegardes. |
-| `MNEMO_AUTH_DEV_LOGIN`                                       | (vide)                  | `1` : connexion de dev sans GitHub (`POST /api/auth/dev-login`), refusée hors front http loopback.        |
-| `MNEMO_ENCRYPTION_KEY_PREVIOUS`                              | (aucun)                 | Rotation : anciennes clés (base64, virgules), en lecture seule le temps du rechiffrement.                 |
-| `…_FILE`                                                           | (aucun)                 | Secret lu dans un fichier : `MNEMO_GITHUB_CLIENT_SECRET`, `MNEMO_ENCRYPTION_KEY(_PREVIOUS)`.  |
-| `MNEMO_DATABASE_PASSWORD_FILE`                               | (aucun)                 | Mot de passe de `DATABASE_URL` lu dans un fichier (l'URL n'en porte alors pas).                           |
+| Variable                                               | Défaut                  | Rôle                                                                                                      |
+| ------------------------------------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                         | (obligatoire)           | Base Postgres (`postgres://utilisateur:mot-de-passe@hôte:port/base`).                                     |
+| `MNEMO_HOST`                                           | `127.0.0.1`             | Interface d'écoute (locale uniquement par défaut).                                                        |
+| `MNEMO_PORT`                                           | `8787`                  | Port HTTP.                                                                                                |
+| `MNEMO_WEB_ORIGIN`                                     | `http://localhost:5173` | Seule origine autorisée par CORS sur `/api`. `https://` obligatoire hors de la machine locale.            |
+| `MNEMO_WORKSPACE_NAME`                                 | `Espace AlloVoisins`    | Nom de l'espace affiché dans l'UI.                                                                        |
+| `MNEMO_ALLOWED_HOSTS`                                  | hôte du front           | Hôtes acceptés dans le header `Host` sur `/api` et `/mcp` (DNS rebinding). Local : noms loopback.         |
+| `MNEMO_GITHUB_CLIENT_ID`, `MNEMO_GITHUB_CLIENT_SECRET` | (aucun)                 | GitHub App de connexion de l'UI. Avec `MNEMO_GITHUB_ORG` et `MNEMO_ENCRYPTION_KEY`.                       |
+| `MNEMO_GITHUB_ORG`                                     | (aucun)                 | Org dont il faut être membre actif (ex. `AlloVoisins`).                                                   |
+| `MNEMO_GITHUB_TEAM`                                    | (aucun)                 | Slug d'une team de l'org pour restreindre l'accès (facultatif).                                           |
+| `MNEMO_GITHUB_LINKS`                                   | (vide)                  | Comptes existants à rattacher au premier login : `brice=allobrice,…` (identifiant=login GitHub).          |
+| `MNEMO_ENCRYPTION_KEY`                                 | (aucun)                 | Clé AES-256 des refresh tokens GitHub stockés (`openssl rand -base64 32`), hors base et hors sauvegardes. |
+| `MNEMO_AUTH_DEV_LOGIN`                                 | (vide)                  | `1` : connexion de dev sans GitHub (`POST /api/auth/dev-login`), refusée hors front http loopback.        |
+| `MNEMO_ENCRYPTION_KEY_PREVIOUS`                        | (aucun)                 | Rotation : anciennes clés (base64, virgules), en lecture seule le temps du rechiffrement.                 |
+| `…_FILE`                                               | (aucun)                 | Secret lu dans un fichier : `MNEMO_GITHUB_CLIENT_SECRET`, `MNEMO_ENCRYPTION_KEY(_PREVIOUS)`.              |
+| `MNEMO_DATABASE_PASSWORD_FILE`                         | (aucun)                 | Mot de passe de `DATABASE_URL` lu dans un fichier (l'URL n'en porte alors pas).                           |
 
 ### Front : `apps/web/.env.local`
 
-| Variable                 | Défaut                  | Rôle                                                                           |
-| ------------------------ | ----------------------- | ------------------------------------------------------------------------------ |
-| `VITE_DATA_SOURCE`       | `memory`                | `memory` (fixtures, `?mock=*`) ou `http` (API du serveur via le proxy `/api`). |
-| `VITE_MCP_URL`           | (placeholder `[HÔTE]`)  | URL du serveur MCP affichée dans « Utiliser dans Claude Code ».                |
+| Variable           | Défaut                  | Rôle                                                                           |
+| ------------------ | ----------------------- | ------------------------------------------------------------------------------ |
+| `VITE_DATA_SOURCE` | `memory`                | `memory` (fixtures, `?mock=*`) ou `http` (API du serveur via le proxy `/api`). |
+| `VITE_MCP_URL`     | (placeholder `[HÔTE]`)  | URL du serveur MCP affichée dans « Utiliser dans Claude Code ».                |
 | `MNEMO_API_TARGET` | `http://127.0.0.1:8787` | Cible du proxy `/api`.                                                         |
 
 Vite ne lit ces variables qu'au démarrage : relancer `pnpm dev` après une modification.
 
 ### Claude Code et plugin : variables du shell
 
-| Variable                | Défaut                  | Rôle                                                                                    |
-| ----------------------- | ----------------------- | --------------------------------------------------------------------------------------- |
+| Variable          | Défaut                  | Rôle                                                                                    |
+| ----------------- | ----------------------- | --------------------------------------------------------------------------------------- |
 | `MNEMO_TOKEN`     | (aucun)                 | Jeton d'API envoyé en `Authorization: Bearer` par le serveur MCP et les hooks.          |
 | `MNEMO_URL`       | `http://127.0.0.1:8787` | URL du serveur, sans `/mcp`.                                                            |
 | `MNEMO_FAIL_MODE` | `open`                  | Serveur injoignable lors d'une écriture : `open` avertit sans bloquer, `closed` bloque. |
@@ -387,11 +387,11 @@ export MNEMO_TOKEN=mnemo_…
 La connexion se fait **une fois pour toutes** : Claude Code relit sa configuration MCP à chaque
 démarrage. Trois façons de la déclarer :
 
-| Méthode                            | Portée                              | Jeton                                 | Apporte                                |
-| ---------------------------------- | ----------------------------------- | ------------------------------------- | -------------------------------------- |
-| **Plugin `mnemo`** (conseil) | toutes les sessions, tous les repos | lu dans l'environnement, jamais écrit | MCP, commandes `/mnemo:*`, hooks |
-| `.mcp.json` de projet              | un repo (à recopier dans chacun)    | lu dans l'environnement, jamais écrit | MCP seul                               |
-| `claude mcp add --scope user`      | toutes les sessions, tous les repos | écrit en clair dans `~/.claude.json`  | MCP seul                               |
+| Méthode                       | Portée                              | Jeton                                 | Apporte                          |
+| ----------------------------- | ----------------------------------- | ------------------------------------- | -------------------------------- |
+| **Plugin `mnemo`** (conseil)  | toutes les sessions, tous les repos | lu dans l'environnement, jamais écrit | MCP, commandes `/mnemo:*`, hooks |
+| `.mcp.json` de projet         | un repo (à recopier dans chacun)    | lu dans l'environnement, jamais écrit | MCP seul                         |
+| `claude mcp add --scope user` | toutes les sessions, tous les repos | écrit en clair dans `~/.claude.json`  | MCP seul                         |
 
 **Recommandation : le plugin** (voir [Workspaces (plugin)](#workspaces-plugin)). Une seule
 installation, rien à refaire quand le jeton change, et toute la surface d'un coup. Le `.mcp.json`
@@ -507,13 +507,13 @@ Postgres 18 via Drizzle (`drizzle-orm/node-postgres`), dans le service `db` du `
 (volume nommé `mnemo_pgdata`, collation `C.UTF-8`, port publié sur `127.0.0.1:5432`).
 
 | Commande (préfixe `pnpm --filter @mnemo/server`) | Rôle                                                                                                                                                                                       |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `db:init`                                              | Migre puis prépare une base **vide** et affiche un jeton. Refuse une base qui contient déjà des données.                                                                                   |
-| `db:seed`                                              | Migre puis charge les données de démo des maquettes et affiche un jeton. Base vide uniquement.                                                                                             |
-| `db:token`                                             | Émet un **nouveau** jeton pour un utilisateur d'une base existante (`--user`, défaut `brice` ; `--label` ; `--expires 90d` ou `never`, défaut `never`). Les autres jetons restent valides. |
-| `db:migrate`                                           | Applique les migrations (`apps/server/drizzle/`).                                                                                                                                          |
-| `db:generate`                                          | Génère une migration après modification du schéma Drizzle.                                                                                                                                 |
-| `db:import-sqlite`                                     | Importe une base SQLite de Mnémosyne (voir [Migrer depuis SQLite](#migrer-depuis-sqlite)).                                                                                               |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `db:init`                                        | Migre puis prépare une base **vide** et affiche un jeton. Refuse une base qui contient déjà des données.                                                                                   |
+| `db:seed`                                        | Migre puis charge les données de démo des maquettes et affiche un jeton. Base vide uniquement.                                                                                             |
+| `db:token`                                       | Émet un **nouveau** jeton pour un utilisateur d'une base existante (`--user`, défaut `brice` ; `--label` ; `--expires 90d` ou `never`, défaut `never`). Les autres jetons restent valides. |
+| `db:migrate`                                     | Applique les migrations (`apps/server/drizzle/`).                                                                                                                                          |
+| `db:generate`                                    | Génère une migration après modification du schéma Drizzle.                                                                                                                                 |
+| `db:import-sqlite`                               | Importe une base SQLite de Mnémosyne (voir [Migrer depuis SQLite](#migrer-depuis-sqlite)).                                                                                                 |
 
 - Ces scripts visent `DATABASE_URL` (le `.env` racine). Dans le conteneur du serveur :
   `docker compose exec server node --import tsx src/infrastructure/db/cli/<init|seed|token|migrate>.ts`.

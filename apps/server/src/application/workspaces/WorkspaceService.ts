@@ -18,11 +18,7 @@ import {
   WorkspaceNotFoundError,
   WorkspaceRuleError,
 } from '@mnemo/domain/shared/errors.ts'
-import {
-  isSameSession,
-  isSessionActive,
-  UI_SESSION_LABEL,
-} from '@mnemo/domain/sessions/session.ts'
+import { isSameSession, isSessionActive, UI_SESSION_LABEL } from '@mnemo/domain/sessions/session.ts'
 import { normalizeRepoPath } from '@mnemo/domain/shared/repo.ts'
 import { deriveWorkspaceStatus } from '@mnemo/domain/workspaces/activity.ts'
 import { claimCovers, normalizeArea } from '@mnemo/domain/workspaces/claims.ts'

@@ -8,10 +8,7 @@
  * Un acteur (session ou humain) qui n'est pas membre du workspace n'y écrit que la ligne d'état :
  * son texte libre (raison, livrables) n'atteint pas un journal injecté dans le contexte des membres.
  */
-import {
-  missionJournalLine,
-  type MissionJournalSubject,
-} from '@mnemo/domain/missions/journal.ts'
+import { missionJournalLine, type MissionJournalSubject } from '@mnemo/domain/missions/journal.ts'
 import type { MissionEvent, MissionEventActor } from '@mnemo/domain/missions/types.ts'
 import { WorkspaceClosedError } from '@mnemo/domain/shared/errors.ts'
 

@@ -1,10 +1,6 @@
 /** Support de test des Missions : données d'une nouvelle mission, sessions et horloge. */
 import { createMission, type NewMission } from '@mnemo/domain/missions/lifecycle.ts'
-import type {
-  DraftMission,
-  MissionEvent,
-  ReadyMission,
-} from '@mnemo/domain/missions/types.ts'
+import type { DraftMission, MissionEvent, ReadyMission } from '@mnemo/domain/missions/types.ts'
 import type { SessionRef } from '@mnemo/domain/sessions/session.ts'
 
 export const MISSION_NOW = new Date('2026-11-25T10:00:00.000Z')

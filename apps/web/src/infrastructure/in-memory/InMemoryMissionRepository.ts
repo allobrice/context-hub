@@ -10,21 +10,14 @@ import {
   MissionTransitionError,
 } from '@mnemo/domain/missions/errors.ts'
 import { countStatuses, toFilterCounts } from '@mnemo/domain/missions/counts.ts'
-import {
-  pendingPrerequisites,
-  reviewDependencies,
-} from '@mnemo/domain/missions/dependencies.ts'
+import { pendingPrerequisites, reviewDependencies } from '@mnemo/domain/missions/dependencies.ts'
 import {
   applyEdit,
   createMission,
   transition,
   type MissionCommand,
 } from '@mnemo/domain/missions/lifecycle.ts'
-import {
-  redactReason,
-  reviewMission,
-  reviewWorkspaceLink,
-} from '@mnemo/domain/missions/review.ts'
+import { redactReason, reviewMission, reviewWorkspaceLink } from '@mnemo/domain/missions/review.ts'
 import {
   MISSION_FILTER_STATUSES,
   toMissionSummary,

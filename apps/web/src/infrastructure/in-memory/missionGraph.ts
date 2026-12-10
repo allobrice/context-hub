@@ -2,10 +2,7 @@
  * Faits que le serveur lit sous verrou autour d'une mission (prérequis, dépendantes), lus ici dans
  * l'état en mémoire. Les règles (attente, revue des dépendances, cycle de vie) restent au domaine.
  */
-import type {
-  FoundDependency,
-  MissionPrerequisite,
-} from '@mnemo/domain/missions/dependencies.ts'
+import type { FoundDependency, MissionPrerequisite } from '@mnemo/domain/missions/dependencies.ts'
 
 import type { InMemoryState, MissionRecord } from './InMemoryStore.ts'
 

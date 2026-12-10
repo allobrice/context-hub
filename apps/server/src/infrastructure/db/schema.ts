@@ -19,11 +19,7 @@ import {
 } from 'drizzle-orm/pg-core'
 
 import { SCOPE_KINDS } from '@mnemo/domain/context/types.ts'
-import {
-  MISSION_EVENT_TYPES,
-  MISSION_STATUSES,
-  PRIORITIES,
-} from '@mnemo/domain/missions/types.ts'
+import { MISSION_EVENT_TYPES, MISSION_STATUSES, PRIORITIES } from '@mnemo/domain/missions/types.ts'
 
 import { API_TOKEN_SCOPES } from '../../application/auth/apiToken.ts'
 

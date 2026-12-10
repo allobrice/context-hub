@@ -1,7 +1,4 @@
-import {
-  COLLECTION_FIXTURES,
-  type CollectionRecord,
-} from '@mnemo/domain/fixtures/collections.ts'
+import { COLLECTION_FIXTURES, type CollectionRecord } from '@mnemo/domain/fixtures/collections.ts'
 import { CONTEXT_FIXTURES, type ContextRecord } from '@mnemo/domain/fixtures/contexts.ts'
 import { MISSION_FIXTURES } from '@mnemo/domain/fixtures/missions.ts'
 import { TAG_FIXTURES, type TagRecord } from '@mnemo/domain/fixtures/tags.ts'

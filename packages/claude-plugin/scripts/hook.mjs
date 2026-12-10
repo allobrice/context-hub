@@ -57,8 +57,7 @@ async function main() {
     const reason = error instanceof Error ? error.name : 'inconnue'
     // Configuration illisible : le mode de panne est relu tel quel dans l'environnement.
     const failMode =
-      config?.failMode ??
-      (process.env.MNEMO_FAIL_MODE?.trim() === 'closed' ? 'closed' : 'open')
+      config?.failMode ?? (process.env.MNEMO_FAIL_MODE?.trim() === 'closed' ? 'closed' : 'open')
     if (event === 'Stop') {
       // Fin de tour : une panne du plugin laisse la session s'arrêter, sans message.
       return
@@ -74,9 +73,7 @@ async function main() {
         }),
       )
     } else {
-      process.stdout.write(
-        JSON.stringify({ systemMessage: `mnemo : erreur du hook (${reason}).` }),
-      )
+      process.stdout.write(JSON.stringify({ systemMessage: `mnemo : erreur du hook (${reason}).` }))
     }
   }
 }
