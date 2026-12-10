@@ -370,10 +370,14 @@ describe('Missions : bloc Origine', () => {
       const dialog = await screen.findByRole('alertdialog')
       const readsBeforePurge = batchRead.mock.calls.length
       await userEvent.click(within(dialog).getByRole('button', { name: 'Supprimer le lot' }))
+      // Les deux dans le même waitFor : RouterProvider rend ses changements d'état dans une
+      // transition React, l'URL du routeur peut donc précéder le DOM (machine chargée).
       await waitFor(() => {
         expect(location().search).not.toContain('batch=')
+        expect(
+          screen.queryByRole('region', { name: 'Origine des missions' }),
+        ).not.toBeInTheDocument()
       })
-      expect(screen.queryByRole('region', { name: 'Origine des missions' })).not.toBeInTheDocument()
       // Aucune relecture du lot purgé après la purge (le 404 démonterait le bloc trop tôt).
       await new Promise((resolve) => setTimeout(resolve, 50))
       expect(batchRead).toHaveBeenCalledTimes(readsBeforePurge)
