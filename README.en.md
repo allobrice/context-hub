@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/brand/mark-rays-dark.svg">
+  <img src="apps/web/public/brand/mark-rays-light.svg" alt="" width="48" height="48">
+</picture>
+
 # Mnémosyne
 
 [Français](README.md) | **English**
