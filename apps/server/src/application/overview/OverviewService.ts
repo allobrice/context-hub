@@ -5,7 +5,7 @@ import type { ContextStore } from '../ports/ContextStore.ts'
 import type { MissionService } from '../missions/MissionService.ts'
 import type { WorkspaceService } from '../workspaces/WorkspaceService.ts'
 import type { TaxonomyStore } from '../ports/TaxonomyStore.ts'
-import type { User } from '../viewer.ts'
+import type { User, Viewer } from '../viewer.ts'
 
 export interface WorkspaceOverview {
   readonly workspaceName: string
@@ -31,8 +31,7 @@ export class OverviewService {
     private readonly missions: MissionService,
   ) {}
 
-  async overview(user: User): Promise<WorkspaceOverview> {
-    const viewer = { userId: user.id }
+  async overview(user: User, viewer: Viewer): Promise<WorkspaceOverview> {
     const [scopeCounts, contextCount, collections, tags, workspaces, missionTodoCount] =
       await Promise.all([
         this.contexts.countByScope(viewer),

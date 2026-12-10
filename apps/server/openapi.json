@@ -717,7 +717,8 @@
                     "repo-required",
                     "personal-scope-forbidden",
                     "secret-in-metadata",
-                    "suspicious-prompt"
+                    "suspicious-prompt",
+                    "repo-forbidden"
                   ]
                 }
               },
@@ -3064,7 +3065,8 @@
                     "dependency-outside-batch",
                     "dependency-closed",
                     "dependency-outside-scope",
-                    "personal-in-workspace"
+                    "personal-in-workspace",
+                    "repo-forbidden"
                   ]
                 }
               },

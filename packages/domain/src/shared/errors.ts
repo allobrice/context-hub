@@ -80,6 +80,8 @@ export type DraftRejection =
   | 'secret-in-metadata'
   /** Instruction suspecte non justifiée dans un contexte publié comme prompt MCP (SPEC §8.5). */
   | 'suspicious-prompt'
+  /** Repo vérifiable (org de l'instance) auquel GitHub ne donne pas accès à l'auteur. */
+  | 'repo-forbidden'
 
 export const DRAFT_REJECTIONS = [
   'secret-detected',
@@ -93,6 +95,7 @@ export const DRAFT_REJECTIONS = [
   'personal-scope-forbidden',
   'secret-in-metadata',
   'suspicious-prompt',
+  'repo-forbidden',
 ] as const satisfies readonly DraftRejection[]
 
 export class DraftRejectedError extends DomainError {

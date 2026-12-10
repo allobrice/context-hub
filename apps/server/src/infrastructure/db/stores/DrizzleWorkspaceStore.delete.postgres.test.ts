@@ -7,7 +7,7 @@ import { eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
-import { toUserId } from '../../../application/viewer.ts'
+import { toUserId, unrestrictedViewer } from '../../../application/viewer.ts'
 import {
   createPostgresDatabase,
   type PostgresDatabase,
@@ -18,7 +18,7 @@ import { missions, users, workspaceEntries, workspaces } from '../schema.ts'
 import { DrizzleMissionStore } from './DrizzleMissionStore.ts'
 import { DrizzleWorkspaceStore } from './DrizzleWorkspaceStore.ts'
 
-const VIEWER = { userId: toUserId('brice') }
+const VIEWER = unrestrictedViewer(toUserId('brice'))
 const WORKSPACE = 'ws-ferme'
 
 let database: PostgresDatabase

@@ -52,6 +52,31 @@ function fakeGitHub(
   app.get('/orgs/:org/teams/:team/memberships/:user', (c) =>
     options.teamState === null ? c.json({}, 404) : c.json({ state: options.teamState ?? 'active' }),
   )
+  // Deux installations ; 150 repos dans celle de l'org (deux pages de 100), un chez allobrice.
+  const orgRepos = Array.from({ length: 150 }, (_, index) => ({
+    full_name: `AlloVoisins/repo-${String(index)}`,
+  }))
+  const page = <T>(items: readonly T[], query: (key: string) => string | undefined) => {
+    const size = Number(query('per_page') ?? '30')
+    const number = Number(query('page') ?? '1')
+    return items.slice((number - 1) * size, number * size)
+  }
+  app.get('/user/installations', (c) =>
+    c.json({
+      total_count: 2,
+      installations: page(
+        [
+          { id: 1, account: { login: 'AlloVoisins' } },
+          { id: 2, account: { login: 'allobrice' } },
+        ],
+        (key) => c.req.query(key),
+      ),
+    }),
+  )
+  app.get('/user/installations/:id/repositories', (c) => {
+    const all = c.req.param('id') === '1' ? orgRepos : [{ full_name: 'allobrice/context-hub' }]
+    return c.json({ total_count: all.length, repositories: page(all, (key) => c.req.query(key)) })
+  })
   const fetchImpl: typeof fetch = (input, init) =>
     Promise.resolve(app.request(new Request(input, init)))
   return { provider: new GitHubIdentityProvider(config, fetchImpl), tokenRequests, apiRequests }
@@ -136,5 +161,20 @@ describe('GitHubIdentityProvider', () => {
       '/orgs/AlloVoisins/teams/dev/memberships/Lea-Dev',
     ])
     expect(await fakeGitHub(withTeam).provider.isAllowed('ghu_access', 'Lea-Dev')).toBe(true)
+  })
+
+  it('liste les repos accessibles de toutes les installations, pages comprises', async () => {
+    const github = fakeGitHub()
+    const access = await github.provider.listRepoAccess('ghu_access')
+    expect(access.owners).toEqual(['AlloVoisins', 'allobrice'])
+    expect(access.repos).toHaveLength(151)
+    expect(access.repos).toContain('AlloVoisins/repo-149')
+    expect(access.repos).toContain('allobrice/context-hub')
+    expect(
+      github.apiRequests.filter((request) => request.path === '/user/installations/1/repositories'),
+    ).toHaveLength(2)
+    await expect(github.provider.listRepoAccess('ghu_other')).rejects.toBeInstanceOf(
+      IdentityRejectedError,
+    )
   })
 })

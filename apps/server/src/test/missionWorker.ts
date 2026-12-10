@@ -9,7 +9,7 @@ import {
 } from '@context-hub/domain/missions/dependencies.ts'
 
 import type { ApplyCommand } from '../application/ports/MissionStore.ts'
-import { toUserId } from '../application/viewer.ts'
+import { toUserId, unrestrictedViewer } from '../application/viewer.ts'
 import type { Db } from '../infrastructure/db/connection.ts'
 import { DrizzleMissionStore } from '../infrastructure/db/stores/DrizzleMissionStore.ts'
 import { serveConcurrentTask } from './concurrency/serveConcurrentTask.ts'
@@ -44,7 +44,7 @@ export interface MissionTaskResult {
   readonly rejection: string | null
 }
 
-const VIEWER = { userId: toUserId('brice') }
+const VIEWER = unrestrictedViewer(toUserId('brice'))
 
 function isAction(value: unknown): value is MissionAction {
   return ACTIONS.some((action) => action === value)

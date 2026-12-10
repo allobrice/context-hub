@@ -1,3 +1,4 @@
+import { canUseRepo } from '@context-hub/domain/access/repoAccess.ts'
 import {
   draftRejections,
   reviewPublication,
@@ -20,6 +21,7 @@ import {
   DraftRejectedError,
   TaxonomyRuleError,
   VersionConflictError,
+  type DraftRejection,
 } from '@context-hub/domain/shared/errors.ts'
 
 import { NoDraftError } from '../errors.ts'
@@ -72,6 +74,18 @@ function metadataOf(input: ContextDraftInput, current: boolean): ContextMetadata
     scope: input.scope,
     exposeAsPrompt: input.exposeAsPrompt ?? current,
   }
+}
+
+/** Contexte de projet : le repo doit être accessible à l'auteur (accès repo GitHub, PR 9). */
+function withRepoRejection(
+  reasons: readonly DraftRejection[],
+  input: ContextDraftInput,
+  viewer: Viewer,
+): readonly DraftRejection[] {
+  if (input.scope.kind !== 'project' || canUseRepo(viewer.repoAccess, input.scope.repo)) {
+    return reasons
+  }
+  return [...reasons, 'repo-forbidden']
 }
 
 function revisionOf(number: number, content: string, note: string, viewer: Viewer): RevisionWrite {
@@ -133,7 +147,11 @@ export class ContextService {
   async create(viewer: Viewer, rawInput: ContextDraftInput): Promise<ContextDetail> {
     const input = ownedBy(rawInput, viewer)
     await this.assertCollectionExists(input.collectionId)
-    const reasons = draftRejections(input, await this.draftCheck(input.slug, null, viewer))
+    const reasons = withRepoRejection(
+      draftRejections(input, await this.draftCheck(input.slug, null, viewer)),
+      input,
+      viewer,
+    )
     if (reasons.length > 0) throw new DraftRejectedError(reasons)
     const id = this.newId()
     await this.store.create({
@@ -156,7 +174,11 @@ export class ContextService {
     assertBaseVersion(current, baseVersion)
     const input = ownedBy(draft, viewer)
     await this.assertCollectionExists(input.collectionId)
-    const reasons = draftRejections(input, await this.draftCheck(input.slug, current, viewer))
+    const reasons = withRepoRejection(
+      draftRejections(input, await this.draftCheck(input.slug, current, viewer)),
+      input,
+      viewer,
+    )
     if (reasons.length > 0) throw new DraftRejectedError(reasons)
     await this.store.saveDraft({
       id,

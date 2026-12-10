@@ -2,7 +2,7 @@
  * Lecture et écriture des agrégats « contexte » partagées par les stores : visibilité, hydratation
  * (tags, versions, brouillon, lectures MCP), tags d'un contexte et réindexation plein texte.
  */
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, type SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, sql, type SQL } from 'drizzle-orm'
 
 import type { Context, ContextVersion } from '@context-hub/domain/context/types.ts'
 import { toContextId } from '@context-hub/domain/context/types.ts'
@@ -14,7 +14,7 @@ import type { Db } from '../connection.ts'
 import { isoDate } from '../dates.ts'
 import { contextDrafts, contexts, contextTags, contextVersions, mcpReads, tags } from '../schema.ts'
 import type { ContextSearchIndex } from '../search/ContextSearchIndex.ts'
-import { scopeColumns, scopeOf, visibleIn } from './scopeRecords.ts'
+import { repoVisibleIn, scopeColumns, scopeOf, visibleIn } from './scopeRecords.ts'
 import { userNamesIn } from './userRecords.ts'
 
 export type ContextRow = typeof contexts.$inferSelect
@@ -23,9 +23,15 @@ type DraftRow = typeof contextDrafts.$inferSelect
 
 const MCP_READS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 
-/** Portées : `personal` réservée à son propriétaire ; `team` et `project` visibles de tous. */
+/**
+ * Portées : `personal` réservée à son propriétaire ; `team` visible de tous ; `project` selon l'accès
+ * repo du viewer (créateur = auteur du contexte).
+ */
 export function visibleTo(viewer: Viewer): SQL {
-  return visibleIn({ kind: contexts.scopeKind, value: contexts.scopeValue }, viewer)
+  const scoped = visibleIn({ kind: contexts.scopeKind, value: contexts.scopeValue }, viewer)
+  if (viewer.repoAccess.kind === 'unrestricted') return scoped
+  const repo = repoVisibleIn(contexts.scopeValue, contexts.authorId, viewer)
+  return sql`(${scoped} and (${contexts.scopeKind} <> 'project' or ${repo}))`
 }
 
 function groupBy<T, K>(items: readonly T[], keyOf: (item: T) => K): Map<K, T[]> {
@@ -264,10 +270,13 @@ export async function lockAllContexts(tx: Db): Promise<void> {
 
 /** Portées appliquées aux métadonnées publiées : ce que voient les sessions MCP. */
 export function publishedVisibleTo(viewer: Viewer): SQL {
-  return visibleIn(
+  const scoped = visibleIn(
     { kind: contexts.publishedScopeKind, value: contexts.publishedScopeValue },
     viewer,
   )
+  if (viewer.repoAccess.kind === 'unrestricted') return scoped
+  const repo = repoVisibleIn(contexts.publishedScopeValue, contexts.authorId, viewer)
+  return sql`(${scoped} and (${contexts.publishedScopeKind} is distinct from 'project' or ${repo}))`
 }
 
 async function contentOf(db: Db, contextId: string, number: number | null): Promise<string | null> {

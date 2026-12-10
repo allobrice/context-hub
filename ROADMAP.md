@@ -68,4 +68,5 @@ Volontairement exclus de la v1 (mission « serveur + MCP + branchement de l'UI �
 - Les tags saisis dans un brouillon ne sont pas validés par `isValidTagName` (ils le sont par la taxonomie).
 - Un faux positif est identifié par `ligne + motif` : il couvre tous les secrets du même motif sur la même ligne.
 - Pas d'expiration des sessions MCP inactives (plafonds par utilisateur et global seulement).
+- **Accès repo GitHub** (filtrage des missions et contextes de projet) : un workspace reste visible de ses membres quels que soient ses repos (l'invitation vaut partage), y compris les titres de missions recopiés dans son journal ; les prérequis d'une mission visible sont affichés sans refiltrage (même lot, même portée) ; une session MCP 2025 (avec état) garde l'accès lu à son ouverture ; la révocation attend la revérification horaire.
 - Workspaces : un non-membre reçoit 403 `WORKSPACE_FORBIDDEN`, ce qui révèle qu'un slug de workspace existe (maquette 30, voulu par la SPEC).

@@ -1,16 +1,22 @@
 import { and, eq, gt, isNotNull, isNull, lt, or } from 'drizzle-orm'
+import { z } from 'zod'
 
 import type {
   GitHubLogin,
   MembershipCheck,
   NewApiToken,
+  StoredRepoAccess,
   UserAccount,
   UserStore,
 } from '../../../application/ports/UserStore.ts'
 import { toUserId, type User, type UserId } from '../../../application/viewer.ts'
+import { repoKey } from '@context-hub/domain/access/repoAccess.ts'
+
 import type { Db } from '../connection.ts'
 import { isoDate } from '../dates.ts'
-import { apiTokens, users } from '../schema.ts'
+import { apiTokens, userRepos, users } from '../schema.ts'
+
+const OwnersSchema = z.array(z.string())
 
 const accountColumns = {
   id: users.id,
@@ -128,6 +134,42 @@ export class DrizzleUserStore implements UserStore {
         ? []
         : [{ userId: toUserId(row.id), refreshTokenEnc: row.refreshTokenEnc }],
     )
+  }
+
+  async recordRepoAccess(
+    userId: UserId,
+    access: { readonly owners: readonly string[]; readonly repos: readonly string[] },
+    at: Date,
+  ): Promise<void> {
+    const owners = [...new Set(access.owners.map(repoKey))].sort()
+    const repos = [...new Set(access.repos.map(repoKey))]
+    await this.db.transaction(async (tx) => {
+      await tx.delete(userRepos).where(eq(userRepos.userId, userId))
+      if (repos.length > 0) {
+        await tx.insert(userRepos).values(repos.map((repo) => ({ userId, repo })))
+      }
+      await tx
+        .update(users)
+        .set({ repoOwners: JSON.stringify(owners), reposCheckedAt: isoDate(at) })
+        .where(eq(users.id, userId))
+    })
+  }
+
+  async findRepoAccess(userId: UserId): Promise<StoredRepoAccess> {
+    const [row] = await this.db
+      .select({ owners: users.repoOwners, checkedAt: users.reposCheckedAt })
+      .from(users)
+      .where(eq(users.id, userId))
+    if (row === undefined) return { owners: [], repos: [], checkedAt: null }
+    const repos = await this.db
+      .select({ repo: userRepos.repo })
+      .from(userRepos)
+      .where(eq(userRepos.userId, userId))
+    return {
+      owners: OwnersSchema.parse(JSON.parse(row.owners)),
+      repos: repos.map((entry) => entry.repo),
+      checkedAt: row.checkedAt === null ? null : new Date(row.checkedAt),
+    }
   }
 
   async recordMembership(userId: UserId, refreshTokenEnc: string | null, at: Date): Promise<void> {

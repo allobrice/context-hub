@@ -25,7 +25,7 @@ import type { WorkspaceEvents } from '../../application/ports/WorkspaceEvents.ts
 import type { MissionService } from '../../application/missions/MissionService.ts'
 import type { WorkspaceService } from '../../application/workspaces/WorkspaceService.ts'
 import { workspaceUri } from '@context-hub/domain/workspaces/types.ts'
-import { toUserId, type Viewer } from '../../application/viewer.ts'
+import type { Viewer } from '../../application/viewer.ts'
 import type { AppEnv } from '../http/env.ts'
 import { authenticate, bearerToken } from '../http/middleware/authenticate.ts'
 import { createContextHubMcpServer } from './contextHubServer.ts'
@@ -59,10 +59,16 @@ export interface McpMount {
   close(): Promise<void>
 }
 
-/** L'utilisateur authentifié voyage jusqu'aux handlers modernes par `authInfo.clientId`. */
+/**
+ * Viewer de chaque requête MCP (identité et accès repo), retrouvé par l'objet `authInfo` que le
+ * handler moderne reçoit tel quel : il ne vit que le temps de la requête.
+ */
+const requestViewers = new WeakMap<AuthInfo, Viewer>()
+
 function viewerOf(authInfo: AuthInfo | undefined): Viewer {
-  if (!authInfo) throw new Error('Requête MCP sans authentification')
-  return { userId: toUserId(authInfo.clientId) }
+  const viewer = authInfo === undefined ? undefined : requestViewers.get(authInfo)
+  if (viewer === undefined) throw new Error('Requête MCP sans authentification')
+  return viewer
 }
 
 export function mountMcp(app: OpenAPIHono<AppEnv>, deps: McpMountDependencies): McpMount {
@@ -104,6 +110,7 @@ export function mountMcp(app: OpenAPIHono<AppEnv>, deps: McpMountDependencies): 
       clientId: c.var.user.id,
       scopes: MCP_SCOPES,
     }
+    requestViewers.set(authInfo, c.var.viewer)
     const request = c.req.raw
     if (await isLegacyRequest(request, undefined, { maxRequestBodySize: MAX_MCP_BODY_BYTES }))
       return legacy.handle(request, c.var.viewer, authInfo)

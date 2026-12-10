@@ -82,6 +82,7 @@ const MISSION_RULE_MESSAGES: Readonly<Record<MissionRuleViolation, string>> = {
   'dependency-outside-scope': 'Un prérequis doit avoir la même portée que la mission.',
   'personal-in-workspace':
     'Une mission personnelle ne peut pas être rattachée à un workspace (ses membres la verraient).',
+  'repo-forbidden': 'GitHub ne vous donne pas accès à ce repo.',
 }
 
 const TRANSITION_MESSAGES: Readonly<Record<TransitionRejection, string>> = {

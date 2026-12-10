@@ -31,5 +31,7 @@ const healthRoute = createRoute({
 
 export function registerOverviewRoutes(app: OpenAPIHono<AppEnv>, overview: OverviewService): void {
   app.openapi(healthRoute, (c) => c.json({ status: 'ok' as const }, 200))
-  app.openapi(overviewRoute, async (c) => c.json(await overview.overview(c.var.user), 200))
+  app.openapi(overviewRoute, async (c) =>
+    c.json(await overview.overview(c.var.user, c.var.viewer), 200),
+  )
 }

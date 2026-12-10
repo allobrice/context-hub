@@ -65,6 +65,9 @@ describe('authenticate : canal', () => {
     app.use(authenticate(new AuthService(store, { now: () => new Date() })))
     app.get('/', (c) => c.json({ channel: c.var.channel, viewer: c.var.viewer }))
     const response = await app.request('/', { headers: { Authorization: 'Bearer chub_x' } })
-    expect(await response.json()).toEqual({ channel: 'agent', viewer: { userId: 'brice' } })
+    expect(await response.json()).toEqual({
+      channel: 'agent',
+      viewer: { userId: 'brice', repoAccess: { kind: 'unrestricted' } },
+    })
   })
 })

@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { toContextId, type ContextId } from '@context-hub/domain/context/types.ts'
 
 import { AuthService } from './application/auth/AuthService.ts'
+import { RepoAccessPolicy } from './application/auth/RepoAccessPolicy.ts'
 import { UiAuthService } from './application/auth/UiAuthService.ts'
 import { ContextService } from './application/contexts/ContextService.ts'
 import type { MaintenanceTask } from './application/maintenance.ts'
@@ -45,6 +46,11 @@ export interface UiAuthOptions {
   readonly cipher: Cipher | null
   readonly githubLinks: ReadonlyMap<string, UserId>
   readonly devLogin: boolean
+  /**
+   * Org GitHub de l'instance : active le filtrage par accès repo (PR 9). null : aucune restriction
+   * (poste local sans GitHub, CLI, tests).
+   */
+  readonly repoOrg: string | null
 }
 
 /** Défaut des CLI et des tests : ni GitHub ni connexion de dev, seul le Bearer authentifie. */
@@ -53,6 +59,7 @@ const NO_UI_AUTH: UiAuthOptions = {
   cipher: null,
   githubLinks: new Map(),
   devLogin: false,
+  repoOrg: null,
 }
 
 export interface CompositionOptions {
@@ -105,9 +112,20 @@ export function composeServer(db: Db, options: CompositionOptions) {
   const events = new InProcessContextEvents(onListenerError)
   const workspaceEvents = new InProcessWorkspaceEvents(onListenerError)
   const userStore = new DrizzleUserStore(db)
-  const auth = new AuthService(userStore, options.clock)
+  const uiAuthOptions = options.uiAuth ?? NO_UI_AUTH
+  const repoAccess =
+    uiAuthOptions.repoOrg === null
+      ? null
+      : new RepoAccessPolicy({
+          users: userStore,
+          clock: options.clock,
+          logger: options.logger,
+          org: uiAuthOptions.repoOrg,
+        })
+  const auth = new AuthService(userStore, options.clock, repoAccess)
   const uiAuth = new UiAuthService({
-    ...(options.uiAuth ?? NO_UI_AUTH),
+    ...uiAuthOptions,
+    repoAccess,
     users: userStore,
     sessions: new DrizzleUiSessionStore(db),
     clock: options.clock,

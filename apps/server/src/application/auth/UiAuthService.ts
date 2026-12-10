@@ -8,6 +8,7 @@ import type { UiSessionStore } from '../ports/UiSessionStore.ts'
 import type { UserStore } from '../ports/UserStore.ts'
 import { toUserId, type User, type UserId } from '../viewer.ts'
 import { safeReturnTo } from '@context-hub/domain/shared/returnTo.ts'
+import type { RepoAccessPolicy } from './RepoAccessPolicy.ts'
 
 const MINUTE_MS = 60 * 1000
 const HOUR_MS = 60 * MINUTE_MS
@@ -98,6 +99,8 @@ export interface UiAuthDependencies {
   readonly githubLinks: ReadonlyMap<string, UserId>
   /** Connexion de dev sans fournisseur (loopback uniquement, vérifié à la configuration). */
   readonly devLogin: boolean
+  /** Relit les repos accessibles au login et à chaque revérification ; requis avec `identity`. */
+  readonly repoAccess: Pick<RepoAccessPolicy, 'refresh'> | null
 }
 
 /** Sessions de l'UI : connexion GitHub, session cookie, jeton CSRF, revérification de l'org. */
@@ -170,6 +173,7 @@ export class UiAuthService {
         existing === null && linked !== undefined,
       )
       if (!recorded) throw this.refuse('account_conflict', { userId })
+      await this.deps.repoAccess?.refresh(identity, userId, tokens.accessToken)
       const session = await this.openSession(userId, input.meta)
       logger.info('auth.login', { userId, provider: 'github' })
       return { session, returnTo: input.pending.returnTo }
@@ -254,6 +258,7 @@ export class UiAuthService {
       if (await identity.isAllowed(tokens.accessToken, external.login)) {
         const next = tokens.refreshToken === null ? null : cipher.encrypt(tokens.refreshToken)
         await this.deps.users.recordMembership(userId, next, now)
+        await this.deps.repoAccess?.refresh(identity, userId, tokens.accessToken)
         return 'confirmed'
       }
     } catch (error) {

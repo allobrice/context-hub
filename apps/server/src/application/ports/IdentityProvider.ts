@@ -16,6 +16,14 @@ export interface ExternalIdentity {
   readonly name: string
 }
 
+/** Repos accessibles à l'utilisateur, tels que l'App les voit (installations). */
+export interface RepoAccessSnapshot {
+  /** Propriétaires où l'App est installée : l'accès à leurs repos est vérifiable. */
+  readonly owners: readonly string[]
+  /** Repos accessibles (`owner/name`) parmi ceux de ces installations. */
+  readonly repos: readonly string[]
+}
+
 /** Le fournisseur refuse un code ou un refresh token (expiré, révoqué, autorisation retirée). */
 export class IdentityRejectedError extends Error {
   constructor(readonly reason: string) {
@@ -42,4 +50,6 @@ export interface IdentityProvider {
   identify(accessToken: string): Promise<ExternalIdentity>
   /** Membre actif de l'org (et de la team si elle est configurée). @throws IdentityRejectedError */
   isAllowed(accessToken: string, login: string): Promise<boolean>
+  /** Repos accessibles à l'utilisateur via les installations de l'App. @throws IdentityRejectedError */
+  listRepoAccess(accessToken: string): Promise<RepoAccessSnapshot>
 }

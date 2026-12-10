@@ -19,6 +19,7 @@ beforeEach(async () => {
       cipher: testCipher(),
       githubLinks: new Map([['allobrice', toUserId('brice')]]),
       devLogin: true,
+      repoOrg: null,
     },
   })
 })
