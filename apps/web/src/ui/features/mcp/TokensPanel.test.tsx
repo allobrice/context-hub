@@ -27,14 +27,14 @@ describe('Connexion MCP : mes jetons d’agent', () => {
 
     const issued = await screen.findByRole('status', { name: 'Jeton créé' })
     expect(issued).toHaveTextContent('Jeton « Poste fixe » créé')
-    expect(within(issued).getByText(/^chub_demo-/)).toBeInTheDocument()
+    expect(within(issued).getByText(/^mnemo_demo-/)).toBeInTheDocument()
     const list = screen.getByRole('list', { name: 'Jetons' })
     await waitFor(() => {
       expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('sans expiration')
     })
 
     await user.click(screen.getByRole('button', { name: 'J’ai copié le jeton' }))
-    expect(screen.queryByText(/^chub_demo-/)).toBeNull()
+    expect(screen.queryByText(/^mnemo_demo-/)).toBeNull()
     expect(screen.getByLabelText('Nom du jeton')).toBeInTheDocument()
   })
 

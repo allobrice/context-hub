@@ -27,7 +27,7 @@ Prérequis : un serveur Context Hub qui tourne sur le port `8787` (`docker compo
 1. Exporter les variables dans le shell qui lance Claude Code (par exemple dans `~/.zshrc`) :
 
    ```sh
-   export MNEMO_TOKEN=chub_…          # obligatoire
+   export MNEMO_TOKEN=mnemo_…          # obligatoire
    export MNEMO_URL=http://127.0.0.1:8787   # défaut
    ```
 

@@ -6,7 +6,7 @@ import { hashApiToken } from '../../../application/auth/apiToken.ts'
 import { BRICE, createTestDatabase, type TestDatabase } from '../../../test/testDatabase.ts'
 import { seedEmptyWorkspace } from './seedDemoData.ts'
 
-const TOKEN = 'chub_empty-workspace-test-token-only'
+const TOKEN = 'mnemo_empty-workspace-test-token-only'
 
 let database: TestDatabase
 

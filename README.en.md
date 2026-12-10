@@ -274,7 +274,7 @@ on `127.0.0.1`.
    docker compose exec server node --import tsx src/infrastructure/db/cli/init.ts   # empty database
    ```
 
-   The command prints an **API token** (`chub_…`) **only once**: only its hash is stored.
+   The command prints an **API token** (`mnemo_…`) **only once**: only its hash is stored.
    Lost token: `docker compose exec server node --import tsx src/infrastructure/db/cli/token.ts`
    issues a new one without touching the data. Coming from a SQLite database? See
    [Migrating from SQLite](#migrating-from-sqlite) instead of this step.
@@ -382,7 +382,7 @@ only once, revocable at any time). Locally, `db:token` issues one too. Then expo
 that starts Claude Code (e.g. `~/.zshrc`), never in a versioned file:
 
 ```sh
-export MNEMO_TOKEN=chub_…
+export MNEMO_TOKEN=mnemo_…
 ```
 
 You connect **once and for all**: Claude Code reloads its MCP configuration on every start. There
@@ -637,7 +637,7 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs on every PR and every push t
 
 ## Security
 
-- **Tokens**: 256 random bits, `chub_` prefix. Only their sha-256 hash is stored. Every route
+- **Tokens**: 256 random bits, `mnemo_` prefix. Only their sha-256 hash is stored. Every route
   requires authentication (Bearer token or the UI's session cookie), except `/api/health` and
   sign-in.
 - **Human or agent**: an API token belongs to a Claude Code session. It cannot perform human actions

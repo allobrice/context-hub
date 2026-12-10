@@ -29,8 +29,8 @@ describe('LocalDraftStorage', () => {
   })
 
   it('ignore une donnée corrompue ou modifiée à la main', () => {
-    localStorage.setItem('context-hub:draft:x', '{pas du json')
-    localStorage.setItem('context-hub:draft:y', JSON.stringify({ ...draft, baseVersion: 'quatre' }))
+    localStorage.setItem('mnemo:draft:x', '{pas du json')
+    localStorage.setItem('mnemo:draft:y', JSON.stringify({ ...draft, baseVersion: 'quatre' }))
     const storage = new LocalDraftStorage()
     expect(storage.load('x')).toBeNull()
     expect(storage.load('y')).toBeNull()

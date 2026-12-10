@@ -1,7 +1,7 @@
 import type { DraftStorage, LocalDraft } from '../../application/ports/DraftStorage.ts'
 import type { ContextDraftInput } from '@mnemo/domain/context/editing.ts'
 
-const PREFIX = 'context-hub:draft:'
+const PREFIX = 'mnemo:draft:'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null

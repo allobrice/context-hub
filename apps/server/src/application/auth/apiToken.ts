@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 
 /** Préfixe des jetons Context Hub : repérable par les scanners de secrets (dont `scanContent`). */
-export const API_TOKEN_PREFIX = 'chub_'
+export const API_TOKEN_PREFIX = 'mnemo_'
 
 const TOKEN_BYTES = 32
 

@@ -272,7 +272,7 @@ que sur `127.0.0.1`.
    docker compose exec server node --import tsx src/infrastructure/db/cli/init.ts   # base vide
    ```
 
-   La commande affiche un **jeton d'API** (`chub_…`) **une seule fois** : seul son hash est stocké.
+   La commande affiche un **jeton d'API** (`mnemo_…`) **une seule fois** : seul son hash est stocké.
    Jeton perdu : `docker compose exec server node --import tsx src/infrastructure/db/cli/token.ts`
    en émet un nouveau, sans toucher aux données. Vous venez d'une base SQLite ? Voir
    [Migrer depuis SQLite](#migrer-depuis-sqlite) au lieu de cette étape.
@@ -381,7 +381,7 @@ affiché une seule fois, révocable à tout moment). En local, `db:token` en ém
 ensuite dans le shell qui lance Claude Code (ex. `~/.zshrc`), jamais dans un fichier versionné :
 
 ```sh
-export MNEMO_TOKEN=chub_…
+export MNEMO_TOKEN=mnemo_…
 ```
 
 La connexion se fait **une fois pour toutes** : Claude Code relit sa configuration MCP à chaque
@@ -635,7 +635,7 @@ La CI GitHub Actions (`.github/workflows/ci.yml`) lance sur chaque PR et chaque 
 
 ## Sécurité
 
-- **Jetons** : 256 bits aléatoires, préfixe `chub_`. Seul leur hash sha-256 est stocké. Toutes les
+- **Jetons** : 256 bits aléatoires, préfixe `mnemo_`. Seul leur hash sha-256 est stocké. Toutes les
   routes exigent une authentification (jeton Bearer ou session cookie de l'UI), sauf `/api/health`
   et la connexion.
 - **Humain ou agent** : un jeton d'API est celui d'une session Claude Code. Il ne fait pas les

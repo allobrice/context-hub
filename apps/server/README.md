@@ -30,7 +30,7 @@ Configuration : `DATABASE_URL` (obligatoire, dans le `.env` racine ou `apps/serv
 Le jeton se garde dans l'environnement, jamais dans un fichier versionné :
 
 ```sh
-export MNEMO_TOKEN=chub_…   # jeton affiché par db:seed
+export MNEMO_TOKEN=mnemo_…   # jeton affiché par db:seed
 ```
 
 ## Surface MCP
@@ -119,7 +119,7 @@ En session interactive, Claude Code recharge la liste des ressources quand il re
 npx @modelcontextprotocol/inspector   # Node ^22.23.4, ^24.22.1 ou >=26.12.1 requis par l'Inspector
 ```
 
-L'interface s'ouvre sur `http://127.0.0.1:6274`. Choisir le transport HTTP, l'URL `http://127.0.0.1:8787/mcp` et un header `Authorization: Bearer <jeton>`. L'interface web passe par le backend Node de l'Inspector, qui se connecte lui-même au serveur : la validation du Host et de l'Origin de `/mcp` l'accepte telle quelle. Le jeton qu'affiche l'Inspector au lancement protège sa propre API ; ce n'est pas le jeton Context Hub.
+L'interface s'ouvre sur `http://127.0.0.1:6274`. Choisir le transport HTTP, l'URL `http://127.0.0.1:8787/mcp` et un header `Authorization: Bearer <jeton>`. L'interface web passe par le backend Node de l'Inspector, qui se connecte lui-même au serveur : la validation du Host et de l'Origin de `/mcp` l'accepte telle quelle. Le jeton qu'affiche l'Inspector au lancement protège sa propre API ; ce n'est pas le jeton Mnémosyne.
 
 En ligne de commande :
 

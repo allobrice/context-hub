@@ -69,7 +69,7 @@ export class InMemoryTokenRepository implements TokenRepository {
       }
       this.tokens = [token, ...this.tokens]
       return {
-        token: `chub_demo-${String(this.sequence)}-non-utilisable-hors-de-la-demo`,
+        token: `mnemo_demo-${String(this.sequence)}-non-utilisable-hors-de-la-demo`,
         apiToken: { ...token, status: apiTokenStatus(token, now) },
       }
     })

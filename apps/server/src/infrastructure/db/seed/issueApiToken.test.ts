@@ -19,7 +19,7 @@ describe('issueApiToken', () => {
       label: 'Réémis',
       now: database.clock.now(),
     })
-    expect(issued?.token).toMatch(/^chub_[A-Za-z0-9_-]{43}$/)
+    expect(issued?.token).toMatch(/^mnemo_[A-Za-z0-9_-]{43}$/)
     const at = database.clock.now()
     expect(await database.users.authenticate(hashApiToken(issued?.token ?? ''), at)).toMatchObject({
       id: 'brice',

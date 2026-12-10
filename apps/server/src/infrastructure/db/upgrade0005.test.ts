@@ -32,7 +32,7 @@ afterEach(async () => {
 
 /** Copie des migrations arrêtée à `lastIdx` (journal tronqué). */
 async function migrationsUpTo(lastIdx: number): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'chub-migrations-'))
+  const dir = await mkdtemp(join(tmpdir(), 'mnemo-migrations-'))
   await cp(MIGRATIONS_FOLDER, dir, { recursive: true })
   const path = join(dir, 'meta', '_journal.json')
   const journal = journalSchema.parse(JSON.parse(await readFile(path, 'utf8')))
@@ -50,8 +50,8 @@ describe('migration 0005_auth_sessions', () => {
     await client.exec(`
       INSERT INTO users (id, name) VALUES ('brice', 'Brice'), ('camille', 'Camille');
       INSERT INTO api_tokens (token_hash, user_id, label, created_at)
-        VALUES ('${hashApiToken('chub_a')}', 'brice', 'A', '2026-01-01T00:00:00.000Z'),
-               ('${hashApiToken('chub_b')}', 'camille', 'B', '2026-01-01T00:00:00.000Z');
+        VALUES ('${hashApiToken('mnemo_a')}', 'brice', 'A', '2026-01-01T00:00:00.000Z'),
+               ('${hashApiToken('mnemo_b')}', 'camille', 'B', '2026-01-01T00:00:00.000Z');
     `)
 
     await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER })
@@ -61,7 +61,7 @@ describe('migration 0005_auth_sessions', () => {
     expect(rows.every((row) => row.expiresAt === null && row.revokedAt === null)).toBe(true)
     expect(new Set(rows.map((row) => row.id)).size).toBe(2)
     const store = new DrizzleUserStore(db)
-    expect(await store.authenticate(hashApiToken('chub_a'), new Date())).toMatchObject({
+    expect(await store.authenticate(hashApiToken('mnemo_a'), new Date())).toMatchObject({
       id: 'brice',
     })
     const sessions = await db.select().from(schema.uiSessions)

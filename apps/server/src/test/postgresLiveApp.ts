@@ -11,7 +11,7 @@ import { PgListenSource } from '../infrastructure/events/PgListenSource.ts'
 import { createPostgresDatabase } from './concurrency/postgresDatabase.ts'
 import { captureLogger, WEB_ORIGIN } from './testApp.ts'
 
-const TOKEN = 'chub_postgres-live-test-token-for-test-databases-only'
+const TOKEN = 'mnemo_postgres-live-test-token-for-test-databases-only'
 
 export interface PostgresLiveApp {
   /** Les vrais services de `composeServer` (même base que le flux SSE). */

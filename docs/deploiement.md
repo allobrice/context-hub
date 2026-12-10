@@ -211,7 +211,7 @@ deploy/backup/backup.sh` ; la vérification demande l'image locale
 | Secret de la GitHub App   | `github_client_secret`                | Usurpation de l'app (échange de codes)        | Deux secrets possibles côté GitHub          |
 | Clé de chiffrement        | `encryption_key`                      | Refresh tokens GitHub lisibles (avec un dump) | Ancienne clé en lecture, rechiffrement auto |
 | Identifiants acme-dns     | `/etc/context-hub/acmedns.json`       | Émission de certificats pour le sous-domaine  | Nouvel enregistrement acme-dns + CNAME      |
-| Jetons d'agent (`chub_…`) | base (hash seulement)                 | Accès agent au nom de son propriétaire        | Révocation dans l'UI, nouveau jeton         |
+| Jetons d'agent (`mnemo_…`) | base (hash seulement)                 | Accès agent au nom de son propriétaire        | Révocation dans l'UI, nouveau jeton         |
 | Sessions de l'UI          | base (hash seulement)                 | Session volée jusqu'à expiration (8 h / 7 j)  | Déconnexion forcée                          |
 
 Toutes les commandes se lancent depuis `/opt/context-hub`, avec :

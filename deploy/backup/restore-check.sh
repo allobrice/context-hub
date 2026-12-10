@@ -29,8 +29,8 @@ fi
 server_image=${MNEMO_SERVER_IMAGE:-context-hub-server:prod}
 
 id=$$
-network="chub-restore-check-$id"
-db="chub-restore-check-db-$id"
+network="mnemo-restore-check-$id"
+db="mnemo-restore-check-db-$id"
 cleanup() {
 	docker rm -f "$db" >/dev/null 2>&1 || true
 	docker network rm "$network" >/dev/null 2>&1 || true

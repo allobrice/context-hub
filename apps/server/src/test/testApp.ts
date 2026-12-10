@@ -24,7 +24,7 @@ import { createTestDatabase, TEST_TOKEN, type TestDatabase } from './testDatabas
 
 export const WEB_ORIGIN = 'http://localhost:5173'
 /** Jeton de Camille, créé par `createTestApp` : pour vérifier les portées entre utilisateurs. */
-export const CAMILLE_TOKEN = 'chub_camille-test-token-for-test-databases-only'
+export const CAMILLE_TOKEN = 'mnemo_camille-test-token-for-test-databases-only'
 
 export interface CapturedLog {
   readonly level: 'info' | 'error'

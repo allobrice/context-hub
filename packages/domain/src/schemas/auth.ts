@@ -6,7 +6,7 @@ import { z } from 'zod'
  */
 export const AuthChannelSchema = z.enum(['ui', 'agent']).meta({ id: 'AuthChannel' })
 
-/** Utilisateur courant et jeton anti-CSRF à renvoyer en `X-Chub-CSRF` sur les mutations. */
+/** Utilisateur courant et jeton anti-CSRF à renvoyer en `X-Mnemo-CSRF` sur les mutations. */
 export const AuthMeSchema = z
   .object({
     user: z.object({ id: z.string(), name: z.string() }),

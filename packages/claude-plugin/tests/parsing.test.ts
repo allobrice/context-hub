@@ -84,13 +84,13 @@ describe('utilitaires', () => {
     expect(
       readConfig({
         MNEMO_URL: 'https://hub.example/',
-        MNEMO_TOKEN: 'chub_x',
+        MNEMO_TOKEN: 'mnemo_x',
         MNEMO_FAIL_MODE: 'closed',
         MNEMO_REPO: 'allovoisins/front',
       }),
     ).toMatchObject({
       url: 'https://hub.example',
-      token: 'chub_x',
+      token: 'mnemo_x',
       failMode: 'closed',
       repoOverride: 'allovoisins/front',
     })

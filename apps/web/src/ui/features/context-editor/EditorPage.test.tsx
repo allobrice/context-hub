@@ -212,7 +212,7 @@ describe('Garde de navigation et copie locale', () => {
 
   it('propose de restaurer une copie locale plus récente', async () => {
     localStorage.setItem(
-      'context-hub:draft:ctx-nuxt-conventions',
+      'mnemo:draft:ctx-nuxt-conventions',
       JSON.stringify({
         draft: {
           title: 'Titre local',

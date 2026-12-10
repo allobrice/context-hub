@@ -30,7 +30,7 @@ describe('DrizzleUserStore', () => {
   })
 
   it('refuse un jeton inconnu', async () => {
-    expect(await database.users.authenticate(hashApiToken('chub_inconnu'), AT)).toBeNull()
+    expect(await database.users.authenticate(hashApiToken('mnemo_inconnu'), AT)).toBeNull()
   })
 
   it('ne stocke jamais le jeton en clair', async () => {

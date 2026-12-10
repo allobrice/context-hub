@@ -340,7 +340,7 @@ describe('MCP : protections HTTP', () => {
 
   it('exige un jeton Bearer valide (401)', async () => {
     expect((await post({})).status).toBe(401)
-    expect((await post({ Authorization: 'Bearer chub_inconnu' })).status).toBe(401)
+    expect((await post({ Authorization: 'Bearer mnemo_inconnu' })).status).toBe(401)
   })
 
   it('refuse un Host non autorisé (DNS rebinding) et une Origin étrangère (403)', async () => {

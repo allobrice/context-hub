@@ -3,7 +3,7 @@
 ;(function () {
   var theme = null
   try {
-    theme = localStorage.getItem('context-hub:theme')
+    theme = localStorage.getItem('mnemo:theme')
   } catch (e) {}
   if (theme !== 'light' && theme !== 'dark') {
     theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'

@@ -57,7 +57,7 @@ function mcpPing(token: string) {
 describe('jetons d’agent en libre-service', () => {
   it('émet un jeton utilisable tout de suite sur l’API et le MCP, 90 jours par défaut', async () => {
     const { token, apiToken } = await issue()
-    expect(token).toMatch(/^chub_[\w-]{43}$/)
+    expect(token).toMatch(/^mnemo_[\w-]{43}$/)
     expect(apiToken).toMatchObject({
       label: 'Portable',
       status: 'active',

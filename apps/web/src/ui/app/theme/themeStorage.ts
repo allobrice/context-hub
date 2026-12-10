@@ -1,7 +1,7 @@
 export type Theme = 'light' | 'dark'
 
 /** Même clé que le script inline d'index.html, qui applique le thème avant le premier rendu. */
-export const THEME_STORAGE_KEY = 'context-hub:theme'
+export const THEME_STORAGE_KEY = 'mnemo:theme'
 
 function isTheme(value: unknown): value is Theme {
   return value === 'light' || value === 'dark'

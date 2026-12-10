@@ -93,7 +93,7 @@ export async function seedTemplate(): Promise<SeededTemplate> {
   const database = newDatabaseName('contract_template')
   await asAdmin(`CREATE DATABASE ${database}`)
   const seed = run(['src/infrastructure/db/cli/seed.ts'], { DATABASE_URL: databaseUrl(database) })
-  const token = await waitForOutput(seed, (output) => /chub_[\w-]+/.exec(output)?.[0] ?? null)
+  const token = await waitForOutput(seed, (output) => /mnemo_[\w-]+/.exec(output)?.[0] ?? null)
   await new Promise((resolve) => seed.once('close', resolve))
   return { database, token }
 }

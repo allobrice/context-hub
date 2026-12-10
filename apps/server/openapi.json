@@ -3,7 +3,7 @@
   "info": {
     "title": "Context Hub API",
     "version": "1.0.0",
-    "description": "API REST de Context Hub. Authentification : session cookie de l’UI (mutations : en-tête `X-Chub-CSRF`, jeton de /api/auth/me) ou `Authorization: Bearer <jeton>` (sessions Claude Code), sauf /api/health. Erreurs : `{ code, message, details? }`."
+    "description": "API REST de Context Hub. Authentification : session cookie de l’UI (mutations : en-tête `X-Mnemo-CSRF`, jeton de /api/auth/me) ou `Authorization: Bearer <jeton>` (sessions Claude Code), sauf /api/health. Erreurs : `{ code, message, details? }`."
   },
   "security": [
     {
@@ -15,7 +15,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Jeton d’API Context Hub (préfixe chub_)."
+        "description": "Jeton d’API Context Hub (préfixe mnemo_)."
       }
     },
     "schemas": {

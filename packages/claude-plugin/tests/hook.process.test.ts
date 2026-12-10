@@ -112,7 +112,7 @@ describe('hook.mjs (processus)', () => {
       preToolUse(`${ROOT}/apps/web/src/auth/useSession.ts`),
       {
         MNEMO_URL: url,
-        MNEMO_TOKEN: 'chub_test',
+        MNEMO_TOKEN: 'mnemo_test',
       },
     )
     expect(code).toBe(0)
@@ -122,7 +122,7 @@ describe('hook.mjs (processus)', () => {
     })
     expect(received[0]).toMatchObject({
       path: '/api/workspaces/migration-auth/check-write',
-      authorization: 'Bearer chub_test',
+      authorization: 'Bearer mnemo_test',
     })
   })
 
@@ -130,7 +130,7 @@ describe('hook.mjs (processus)', () => {
     const url = await startServer()
     const { code, stdout } = await runHook('PreToolUse', preToolUse(`${ROOT}/README.md`), {
       MNEMO_URL: url,
-      MNEMO_TOKEN: 'chub_test',
+      MNEMO_TOKEN: 'mnemo_test',
     })
     expect(code).toBe(0)
     expect(stdout).toBe('')
@@ -143,7 +143,7 @@ describe('hook.mjs (processus)', () => {
       preToolUse(`${ROOT}/apps/web/src/auth/a.ts`),
       {
         MNEMO_URL: 'http://127.0.0.1:59999',
-        MNEMO_TOKEN: 'chub_test',
+        MNEMO_TOKEN: 'mnemo_test',
       },
     )
     expect(code).toBe(0)
@@ -169,7 +169,7 @@ describe('hook.mjs (processus)', () => {
     })
     const result = await runHook('UserPromptExpansion', stdin, {
       MNEMO_URL: url,
-      MNEMO_TOKEN: 'chub_test',
+      MNEMO_TOKEN: 'mnemo_test',
     })
     expect(result).toEqual({ code: 0, stdout: '' })
     expect(received).toEqual([])

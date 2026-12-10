@@ -90,7 +90,7 @@ describe('GET /api/contexts', () => {
 
   it('exige un jeton valide (401)', async () => {
     expect((await api.request('/api/contexts', { token: null })).status).toBe(401)
-    const response = await api.request('/api/contexts', { token: 'chub_inconnu' })
+    const response = await api.request('/api/contexts', { token: 'mnemo_inconnu' })
     expect(response.status).toBe(401)
     expect(response.headers.get('WWW-Authenticate')).toContain('Bearer')
     expect(await errorOf(response)).toMatchObject({ code: 'UNAUTHORIZED' })

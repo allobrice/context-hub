@@ -78,7 +78,7 @@ const fakeGit: Git = {
 function deps(overrides: Partial<Config> = {}): Deps {
   const config: Config = {
     url: 'http://hub',
-    token: 'chub_test',
+    token: 'mnemo_test',
     failMode: 'open',
     repoOverride: null,
     dataDir,

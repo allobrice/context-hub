@@ -273,12 +273,12 @@ export function describeServicesContract(
     })
 
     describe('jetons d’agent', () => {
-      it('issue : jeton chub_ affiché une fois, en tête de liste, actif, 90 jours par défaut', async () => {
+      it('issue : jeton mnemo_ affiché une fois, en tête de liste, actif, 90 jours par défaut', async () => {
         const { token, apiToken } = await services.tokens.issue({
           label: 'Contrat',
           lifetimeDays: 90,
         })
-        expect(token).toMatch(/^chub_/)
+        expect(token).toMatch(/^mnemo_/)
         expect(apiToken).toMatchObject({ label: 'Contrat', status: 'active', revokedAt: null })
         expect(apiToken.expiresAt).not.toBeNull()
         const [first] = await services.tokens.list()
