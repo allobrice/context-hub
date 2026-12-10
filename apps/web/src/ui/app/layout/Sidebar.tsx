@@ -4,6 +4,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { isCollectionListed } from '@mnemo/domain/taxonomy/collections.ts'
 import type { ScopeKind } from '@mnemo/domain/context/types.ts'
 import { SCOPE_KINDS } from '@mnemo/domain/context/types.ts'
+import { BrandMark } from '../../components/BrandMark/BrandMark.tsx'
 import { IconButton } from '../../components/IconButton/IconButton.tsx'
 import { Icon } from '../../components/Icon/Icon.tsx'
 import type { IconName } from '../../components/Icon/icons.ts'
@@ -55,9 +56,7 @@ export function Sidebar() {
   return (
     <nav aria-label="Navigation principale" className={styles.sidebar}>
       <Link to="/" className={styles.brand}>
-        <span className={styles.logo} aria-hidden="true">
-          ch
-        </span>
+        <BrandMark size={28} className={styles.logo} />
         <span className={styles.brandText}>
           <span className={styles.brandName}>Mnémosyne</span>
           <span className={styles.brandSub}>{overview?.workspaceName ?? ' '}</span>

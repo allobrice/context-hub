@@ -18,6 +18,14 @@
   box-shadow: var(--shadow);
 }
 
+.header {
+  display: flex;
+  flex-direction: column;
+  // Zone de réserve de la marque : un quart de sa largeur (48 px → 12 px, brand-kit/README.md).
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
 .title {
   color: var(--fg);
   font-size: var(--text-xl);

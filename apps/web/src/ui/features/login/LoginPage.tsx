@@ -4,6 +4,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router'
 
 import { safeReturnTo } from '@mnemo/domain/shared/returnTo.ts'
 import { isUnauthorized } from '../../../application/errors.ts'
+import { BrandMark } from '../../components/BrandMark/BrandMark.tsx'
 import { Button } from '../../components/Button/Button.tsx'
 import { buttonClassName } from '../../components/Button/buttonClassName.ts'
 import { Field, TextInput } from '../../components/Field/Field.tsx'
@@ -54,9 +55,12 @@ export function LoginPage() {
     <main className={styles.page}>
       <title>Connexion · Mnémosyne</title>
       <section className={styles.card} aria-labelledby="login-title">
-        <h1 id="login-title" className={styles.title}>
-          Mnémosyne
-        </h1>
+        <header className={styles.header}>
+          <BrandMark size={48} />
+          <h1 id="login-title" className={styles.title}>
+            Mnémosyne
+          </h1>
+        </header>
         <p className={styles.lead}>Connectez-vous pour accéder aux contextes et aux missions.</p>
         {error !== null && (
           <p role="alert" className={styles.error}>

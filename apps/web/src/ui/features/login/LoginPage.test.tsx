@@ -13,6 +13,15 @@ describe('Connexion', () => {
     expect(new URLSearchParams(location().search).get('returnTo')).toBe('/missions?filter=ready')
   })
 
+  it('affiche la marque, décorative, au-dessus du titre', async () => {
+    renderApp('/login', { mode: 'signed-out' })
+    const title = await screen.findByRole('heading', { name: 'Mnémosyne' })
+    const mark = title.previousElementSibling
+    expect(mark?.tagName.toLowerCase()).toBe('svg')
+    expect(mark).toHaveAttribute('aria-hidden', 'true')
+    expect(mark).toHaveAttribute('width', '48')
+  })
+
   it('la connexion de dev ouvre la session et revient à la page demandée', async () => {
     const user = userEvent.setup()
     const { location } = renderApp('/login?returnTo=%2Ftaxonomy', { mode: 'signed-out' })
