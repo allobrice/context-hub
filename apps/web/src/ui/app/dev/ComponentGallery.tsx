@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { Badge } from '../../components/Badge/Badge.tsx'
+import { BrandMark } from '../../components/BrandMark/BrandMark.tsx'
 import { Button } from '../../components/Button/Button.tsx'
 import { ButtonLink } from '../../components/Button/ButtonLink.tsx'
 import { CopyField } from '../../components/CopyField/CopyField.tsx'
@@ -20,6 +21,10 @@ import { Tooltip } from '../../components/Tooltip/Tooltip.tsx'
 import { useTheme } from '../theme/themeContext.ts'
 import styles from './ComponentGallery.module.scss'
 
+/** Tailles de contrôle de la marque : onglet, sidebar, connexion, grand format. */
+const BRAND_MARK_SIZES = [16, 28, 48, 96] as const
+const BRAND_MARK_VARIANTS = ['rays', 'dots'] as const
+
 /** Galerie de développement des composants génériques (comparaison visuelle avec les maquettes). */
 export function ComponentGallery() {
   const { theme, toggleTheme } = useTheme()
@@ -38,6 +43,17 @@ export function ComponentGallery() {
           onClick={toggleTheme}
         />
       </header>
+
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>Marque</h2>
+        {BRAND_MARK_VARIANTS.map((variant) => (
+          <div key={variant} className={styles.row}>
+            {BRAND_MARK_SIZES.map((size) => (
+              <BrandMark key={size} size={size} variant={variant} label={`${variant} ${size} px`} />
+            ))}
+          </div>
+        ))}
+      </section>
 
       <section className={styles.section}>
         <h2 className={styles.sectionTitle}>Boutons</h2>
