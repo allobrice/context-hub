@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 
 import { Icon } from '../../components/Icon/Icon.tsx'
 import { useDebouncedCallback } from '../../hooks/useDebouncedCallback.ts'
-import { modifierHotkeyLabel, useModifierHotkey } from '../../hooks/useHotkey.ts'
+import { modifierHotkeyLabel } from '../../hooks/useHotkey.ts'
+import { isFocusSearchState } from './libraryParams.ts'
 import styles from './SearchField.module.scss'
 
 export const SEARCH_DEBOUNCE_MS = 250
@@ -38,10 +40,19 @@ export function SearchField({ value, onCommit }: SearchFieldProps) {
     }
   }
 
-  useModifierHotkey('k', () => {
+  // ⌘K / Ctrl K est global (bouton « Rechercher » de la sidebar) ; en arrivant d'un autre écran
+  // par ce raccourci, le champ prend le focus.
+  // L'état est ensuite retiré de l'entrée d'historique : un retour arrière ne reprend pas le focus.
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (!isFocusSearchState(location.state)) return
     inputRef.current?.focus()
-    inputRef.current?.select()
-  })
+    void navigate(
+      { pathname: location.pathname, search: location.search, hash: location.hash },
+      { replace: true, state: null },
+    )
+  }, [location, navigate])
 
   return (
     <label className={styles.search}>
@@ -50,6 +61,7 @@ export function SearchField({ value, onCommit }: SearchFieldProps) {
       <input
         ref={inputRef}
         type="search"
+        data-library-search=""
         className={styles.input}
         placeholder="Rechercher titre, contenu, tag…"
         value={draft}

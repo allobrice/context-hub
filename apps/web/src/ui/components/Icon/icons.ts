@@ -32,6 +32,8 @@ export const ICONS = {
     path('M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9'),
   ],
   lock: [rect(5, 11, 14, 10, 2), path('M8 11V7a4 4 0 0 1 8 0v4')],
+  // Accueil « À traiter » (maquette 01 de la refonte UX).
+  home: [path('M3 10.5 12 3l9 7.5'), path('M5 9v12h14V9'), path('M10 21v-6h4v6')],
   'log-out': [path('M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'), path('M16 17l5-5-5-5M21 12H9')],
   book: [
     path('M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z'),

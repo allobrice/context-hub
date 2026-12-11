@@ -13,7 +13,7 @@ async function findTable() {
 
 describe('Bibliothèque — les 4 états (SPEC §5)', () => {
   it('chargement : squelette, aria-busy et « Chargement… » (maquette 05)', async () => {
-    renderApp('/', { mode: 'loading' })
+    renderApp('/library', { mode: 'loading' })
     expect(await screen.findByText('Chargement…')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Résultats' })).toHaveAttribute('aria-busy', 'true')
     expect(screen.queryByRole('table', { name: 'Contextes' })).not.toBeInTheDocument()
@@ -21,7 +21,7 @@ describe('Bibliothèque — les 4 états (SPEC §5)', () => {
   })
 
   it('vide : explication et CTA, sans barre de filtres (maquette 04)', async () => {
-    renderApp('/', { mode: 'empty' })
+    renderApp('/library', { mode: 'empty' })
     expect(
       await screen.findByRole('heading', { name: 'Aucun contexte pour l’instant' }),
     ).toBeInTheDocument()
@@ -40,7 +40,7 @@ describe('Bibliothèque — les 4 états (SPEC §5)', () => {
   it('erreur : message, code technique en mono et Réessayer (maquette 06)', async () => {
     const services = createTestServices('error')
     const search = vi.spyOn(services.contexts, 'search')
-    renderApp('/', { services })
+    renderApp('/library', { services })
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Impossible de charger les contextes')
     expect(within(alert).getByText('SQLITE_BUSY · database is locked · req 7f3a91').tagName).toBe(
@@ -54,7 +54,7 @@ describe('Bibliothèque — les 4 états (SPEC §5)', () => {
   })
 
   it('aucun résultat : rappelle la requête et propose les sorties (maquette 07)', async () => {
-    const view = renderApp('/?q=pinia+ssr&scope=team')
+    const view = renderApp('/library?q=pinia+ssr&scope=team')
     expect(
       await screen.findByRole('heading', { name: 'Aucun contexte ne correspond à « pinia ssr »' }),
     ).toBeInTheDocument()
@@ -78,7 +78,7 @@ describe('Bibliothèque — les 4 états (SPEC §5)', () => {
 
 describe('Bibliothèque — résultats', () => {
   it('affiche les compteurs, 25 lignes par page et des lignes qui mènent au Détail (maquette 01)', async () => {
-    renderApp('/')
+    renderApp('/library')
     const table = await findTable()
     expect(
       screen.getByText('42 contextes · 31 publiés · 8 brouillons · 3 archivés'),
@@ -97,7 +97,7 @@ describe('Bibliothèque — résultats', () => {
   })
 
   it('pagine et synchronise la page dans l’URL', async () => {
-    const view = renderApp('/')
+    const view = renderApp('/library')
     await findTable()
     await userEvent.click(screen.getByRole('button', { name: 'Suivant' }))
     expect(await screen.findByText('26–39 sur 39', { exact: false })).toBeInTheDocument()
@@ -106,7 +106,7 @@ describe('Bibliothèque — résultats', () => {
   })
 
   it('recherche debouncée, synchronisée dans l’URL', async () => {
-    const view = renderApp('/')
+    const view = renderApp('/library')
     await findTable()
     // Un seul événement de saisie : le test porte sur la synchro debouncée, pas sur la frappe.
     await userEvent.click(screen.getByRole('searchbox', { name: 'Rechercher dans les contextes' }))
@@ -120,14 +120,14 @@ describe('Bibliothèque — résultats', () => {
   })
 
   it('⌘K / Ctrl+K place le focus dans la recherche', async () => {
-    renderApp('/')
+    renderApp('/library')
     await findTable()
     await userEvent.keyboard('{Control>}k{/Control}')
     expect(screen.getByRole('searchbox', { name: 'Rechercher dans les contextes' })).toHaveFocus()
   })
 
   it('masque les archivés par défaut : menu « Statut » sans chip, URL propre', async () => {
-    const view = renderApp('/')
+    const view = renderApp('/library')
     const table = await findTable()
     expect(view.location().search).toBe('')
     expect(screen.getByRole('button', { name: 'Statut' })).toBeInTheDocument()
@@ -139,7 +139,7 @@ describe('Bibliothèque — résultats', () => {
   })
 
   it('propose Actifs, Publié, Brouillon, Archivé et Tous dans le menu de statut', async () => {
-    renderApp('/')
+    renderApp('/library')
     await findTable()
     await userEvent.click(screen.getByRole('button', { name: 'Statut' }))
     const items = screen.getAllByRole('menuitemradio').map((item) => item.textContent)
@@ -148,7 +148,7 @@ describe('Bibliothèque — résultats', () => {
   })
 
   it('filtre par statut via le menu, avec un chip retirable', async () => {
-    const view = renderApp('/')
+    const view = renderApp('/library')
     await findTable()
     await userEvent.click(screen.getByRole('button', { name: 'Statut' }))
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Brouillon' }))
@@ -162,7 +162,7 @@ describe('Bibliothèque — résultats', () => {
   })
 
   it('« Archivé » liste les archivés ; « Tous » les remet avec les autres (status=all)', async () => {
-    const view = renderApp('/?status=archived')
+    const view = renderApp('/library?status=archived')
     expect(await screen.findByText('3 résultats')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Statut : Archivé' })).toBeInTheDocument()
 
@@ -173,7 +173,7 @@ describe('Bibliothèque — résultats', () => {
   })
 
   it('bascule en vue cartes (maquette 02) et la garde dans l’URL', async () => {
-    const view = renderApp('/')
+    const view = renderApp('/library')
     await findTable()
     await userEvent.click(screen.getByRole('radio', { name: 'Cartes' }))
     expect(await screen.findByRole('list', { name: 'Contextes' })).toBeInTheDocument()
@@ -183,7 +183,7 @@ describe('Bibliothèque — résultats', () => {
 
   it('trie par titre', async () => {
     // « Tous » : l'« Ancienne configuration de build » est archivée, donc masquée par défaut.
-    const view = renderApp('/?status=all')
+    const view = renderApp('/library?status=all')
     await findTable()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Trier' }), 'Titre A → Z')
     expect(view.location().search).toBe('?status=all&sort=title-asc')
@@ -198,7 +198,7 @@ describe('Bibliothèque — résultats', () => {
 
 describe('Sidebar', () => {
   it('compte les contextes et filtre par collection ou portée', async () => {
-    const view = renderApp('/')
+    const view = renderApp('/library')
     const nav = await screen.findByRole('navigation', { name: 'Navigation principale' })
     expect(await within(nav).findByRole('link', { name: /Bibliothèque\s*39/ })).toHaveAttribute(
       'aria-current',
@@ -211,7 +211,7 @@ describe('Sidebar', () => {
   })
 
   it('garde ses compteurs pendant le chargement de la liste (maquette 05)', async () => {
-    renderApp('/', { mode: 'loading' })
+    renderApp('/library', { mode: 'loading' })
     const nav = await screen.findByRole('navigation', { name: 'Navigation principale' })
     expect(await within(nav).findByRole('link', { name: /Équipe\s*23/ })).toBeInTheDocument()
   })
@@ -220,7 +220,7 @@ describe('Sidebar', () => {
 describe('Bibliothèque — mise en évidence en direct', () => {
   it('une ligne ajoutée par un événement temps réel est mise en évidence, sans prendre le focus', async () => {
     const services = createTestServices()
-    renderApp('/', { services })
+    renderApp('/library', { services })
     const table = await findTable()
     expect(table.querySelector('[data-changed="true"]')).toBeNull()
 

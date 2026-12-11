@@ -174,14 +174,19 @@ export function elapsedDays(iso: string, now: Date): number {
 
 /** Pastille des questions ouvertes : « 1 sans réponse depuis 6 j », « 2 sans réponse depuis 3 h ». */
 export function unansweredLabel(count: number, oldestIso: string, now: Date): string {
-  const elapsed = now.getTime() - Date.parse(oldestIso)
+  return `${count} ${unansweredSince(oldestIso, now)}`
+}
+
+/** « sans réponse depuis 6 j » (une question de l'accueil, la plus ancienne d'une pastille). */
+export function unansweredSince(iso: string, now: Date): string {
+  const elapsed = now.getTime() - Date.parse(iso)
   const since =
     elapsed >= DAY
       ? `${Math.floor(elapsed / DAY)} j`
       : elapsed >= HOUR
         ? `${Math.floor(elapsed / HOUR)} h`
         : `${Math.max(1, Math.floor(elapsed / MINUTE))} min`
-  return `${count} sans réponse depuis ${since}`
+  return `sans réponse depuis ${since}`
 }
 
 /** Durée d'ouverture d'un workspace fermé : « 2 h 20 », « 3 j ». */

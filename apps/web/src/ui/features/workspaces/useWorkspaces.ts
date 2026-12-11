@@ -38,6 +38,8 @@ export const workspaceKeys = {
   detail: (slug: string) => ['workspaces', 'detail', slug] as const,
   journal: (slug: string) => ['workspaces', 'journal', slug] as const,
   tail: (slug: string) => ['workspaces', 'tail', slug] as const,
+  /** Questions ouvertes de tous mes workspaces (accueil « À traiter »). */
+  questions: ['workspaces', 'questions'] as const,
 }
 
 export function useWorkspaceList(filter: WorkspaceListFilter) {
@@ -174,6 +176,9 @@ export function usePostEntry(slug: string) {
         entry.replyTo !== null || entry.kind === 'question'
           ? queryClient.invalidateQueries({ queryKey: queryKeys.overview })
           : undefined,
+        entry.replyTo !== null || entry.kind === 'question'
+          ? queryClient.invalidateQueries({ queryKey: workspaceKeys.questions })
+          : undefined,
       ])
     },
   })
@@ -185,6 +190,8 @@ async function refreshAfterWrite(queryClient: ReturnType<typeof useQueryClient>,
     queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(slug) }),
     queryClient.invalidateQueries({ queryKey: workspaceKeys.tail(slug) }),
     queryClient.invalidateQueries({ queryKey: ['workspaces', 'list'] }),
+    // Fermer un workspace retire ses questions de l'accueil.
+    queryClient.invalidateQueries({ queryKey: workspaceKeys.questions }),
   ])
 }
 
