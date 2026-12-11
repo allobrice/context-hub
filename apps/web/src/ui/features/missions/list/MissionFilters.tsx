@@ -1,16 +1,13 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 
-import {
-  MISSION_QUEUE_FILTERS,
-  type MissionFilterCounts,
-  type MissionQueueFilter,
-} from '@mnemo/domain/missions/types.ts'
+import type { MissionFilterCounts, MissionQueueFilter } from '@mnemo/domain/missions/types.ts'
 
 import { Icon } from '../../../components/Icon/Icon.tsx'
 import { Menu, type MenuItem, type MenuSelection } from '../../../components/Menu/Menu.tsx'
 import { rovingIndex } from '../../../lib/rovingIndex.ts'
 import { MISSION_FILTER_LABELS } from '../shared/missionPresentation.ts'
-import { facetOptionText, type FacetOption } from './missionParams.ts'
+import { cx } from '../../../lib/cx.ts'
+import { facetOptionText, MISSION_TABS, type FacetOption } from './missionParams.ts'
 import styles from './MissionsPage.module.scss'
 
 interface QueueFilterProps {
@@ -21,7 +18,8 @@ interface QueueFilterProps {
 }
 
 /**
- * Filtre segmenté À traiter / À valider / Prêtes / Archivées / Toutes, avec compteurs (maquette 31).
+ * Onglets À valider / Prêtes / En cours / Archivées / Toutes, avec compteurs (SPEC-UX §2). À valider
+ * est mis en avant (warn) tant qu'il reste quelque chose à valider.
  * Même comportement que `Segmented` (radiogroup, focus itinérant), dont le libellé n'accepte pas de
  * compteur stylé.
  */
@@ -29,8 +27,8 @@ export function QueueFilter({ value, counts, onChange }: QueueFilterProps) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const target = rovingIndex(event.key, index, MISSION_QUEUE_FILTERS.length, 'both')
-    const filter = target === null ? undefined : MISSION_QUEUE_FILTERS[target]
+    const target = rovingIndex(event.key, index, MISSION_TABS.length, 'both')
+    const filter = target === null ? undefined : MISSION_TABS[target]
     if (target === null || filter === undefined) return
     event.preventDefault()
     onChange(filter)
@@ -39,7 +37,7 @@ export function QueueFilter({ value, counts, onChange }: QueueFilterProps) {
 
   return (
     <div role="radiogroup" aria-label="Filtrer par statut" className={styles.segmented}>
-      {MISSION_QUEUE_FILTERS.map((filter, index) => {
+      {MISSION_TABS.map((filter, index) => {
         const checked = filter === value
         return (
           <button
@@ -51,7 +49,10 @@ export function QueueFilter({ value, counts, onChange }: QueueFilterProps) {
             role="radio"
             aria-checked={checked}
             tabIndex={checked ? 0 : -1}
-            className={styles.segment}
+            className={cx(
+              styles.segment,
+              filter === 'to_validate' && (counts?.to_validate ?? 0) > 0 && styles.segmentWarn,
+            )}
             onClick={() => {
               onChange(filter)
             }}

@@ -4,6 +4,7 @@ import {
   OPTIONAL_PROMPT_SECTIONS,
   PROMPT_SECTION_TITLES,
   REQUIRED_PROMPT_SECTIONS,
+  promptSection,
   promptTemplateSkeleton,
   validatePromptTemplate,
   type PromptSection,
@@ -178,5 +179,50 @@ describe('promptTemplateSkeleton', () => {
       ok: false,
       missing: REQUIRED_PROMPT_SECTIONS,
     })
+  })
+})
+
+describe('promptSection', () => {
+  const prompt = [
+    '# Mission',
+    '',
+    '## Objectif',
+    '',
+    'Faire passer le LCP sous 2,5 s.',
+    '',
+    '### Détail',
+    'Sous-titre conservé dans la section.',
+    '',
+    '## Constat',
+    '',
+    '```md',
+    '## Objectif',
+    '```',
+    'LCP mobile : **3,8 s**.',
+    '',
+    '## Fichiers',
+    '- `a.ts`',
+  ].join('\n')
+
+  it('rend le corps de la section, sous-titres compris, jusqu’au titre de même niveau', () => {
+    expect(promptSection(prompt, 'objective')).toBe(
+      'Faire passer le LCP sous 2,5 s.\n\n### Détail\nSous-titre conservé dans la section.',
+    )
+  })
+
+  it('un titre dans un bloc de code ne coupe ni n’ouvre de section', () => {
+    expect(promptSection(prompt, 'finding')).toBe(
+      '```md\n## Objectif\n```\nLCP mobile : **3,8 s**.',
+    )
+  })
+
+  it('null si la section manque ou est vide ; la première occurrence non vide sinon', () => {
+    expect(promptSection(prompt, 'acceptance')).toBeNull()
+    expect(promptSection('## Constat\n\n## Constat\nPlus tard.', 'finding')).toBe('Plus tard.')
+    expect(promptSection('', 'finding')).toBeNull()
+  })
+
+  it('titres tolérants : casse, accents, ponctuation, retours chariot', () => {
+    expect(promptSection('## CONSTAT :\r\nTexte.\r\n', 'finding')).toBe('Texte.')
   })
 })

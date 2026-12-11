@@ -13,6 +13,7 @@ import { toMissionView } from '@mnemo/domain/missions/view.ts'
 import { actorName } from '../detail/missionDetailPresentation.ts'
 import {
   batchSegments,
+  batchValidationSummary,
   closedPrerequisites,
   codeRefState,
   shortCommit,
@@ -20,6 +21,7 @@ import {
   DISPLAY_STATUS_LABELS,
   DISPLAY_STATUS_TONES,
   displayStatus,
+  isCheckable,
   lifecycleSteps,
   missionRowVersion,
   statusSubline,
@@ -239,5 +241,22 @@ describe('missionRowVersion : version d’une ligne de file pour la mise en évi
 
   it('est stable pour une mission inchangée', () => {
     expect(missionRowVersion(pending)).toBe(missionRowVersion({ ...pending }))
+  })
+})
+
+describe('validation en lot (SPEC-UX §2)', () => {
+  it('résume les validées, les conflits à revoir et les autres refus', () => {
+    expect(batchValidationSummary({ validated: 3, conflicts: 1, failed: 0 })).toBe(
+      '3 validées, 1 a changé depuis : à revoir',
+    )
+    expect(batchValidationSummary({ validated: 1, conflicts: 2, failed: 1 })).toBe(
+      '1 validée, 2 ont changé depuis : à revoir, 1 refusée',
+    )
+    expect(batchValidationSummary({ validated: 0, conflicts: 0, failed: 0 })).toBe('0 validée')
+  })
+
+  it('seules les missions à valider se cochent', () => {
+    expect(isCheckable({ status: 'draft' })).toBe(true)
+    expect(isCheckable({ status: 'ready' })).toBe(false)
   })
 })

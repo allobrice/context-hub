@@ -1,149 +1,155 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { LCP_PROMPT } from '@mnemo/domain/fixtures/missions.ts'
-import { MissionTransitionError } from '@mnemo/domain/missions/errors.ts'
+import { MissionConflictError, MissionTransitionError } from '@mnemo/domain/missions/errors.ts'
 
-import { RepositoryUnavailableError } from '../../../../application/errors.ts'
+import { RepositoryUnavailableError, UnauthorizedError } from '../../../../application/errors.ts'
 import { finishAsSession } from '../../../../test/missionSession.ts'
 import { createTestServices, renderApp } from '../../../../test/renderApp.tsx'
 
 async function rows() {
-  const table = await screen.findByRole('table', { name: 'Missions' })
-  return within(table).getAllByRole('row').slice(1)
+  const list = await screen.findByRole('list', { name: 'Missions' })
+  return within(list).getAllByRole('listitem')
+}
+
+/** Bouton d'une mission de la liste (nom : priorité, titre et méta). */
+function rowButton(title: string) {
+  const list = screen.getByRole('list', { name: 'Missions' })
+  return within(list).getByRole('button', { name: new RegExp(escape(title)) })
+}
+
+function escape(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 function radio(name: RegExp) {
   return screen.getByRole('radio', { name })
 }
 
-// Maquette 31 : 4 missions à traiter. Les fixtures y ajoutent le lot « Migration auth » (3 missions
-// ouvertes) et le lot « Perf déconnecté » (10 à valider, refonte UX) : la file compte 17 missions ;
-// filtrée sur le lot de l'audit, elle retrouve la maquette.
-describe('Missions : file (maquette 31 et lot Migration auth)', () => {
-  it('liste les missions à traiter par priorité, puis ancienneté', async () => {
+function preview() {
+  return screen.findByRole('article')
+}
+
+const FIRST_OFFLINE = 'Mesurer la ligne de base perf de /v/, /r/ et de la home déconnectée'
+const SECOND_OFFLINE = 'Rendre cachables (HTTP et bfcache) les pages déconnectées anonymes'
+
+// Refonte UX (SPEC-UX §2) : la file s'ouvre sur « À valider » (lot « Perf déconnecté » : 10, plus
+// une mission de l'audit). Maquette 31 : filtrée sur le lot de l'audit, la file retrouve ses
+// missions.
+describe('Missions : file (SPEC-UX §2)', () => {
+  it('ouvre « À valider » par défaut, triée par priorité puis ancienneté', async () => {
     renderApp('/missions')
     const all = await rows()
-    expect(all).toHaveLength(17)
-    // Le lot « Perf déconnecté », le plus ancien, ouvre chaque priorité (4 P1, puis 6 P2).
-    expect(all[0]).toHaveTextContent('Mesurer la ligne de base perf de /v/, /r/')
-    expect(all[0]).toHaveTextContent('À valider')
-    expect(all[9]).toHaveTextContent('P2')
-    const [lcp, fonts, endpoint, web, ios] = all.slice(4, 9)
-    const [vendor, footer] = all.slice(15)
-
-    expect(lcp).toHaveTextContent('P1')
-    expect(lcp).toHaveTextContent('Lazy-load du carrousel de la home')
-    expect(lcp).toHaveTextContent('LCP mobile 3,8 s : l’image du carrousel est l’élément LCP')
-    expect(lcp).toHaveTextContent('perflcp')
-    expect(lcp).toHaveTextContent('À jour (a41c9e2)')
-    expect(lcp).toHaveTextContent('Prête')
-    expect(lcp).toHaveTextContent('en attente d’une session')
-    expect(lcp).toHaveTextContent('expire dans 13 j')
-
-    expect(fonts).toHaveTextContent('Précharger TT Chocolates et passer en font-display: swap')
-    expect(fonts).toHaveTextContent('En cours')
-    expect(fonts).toHaveTextContent('web-2 · réservée 18 min')
-
-    // Lot « Migration auth » (prérequis) : P1, créé après l'audit.
-    expect(endpoint).toHaveTextContent('Implémenter POST /auth/session')
-    expect(endpoint).toHaveTextContent('En cours')
-    expect(web).toHaveTextContent('Brancher le front sur la session Nitro')
-    expect(web).toHaveTextContent('Prête')
-    expect(web).toHaveTextContent('en attente d’une session')
-    // Prérequis non terminé : « En attente », et ce qui est attendu.
-    expect(ios).toHaveTextContent('Passer l’app iOS au cookie de session')
-    expect(ios).toHaveTextContent('En attente')
-    expect(ios).not.toHaveTextContent('Prête')
-    expect(ios).toHaveTextContent('attend : auth-endpoint-session (en cours)')
-
-    expect(vendor).toHaveTextContent('P2')
-    expect(vendor).toHaveTextContent('Découper le chunk vendor (lodash, dayjs)')
-    expect(vendor).toHaveTextContent('2 fichiers modifiés')
-    expect(vendor).toHaveTextContent('à revérifier avant de prendre')
-
-    expect(footer).toHaveTextContent('Hydratation différée du footer')
-    expect(footer).toHaveTextContent('À valider')
-    expect(footer).toHaveTextContent('portée équipe : validation requise')
-
+    expect(all).toHaveLength(11)
+    expect(radio(/^À valider/)).toHaveAttribute('aria-checked', 'true')
+    expect(all[0]).toHaveTextContent('P1')
+    expect(all[0]).toHaveTextContent(FIRST_OFFLINE)
+    expect(all[0]).toHaveTextContent(
+      'ilokyou · performance · allovoisins/ilokyou · expire dans 2 j',
+    )
+    // Statut implicite dans l'onglet : pas de badge « À valider » sur chaque ligne.
+    expect(all[0]).not.toHaveTextContent('À valider')
+    expect(all[4]).toHaveTextContent('P2')
+    expect(all[10]).toHaveTextContent('Hydratation différée du footer')
+    // Une case par mission à valider, nommée par son titre.
+    expect(
+      within(all[0] ?? document.body).getByRole('checkbox', {
+        name: `Sélectionner : ${FIRST_OFFLINE}`,
+      }),
+    ).not.toBeChecked()
     expect(screen.getByText('Tri : priorité, puis ancienneté')).toBeInTheDocument()
     expect(screen.getByText('/mnemo:next')).toBeInTheDocument()
   })
 
-  it('affiche les compteurs de chaque filtre', async () => {
-    renderApp('/missions')
-    await rows()
-    const counts = {
-      'À traiter': '17',
-      'À valider': '11',
-      Prêtes: '4',
-      'En cours': '2',
-      Archivées: '3',
-      Toutes: '20',
-    }
-    for (const [label, count] of Object.entries(counts)) {
-      const option = radio(new RegExp(`^${label}`))
-      expect(within(option).getByText(count)).toBeInTheDocument()
-    }
-    expect(radio(/^À traiter/)).toHaveAttribute('aria-checked', 'true')
+  it('sans rien à valider, ouvre « Prêtes »', async () => {
+    renderApp('/missions?repo=allovoisins/api')
+    expect(await screen.findByText('Aucune mission prête.')).toBeVisible()
+    expect(radio(/^Prêtes/)).toHaveAttribute('aria-checked', 'true')
   })
 
-  it('changement de filtre : file précédente gardée (atténuée, aria-busy) jusqu’à la réponse', async () => {
+  it('onglet « Toutes » : statut, sous-ligne et état du code seulement s’il a changé', async () => {
+    renderApp('/missions?filter=all')
+    const all = await rows()
+    expect(all).toHaveLength(20)
+    const find = (title: string) => all.find((row) => row.textContent.includes(title))
+    const lcp = find('Lazy-load du carrousel de la home')
+    expect(lcp).toHaveTextContent('Prête')
+    expect(lcp).toHaveTextContent('en attente d’une session')
+    expect(lcp).not.toHaveTextContent('À jour')
+    const fonts = find('Précharger TT Chocolates')
+    expect(fonts).toHaveTextContent('En cours')
+    expect(fonts).toHaveTextContent('web-2 · réservée 18 min')
+    const ios = find('Passer l’app iOS au cookie de session')
+    expect(ios).toHaveTextContent('En attente')
+    expect(ios).toHaveTextContent('attend : auth-endpoint-session (en cours)')
+    const vendor = find('Découper le chunk vendor (lodash, dayjs)')
+    expect(vendor).toHaveTextContent('code d’origine : 2 fichiers modifiés')
+    // Seules les missions à valider se cochent.
+    expect(within(lcp ?? document.body).queryByRole('checkbox')).toBeNull()
+  })
+
+  it('affiche les compteurs de chaque onglet, sans « À traiter »', async () => {
+    renderApp('/missions')
+    await rows()
+    const counts = { 'À valider': '11', Prêtes: '4', 'En cours': '2', Archivées: '3', Toutes: '20' }
+    for (const [label, count] of Object.entries(counts)) {
+      expect(within(radio(new RegExp(`^${label}`))).getByText(count)).toBeInTheDocument()
+    }
+    expect(screen.queryByRole('radio', { name: /^À traiter/ })).toBeNull()
+  })
+
+  it('changement d’onglet : file précédente gardée (atténuée, aria-busy) jusqu’à la réponse', async () => {
     const services = createTestServices()
     const list = services.missions.list.bind(services.missions)
     const answer = vi.spyOn(services.missions, 'list')
-    renderApp('/missions', { services })
-    expect(await rows()).toHaveLength(17)
+    renderApp('/missions?filter=to_validate', { services })
+    expect(await rows()).toHaveLength(11)
 
     let release: () => void = () => undefined
-    answer.mockImplementationOnce(async (query) => {
-      await new Promise<void>((resolve) => {
-        release = resolve
-      })
+    // Seule la file « Archivées » est retenue (l'aperçu lit aussi des files : dépendantes).
+    answer.mockImplementation(async (query) => {
+      if (query.filter === 'archived') {
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+      }
       return list(query)
     })
     await userEvent.click(radio(/^Archivées/))
 
-    const table = screen.getByRole('table', { name: 'Missions' })
-    const body = within(table).getAllByRole('rowgroup').at(-1)
-    expect(body).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('list', { name: 'Missions' })).toHaveAttribute('aria-busy', 'true')
     expect(screen.queryByLabelText('Chargement des missions')).not.toBeInTheDocument()
-    expect(await rows()).toHaveLength(17)
-    expect(within(radio(/^Archivées/)).getByText('3')).toBeInTheDocument()
-    expect(within(radio(/^À traiter/)).getByText('17')).toBeInTheDocument()
+    expect(await rows()).toHaveLength(11)
 
     release()
     await waitFor(async () => {
       expect(await rows()).toHaveLength(3)
     })
-    expect(within(table).getAllByRole('rowgroup').at(-1)).toHaveAttribute('aria-busy', 'false')
+    expect(screen.getByRole('list', { name: 'Missions' })).toHaveAttribute('aria-busy', 'false')
   })
 
-  it('lien selon SPEC §1 : ?status=draft ouvre le filtre « À valider »', async () => {
+  it('lien selon SPEC §1 : ?status=draft ouvre l’onglet « À valider »', async () => {
     renderApp('/missions?status=draft')
     expect(await rows()).toHaveLength(11)
     expect(radio(/^À valider/)).toHaveAttribute('aria-checked', 'true')
   })
 
-  it('change de filtre dans l’URL en conservant les paramètres inconnus', async () => {
-    const { location } = renderApp('/missions?mock=demo')
+  it('change d’onglet dans l’URL en conservant les paramètres inconnus', async () => {
+    const { location } = renderApp('/missions?mock=demo&filter=to_validate')
     await rows()
     await userEvent.click(radio(/^Archivées/))
     expect(new URLSearchParams(location().search).get('filter')).toBe('archived')
     expect(new URLSearchParams(location().search).get('mock')).toBe('demo')
-    const archived = await screen.findByRole('link', {
-      name: 'Servir les visuels de la home en AVIF',
+    await waitFor(async () => {
+      expect(await rows()).toHaveLength(3)
     })
-    expect(archived.closest('[role="row"]')).toHaveTextContent('Terminée')
-    expect(await rows()).toHaveLength(3)
-
-    await userEvent.click(radio(/^À traiter/))
-    expect(location().search).toBe('?mock=demo')
+    expect(rowButton('Servir les visuels de la home en AVIF')).toHaveTextContent('Terminée')
   })
 
   it('filtre par tag : chip retirable, commande et compteurs mis à jour', async () => {
-    const { location } = renderApp('/missions')
+    const { location } = renderApp('/missions?filter=all')
     await rows()
     await userEvent.click(screen.getByRole('button', { name: 'Tags' }))
     await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'lcp' }))
@@ -156,9 +162,9 @@ describe('Missions : file (maquette 31 et lot Migration auth)', () => {
     expect(screen.getByRole('button', { name: /Tags : lcp/ })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Retirer le filtre Tags' }))
-    expect(location().search).toBe('')
+    expect(location().search).toBe('?filter=all')
     await waitFor(async () => {
-      expect(await rows()).toHaveLength(17)
+      expect(await rows()).toHaveLength(20)
     })
   })
 
@@ -172,14 +178,14 @@ describe('Missions : file (maquette 31 et lot Migration auth)', () => {
   })
 
   it('filtre par repo', async () => {
-    const { location } = renderApp('/missions')
+    const { location } = renderApp('/missions?filter=all')
     await rows()
     await userEvent.click(screen.getByRole('button', { name: 'Repo' }))
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'allovoisins/front' }))
-    expect(new URLSearchParams(location().search).get('repo')).toBe('allovoisins/front')
-    expect(await screen.findByRole('button', { name: /Repo : allovoisins\/front/ })).toBeVisible()
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'allovoisins/ilokyou' }))
+    expect(new URLSearchParams(location().search).get('repo')).toBe('allovoisins/ilokyou')
+    expect(await screen.findByRole('button', { name: /Repo : allovoisins\/ilokyou/ })).toBeVisible()
     await waitFor(async () => {
-      expect(await rows()).toHaveLength(5)
+      expect(await rows()).toHaveLength(10)
     })
   })
 
@@ -242,19 +248,9 @@ describe('Missions : file (maquette 31 et lot Migration auth)', () => {
   })
 
   it('un repo sans mission : message, filtres toujours disponibles', async () => {
-    renderApp('/missions?repo=allovoisins/back')
-    expect(await screen.findByText('Aucune mission à traiter pour ces filtres.')).toBeVisible()
+    renderApp('/missions?repo=allovoisins/back&filter=all')
+    expect(await screen.findByText('Aucune mission.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Retirer le filtre Repo' })).toBeInTheDocument()
-  })
-
-  it('la ligne mène au détail', async () => {
-    const { location } = renderApp('/missions')
-    await userEvent.click(
-      await screen.findByRole('link', { name: 'Lazy-load du carrousel de la home' }),
-    )
-    await waitFor(() => {
-      expect(location().pathname).toBe('/missions/perf-lcp-carrousel')
-    })
   })
 })
 
@@ -277,7 +273,8 @@ describe('Missions : bloc Origine', () => {
         name: '6 missions : 1 terminée, 1 en cours, 2 prêtes, 1 à valider, 1 abandonnée',
       }),
     ).toBeInTheDocument()
-    expect(await rows()).toHaveLength(4)
+    // Onglet « À valider » : la seule mission du lot à valider.
+    expect(await rows()).toHaveLength(1)
   })
 
   it('lot à dépendances : les missions en attente sont comptées à part dans la légende', async () => {
@@ -290,7 +287,8 @@ describe('Missions : bloc Origine', () => {
       }),
     ).toBeInTheDocument()
     expect(origin).toHaveTextContent('1 terminée1 en cours1 prête1 en attente')
-    expect(await rows()).toHaveLength(3)
+    // Rien à valider dans ce lot : l'onglet « Prêtes » (web et iOS en attente).
+    expect(await rows()).toHaveLength(2)
   })
 
   it('lecture des missions en attente en échec : prêtes non séparées, et le bloc le dit', async () => {
@@ -476,10 +474,12 @@ describe('Missions : bloc Origine', () => {
     )
   })
 
-  it('maquette 31 : filtrée sur le lot de l’audit, la file retrouve ses 4 missions à traiter', async () => {
+  it('maquette 31 : filtrée sur le lot de l’audit, la file retrouve ses compteurs', async () => {
     renderApp('/missions?batch=audit-perf-home-2026-11')
-    expect(await rows()).toHaveLength(4)
-    expect(within(radio(/^À traiter/)).getByText('4')).toBeInTheDocument()
+    expect(await rows()).toHaveLength(1)
+    expect(within(radio(/^À valider/)).getByText('1')).toBeInTheDocument()
+    expect(within(radio(/^Prêtes/)).getByText('2')).toBeInTheDocument()
+    expect(within(radio(/^En cours/)).getByText('1')).toBeInTheDocument()
   })
 })
 
@@ -590,7 +590,7 @@ describe('Missions : temps réel', () => {
 
   it('une dépendante débloquée par la fin de son dernier prérequis est surlignée', async () => {
     const services = createTestServices()
-    renderApp('/missions', { services })
+    renderApp('/missions?filter=all', { services })
     const ios = (await rows()).find((row) => row.textContent.includes('Passer l’app iOS'))
     expect(ios).toHaveTextContent('En attente')
     expect(ios).not.toHaveAttribute('data-changed')
@@ -605,5 +605,358 @@ describe('Missions : temps réel', () => {
     })
     const row = (await rows()).find((item) => item.textContent.includes('Passer l’app iOS'))
     expect(row).toHaveTextContent('Prête')
+  })
+})
+
+describe('Missions : aperçu (SPEC-UX §2, maquette 02)', () => {
+  it('affiche la première mission : statut, portée, échéance, code, résumé, origine', async () => {
+    renderApp('/missions')
+    const article = await preview()
+    expect(within(article).getByRole('heading', { level: 2 })).toHaveTextContent(FIRST_OFFLINE)
+    expect(rowButton(FIRST_OFFLINE)).toHaveAttribute('aria-current', 'true')
+    expect(article).toHaveTextContent(
+      'portée équipe · expire dans 2 j · code d’origine à jour (0c40735)',
+    )
+    expect(within(article).getByRole('heading', { name: 'Constat' })).toBeVisible()
+    expect(article).toHaveTextContent(
+      'Lighthouse mobile en médianes (5 runs) sur trois pages déconnectées legacy.',
+    )
+    expect(within(article).getByRole('heading', { name: 'Ce que la session fera' })).toBeVisible()
+    expect(article).toHaveTextContent('Scan : aucun secret, aucune instruction suspecte')
+    expect(article).toHaveTextContent('créée par perf-1 (Brice) · lot « Perf déconnecté »')
+    expect(
+      within(article).getByRole('button', { name: /Valider et passer à la suivante/ }),
+    ).toBeVisible()
+    expect(within(article).getByRole('button', { name: /Modifier/ })).toBeVisible()
+    expect(within(article).getByRole('button', { name: 'Rejeter…' })).toBeVisible()
+  })
+
+  it('« Lire le prompt complet » déplie le prompt', async () => {
+    renderApp('/missions')
+    const article = await preview()
+    const toggle = within(article).getByRole('button', { name: 'Lire le prompt complet' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      within(article).getByText('Appliquer le correctif, puis mesurer avant et après.'),
+    ).toBeVisible()
+  })
+
+  it('cliquer une mission l’affiche et l’écrit dans l’URL ; l’URL rechargée la retrouve', async () => {
+    const { location } = renderApp('/missions')
+    await rows()
+    await userEvent.click(rowButton(SECOND_OFFLINE))
+    expect(new URLSearchParams(location().search).get('mission')).toBe('perf-deconnecte-2')
+    expect(within(await preview()).getByRole('heading', { level: 2 })).toHaveTextContent(
+      SECOND_OFFLINE,
+    )
+  })
+
+  it('URL rechargée : la mission demandée est affichée ; absente de la liste, la première', async () => {
+    renderApp('/missions?filter=to_validate&mission=perf-deconnecte-3')
+    await rows()
+    expect(rowButton('Retirer le délai volontaire du splash')).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+  })
+
+  it('une mission absente de l’onglet retombe sur la première', async () => {
+    renderApp('/missions?filter=to_validate&mission=perf-lcp-carrousel')
+    await rows()
+    expect(rowButton(FIRST_OFFLINE)).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('« Ouvrir la page de la mission » mène au détail', async () => {
+    const { location } = renderApp('/missions')
+    const article = await preview()
+    await userEvent.click(
+      within(article).getByRole('link', { name: 'Ouvrir la page de la mission' }),
+    )
+    await waitFor(() => {
+      expect(location().pathname).toBe('/missions/perf-deconnecte-1')
+    })
+  })
+})
+
+describe('Missions : validation', () => {
+  it('« Valider et passer à la suivante » valide, affiche la suivante, y met le focus et l’annonce', async () => {
+    const services = createTestServices()
+    const validate = vi.spyOn(services.missions, 'validate')
+    const { location } = renderApp('/missions', { services })
+    const article = await preview()
+    await userEvent.click(
+      within(article).getByRole('button', { name: /Valider et passer à la suivante/ }),
+    )
+    await waitFor(() => {
+      expect(rowButton(SECOND_OFFLINE)).toHaveFocus()
+    })
+    expect(validate).toHaveBeenCalledWith('perf-deconnecte-1', expect.any(String))
+    expect(rowButton(SECOND_OFFLINE)).toHaveAttribute('aria-current', 'true')
+    expect(new URLSearchParams(location().search).get('mission')).toBe('perf-deconnecte-2')
+    expect(await rows()).toHaveLength(10)
+    expect(screen.getByText(`Mission validée. Suivante : ${SECOND_OFFLINE}`)).toBeInTheDocument()
+  })
+
+  it('validation en lot : un conflit reste coché et affiché, les autres sont validées', async () => {
+    const services = createTestServices()
+    const validate = services.missions.validate.bind(services.missions)
+    vi.spyOn(services.missions, 'validate').mockImplementation((slug, updatedAt) =>
+      slug === 'perf-deconnecte-2'
+        ? Promise.reject(new MissionConflictError(slug, '2026-11-23T10:00:00.000Z'))
+        : validate(slug, updatedAt),
+    )
+    renderApp('/missions', { services })
+    await rows()
+    for (const title of [FIRST_OFFLINE, SECOND_OFFLINE, 'Retirer le délai volontaire du splash']) {
+      await userEvent.click(
+        screen.getByRole('checkbox', { name: new RegExp(`Sélectionner : ${escape(title)}`) }),
+      )
+    }
+    expect(screen.getByText('3 sélectionnée(s)')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Valider la sélection' }))
+
+    expect(
+      await screen.findByText('2 validées, 1 a changé depuis : à revoir', {
+        selector: 'p:not([aria-live])',
+      }),
+    ).toBeVisible()
+    await waitFor(async () => {
+      expect(await rows()).toHaveLength(9)
+    })
+    await waitFor(() => {
+      expect(rowButton(SECOND_OFFLINE)).toHaveAttribute('aria-current', 'true')
+    })
+    expect(screen.getByRole('checkbox', { name: `Sélectionner : ${SECOND_OFFLINE}` })).toBeChecked()
+    expect(screen.getByText('1 sélectionnée(s)')).toBeVisible()
+  })
+
+  it('« Tout sélectionner » coche toutes les missions à valider', async () => {
+    renderApp('/missions')
+    await rows()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tout sélectionner' }))
+    expect(screen.getByText('11 sélectionnée(s)')).toBeVisible()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Tout sélectionner' }))
+    expect(screen.getByText('Tri : priorité, puis ancienneté')).toBeVisible()
+  })
+
+  it('plus rien à valider : message, et le focus y va', async () => {
+    const services = createTestServices()
+    renderApp('/missions?repo=allovoisins/front&filter=to_validate', { services })
+    const article = await preview()
+    expect(await rows()).toHaveLength(1)
+    await userEvent.click(
+      within(article).getByRole('button', { name: /Valider et passer à la suivante/ }),
+    )
+    const message = await screen.findByText(
+      'Plus rien à valider. Les sessions peuvent prendre les missions prêtes.',
+    )
+    await waitFor(() => {
+      expect(message).toHaveFocus()
+    })
+  })
+})
+
+describe('Missions : raccourcis clavier', () => {
+  it('J / K naviguent, X coche, V valide, Échap vide la sélection', async () => {
+    const { location } = renderApp('/missions')
+    await preview()
+    rowButton(FIRST_OFFLINE).focus()
+    await userEvent.keyboard('j')
+    await waitFor(() => {
+      expect(new URLSearchParams(location().search).get('mission')).toBe('perf-deconnecte-2')
+    })
+    await waitFor(() => {
+      expect(rowButton(SECOND_OFFLINE)).toHaveFocus()
+    })
+    await userEvent.keyboard('{ArrowUp}')
+    await waitFor(() => {
+      expect(new URLSearchParams(location().search).get('mission')).toBe('perf-deconnecte-1')
+    })
+    await userEvent.keyboard('k')
+    await waitFor(() => {
+      expect(new URLSearchParams(location().search).get('mission')).toBe('perf-deconnecte-1')
+    })
+
+    await userEvent.keyboard('x')
+    expect(screen.getByRole('checkbox', { name: `Sélectionner : ${FIRST_OFFLINE}` })).toBeChecked()
+    await userEvent.keyboard('{Escape}')
+    expect(
+      screen.getByRole('checkbox', { name: `Sélectionner : ${FIRST_OFFLINE}` }),
+    ).not.toBeChecked()
+
+    await within(await preview()).findByRole('heading', { name: FIRST_OFFLINE })
+    await userEvent.keyboard('v')
+    await waitFor(async () => {
+      expect(await rows()).toHaveLength(10)
+    })
+    // La file relue précède le passage à la suivante (fin de la mutation).
+    await waitFor(() => {
+      expect(rowButton(SECOND_OFFLINE)).toHaveAttribute('aria-current', 'true')
+    })
+  })
+
+  it('E ouvre « Modifier » ; dans un champ, les raccourcis sont ignorés', async () => {
+    const services = createTestServices()
+    const validate = vi.spyOn(services.missions, 'validate')
+    const { location } = renderApp('/missions', { services })
+    await within(await preview()).findByRole('heading', { name: FIRST_OFFLINE })
+    rowButton(FIRST_OFFLINE).focus()
+    await userEvent.keyboard('e')
+    const dialog = await screen.findByRole('dialog', { name: 'Modifier la mission' })
+    const title = within(dialog).getByLabelText('Titre')
+    await userEvent.click(title)
+    await userEvent.keyboard('jkvx')
+    expect(title).toHaveValue(`${FIRST_OFFLINE}jkvx`)
+    expect(new URLSearchParams(location().search).get('mission')).toBeNull()
+    expect(validate).not.toHaveBeenCalled()
+  })
+
+  it('Entrée ouvre la page de la mission affichée', async () => {
+    const { location } = renderApp('/missions')
+    await preview()
+    rowButton(FIRST_OFFLINE).focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => {
+      expect(location().pathname).toBe('/missions/perf-deconnecte-1')
+    })
+  })
+})
+
+describe('Missions : sous 1100 px', () => {
+  /** Sous 1100 px : la media query de la page correspond (sans assertion de type). */
+  function narrow() {
+    const original = window.matchMedia.bind(window)
+    const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      const list = original(query)
+      Object.defineProperty(list, 'matches', { value: query === '(max-width: 1099px)' })
+      return list
+    })
+    onTestFinished(() => {
+      spy.mockRestore()
+    })
+  }
+
+  it('liste seule ; une mission ouvre l’aperçu plein écran, « Retour » ramène à la ligne', async () => {
+    narrow()
+    const { location } = renderApp('/missions')
+    await rows()
+    expect(screen.queryByRole('article')).toBeNull()
+    await userEvent.click(rowButton(SECOND_OFFLINE))
+    const article = await preview()
+    expect(screen.queryByRole('list', { name: 'Missions' })).toBeNull()
+    await waitFor(() => {
+      expect(within(article).getByRole('heading', { level: 2 })).toHaveFocus()
+    })
+    await userEvent.click(within(article).getByRole('button', { name: 'Retour à la liste' }))
+    expect(new URLSearchParams(location().search).get('mission')).toBeNull()
+    await waitFor(() => {
+      expect(rowButton(SECOND_OFFLINE)).toHaveFocus()
+    })
+  })
+
+  it('liste seule : flèches et J / K déplacent le focus sans ouvrir l’aperçu ; X coche la ligne', async () => {
+    narrow()
+    const { location } = renderApp('/missions')
+    await rows()
+    rowButton(FIRST_OFFLINE).focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(rowButton(SECOND_OFFLINE)).toHaveFocus()
+    await userEvent.keyboard('j')
+    expect(rowButton('Retirer le délai volontaire du splash')).toHaveFocus()
+    await userEvent.keyboard('k')
+    expect(rowButton(SECOND_OFFLINE)).toHaveFocus()
+    expect(rowButton(SECOND_OFFLINE)).toHaveAttribute('tabindex', '0')
+    expect(screen.queryByRole('article')).toBeNull()
+    expect(new URLSearchParams(location().search).get('mission')).toBeNull()
+    await userEvent.keyboard('x')
+    expect(screen.getByRole('checkbox', { name: `Sélectionner : ${SECOND_OFFLINE}` })).toBeChecked()
+  })
+
+  it('aperçu ouvert : J passe à la mission suivante et met le focus sur son titre', async () => {
+    narrow()
+    renderApp('/missions?filter=to_validate&mission=perf-deconnecte-1')
+    const article = await preview()
+    within(article)
+      .getByRole('button', { name: /Modifier/ })
+      .focus()
+    await userEvent.keyboard('j')
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 2, name: SECOND_OFFLINE })).toHaveFocus()
+    })
+  })
+})
+
+describe('Missions : robustesse', () => {
+  it('raccourcis hors de la zone liste + aperçu : sans effet (WCAG 2.1.4)', async () => {
+    const services = createTestServices()
+    const validate = vi.spyOn(services.missions, 'validate')
+    renderApp('/missions', { services })
+    await within(await preview()).findByRole('heading', { name: FIRST_OFFLINE })
+    radio(/^À valider/).focus()
+    await userEvent.keyboard('vj')
+    expect(validate).not.toHaveBeenCalled()
+    expect(rowButton(FIRST_OFFLINE)).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('la mission affichée quitte la liste en direct : elle reste affichée, avec un avis', async () => {
+    const services = createTestServices()
+    renderApp('/missions?filter=to_validate&mission=perf-deconnecte-2', { services })
+    const article = await preview()
+    await within(article).findByRole('heading', { name: SECOND_OFFLINE })
+    await act(async () => {
+      await services.missions.validate('perf-deconnecte-2')
+      services.live.emit({ kind: 'changed', domains: ['missions'] })
+    })
+    await waitFor(async () => {
+      expect(await rows()).toHaveLength(10)
+    })
+    expect(await screen.findByText(/Cette mission n’est plus dans cet onglet/)).toBeVisible()
+    expect(within(await preview()).getByRole('heading', { level: 2 })).toHaveTextContent(
+      SECOND_OFFLINE,
+    )
+    expect(screen.getByText('La mission affichée n’est plus dans cet onglet.')).toBeInTheDocument()
+    // Plus à valider : V ne valide pas une autre mission à sa place.
+    const validate = vi.spyOn(services.missions, 'validate')
+    rowButton(FIRST_OFFLINE).focus()
+    await userEvent.keyboard('v')
+    expect(validate).not.toHaveBeenCalled()
+  })
+
+  it('lot avec un refus autre qu’un conflit : compté et détaillé avec sa raison', async () => {
+    const services = createTestServices()
+    const validate = services.missions.validate.bind(services.missions)
+    vi.spyOn(services.missions, 'validate').mockImplementation((slug, updatedAt) =>
+      slug === 'perf-deconnecte-1'
+        ? Promise.reject(new RepositoryUnavailableError('HTTP_503', 'indisponible', 'req-2'))
+        : validate(slug, updatedAt),
+    )
+    renderApp('/missions', { services })
+    await rows()
+    for (const title of [FIRST_OFFLINE, SECOND_OFFLINE]) {
+      await userEvent.click(
+        screen.getByRole('checkbox', { name: new RegExp(`Sélectionner : ${escape(title)}`) }),
+      )
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Valider la sélection' }))
+    expect(
+      await screen.findByText('1 validée, 1 refusée', { selector: 'p:not([aria-live])' }),
+    ).toBeVisible()
+    expect(screen.getByText(new RegExp(`^${escape(FIRST_OFFLINE)} : `))).toBeVisible()
+    expect(screen.getByRole('checkbox', { name: `Sélectionner : ${FIRST_OFFLINE}` })).toBeChecked()
+  })
+
+  it('lot interrompu (session expirée) : message annoncé, bouton toujours focalisable', async () => {
+    const services = createTestServices()
+    vi.spyOn(services.missions, 'validate').mockRejectedValue(new UnauthorizedError())
+    renderApp('/missions', { services })
+    await rows()
+    await userEvent.click(screen.getByRole('checkbox', { name: `Sélectionner : ${FIRST_OFFLINE}` }))
+    const button = screen.getByRole('button', { name: 'Valider la sélection' })
+    await userEvent.click(button)
+    const messages = await screen.findAllByText(/^Validation interrompue : /)
+    expect(messages.length).toBeGreaterThanOrEqual(2)
+    expect(button).not.toBeDisabled()
   })
 })

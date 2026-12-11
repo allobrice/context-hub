@@ -1,8 +1,5 @@
 @use 'abstracts' as *;
 
-// Colonnes de la maquette 31 : 44 minmax(0, 3fr) 150 170 190 130, gap 12, padding 14.
-$columns: 44px minmax(0, 3fr) 150px 170px 190px 130px;
-
 // ── En-tête ────────────────────────────────────────────────────────────────
 
 // Comme la Bibliothèque : en-tête sur une ligne, sous-titre tronqué. Sinon il passe à la ligne avec
@@ -194,31 +191,28 @@ $columns: 44px minmax(0, 3fr) 150px 170px 190px 130px;
 
 .segmented {
   display: inline-flex;
-  overflow: hidden;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
+// Onglets en pastilles (maquette 02) ; À valider en warn tant qu'il reste à valider.
 .segment {
   @include reset-button;
 
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: var(--control-h);
   padding: 0 var(--space-3);
-  border-right: 1px solid var(--border);
-  background: var(--bg);
+  border-radius: var(--radius-md);
   color: var(--fg-2);
   font: 500 var(--text-sm) var(--font-sans);
 
-  &:last-child {
-    border-right: 0;
+  &:hover {
+    background: var(--surface);
   }
 
   &:focus-visible {
-    position: relative;
-    z-index: 1;
     outline: var(--focus-ring);
     outline-offset: calc(-1 * var(--focus-offset));
   }
@@ -226,7 +220,17 @@ $columns: 44px minmax(0, 3fr) 150px 170px 190px 130px;
   &[aria-checked='true'] {
     background: var(--surface-2);
     color: var(--fg);
+    font-weight: 600;
   }
+}
+
+.segmentWarn,
+.segmentWarn[aria-checked='true'] {
+  color: var(--warn);
+}
+
+.segmentWarn[aria-checked='true'] {
+  background: var(--warn-soft);
 }
 
 .segmentCount {
@@ -291,18 +295,9 @@ $columns: 44px minmax(0, 3fr) 150px 170px 190px 130px;
   color: inherit;
 }
 
-// Prend la place restante sans jamais imposer une ligne de plus à la barre (tronqué au besoin).
-.sortHint {
-  @include truncate;
+// ── Liste et aperçu (SPEC-UX §2, maquettes 02 et 03) ─────────────────────────
 
-  flex: 1 1 0;
-  min-width: 0;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  text-align: right;
-}
-
-// ── Tableau ────────────────────────────────────────────────────────────────
+$narrow: 1099px;
 
 .body {
   display: flex;
@@ -312,109 +307,168 @@ $columns: 44px minmax(0, 3fr) 150px 170px 190px 130px;
   padding: 0 var(--space-6) var(--space-6);
 }
 
-.tableWrap {
-  overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+// Deux volets bord à bord sous la barre d'onglets ; l'aperçu suit le défilement (sticky).
+.split {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  margin: 0 calc(-1 * var(--space-6)) calc(-1 * var(--space-6));
+  border-top: 1px solid var(--border);
+
+  @media (max-width: $narrow) {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
-.table {
-  min-width: 1060px;
+.listPane {
+  display: flex;
+  flex: 1 1 460px;
+  flex-direction: column;
+  align-self: stretch;
+  min-width: 0;
+  border-right: 1px solid var(--border);
+
+  @media (max-width: $narrow) {
+    border-right: 0;
+  }
+}
+
+.listBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 10px var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.listBarActive {
+  background: var(--accent-soft);
+}
+
+.listBarText {
+  flex: 1;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+}
+
+.listBarAction {
+  flex: none;
+}
+
+.batchReport {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+
+.batchReportOk {
+  background: var(--surface);
+  color: var(--ok);
+}
+
+.batchReportWarn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.batchReportDanger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.batchReportText {
+  margin: 0;
+}
+
+.batchFailures {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+}
+
+.checkbox {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+.listBar .checkbox {
+  margin: 0;
+}
+
+.checkboxSpacer {
+  flex: none;
+  width: 16px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .row {
-  display: grid;
-  grid-template-columns: $columns;
+  display: flex;
   gap: var(--space-3);
-  align-items: center;
-  padding: 0 14px;
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border);
-}
-
-.headRow {
-  height: 34px;
-  background: var(--surface);
-  color: var(--fg-3);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-}
-
-.bodyRow {
-  position: relative;
-  min-height: 62px;
-  padding-top: var(--space-2);
-  padding-bottom: var(--space-2);
-
-  &:last-child {
-    border-bottom: 0;
-  }
 
   &:hover {
     background: var(--surface);
   }
 }
 
-.titleCell {
+// Mission affichée : fond accent et liseré à gauche (maquette 02).
+.rowSelected,
+.rowSelected:hover {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.rowButton {
+  @include reset-button;
+  @include focus-ring;
+
   display: flex;
+  flex: 1;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-width: 0;
+  text-align: left;
+}
+
+.rowText {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
 }
 
-.rowLink {
-  @include truncate;
-
+// Titre sur deux lignes au plus.
+.rowTitle {
+  display: -webkit-box;
+  overflow: hidden;
   color: var(--fg);
   font-size: var(--text-base);
   font-weight: 600;
-  text-decoration: none;
-
-  // Toute la ligne est cliquable ; le focus reste visible sur la ligne.
-  &::after {
-    position: absolute;
-    inset: 0;
-    content: '';
-  }
-
-  &:focus-visible {
-    outline: none;
-
-    &::after {
-      outline: var(--focus-ring);
-      outline-offset: calc(-1 * var(--focus-offset));
-    }
-  }
+  line-height: 19px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-.summary {
-  @include truncate;
-
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-}
-
-.tags {
+.rowMeta {
   display: flex;
-  gap: var(--space-1);
-  overflow: hidden;
-}
-
-.codeRef {
-  display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  // Cellule de grille : peut rétrécir sous son contenu, qui ne déborde jamais sur la colonne voisine.
-  min-width: 0;
-  font-size: var(--text-sm);
-}
-
-.codeRefLabel {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  gap: 0 var(--space-1);
+  color: var(--fg-3);
+  font-size: var(--text-xs);
 }
 
 .ok {
@@ -425,28 +479,153 @@ $columns: 44px minmax(0, 3fr) 150px 170px 190px 130px;
   color: var(--warn);
 }
 
-.dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentcolor;
+.previewPane {
+  position: sticky;
+  top: 0;
+  flex: 1.3 1 480px;
+  min-width: 0;
+  max-height: 100vh;
+  overflow-y: auto;
+
+  @media (max-width: $narrow) {
+    position: static;
+    max-height: none;
+  }
 }
 
-.statusCell {
+.preview {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--space-4);
+  padding: 22px 28px;
 }
 
-.subline {
+.previewEmpty {
+  padding: 22px 28px;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+}
+
+.back {
+  align-self: flex-start;
+}
+
+.previewNotice {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--text-sm);
+}
+
+.emptyRegion:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.previewMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+}
+
+.previewTitle {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 27px;
+
+  &:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+}
+
+.previewActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rejectButton {
+  color: var(--danger);
+}
+
+.kbd {
+  @include mono(var(--text-xs));
+
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid currentcolor;
+  border-radius: var(--radius-sm);
+}
+
+.previewError {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+.summaryPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--space-4) 18px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.summaryHeading {
+  margin: 6px 0 0;
+  color: var(--fg-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+.summaryText {
+  font-size: var(--text-md);
+}
+
+.summaryToggle {
+  @include reset-button;
+  @include focus-ring;
+
+  align-self: flex-start;
+  color: var(--accent-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.fullPrompt {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.previewOrigin {
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+}
+
+.previewHint {
+  margin: 0;
   color: var(--fg-3);
   font-size: var(--text-xs);
 }
 
-.deadline {
-  color: var(--fg-2);
-  font-size: var(--text-sm);
+.previewLink {
+  color: var(--accent-text);
 }
 
 // Changement de filtre en cours : lignes précédentes encore affichées (comme la Bibliothèque).

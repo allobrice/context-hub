@@ -1,7 +1,12 @@
+import { useEffect } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { MissionDetail } from '@mnemo/domain/missions/types.ts'
 
+import {
+  validateMissions,
+  type MissionToValidate,
+} from '../../../../application/missions/validateMissions.ts'
 import type {
   CreateMissionCommand,
   MissionListQuery,
@@ -88,6 +93,28 @@ export function useMission(slug: string) {
   return useQuery({ queryKey: missionKeys.detail(slug), queryFn: () => missions.get(slug) })
 }
 
+/** Détail de la mission affichée dans l'aperçu de la file ; rien à charger sans sélection. */
+export function useMissionPreview(slug: string | null) {
+  const { missions } = useServices()
+  return useQuery({
+    queryKey: missionKeys.detail(slug ?? ''),
+    queryFn: () => missions.get(slug ?? ''),
+    enabled: slug !== null,
+  })
+}
+
+/** Précharge le détail de la mission suivante : « Valider et passer à la suivante » l'affiche aussitôt. */
+export function usePrefetchMission(slug: string | null) {
+  const { missions } = useServices()
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    if (slug === null) return
+    queryClient
+      .query({ queryKey: missionKeys.detail(slug), queryFn: () => missions.get(slug) })
+      .catch(() => undefined)
+  }, [slug, missions, queryClient])
+}
+
 /**
  * Après une écriture : file, lots et compteur de la sidebar sont rechargés. Le détail renvoyé par
  * l'écriture est mis en cache tel quel, sans être redemandé. Les AUTRES détails sont invalidés : un
@@ -170,6 +197,24 @@ export function useMissionAction(slug: string, updatedAt: string) {
       if (detail === null) queryClient.removeQueries({ queryKey: missionKeys.detail(slug) })
       return invalidate(detail ?? undefined)
     },
+  })
+}
+
+/**
+ * Validation en lot (SPEC-UX §2) : chaque mission passe par la validation gardée
+ * (`expectedUpdatedAt`), une à la fois ; une mission qui a changé depuis son affichage est rendue en
+ * conflit, les autres sont validées. Une seule invalidation, à la fin.
+ */
+export function useValidateMissions() {
+  const { missions } = useServices()
+  const invalidate = useInvalidateMissions()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (items: readonly MissionToValidate[]) =>
+      validateMissions(missions, items, (detail) => {
+        queryClient.setQueryData(missionKeys.detail(detail.mission.slug), detail)
+      }),
+    onSettled: () => invalidate(),
   })
 }
 
