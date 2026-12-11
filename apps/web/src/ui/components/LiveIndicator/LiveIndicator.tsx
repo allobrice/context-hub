@@ -26,14 +26,17 @@ export function LiveIndicator({
     <span role="status" className={cx(styles.live, className)}>
       <span className={cx(styles.dot, warn ? styles.warn : styles.ok)} aria-hidden="true" />
       {label(connected, failed, secondsAgo)}
+      {/* L'âge change chaque seconde : hors de la région live, sinon annoncé en continu (SC 4.1.3). */}
+      {!failed && !connected && secondsAgo !== undefined && (
+        <span aria-hidden="true"> · mis à jour il y a {String(secondsAgo)} s</span>
+      )}
     </span>
   )
 }
 
+/** État annoncé : il ne change qu'à une connexion, une coupure ou un échec. */
 function label(connected: boolean, failed: boolean, secondsAgo: number | undefined): string {
   if (failed) return 'Synchronisation interrompue · nouvel essai automatique'
   if (connected) return 'En direct'
-  return secondsAgo === undefined
-    ? 'Temps réel interrompu'
-    : `En direct · mis à jour il y a ${String(secondsAgo)} s`
+  return secondsAgo === undefined ? 'Temps réel interrompu' : 'En direct'
 }

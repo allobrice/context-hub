@@ -115,12 +115,167 @@
   padding: var(--space-6);
 }
 
-.journal {
+$entry-narrow: 760px;
+
+// Colonne principale : bandeau d'inactivité, questions ouvertes, journal (maquette 04).
+.main {
   display: flex;
   flex: 999 1 520px;
   flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.journal {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
+}
+
+.linkButton {
+  @include reset-button;
+
+  color: var(--accent-text);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+
+  @include focus-ring;
+}
+
+// ── Bandeau d'inactivité ────────────────────────────────────────────────────
+.inactivity {
+  @include panel;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-2);
+  font-size: var(--text-base);
+}
+
+// ── Questions ouvertes ──────────────────────────────────────────────────────
+.questions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.questionsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+
+  .linkButton {
+    margin-left: auto;
+  }
+}
+
+.question {
+  @include panel;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-color: var(--warn);
+  scroll-margin-top: var(--space-4);
+
+  @include focus-ring;
+}
+
+.questionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.questionSeq {
+  @include mono(var(--text-sm));
+
+  color: var(--fg-3);
+}
+
+.questionIntro {
+  color: var(--fg);
+  font-size: var(--text-base);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.answerForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.point {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.pointNumber {
+  @include mono(var(--text-sm), 700);
+
+  flex: none;
+  width: 22px;
+  padding-top: 2px;
+  color: var(--warn);
+}
+
+.pointBody {
+  display: flex;
+  flex-grow: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pointText {
+  color: var(--fg);
+  font-size: var(--text-base);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pointLabel {
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+}
+
+.answerInput {
+  @include control;
+}
+
+.answerBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+
+  .composerHintVisible {
+    flex: 1 1 160px;
+  }
 }
 
 .journalBar {
@@ -168,8 +323,6 @@
 
 .chipCount {
   @include mono(var(--text-xs));
-
-  opacity: 0.8;
 }
 
 .live {
@@ -197,18 +350,53 @@
   color: var(--fg-3);
 }
 
-.liveEnd {
+.systemToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin-left: auto;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+}
+
+.journalPanel {
+  @include panel;
+
+  overflow: hidden;
+}
+
+.journalNote {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
 }
 
 // ── Composer ────────────────────────────────────────────────────────────────
 .composer {
-  @include panel;
-
   display: flex;
   flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3);
+  background: var(--surface-2);
+}
+
+.composerLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: var(--space-2);
-  padding: 10px var(--space-3);
+}
+
+// Une ligne au repos ; grandit avec le texte (navigateurs qui gèrent field-sizing).
+.composerInput {
+  @include control;
+
+  flex: 1 1 280px;
+  min-height: var(--control-h);
+  max-height: 160px;
+  padding: 6px 10px;
+  line-height: 1.5;
+  resize: none;
+  field-sizing: content;
 }
 
 .visuallyHidden {
@@ -225,32 +413,18 @@
   resize: vertical;
 }
 
-.composerBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.kindLabel {
-  color: var(--fg-2);
-  font-size: var(--text-sm);
-}
-
-.kindSelect {
-  width: auto;
-  height: 28px;
-  padding: 0 6px;
-  font-size: var(--text-sm);
-}
-
 .composerHint {
+  display: none;
   color: var(--fg-3);
   font-size: var(--text-xs);
 }
 
-.publish {
-  margin-left: auto;
+// Aide affichée au focus du composeur (SPEC-UX §3), ou en permanence s'il y a un secret.
+.composer:focus-within .composerHint,
+.composerHintVisible {
+  display: block;
+  color: var(--fg-3);
+  font-size: var(--text-xs);
 }
 
 .inlineError {
@@ -267,18 +441,36 @@
 .entries {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+// Une ligne par entrée : #seq, type, auteur, texte (2 lignes), ancienneté (maquette 04).
 .entry {
-  @include panel;
-
-  display: flex;
+  display: grid;
+  grid-template-columns: 40px 96px minmax(0, 130px) minmax(0, 1fr) auto;
+  align-items: start;
   gap: var(--space-3);
-  padding: var(--space-3) 14px;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+
+  @media (max-width: $entry-narrow) {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+
+    .entryKind {
+      grid-column: 2;
+    }
+
+    .entryAuthor {
+      grid-column: 2 / -1;
+    }
+
+    .entryMain {
+      grid-column: 1 / -1;
+    }
+  }
 }
 
 // Blocage d'écriture par le hook (maquette 26, #48).
@@ -295,26 +487,66 @@
 .seq {
   @include mono(var(--text-xs));
 
-  flex: none;
-  width: 34px;
   padding-top: 2px;
   color: var(--fg-3);
 }
 
+.entryKind {
+  display: flex;
+}
+
+.entryAuthor {
+  @include truncate;
+
+  padding-top: 1px;
+}
+
+.entryUser {
+  @include mono(var(--text-sm));
+
+  color: var(--fg-2);
+}
+
 .entryMain {
   display: flex;
-  flex-grow: 1;
   flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
   min-width: 0;
 }
 
-.entryHead {
+// Texte brut d'une session (donnée non fiable) : retours à la ligne conservés, mots longs coupés.
+.entryToggle {
+  @include reset-button;
+
+  width: 100%;
+  color: var(--fg);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  @include focus-ring;
+}
+
+.entryClamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.replyTo {
+  color: var(--fg-3);
+}
+
+.entryDetails {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }
 
 .session {
@@ -328,17 +560,9 @@
 }
 
 .entryTime {
-  margin-left: auto;
+  padding-top: 1px;
   color: var(--fg-3);
-}
-
-// Texte brut d'une session (donnée non fiable) : retours à la ligne conservés, mots longs coupés.
-.entryBody {
-  color: var(--fg);
-  font-size: var(--text-base);
-  line-height: 1.55;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .redaction {
@@ -418,31 +642,9 @@
   list-style: none;
 }
 
-.participant {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 14px;
-  border-bottom: 1px solid var(--border);
-}
-
-.participantText {
-  display: flex;
-  flex-grow: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
 .small {
   color: var(--fg-3);
   font-size: var(--text-xs);
-}
-
-.activity {
-  color: var(--fg-2);
-  font-size: var(--text-xs);
-  text-align: right;
 }
 
 .claim {
@@ -488,12 +690,6 @@
   color: var(--warn);
 }
 
-.panelFoot {
-  padding: 10px 14px;
-  color: var(--fg-3);
-  font-size: var(--text-xs);
-}
-
 .linkedPanel {
   gap: var(--space-2);
   padding: var(--space-3) 14px;
@@ -531,4 +727,55 @@
   align-items: center;
   gap: var(--space-2);
   font-size: var(--text-base);
+}
+
+// ── Sessions en puces, info-bulles d'aide (SPEC-UX §3) ─────────────────────
+.sessionsBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 14px;
+}
+
+.sessionChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sessionChip {
+  @include mono(var(--text-sm));
+
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--fg-2);
+}
+
+.sessionChipActive {
+  background: var(--ok-soft);
+  color: var(--fg);
+}
+
+.helpTip {
+  @include reset-button;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  color: var(--fg-3);
+  font-size: var(--text-xs);
+  font-weight: 700;
+
+  @include focus-ring;
 }

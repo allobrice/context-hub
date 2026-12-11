@@ -8,6 +8,8 @@ import { completeAsSession, finishAsSession, takeAsSession } from '../../../test
 import { createTestServices, renderApp } from '../../../test/renderApp.tsx'
 
 const URL = '/workspaces/migration-auth'
+/** Journal complet, entrées système comprises (`?system=1`). */
+const URL_ALL = `${URL}?system=1`
 
 /** Services avec un polling court : l'ajout incrémental se teste sans attendre 3 s. */
 function liveServices() {
@@ -28,7 +30,7 @@ function seqs(list: HTMLElement): string[] {
 
 describe('Workspace : détail (maquette 26)', () => {
   it('en-tête, journal, participants, claims et contextes liés', async () => {
-    renderApp(URL)
+    renderApp(URL_ALL)
     expect(
       await screen.findByRole('heading', {
         level: 1,
@@ -42,19 +44,23 @@ describe('Workspace : détail (maquette 26)', () => {
     const list = await journal()
     expect(seqs(list).slice(0, 7)).toEqual(['#48', '#47', '#46', '#45', '#44', '#43', '#42'])
     const blocked = within(list).getAllByRole('listitem')[0]
-    expect(blocked).toHaveTextContent('Systèmemnemohook PreToolUseil y a 40 s')
+    expect(blocked).toHaveTextContent(/^#48Systèmemnemo · hook PreToolUse.*il y a 40 s$/)
     const redacted = within(list).getAllByRole('listitem')[6]
     expect(redacted).toHaveTextContent('[1 secret masqué par le scan]')
 
-    expect(screen.getByRole('button', { name: 'Tout 48' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /^Échanges · \d+$/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('checkbox', { name: /^Afficher le système \(\d+\)$/ })).toBeChecked()
     expect(
       screen.getByRole('button', { name: 'Charger les entrées précédentes (#1–#28)' }),
     ).toBeInTheDocument()
 
-    const participants = screen.getByRole('region', { name: 'Participants' })
-    expect(participants).toHaveTextContent('3 actives / 4')
+    const participants = screen.getByRole('region', { name: 'Sessions' })
+    expect(participants).toHaveTextContent('3 actives sur 4')
     expect(participants).toHaveTextContent('inactif · 25 min')
-    const claims = screen.getByRole('region', { name: 'Zones réservées (claims)' })
+    const claims = screen.getByRole('region', { name: 'Zones réservées' })
     expect(
       within(claims)
         .getAllByRole('listitem')
@@ -76,6 +82,11 @@ describe('Workspace : détail (maquette 26)', () => {
     const list = await journal()
     await userEvent.click(screen.getByRole('button', { name: /^Décisions/ }))
     expect(seqs(list)).toEqual(['#47'])
+    // Le texte complet et l'action se déplient au clic sur la ligne.
+    const toggle = within(list).getByRole('button', { name: /Le cookie de session/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('link', { name: 'Proposer comme contexte' })).toHaveAttribute(
       'href',
       expect.stringContaining('/contexts/new?title=Le+cookie+de+session'),
@@ -83,7 +94,7 @@ describe('Workspace : détail (maquette 26)', () => {
   })
 
   it('charge les entrées précédentes sans dupliquer', async () => {
-    renderApp(URL)
+    renderApp(URL_ALL)
     const list = await journal()
     await userEvent.click(screen.getByRole('button', { name: /Charger les entrées précédentes/ }))
     await waitFor(() => {
@@ -100,7 +111,7 @@ describe('Workspace : en direct', () => {
     const readEntries = vi.spyOn(services.workspaces, 'readEntries')
     renderApp(URL, { services })
     await journal()
-    expect(await screen.findByText(/En direct · mis à jour il y a/)).toBeInTheDocument()
+    expect(await screen.findByText(/mis à jour il y a/)).toBeInTheDocument()
 
     // Une autre session écrit pendant que la page est ouverte.
     await services.workspaces.postEntry('migration-auth', {
@@ -264,7 +275,7 @@ describe('Workspace : en direct', () => {
     act(() => {
       services.live.setConnected(false)
     })
-    expect(await screen.findByText(/En direct · mis à jour il y a \d+ s/)).toBeInTheDocument()
+    expect(await screen.findByText(/mis à jour il y a \d+ s/)).toBeInTheDocument()
   })
 
   it('flux coupé puis rétabli : le polling reprend puis s’arrête', async () => {
@@ -303,7 +314,7 @@ describe('Workspace : en direct', () => {
 
   it('mission rattachée : son cycle de vie arrive au journal, auteur mnemo · mission', async () => {
     const services = liveServices()
-    renderApp(URL, { services })
+    renderApp(URL_ALL, { services })
     await journal()
 
     await services.missions.create({
@@ -325,14 +336,14 @@ describe('Workspace : en direct', () => {
       'Mission « Passer l’app Android au cookie de session » créée (prête)',
     )
     const entry = body.closest('li')
-    expect(entry).toHaveTextContent(/^#49Systèmemnemomission/)
+    expect(entry).toHaveTextContent(/^#49Systèmemnemo · mission/)
     expect(seqs(await journal())[0]).toBe('#49')
   })
 
   it('orchestration : prise, fin puis déblocage arrivent au journal dans l’ordre, sans doublon ni rechargement', async () => {
     const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
     const readEntries = vi.spyOn(services.workspaces, 'readEntries')
-    renderApp(URL, { services })
+    renderApp(URL_ALL, { services })
     await journal()
     const system = () =>
       within(screen.getByRole('list', { name: /Entrées du journal/ }))
@@ -374,7 +385,7 @@ describe('Workspace : en direct', () => {
     expect(numbers.slice(0, 7)).toEqual(['#54', '#53', '#52', '#51', '#50', '#49', '#48'])
     expect(new Set(numbers).size).toBe(numbers.length)
     const recent = system()
-    expect(recent[0]).toMatch(/^#54Systèmemnemomission.*iOS.*débloquée/)
+    expect(recent[0]).toMatch(/^#54Systèmemnemo · mission.*iOS.*débloquée/)
     expect(recent[1]).toMatch(/^#53.*Implémenter POST \/auth\/session.*terminée par test-live/)
     expect(recent[2]).toMatch(/^#52.*Implémenter POST \/auth\/session.*prise par test-live/)
     expect(recent[3]).toMatch(/^#51.*Implémenter POST \/auth\/session.*libérée/)
@@ -387,10 +398,10 @@ describe('Workspace : en direct', () => {
     const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
     renderApp(URL, { services })
     await journal()
-    const claims = screen.getByRole('region', { name: 'Zones réservées (claims)' })
-    const participants = screen.getByRole('region', { name: 'Participants' })
+    const claims = screen.getByRole('region', { name: 'Zones réservées' })
+    const participants = screen.getByRole('region', { name: 'Sessions' })
     expect(claims).toHaveTextContent('apps/web/src/auth/**')
-    expect(participants).toHaveTextContent('3 actives / 4')
+    expect(participants).toHaveTextContent('3 actives sur 4')
 
     // Une autre personne libère un claim : le trigger émet `workspaces` et `journal`.
     const detail = await services.workspaces.get('migration-auth')
@@ -407,8 +418,8 @@ describe('Workspace : en direct', () => {
     await services.workspaces.close('migration-auth')
     services.live.emit({ kind: 'changed', domains: ['workspaces', 'journal'] })
     expect(await screen.findByText(/lecture seule\. Claims libérés/)).toBeInTheDocument()
-    expect(screen.getByText('Aucune zone réservée.')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Participants' })).toHaveTextContent('déconnecté')
+    expect(within(claims).getByText('Aucune.')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Sessions' })).toHaveTextContent('déconnecté')
     expect(screen.queryByRole('form', { name: 'Publier dans le journal' })).not.toBeInTheDocument()
   })
 
@@ -419,16 +430,23 @@ describe('Workspace : en direct', () => {
       screen.getByRole('textbox', { name: 'Message' }),
       'Clé de test sk_live_51HxAbCdEfGh123',
     )
-    expect(screen.getByText(/Un secret a été détecté/)).toBeInTheDocument()
-    await userEvent.selectOptions(screen.getByLabelText('Type'), 'question')
+    expect(
+      screen.getByText('Un secret a été détecté : le serveur le masquera.'),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: 'Question' }))
     await userEvent.click(screen.getByRole('button', { name: 'Publier' }))
-    const entry = (await screen.findByText(/Clé de test \[secret masqué\]/)).closest('li')
-    expect(entry).toHaveTextContent('#49QuestionuiBrice')
+    const entry = (
+      await within(await journal()).findByText(/Clé de test \[secret masqué\]/)
+    ).closest('li')
+    // Une question publiée est aussi ouverte en tête du workspace.
+    expect(screen.getByRole('region', { name: 'Questions ouvertes' })).toHaveTextContent('#49')
+    expect(entry).toHaveTextContent(/^#49Questionui · Brice/)
     expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('')
+    expect(screen.getByText('Question publiée (#49).')).toBeInTheDocument()
   })
 
   it('libération forcée d’un claim, après confirmation', async () => {
-    renderApp(URL)
+    renderApp(URL_ALL)
     await journal()
     await userEvent.click(
       screen.getByRole('button', { name: 'Libérer de force le claim apps/web/src/auth/**' }),
@@ -436,7 +454,7 @@ describe('Workspace : en direct', () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Libérer de force ce claim ?' })
     expect(dialog).toHaveTextContent('réservée par la session web-1 (Brice)')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Libérer' }))
-    const claims = screen.getByRole('region', { name: 'Zones réservées (claims)' })
+    const claims = screen.getByRole('region', { name: 'Zones réservées' })
     await waitFor(() => {
       expect(claims).not.toHaveTextContent('apps/web/src/auth/**')
     })
@@ -448,11 +466,18 @@ describe('Workspace : en direct', () => {
   it('fermer le workspace, après confirmation : lecture seule', async () => {
     renderApp(URL)
     await journal()
-    await userEvent.click(screen.getByRole('button', { name: 'Fermer le workspace' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Autres actions du workspace' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Fermer le workspace' }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Fermer le workspace ?' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Fermer le workspace' }))
     expect(await screen.findByText(/lecture seule\. Claims libérés/)).toBeInTheDocument()
     expect(screen.queryByRole('form', { name: 'Publier dans le journal' })).not.toBeInTheDocument()
+    // Le menu qui avait ouvert le dialog a disparu : le focus va au bandeau « fermé ».
+    await waitFor(() => {
+      expect(
+        screen.getByText(/lecture seule\. Claims libérés/).closest('[role="status"]'),
+      ).toHaveFocus()
+    })
   })
 })
 
@@ -517,9 +542,13 @@ describe('Workspace : états (maquettes 28–30)', () => {
     await journal()
     expect(screen.queryByRole('form', { name: 'Publier dans le journal' })).not.toBeInTheDocument()
     expect(screen.queryByText('Rejoindre depuis Claude Code')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Fermer le workspace' })).not.toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Participants' })).toHaveTextContent('déconnecté')
-    expect(screen.getByText('Aucune zone réservée.')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Autres actions du workspace' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Sessions' })).toHaveTextContent('déconnecté')
+    expect(
+      within(screen.getByRole('region', { name: 'Zones réservées' })).getByText('Aucune.'),
+    ).toBeInTheDocument()
     expect(screen.getByText('Archivé')).toBeInTheDocument()
   })
 
@@ -548,5 +577,220 @@ describe('Workspace : états (maquettes 28–30)', () => {
     expect(
       await screen.findByRole('heading', { name: 'Workspace introuvable' }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('Workspace : questions ouvertes (refonte UX, maquette 04)', () => {
+  const AVIS = '/workspaces/avis-clients'
+
+  async function question25() {
+    return screen.findByRole('article', { name: /^#25/ })
+  }
+
+  it('en tête : pastille d’ancienneté, lien vers les résolues, un champ par point', async () => {
+    renderApp(AVIS)
+    const section = await screen.findByRole('region', { name: 'Questions ouvertes' })
+    expect(within(section).getByText('1 sans réponse depuis 6 j')).toBeInTheDocument()
+    expect(within(section).getByRole('button', { name: '3 questions résolues' })).toBeVisible()
+    const card = await question25()
+    expect(card).toHaveTextContent('ReviewForm web (POST /profiles/{id}/reviews)')
+    expect(within(card).getByText('src/ReviewForm.md')).toBeInTheDocument()
+    for (const n of [1, 2, 3]) {
+      expect(within(card).getByRole('textbox', { name: `Réponse au point ${n}` })).toBeVisible()
+    }
+    expect(within(card).getByText(/^Utilisateur non connecté/)).toBeInTheDocument()
+  })
+
+  it('« Publier comme Décision » : une décision en réponse à #25, points sans réponse omis', async () => {
+    const services = createTestServices()
+    renderApp(AVIS, { services })
+    const card = await question25()
+    await userEvent.type(
+      within(card).getByRole('textbox', { name: 'Réponse au point 1' }),
+      '401, le web masque le formulaire',
+    )
+    await userEvent.type(
+      within(card).getByRole('textbox', { name: 'Réponse au point 3' }),
+      'En caractères Unicode',
+    )
+    await userEvent.click(within(card).getByRole('button', { name: 'Publier comme Décision' }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Questions ouvertes' })).not.toBeInTheDocument()
+    })
+    const page = await services.workspaces.readEntries('avis-clients', { since: 28, limit: 10 })
+    expect(page.entries).toEqual([
+      expect.objectContaining({
+        kind: 'decision',
+        replyTo: 25,
+        body: '1. 401, le web masque le formulaire\n3. En caractères Unicode',
+      }),
+    ])
+    expect(
+      screen.getByText('Réponse à la question #25 publiée comme décision.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Journal' })).toHaveFocus()
+    expect(within(await journal()).getByText(/Réponse à #25/)).toBeInTheDocument()
+  })
+
+  it('Entrée dans un point passe au suivant, sans publier', async () => {
+    const services = createTestServices()
+    const post = vi.spyOn(services.workspaces, 'postEntry')
+    renderApp('/workspaces/avis-clients', { services })
+    const card = await question25()
+    const first = within(card).getByRole('textbox', { name: 'Réponse au point 1' })
+    expect(first).toHaveAccessibleDescription(/^Utilisateur non connecté/)
+    await userEvent.type(first, '401{Enter}')
+    expect(within(card).getByRole('textbox', { name: 'Réponse au point 2' })).toHaveFocus()
+    await userEvent.click(within(card).getByRole('textbox', { name: 'Réponse au point 3' }))
+    await userEvent.keyboard('{Enter}')
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('aucun point répondu : rien n’est publié, le premier champ reprend le focus', async () => {
+    const services = createTestServices()
+    const post = vi.spyOn(services.workspaces, 'postEntry')
+    renderApp(AVIS, { services })
+    const card = await question25()
+    await userEvent.click(within(card).getByRole('button', { name: 'Publier comme Décision' }))
+    expect(within(card).getByRole('alert')).toHaveTextContent(
+      'Répondez à au moins un point avant de publier.',
+    )
+    expect(within(card).getByRole('textbox', { name: 'Réponse au point 1' })).toHaveFocus()
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('« Marquer résolue sans répondre » : une note en réponse, après confirmation', async () => {
+    const services = createTestServices()
+    renderApp(AVIS, { services })
+    const card = await question25()
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'Marquer résolue sans répondre' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Marquer la question #25 résolue ?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Marquer résolue' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Questions ouvertes' })).not.toBeInTheDocument()
+    })
+    const page = await services.workspaces.readEntries('avis-clients', { since: 28, limit: 10 })
+    expect(page.entries).toEqual([
+      expect.objectContaining({
+        kind: 'note',
+        replyTo: 25,
+        body: 'Question marquée résolue, sans réponse.',
+      }),
+    ])
+  })
+
+  it('« Voir en haut » depuis le journal, et lien #question-25 : focus sur la question', async () => {
+    renderApp(AVIS)
+    const list = await journal()
+    const row = within(list)
+      .getByText(/^ReviewForm web/)
+      .closest('li')
+    if (row === null) throw new Error('ligne attendue')
+    await userEvent.click(within(row).getByRole('button', { name: /Voir en haut/ }))
+    expect(await question25()).toHaveFocus()
+  })
+
+  it('arrivée par l’ancre #question-25 (accueil) : focus sur la question', async () => {
+    renderApp('/workspaces/avis-clients#question-25')
+    await waitFor(async () => {
+      expect(await question25()).toHaveFocus()
+    })
+  })
+
+  it('« 3 questions résolues » : le journal ne montre que les questions résolues', async () => {
+    renderApp(AVIS)
+    await userEvent.click(await screen.findByRole('button', { name: '3 questions résolues' }))
+    expect(screen.getByRole('button', { name: 'Questions · 4' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    // Première page : les 20 entrées les plus récentes (#3 est plus ancienne) ; #25 est ouverte.
+    expect(seqs(await journal())).toEqual(['#18', '#11'])
+    expect(screen.getByRole('heading', { level: 2, name: 'Journal' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'Voir toutes les questions' }))
+    expect(seqs(await journal())).toEqual(['#25', '#18', '#11'])
+  })
+
+  it('workspace fermé : questions en lecture seule, sans formulaire', async () => {
+    renderApp(`${AVIS}?mock=ws-closed`, { mode: 'ws-closed' })
+    const card = await question25()
+    expect(within(card).getByText(/^Utilisateur non connecté/)).toBeInTheDocument()
+    expect(within(card).queryByRole('textbox')).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button')).not.toBeInTheDocument()
+  })
+})
+
+describe('Workspace : journal compact (refonte UX)', () => {
+  it('système masqué par défaut ; l’écriture bloquée par le hook reste visible', async () => {
+    const { location } = renderApp('/workspaces/avis-clients')
+    const list = await journal()
+    expect(seqs(list)).toEqual(['#25', '#23', '#18', '#14', '#11'])
+    expect(screen.getByRole('button', { name: 'Échanges · 7' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByText(/20 entrées système masquées/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Afficher le système (20)' }))
+    expect(new URLSearchParams(location().search).get('system')).toBe('1')
+    await waitFor(() => {
+      expect(seqs(list)).toHaveLength(20)
+    })
+  })
+
+  it('migration-auth : l’alerte de hook (#48) visible, les autres entrées système masquées', async () => {
+    renderApp(URL)
+    const list = await journal()
+    const numbers = seqs(list)
+    expect(numbers[0]).toBe('#48')
+    expect(within(list).getAllByText('Système')).toHaveLength(1)
+  })
+
+  it('une réponse est signalée « Réponse à #N »', async () => {
+    renderApp('/workspaces/avis-clients')
+    const list = await journal()
+    const row = within(list)
+      .getByText(/GET en échec/)
+      .closest('li')
+    expect(row).toHaveTextContent('Réponse à #18')
+  })
+})
+
+describe('Workspace : bandeau d’inactivité', () => {
+  const INACTIVE = '/workspaces/perf-lcp-home'
+
+  it('7 j sans activité : « Garder ouvert » masque le bandeau, aussi au retour', async () => {
+    localStorage.clear()
+    const first = renderApp(INACTIVE)
+    const banner = await screen.findByRole('region', { name: 'Workspace inactif' })
+    expect(banner).toHaveTextContent('Aucune activité depuis 8 jours. Le travail est fini ?')
+    await userEvent.click(within(banner).getByRole('button', { name: 'Garder ouvert' }))
+    expect(screen.queryByRole('region', { name: 'Workspace inactif' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Journal' })).toHaveFocus()
+    first.unmount()
+
+    renderApp(INACTIVE)
+    await journal()
+    expect(screen.queryByRole('region', { name: 'Workspace inactif' })).not.toBeInTheDocument()
+    localStorage.clear()
+  })
+
+  it('« Fermer le workspace » du bandeau : la confirmation existante', async () => {
+    localStorage.clear()
+    renderApp(INACTIVE)
+    const banner = await screen.findByRole('region', { name: 'Workspace inactif' })
+    await userEvent.click(within(banner).getByRole('button', { name: 'Fermer le workspace' }))
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Fermer le workspace ?' }),
+    ).toBeInTheDocument()
+  })
+
+  it('workspace actif : pas de bandeau', async () => {
+    renderApp(URL)
+    await journal()
+    expect(screen.queryByRole('region', { name: 'Workspace inactif' })).not.toBeInTheDocument()
   })
 })

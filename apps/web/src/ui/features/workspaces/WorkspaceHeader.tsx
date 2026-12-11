@@ -9,6 +9,7 @@ import { Button } from '../../components/Button/Button.tsx'
 import { ButtonLink } from '../../components/Button/ButtonLink.tsx'
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog.tsx'
 import { Icon } from '../../components/Icon/Icon.tsx'
+import { Menu } from '../../components/Menu/Menu.tsx'
 import { Tag } from '../../components/Tag/Tag.tsx'
 import { failureOf } from '../../lib/errors.ts'
 import { formatDateTime, formatRelativeDate, plural } from '../../lib/format.ts'
@@ -61,16 +62,17 @@ function metaLine(detail: WorkspaceDetail, now: Date): string {
 export function WorkspaceHeader({
   detail,
   entries,
+  onClose,
 }: {
   detail: WorkspaceDetail
   entries: readonly WorkspaceEntry[]
+  /** « Fermer le workspace » (menu « … ») : ouvre la confirmation. */
+  onClose: () => void
 }) {
   const { clock } = useServices()
   const { workspace, displayStatus } = detail
   const open = workspace.status === 'open'
-  const [confirmClose, setConfirmClose] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const close = useCloseWorkspace(workspace.slug)
 
   return (
     <header className={styles.header}>
@@ -103,21 +105,15 @@ export function WorkspaceHeader({
         </div>
         {open && (
           <div className={styles.actions}>
-            <Button
-              icon="archive"
-              onClick={() => {
-                setConfirmClose(true)
-              }}
-            >
-              Fermer le workspace
-            </Button>
-            <ButtonLink
-              variant="primary"
-              icon="plus"
-              to={paths.proposeContext(proposalFromWorkspace(detail, entries))}
-            >
+            <ButtonLink to={paths.proposeContext(proposalFromWorkspace(detail, entries))}>
               Proposer un contexte
             </ButtonLink>
+            <Menu
+              label="Autres actions du workspace"
+              items={[
+                { id: 'close', label: 'Fermer le workspace', icon: 'archive', onSelect: onClose },
+              ]}
+            />
           </div>
         )}
         {!open && (
@@ -135,7 +131,7 @@ export function WorkspaceHeader({
       </div>
 
       {!open && (
-        <div role="status" className={styles.closedBanner}>
+        <div role="status" tabIndex={-1} data-closed-banner="" className={styles.closedBanner}>
           <Icon name="lock" />
           <span className={styles.grow}>
             {workspace.closedAt === null
@@ -150,28 +146,6 @@ export function WorkspaceHeader({
         </div>
       )}
 
-      <ConfirmDialog
-        open={confirmClose}
-        title="Fermer le workspace ?"
-        confirmLabel="Fermer le workspace"
-        tone="danger"
-        pending={close.isPending}
-        error={failureOf(close.error)}
-        onConfirm={() => {
-          close.mutate(undefined, {
-            onSuccess: () => {
-              setConfirmClose(false)
-            },
-          })
-        }}
-        onCancel={() => {
-          close.reset()
-          setConfirmClose(false)
-        }}
-      >
-        « {workspace.title} » passera en lecture seule : les zones réservées seront libérées et les
-        sessions ne pourront plus y écrire. Le journal reste consultable.
-      </ConfirmDialog>
       <DeleteWorkspaceDialog
         slug={workspace.slug}
         title={workspace.title}
@@ -181,5 +155,47 @@ export function WorkspaceHeader({
         }}
       />
     </header>
+  )
+}
+
+/** Confirmation de « Fermer le workspace » (menu « … » de l'en-tête, bandeau d'inactivité). */
+export function CloseWorkspaceDialog({
+  slug,
+  title,
+  open,
+  onDone,
+}: {
+  slug: string
+  title: string
+  open: boolean
+  /** `closed` : le workspace vient d'être fermé (sinon : annulation). */
+  onDone: (closed: boolean) => void
+}) {
+  const close = useCloseWorkspace(slug)
+  return (
+    <ConfirmDialog
+      open={open}
+      title="Fermer le workspace ?"
+      confirmLabel="Fermer le workspace"
+      tone="danger"
+      pending={close.isPending}
+      error={failureOf(close.error)}
+      onConfirm={() => {
+        if (close.isPending) return
+        close
+          .mutateAsync()
+          .then(() => {
+            onDone(true)
+          })
+          .catch(() => undefined)
+      }}
+      onCancel={() => {
+        close.reset()
+        onDone(false)
+      }}
+    >
+      « {title} » passera en lecture seule : les zones réservées seront libérées et les sessions ne
+      pourront plus y écrire. Le journal reste consultable.
+    </ConfirmDialog>
   )
 }

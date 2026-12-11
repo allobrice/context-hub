@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest'
 import type { WorkspaceEntry } from '@mnemo/domain/workspaces/types.ts'
 
 import {
+  activeSessionsLabel,
   authorLines,
+  elapsedDays,
+  isInJournalView,
+  journalViewCount,
+  unansweredLabel,
   formatDuration,
   formatElapsed,
   isBlockedWrite,
@@ -78,5 +83,49 @@ describe('présentation des workspaces', () => {
     expect(proposal.description).toBe('Décision #47 du workspace migration-auth')
     expect(proposal.content).toContain('> Proposé depuis la décision #47 (api-1)')
     expect(proposal.content).toContain('- `server/api/auth/session.post.ts`')
+  })
+})
+
+describe('journal compact et questions (refonte UX, maquette 04)', () => {
+  const at = (kind: WorkspaceEntry['kind'], system?: 'hook' | 'claim'): WorkspaceEntry => ({
+    ...DECISION,
+    kind,
+    author: system === undefined ? DECISION.author : { system },
+  })
+
+  it('Échanges : tout sauf le système, sauf une écriture bloquée par le hook', () => {
+    expect(isInJournalView(at('note'), 'exchanges', false)).toBe(true)
+    expect(isInJournalView(at('handoff'), 'exchanges', false)).toBe(true)
+    expect(isInJournalView(at('system', 'claim'), 'exchanges', false)).toBe(false)
+    expect(isInJournalView(at('system', 'claim'), 'exchanges', true)).toBe(true)
+    expect(isInJournalView(at('system', 'hook'), 'exchanges', false)).toBe(true)
+  })
+
+  it('Décisions et Questions : leur type seulement, jamais le système', () => {
+    expect(isInJournalView(at('decision'), 'decision', true)).toBe(true)
+    expect(isInJournalView(at('note'), 'decision', true)).toBe(false)
+    expect(isInJournalView(at('system', 'hook'), 'question', true)).toBe(false)
+  })
+
+  it('Questions résolues : les questions qui ne sont plus ouvertes', () => {
+    const question = { ...at('question'), seq: 25 }
+    expect(isInJournalView(question, 'resolved', false, new Set([25]))).toBe(false)
+    expect(isInJournalView(question, 'resolved', false, new Set([3]))).toBe(true)
+    expect(isInJournalView(at('decision'), 'resolved', false, new Set())).toBe(false)
+  })
+
+  it('compteurs des puces : Échanges exclut le système', () => {
+    const counts = { note: 1, decision: 2, question: 4, handoff: 0, status: 0, system: 20 }
+    expect(journalViewCount('exchanges', counts)).toBe(7)
+    expect(journalViewCount('question', counts)).toBe(4)
+  })
+
+  it('libellés : sessions actives, jours écoulés, questions sans réponse', () => {
+    expect(activeSessionsLabel(0, 5)).toBe('0 active sur 5')
+    expect(activeSessionsLabel(3, 4)).toBe('3 actives sur 4')
+    expect(elapsedDays(ago(6 * 86_400 + 60), NOW)).toBe(6)
+    expect(unansweredLabel(1, ago(6 * 86_400 + 60), NOW)).toBe('1 sans réponse depuis 6 j')
+    expect(unansweredLabel(2, ago(3 * 3600 + 5), NOW)).toBe('2 sans réponse depuis 3 h')
+    expect(unansweredLabel(1, ago(10), NOW)).toBe('1 sans réponse depuis 1 min')
   })
 })

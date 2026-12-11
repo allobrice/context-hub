@@ -1,91 +1,170 @@
-import { useId, useState } from 'react'
+import { useId, useState, type Ref } from 'react'
+import { useSearchParams } from 'react-router'
 
 import { scanContent } from '@mnemo/domain/context/scan.ts'
-import {
-  ENTRY_MAX_LENGTH,
-  type AuthoredEntryKind,
-  type WorkspaceDetail,
-} from '@mnemo/domain/workspaces/types.ts'
+import { ENTRY_MAX_LENGTH, type WorkspaceDetail } from '@mnemo/domain/workspaces/types.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { useWorkspaceOverview } from '../../app/queries.ts'
 import { Button } from '../../components/Button/Button.tsx'
 import { LiveIndicator } from '../../components/LiveIndicator/LiveIndicator.tsx'
-import { Select } from '../../components/Field/Field.tsx'
+import { Segmented } from '../../components/Segmented/Segmented.tsx'
 import { Skeleton } from '../../components/Skeleton/Skeleton.tsx'
 import { useNow } from '../../hooks/useNow.ts'
 import { cx } from '../../lib/cx.ts'
 import { failureOf } from '../../lib/errors.ts'
+import { plural } from '../../lib/format.ts'
 import { JournalEntryItem } from './JournalEntryItem.tsx'
 import { olderRangeLabel } from './journal.ts'
 import { useLiveConnected } from '../../app/live/useLiveUpdates.ts'
 import { useLastSync, usePostEntry, type useJournal } from './useWorkspaces.ts'
-import { COMPOSER_KINDS, JOURNAL_FILTERS, type JournalFilter } from './workspacePresentation.ts'
+import {
+  COMPOSER_KINDS,
+  ENTRY_KIND_LABELS,
+  isInJournalView,
+  JOURNAL_VIEWS,
+  journalViewCount,
+  type ComposerKind,
+  type JournalView,
+} from './workspacePresentation.ts'
 import styles from './Workspace.module.scss'
 
 type JournalHook = ReturnType<typeof useJournal>
 
 const RELATIVE_TIME_REFRESH_MS = 30_000
+const SYSTEM_PARAM = 'system'
 
-/** Journal (SPEC §7.4) : filtres par type, indicateur « En direct », composer, entrées, pagination. */
-export function Journal({ detail, journal }: { detail: WorkspaceDetail; journal: JournalHook }) {
+const EMPTY_MESSAGES: Readonly<Record<JournalView, string>> = {
+  exchanges: 'Aucun échange pour l’instant.',
+  decision: 'Aucune décision parmi les entrées chargées.',
+  question: 'Aucune question parmi les entrées chargées.',
+  resolved: 'Aucune question résolue parmi les entrées chargées.',
+}
+
+interface JournalProps {
+  detail: WorkspaceDetail
+  journal: JournalHook
+  view: JournalView
+  onViewChange: (view: JournalView) => void
+  /** Titre « Journal », focalisé par « N questions résolues ». */
+  headingRef: Ref<HTMLHeadingElement>
+  onShowQuestion: (seq: number) => void
+  /** Annonce `aria-live` de la page (publication réussie). */
+  onAnnounce: (text: string) => void
+}
+
+/**
+ * Journal compact (SPEC-UX §3, maquette 04) : puces Échanges / Décisions / Questions, système masqué
+ * par défaut (`?system=1`), composeur sur une ligne, une ligne par entrée, pagination.
+ */
+export function Journal({
+  detail,
+  journal,
+  view,
+  onViewChange,
+  headingRef,
+  onShowQuestion,
+  onAnnounce,
+}: JournalProps) {
   const { clock } = useServices()
-  const [filter, setFilter] = useState<JournalFilter>('all')
+  const [params, setParams] = useSearchParams()
+  const showSystem = params.get(SYSTEM_PARAM) === '1'
   const open = detail.workspace.status === 'open'
   const data = journal.journal.data
-  const entries = data?.entries.filter((entry) => filter === 'all' || entry.kind === filter) ?? []
+  const openSeqs = new Set(detail.openQuestions.map((question) => question.seq))
+  const entries =
+    data?.entries.filter((entry) => isInJournalView(entry, view, showSystem, openSeqs)) ?? []
   const older = data ? olderRangeLabel(data) : null
   const headingId = useId()
+  const systemId = useId()
+  const systemCount = detail.entryCounts.system
   // Heures relatives (« il y a 40 s ») : un rendu du journal toutes les 30 s, pas à chaque polling.
   useNow(RELATIVE_TIME_REFRESH_MS)
   const now = clock.now()
 
+  const setShowSystem = (show: boolean) => {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (show) next.set(SYSTEM_PARAM, '1')
+        else next.delete(SYSTEM_PARAM)
+        return next
+      },
+      { replace: true },
+    )
+  }
+
   return (
     <section aria-labelledby={headingId} className={styles.journal}>
       <div className={styles.journalBar}>
-        <h2 id={headingId} className={styles.sectionTitle}>
+        <h2 id={headingId} ref={headingRef} tabIndex={-1} className={styles.sectionTitle}>
           Journal
         </h2>
-        <div role="group" aria-label="Filtrer par type" className={styles.chips}>
-          {JOURNAL_FILTERS.map(({ value, label }) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={filter === value}
-              className={cx(styles.chip, filter === value && styles.chipOn)}
-              onClick={() => {
-                setFilter(value)
-              }}
-            >
-              {label}{' '}
-              <span className={styles.chipCount}>
-                {value === 'all' ? detail.entryCount : detail.entryCounts[value]}
-              </span>
-            </button>
-          ))}
+        <div role="group" aria-label="Filtrer le journal" className={styles.chips}>
+          {JOURNAL_VIEWS.map(({ value, label }) => {
+            const pressed = view === value || (value === 'question' && view === 'resolved')
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={pressed}
+                className={cx(styles.chip, pressed && styles.chipOn)}
+                onClick={() => {
+                  onViewChange(value)
+                }}
+              >
+                {label}{' '}
+                <span className={styles.chipCount}>
+                  · {journalViewCount(value, detail.entryCounts)}
+                </span>
+              </button>
+            )
+          })}
         </div>
         {open ? (
           <JournalLiveIndicator slug={detail.workspace.slug} failed={journal.syncFailed} />
         ) : (
           <span className={styles.live}>Archivé</span>
         )}
+        <span className={styles.systemToggle}>
+          <input
+            id={systemId}
+            type="checkbox"
+            checked={showSystem}
+            disabled={view !== 'exchanges'}
+            onChange={(event) => {
+              setShowSystem(event.target.checked)
+            }}
+          />
+          <label htmlFor={systemId}>Afficher le système ({systemCount})</label>
+        </span>
       </div>
 
-      {open && <Composer slug={detail.workspace.slug} />}
-
-      {journal.journal.isPending && <JournalSkeleton />}
-      {journal.journal.isError && (
-        <p role="alert" className={styles.inlineError}>
-          {failureOf(journal.journal.error)}
+      {view === 'resolved' && (
+        <p className={styles.muted}>
+          Questions résolues seulement.{' '}
+          <button
+            type="button"
+            className={styles.linkButton}
+            onClick={() => {
+              onViewChange('question')
+            }}
+          >
+            Voir toutes les questions
+          </button>
         </p>
       )}
-      {data && (
-        <>
-          {entries.length === 0 ? (
-            <p className={styles.muted}>
-              {filter === 'all'
-                ? 'Aucune entrée pour l’instant.'
-                : 'Aucune entrée de ce type parmi les entrées chargées.'}
-            </p>
+      <div className={styles.journalPanel}>
+        {open && <Composer slug={detail.workspace.slug} onPublished={onAnnounce} />}
+
+        {journal.journal.isPending && <JournalSkeleton />}
+        {journal.journal.isError && (
+          <p role="alert" className={cx(styles.inlineError, styles.journalNote)}>
+            {failureOf(journal.journal.error)}
+          </p>
+        )}
+        {data &&
+          (entries.length === 0 ? (
+            <p className={cx(styles.muted, styles.journalNote)}>{EMPTY_MESSAGES[view]}</p>
           ) : (
             <ol
               aria-label="Entrées du journal, de la plus récente à la plus ancienne"
@@ -97,23 +176,31 @@ export function Journal({ detail, journal }: { detail: WorkspaceDetail; journal:
                   entry={entry}
                   workspace={detail.workspace}
                   now={now}
+                  openQuestion={open && openSeqs.has(entry.seq)}
+                  onShowQuestion={onShowQuestion}
                 />
               ))}
             </ol>
-          )}
-          {older !== null && (
-            <Button
-              size="sm"
-              className={styles.loadOlder}
-              disabled={journal.loadOlder.isPending}
-              onClick={() => {
-                journal.loadOlder.mutate()
-              }}
-            >
-              Charger les entrées précédentes ({older})
-            </Button>
-          )}
-        </>
+          ))}
+        {data && view === 'exchanges' && !showSystem && systemCount > 0 && (
+          <p className={cx(styles.muted, styles.journalNote)}>
+            Une ligne par entrée, le texte complet au clic.{' '}
+            {plural(systemCount, 'entrée système masquée', 'entrées système masquées')} : cochez «
+            Afficher le système » pour les voir.
+          </p>
+        )}
+      </div>
+      {older !== null && (
+        <Button
+          size="sm"
+          className={styles.loadOlder}
+          aria-disabled={journal.loadOlder.isPending}
+          onClick={() => {
+            if (!journal.loadOlder.isPending) journal.loadOlder.mutate()
+          }}
+        >
+          Charger les entrées précédentes ({older})
+        </Button>
       )}
     </section>
   )
@@ -129,24 +216,24 @@ function JournalLiveIndicator({ slug, failed }: { slug: string; failed: boolean 
   const lastSyncAt = useLastSync(slug)
   const connected = useLiveConnected()
   const seconds = lastSyncAt === 0 ? 0 : Math.max(0, Math.floor((now - lastSyncAt) / 1000))
-  return (
-    <LiveIndicator
-      connected={connected}
-      failed={failed}
-      secondsAgo={seconds}
-      className={styles.liveEnd}
-    />
-  )
+  return <LiveIndicator connected={connected} failed={failed} secondsAgo={seconds} />
 }
 
-/** Message humain, publié comme `<utilisateur> · ui` ; le serveur le scanne (secrets masqués). */
-function Composer({ slug }: { slug: string }) {
+/** Message humain sur une ligne, publié comme `<utilisateur> · ui` ; le serveur le scanne. */
+function Composer({
+  slug,
+  onPublished,
+}: {
+  slug: string
+  onPublished: (announcement: string) => void
+}) {
   const post = usePostEntry(slug)
   const userName = useWorkspaceOverview().data?.currentUser.name ?? ''
   const [body, setBody] = useState('')
-  const [kind, setKind] = useState<AuthoredEntryKind>('note')
-  const ids = { body: useId(), kind: useId() }
+  const [kind, setKind] = useState<ComposerKind>('note')
+  const ids = { body: useId(), hint: useId() }
   const hasSecret = scanContent(body).some((finding) => finding.kind === 'secret')
+  const empty = body.trim() === ''
 
   return (
     <form
@@ -154,65 +241,51 @@ function Composer({ slug }: { slug: string }) {
       className={styles.composer}
       onSubmit={(event) => {
         event.preventDefault()
-        post.mutate(
-          { kind, body },
-          {
-            onSuccess: () => {
-              setBody('')
-            },
-          },
-        )
+        if (empty || post.isPending) return
+        post
+          .mutateAsync({ kind, body })
+          .then((entry) => {
+            setBody('')
+            onPublished(`${ENTRY_KIND_LABELS[entry.kind]} publiée (#${entry.seq}).`)
+          })
+          .catch(() => undefined)
       }}
     >
-      <label htmlFor={ids.body} className={styles.visuallyHidden}>
-        Message
-      </label>
-      <textarea
-        id={ids.body}
-        className={styles.textarea}
-        rows={2}
-        maxLength={ENTRY_MAX_LENGTH}
-        placeholder="Ajouter une note, une décision ou une question pour les sessions…"
-        value={body}
-        onChange={(event) => {
-          setBody(event.target.value)
-        }}
-      />
-      <div className={styles.composerBar}>
-        <label htmlFor={ids.kind} className={styles.kindLabel}>
-          Type
+      <div className={styles.composerLine}>
+        <label htmlFor={ids.body} className={styles.visuallyHidden}>
+          Message
         </label>
-        <Select
-          id={ids.kind}
-          className={styles.kindSelect}
-          value={kind}
+        <textarea
+          id={ids.body}
+          className={styles.composerInput}
+          rows={1}
+          maxLength={ENTRY_MAX_LENGTH}
+          placeholder="Écrire aux sessions…"
+          aria-describedby={ids.hint}
+          value={body}
           onChange={(event) => {
-            const next = COMPOSER_KINDS.find((option) => option.value === event.target.value)
-            if (next) setKind(next.value)
+            setBody(event.target.value)
           }}
-        >
-          {COMPOSER_KINDS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
-        <span className={styles.composerHint}>
-          Publié en tant que <span className={styles.mono}>{userName.toLowerCase()} · ui</span>.{' '}
-          {hasSecret
-            ? 'Un secret a été détecté : le serveur le masquera.'
-            : 'Scan des secrets avant envoi.'}
-        </span>
-        <Button
-          type="submit"
+        />
+        <Segmented
+          label="Type"
           size="sm"
-          variant="primary"
-          className={styles.publish}
-          disabled={body.trim() === '' || post.isPending}
-        >
+          tone="accent"
+          options={COMPOSER_KINDS}
+          value={kind}
+          onChange={setKind}
+        />
+        <Button type="submit" size="sm" variant="primary" aria-disabled={empty || post.isPending}>
           Publier
         </Button>
       </div>
+      <p id={ids.hint} className={styles.composerHint}>
+        Publié en tant que <span className={styles.mono}>{userName.toLowerCase()} · ui</span> · scan
+        des secrets avant envoi.
+      </p>
+      <p role="status" className={styles.composerHintVisible}>
+        {hasSecret ? 'Un secret a été détecté : le serveur le masquera.' : ''}
+      </p>
       {post.isError && (
         <p role="alert" className={styles.inlineError}>
           {failureOf(post.error)}
@@ -228,10 +301,9 @@ function JournalSkeleton() {
       {[0, 1, 2].map((index) => (
         <div key={index} className={styles.entry} aria-hidden="true">
           <Skeleton width={28} height={10} />
-          <div className={styles.entryMain}>
-            <Skeleton width="40%" height={12} />
-            <Skeleton width="90%" height={12} />
-          </div>
+          <Skeleton width={60} height={12} />
+          <Skeleton width={80} height={12} />
+          <Skeleton width="90%" height={12} />
         </div>
       ))}
     </div>
