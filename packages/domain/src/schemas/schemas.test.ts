@@ -5,6 +5,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
 
+import type { MyDraft } from '../context/drafts.ts'
 import type { ContextDraftInput, FalsePositive } from '../context/editing.ts'
 import type { ScanFinding } from '../context/scan.ts'
 import type { Context, ContextVersion, Scope } from '../context/types.ts'
@@ -22,6 +23,7 @@ import type {
   ContextDraftInputSchema,
   ContextVersionSchema,
   FalsePositiveSchema,
+  MyDraftSchema,
   ScanFindingSchema,
   ScopeSchema,
 } from './context.ts'
@@ -36,6 +38,7 @@ describe('schémas d’API', () => {
     expectTypeOf<Scope>().toExtend<z.input<typeof ScopeSchema>>()
     expectTypeOf<ContextVersion>().toExtend<z.input<typeof ContextVersionSchema>>()
     expectTypeOf<Context>().toExtend<z.input<typeof ContextSchema>>()
+    expectTypeOf<MyDraft>().toExtend<z.input<typeof MyDraftSchema>>()
     expectTypeOf<ScanFinding>().toExtend<z.input<typeof ScanFindingSchema>>()
     expectTypeOf<FalsePositive>().toExtend<z.input<typeof FalsePositiveSchema>>()
     expectTypeOf<ContextDraftInput>().toExtend<z.input<typeof ContextDraftInputSchema>>()

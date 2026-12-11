@@ -18,6 +18,14 @@ export type PublishBlocker =
   /** Instruction suspecte non justifiée dans un contexte publié comme prompt MCP. */
   | 'suspicious-prompt'
 
+export const PUBLISH_BLOCKERS = [
+  'secret-detected',
+  'title-empty',
+  'version-note-empty',
+  'description-too-long',
+  'suspicious-prompt',
+] as const satisfies readonly PublishBlocker[]
+
 /**
  * Raisons qui empêchent la publication, dans l'ordre où l'UI doit les exposer.
  * `findings` doit déjà exclure les faux positifs (voir `activeFindings`).

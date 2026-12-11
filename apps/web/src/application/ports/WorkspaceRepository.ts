@@ -1,6 +1,7 @@
 import type {
   AuthoredEntryKind,
   EntryPage,
+  OpenQuestion,
   WorkspaceDetail,
   WorkspaceEntry,
   WorkspaceList,
@@ -16,6 +17,12 @@ export interface CreateWorkspaceCommand {
   readonly goal: string
   readonly repos: readonly string[]
   readonly linkedContextIds: readonly string[]
+}
+
+export interface NewEntryCommand {
+  readonly kind: AuthoredEntryKind
+  readonly body: string
+  readonly replyTo?: number | null | undefined
 }
 
 /** Lecture du journal : vers l'avant depuis `since` (polling), ou vers le passé avant `before`. */
@@ -39,11 +46,17 @@ export interface WorkspaceRepository {
    */
   delete(slug: string): Promise<void>
   readEntries(slug: string, query: EntryQuery): Promise<EntryPage>
-  /** Entrée humaine, publiée comme `<utilisateur> · ui` ; le serveur la scanne. */
-  postEntry(
-    slug: string,
-    entry: { readonly kind: AuthoredEntryKind; readonly body: string },
-  ): Promise<WorkspaceEntry>
+  /**
+   * Entrée humaine, publiée comme `<utilisateur> · ui` ; le serveur la scanne. `replyTo` : `seq`
+   * d'une question du même workspace, pour une note ou une décision (sinon `WorkspaceRuleError`
+   * `reply-not-allowed`, `reply-not-a-question` ou `unknown-entry`).
+   */
+  postEntry(slug: string, entry: NewEntryCommand): Promise<WorkspaceEntry>
+  /**
+   * Questions sans réponse des workspaces ouverts dont l'utilisateur est membre, la plus ancienne
+   * d'abord (accueil « À traiter »).
+   */
+  openQuestions(): Promise<readonly OpenQuestion[]>
   /** Libération forcée par un humain : une entrée système prévient la session détentrice. */
   forceReleaseClaim(slug: string, claimId: string): Promise<void>
 }

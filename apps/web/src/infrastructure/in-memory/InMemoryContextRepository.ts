@@ -37,6 +37,8 @@ import {
 } from '@mnemo/domain/shared/errors.ts'
 import type { Clock } from '../../application/ports/Clock.ts'
 import type { ContextRecord } from '@mnemo/domain/fixtures/contexts.ts'
+import type { MyDraft } from '@mnemo/domain/context/drafts.ts'
+import { myDraftsOf } from './inbox.ts'
 import type { InMemoryState } from './InMemoryStore.ts'
 import { visibleState } from './InMemoryStore.ts'
 import { simulateMutation, simulatePrimary, type SimulationOptions } from './simulation.ts'
@@ -57,6 +59,12 @@ export class InMemoryContextRepository implements ContextRepository {
     private readonly simulation: SimulationOptions,
     private readonly clock: Clock,
   ) {}
+
+  myDrafts(): Promise<readonly MyDraft[]> {
+    return simulatePrimary(this.simulation, () =>
+      myDraftsOf(this.visibleRecords().map((record) => record.context)),
+    )
+  }
 
   search(criteria: LibraryCriteria): Promise<LibrarySearchResult> {
     return simulatePrimary(this.simulation, () => {

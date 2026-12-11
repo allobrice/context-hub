@@ -155,6 +155,32 @@ describe.each(['legacy', 'modern'] as const)('MCP workspaces (%s)', (era) => {
     })
   })
 
+  it('workspace_post avec replyTo : répond à une question, lue « réponse à #46 »', async () => {
+    const client = await connect({ era, token: CAMILLE_TOKEN })
+    const posted = await client.callTool({
+      name: 'workspace_post',
+      arguments: {
+        slug: SLUG,
+        session: 'api-1',
+        kind: 'decision',
+        body: 'Refresh silencieux, pas de redirection.',
+        replyTo: 46,
+      },
+    })
+    expect(lastJson(posted)).toMatchObject({ entry: { seq: 49, replyTo: 46 } })
+    const read = await client.callTool({
+      name: 'workspace_read',
+      arguments: { slug: SLUG, since: 49 },
+    })
+    expect(texts(read).join('\n')).toContain('Entrée #49 (décision, réponse à #46)')
+    const refused = await client.callTool({
+      name: 'workspace_post',
+      arguments: { slug: SLUG, session: 'api-1', kind: 'status', body: 'x', replyTo: 46 },
+    })
+    expect(refused.isError).toBe(true)
+    expect(texts(refused).join('')).toContain('reply-not-allowed')
+  })
+
   it('workspace_claim : CLAIM_CONFLICT avec le détenteur, puis release', async () => {
     const client = await connect({ era, token: CAMILLE_TOKEN })
     const conflict = await client.callTool({

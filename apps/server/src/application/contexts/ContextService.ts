@@ -12,6 +12,7 @@ import {
   restoreAsDraft,
   unarchivedStatus,
 } from '@mnemo/domain/context/lifecycle.ts'
+import { compareMyDrafts, toMyDraft, type MyDraft } from '@mnemo/domain/context/drafts.ts'
 import { findingKey, scanContent } from '@mnemo/domain/context/scan.ts'
 import { estimateTokens } from '@mnemo/domain/context/tokens.ts'
 import type { Context, ContextId, ContextVersion } from '@mnemo/domain/context/types.ts'
@@ -141,6 +142,12 @@ export class ContextService {
     const detail = await this.store.find(viewer, reference)
     if (!detail) throw new ContextNotFoundError(reference)
     return detail
+  }
+
+  /** Brouillons à publier de l'utilisateur, avec ce qui bloque leur publication (accueil). */
+  async myDrafts(viewer: Viewer): Promise<readonly MyDraft[]> {
+    const drafts = await this.store.draftsOf(viewer)
+    return drafts.flatMap((context) => toMyDraft(context) ?? []).sort(compareMyDrafts)
   }
 
   /** Nouveau contexte, en brouillon v1. @throws DraftRejectedError */

@@ -32,6 +32,7 @@ export function toFilterCounts(counts: MissionStatusCounts): MissionFilterCounts
     todo: total('todo'),
     to_validate: total('to_validate'),
     ready: total('ready'),
+    in_progress: total('in_progress'),
     archived: total('archived'),
     all: total('all'),
   }

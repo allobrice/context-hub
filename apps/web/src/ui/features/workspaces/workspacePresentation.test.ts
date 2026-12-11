@@ -25,6 +25,7 @@ const DECISION: WorkspaceEntry = {
   author: { userId: 'brice', userName: 'Brice', sessionLabel: 'api-1', repo: 'allovoisins/api' },
   redactions: 0,
   suspicious: false,
+  replyTo: null,
   createdAt: ago(120),
 }
 

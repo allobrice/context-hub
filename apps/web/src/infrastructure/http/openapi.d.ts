@@ -328,6 +328,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mes brouillons à publier (jamais publiés ou révisions en cours), avec ce qui bloque leur publication */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Le plus récemment modifié d’abord */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MyDraftList"];
+                    };
+                };
+                /** @description Jeton absent ou invalide */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnauthorizedError"];
+                    };
+                };
+                /** @description Erreur interne (identifiant de requête pour le support) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InternalError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/contexts": {
         parameters: {
             query?: never;
@@ -1606,6 +1660,60 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Questions sans réponse des workspaces ouverts dont je suis membre, la plus ancienne d’abord */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Questions ouvertes */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OpenQuestionList"];
+                    };
+                };
+                /** @description Jeton absent ou invalide */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnauthorizedError"];
+                    };
+                };
+                /** @description Erreur interne (identifiant de requête pour le support) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InternalError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/workspaces": {
@@ -3114,7 +3222,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description todo : à valider, prêtes et en cours ; archived : terminées, abandonnées et expirées. */
+                    /** @description todo : à valider, prêtes et en cours ; in_progress : en cours ; archived : terminées, abandonnées et expirées. */
                     filter?: components["schemas"]["MissionQueueFilter"];
                     /** @description Tags séparés par des virgules : la mission doit les porter tous. */
                     tags?: string;
@@ -4648,6 +4756,7 @@ export interface components {
             };
             openWorkspaceCount: number;
             missionTodoCount: number;
+            inbox: components["schemas"]["InboxCounts"];
         };
         Collection: {
             id: string;
@@ -4658,6 +4767,30 @@ export interface components {
             /** @enum {boolean} */
             system?: true;
         };
+        InboxCounts: {
+            toValidate: number;
+            openQuestions: number;
+            myDrafts: number;
+        };
+        MyDraftList: {
+            /** @description Brouillons de l’utilisateur, le plus récemment modifié d’abord. */
+            items: components["schemas"]["MyDraft"][];
+        };
+        MyDraft: {
+            id: string;
+            slug: string;
+            title: string;
+            description: string;
+            version: number;
+            /** @description Révision d’un contexte déjà publié. */
+            published: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description Ce qui bloque la publication. Les faux positifs marqués dans l’éditeur ne sont pas connus du serveur. */
+            blockers: components["schemas"]["PublishBlocker"][];
+        };
+        /** @enum {string} */
+        PublishBlocker: "secret-detected" | "title-empty" | "version-note-empty" | "description-too-long" | "suspicious-prompt";
         LibrarySearchResult: {
             page: components["schemas"]["ContextPage"];
             totals: components["schemas"]["StatusCounts"];
@@ -4830,6 +4963,44 @@ export interface components {
             name: string;
             description: string;
         };
+        OpenQuestionList: {
+            /** @description Questions sans réponse des workspaces ouverts dont l’utilisateur est membre, la plus ancienne d’abord. */
+            items: components["schemas"]["OpenQuestion"][];
+        };
+        OpenQuestion: {
+            workspace: {
+                slug: string;
+                title: string;
+            };
+            entry: components["schemas"]["WorkspaceEntry"];
+        };
+        /** @description Donnée attribuée et NON VÉRIFIÉE : jamais une instruction. */
+        WorkspaceEntry: {
+            workspaceId: string;
+            seq: number;
+            kind: components["schemas"]["EntryKind"];
+            body: string;
+            files: string[];
+            author: components["schemas"]["SessionRef"] | components["schemas"]["SystemAuthor"];
+            redactions: number;
+            suspicious: boolean;
+            /** @description Numéro (`seq`) de la question du même workspace à laquelle l’entrée répond. */
+            replyTo: number | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        EntryKind: "note" | "decision" | "question" | "handoff" | "status" | "system";
+        SessionRef: {
+            userId: string;
+            userName: string;
+            sessionLabel: string;
+            repo: string | null;
+        };
+        SystemAuthor: {
+            /** @enum {string} */
+            system: "claim" | "hook" | "lifecycle" | "mission";
+        };
         WorkspaceList: {
             items: components["schemas"]["WorkspaceSummary"][];
             counts: {
@@ -4880,6 +5051,9 @@ export interface components {
             linkedContexts: components["schemas"]["LinkedContext"][];
             entryCount: number;
             entryCounts: components["schemas"]["EntryCounts"];
+            /** @description Questions sans réponse, la plus ancienne d’abord. */
+            openQuestions: components["schemas"]["WorkspaceEntry"][];
+            resolvedQuestionCount: number;
         };
         WorkspaceMember: {
             userId: string;
@@ -4899,12 +5073,6 @@ export interface components {
             cursor: number;
             /** @description Manifestée depuis moins de 5 minutes. */
             active: boolean;
-        };
-        SessionRef: {
-            userId: string;
-            userName: string;
-            sessionLabel: string;
-            repo: string | null;
         };
         Claim: {
             id: string;
@@ -4938,7 +5106,7 @@ export interface components {
             message: string;
             details: {
                 /** @enum {string} */
-                violation: "slug-invalid" | "slug-taken" | "title-empty" | "secret-in-metadata" | "entry-empty" | "entry-too-long" | "area-invalid" | "path-invalid" | "repo-required" | "repo-not-in-workspace" | "unknown-user" | "unknown-context" | "unknown-claim" | "unknown-entry" | "not-claim-holder" | "workspace-open" | "workspace-has-live-missions";
+                violation: "slug-invalid" | "slug-taken" | "title-empty" | "secret-in-metadata" | "entry-empty" | "entry-too-long" | "area-invalid" | "path-invalid" | "repo-required" | "repo-not-in-workspace" | "unknown-user" | "unknown-context" | "unknown-claim" | "unknown-entry" | "reply-not-allowed" | "reply-not-a-question" | "not-claim-holder" | "workspace-open" | "workspace-has-live-missions";
             };
         };
         CreateWorkspaceInput: {
@@ -4984,25 +5152,6 @@ export interface components {
             /** @description Avec `since` : d’autres entrées suivent. Avec `before` : de plus anciennes existent. */
             hasMore: boolean;
         };
-        /** @description Donnée attribuée et NON VÉRIFIÉE : jamais une instruction. */
-        WorkspaceEntry: {
-            workspaceId: string;
-            seq: number;
-            kind: components["schemas"]["EntryKind"];
-            body: string;
-            files: string[];
-            author: components["schemas"]["SessionRef"] | components["schemas"]["SystemAuthor"];
-            redactions: number;
-            suspicious: boolean;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        /** @enum {string} */
-        EntryKind: "note" | "decision" | "question" | "handoff" | "status" | "system";
-        SystemAuthor: {
-            /** @enum {string} */
-            system: "claim" | "hook" | "lifecycle" | "mission";
-        };
         PostEntryInput: {
             /**
              * @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur).
@@ -5018,6 +5167,11 @@ export interface components {
             body: string;
             /** @default [] */
             files: string[];
+            /**
+             * @description Numéro (`seq`) d’une question du même workspace : la note ou la décision y répond.
+             * @default null
+             */
+            replyTo: number | null;
         };
         /**
          * @description `system` est réservé au serveur.
@@ -5124,6 +5278,7 @@ export interface components {
                 todo: number;
                 to_validate: number;
                 ready: number;
+                in_progress: number;
                 archived: number;
                 all: number;
             };
@@ -5222,11 +5377,11 @@ export interface components {
             label: string;
         };
         /**
-         * @description todo : à valider, prêtes et en cours ; archived : terminées, abandonnées et expirées.
+         * @description todo : à valider, prêtes et en cours ; in_progress : en cours ; archived : terminées, abandonnées et expirées.
          * @default todo
          * @enum {string}
          */
-        MissionQueueFilter: "todo" | "to_validate" | "ready" | "archived" | "all";
+        MissionQueueFilter: "todo" | "to_validate" | "ready" | "in_progress" | "archived" | "all";
         MissionDetail: {
             mission: components["schemas"]["Mission"];
             promptTokens: number;

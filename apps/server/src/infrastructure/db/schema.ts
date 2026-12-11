@@ -11,6 +11,7 @@ import {
   bigint,
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   pgTable,
@@ -326,11 +327,20 @@ export const workspaceEntries = pgTable(
     systemSource: text('system_source', { enum: ['claim', 'hook', 'lifecycle', 'mission'] }),
     redactions: integer('redactions').notNull().default(0),
     suspicious: boolean('suspicious').notNull().default(false),
+    /** `seq` de la question (même workspace) à laquelle l'entrée répond (SPEC-UX §3). */
+    replyTo: integer('reply_to'),
     createdAt: text('created_at').notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.workspaceId, table.seq] }),
     index('workspace_entries_kind_idx').on(table.workspaceId, table.kind),
+    // Une réponse cite une entrée du MÊME workspace : la clé composite le garantit en base.
+    foreignKey({
+      name: 'workspace_entries_reply_to_fk',
+      columns: [table.workspaceId, table.replyTo],
+      foreignColumns: [table.workspaceId, table.seq],
+    }),
+    index('workspace_entries_reply_to_idx').on(table.workspaceId, table.replyTo),
   ],
 )
 

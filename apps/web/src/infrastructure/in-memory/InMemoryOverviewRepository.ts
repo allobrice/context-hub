@@ -9,6 +9,7 @@ import type { Collection } from '@mnemo/domain/taxonomy/types.ts'
 import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 import type { CollectionRecord } from '@mnemo/domain/fixtures/collections.ts'
 import { isReaderMember, visibleState, type InMemoryState } from './InMemoryStore.ts'
+import { myDraftsOf, openQuestionsOf } from './inbox.ts'
 import { simulateSecondary, type SimulationOptions } from './simulation.ts'
 
 /** Compteurs d'une collection, calculés à partir des contextes. */
@@ -37,6 +38,17 @@ export class InMemoryOverviewRepository implements OverviewRepository {
         tags,
       } = visibleState(this.state, this.simulation.mode())
       const contexts = records.map((record) => record.context)
+      const mode = this.simulation.mode()
+      const missionCounts = toFilterCounts(
+        countStatuses(
+          mode === 'missions-empty'
+            ? []
+            : visibleState(this.state, mode).missions.map(({ mission }) => mission),
+        ),
+      )
+      const workspaces = mode === 'ws-empty' ? [] : visibleState(this.state, mode).workspaces
+      // `ws-closed` présente tout workspace fermé : aucune question ouverte (comme la liste).
+      const questionWorkspaces = mode === 'ws-closed' ? [] : workspaces
       // Comme le serveur (`countByScope`) : les archivés ne sont pas comptés.
       const byScope = countBy(
         contexts.filter((context) => context.status !== 'archived'),
@@ -64,16 +76,12 @@ export class InMemoryOverviewRepository implements OverviewRepository {
             : visibleState(this.state, this.simulation.mode()).workspaces.filter(
                 (record) => record.workspace.status === 'open' && isReaderMember(record),
               ).length,
-        missionTodoCount:
-          this.simulation.mode() === 'missions-empty'
-            ? 0
-            : toFilterCounts(
-                countStatuses(
-                  visibleState(this.state, this.simulation.mode()).missions.map(
-                    ({ mission }) => mission,
-                  ),
-                ),
-              ).todo,
+        missionTodoCount: missionCounts.todo,
+        inbox: {
+          toValidate: missionCounts.to_validate,
+          openQuestions: openQuestionsOf(questionWorkspaces).length,
+          myDrafts: myDraftsOf(contexts).length,
+        },
       }
     })
   }

@@ -109,6 +109,7 @@ export const MISSION_FILTER_LABELS: Readonly<Record<MissionQueueFilter, string>>
   todo: 'À traiter',
   to_validate: 'À valider',
   ready: 'Prêtes',
+  in_progress: 'En cours',
   archived: 'Archivées',
   all: 'Toutes',
 }

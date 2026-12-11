@@ -76,6 +76,8 @@ interface EntrySpec {
   readonly body: string
   readonly files?: readonly string[]
   readonly redactions?: number
+  /** `seq` de la question à laquelle l'entrée répond. */
+  readonly replyTo?: number
   readonly at: string
 }
 
@@ -89,6 +91,7 @@ function entries(workspaceId: string, specs: readonly EntrySpec[]): WorkspaceEnt
     author: spec.author,
     redactions: spec.redactions ?? 0,
     suspicious: false,
+    replyTo: spec.replyTo ?? null,
     createdAt: spec.at,
   }))
 }
@@ -108,6 +111,9 @@ const EARLIER_TOPICS: readonly (readonly [AuthoredEntryKind, SessionRef, string]
   ['note', WEB_2, 'Le refresh actuel repose sur un setInterval de 10 min, à supprimer.'],
 ]
 
+/** Rang, dans `EARLIER_TOPICS`, de la note qui répond à la question qui la précède. */
+const ANSWER_TOPIC = 3
+
 function earlierEntries(): EntrySpec[] {
   // #1 à #41, de 2 h à 20 min avant « maintenant », réparties régulièrement.
   return Array.from({ length: 41 }, (_, index) => {
@@ -124,7 +130,15 @@ function earlierEntries(): EntrySpec[] {
     if (topic === undefined) throw new Error('EARLIER_TOPICS vide')
     const [kind, author, body] = topic
     const round = Math.floor((index - 1) / EARLIER_TOPICS.length) + 1
-    return { kind, author, body: round === 1 ? body : `${body} (point ${round})`, at }
+    // La note d'api-1 qui suit chaque question de web-2 y répond (seq précédent = `index`).
+    const replyTo = (index - 1) % EARLIER_TOPICS.length === ANSWER_TOPIC ? index : undefined
+    return {
+      kind,
+      author,
+      body: round === 1 ? body : `${body} (point ${round})`,
+      at,
+      ...(replyTo === undefined ? {} : { replyTo }),
+    }
   })
 }
 
@@ -389,9 +403,144 @@ const UPGRADE_NODE: WorkspaceFixture = {
   ]),
 }
 
+// ── avis-clients (refonte UX, maquette 04) ───────────────────────────────────
+
+export const AVIS_CLIENTS_ID = 'ws-avis-clients'
+const AVIS_WEB = 'demo/avis-web'
+const AVIS_API = 'demo/avis-api'
+const AVIS_IOS = 'demo/avis-ios'
+const AVIS_HUB = 'allobrice/context-hub'
+const MERE = session('brice', 'mere', AVIS_HUB)
+const AVIS_WEB_1 = session('brice', 'web', AVIS_WEB)
+const AVIS_API_1 = session('brice', 'api', AVIS_API)
+const AVIS_UI = session('brice', 'ui', AVIS_HUB)
+const AVIS_IOS_1 = session('brice', 'ios', AVIS_IOS)
+/** Tout s'est passé le même jour, il y a 6 jours : début du travail, puis plus rien. */
+const AVIS_END = 6 * DAY
+const AVIS_START = AVIS_END + 6 * HOUR
+
+/** Question #25 : trois points numérotés sur une ligne, sans réponse (SPEC-UX §0). */
+export const AVIS_OPEN_QUESTION_SEQ = 25
+
+function avisSystem(
+  source: 'claim' | 'mission' | 'lifecycle',
+  body: string,
+): Omit<EntrySpec, 'at'> {
+  return { kind: 'system', author: { system: source }, body }
+}
+
+/**
+ * 27 entrées : 20 système (prises et fins de mission, claims), 4 questions dont 3 résolues par
+ * `replyTo` (#3 → #6, #11 → #14, #18 → #23), 2 décisions et 1 note. Écart à la maquette 04
+ * (« Échanges · 6 ») : une troisième réponse est nécessaire pour 3 questions résolues.
+ */
+const AVIS_SPECS: readonly Omit<EntrySpec, 'at'>[] = [
+  avisSystem('lifecycle', 'Workspace créé par Brice.'),
+  avisSystem('claim', 'api a réservé src/reviews/** (demo/avis-api) pour 30 min.'),
+  {
+    kind: 'question',
+    author: AVIS_WEB_1,
+    body: 'Le contrat de GET /profiles/{id}/reviews pagine-t-il par curseur ou par page ?',
+  },
+  avisSystem('mission', 'Mission « Contrat d’API des avis » prise par api (Brice).'),
+  avisSystem('mission', 'Mission « Contrat d’API des avis » terminée par api (Brice).'),
+  {
+    kind: 'decision',
+    author: AVIS_API_1,
+    body: 'Pagination par curseur (cursor, limit ≤ 50), triée du plus récent au plus ancien.',
+    files: ['openapi/reviews.yaml'],
+    replyTo: 3,
+  },
+  avisSystem('claim', 'web a réservé src/reviews/** (demo/avis-web) pour 30 min.'),
+  avisSystem('mission', 'Mission « Liste des avis, web » prise par web (Brice).'),
+  avisSystem('mission', 'Mission « Liste des avis, iOS » prise par ios (Brice).'),
+  avisSystem('claim', 'ios a réservé Reviews/** (demo/avis-ios) pour 30 min.'),
+  {
+    kind: 'question',
+    author: AVIS_IOS_1,
+    body: 'La note moyenne est-elle calculée par l’API ou par chaque client ?',
+  },
+  avisSystem('mission', 'Mission « Liste des avis, web » terminée par web (Brice).'),
+  avisSystem('mission', 'Mission « Liste des avis, iOS » terminée par ios (Brice).'),
+  {
+    kind: 'note',
+    author: AVIS_API_1,
+    body: 'Par l’API : averageRating et reviewCount sont servis avec le profil.',
+    replyTo: 11,
+  },
+  avisSystem('claim', 'Réservation de src/reviews/** (demo/avis-web) expirée.'),
+  avisSystem('mission', 'Mission « Formulaire d’avis, API » prise par api (Brice).'),
+  avisSystem('mission', 'Mission « Formulaire d’avis, API » terminée par api (Brice).'),
+  {
+    kind: 'question',
+    author: AVIS_WEB_1,
+    body: 'Si le GET des avis échoue, quel rendu prévoir sur le profil ?',
+  },
+  avisSystem('mission', 'Mission « Formulaire d’avis, web » prise par web (Brice).'),
+  avisSystem('claim', 'web a réservé src/ReviewForm/** (demo/avis-web) pour 30 min.'),
+  avisSystem('mission', 'Mission « Formulaire d’avis, iOS » prise par ios (Brice).'),
+  avisSystem('mission', 'Mission « Formulaire d’avis, iOS » terminée par ios (Brice).'),
+  {
+    kind: 'decision',
+    author: AVIS_UI,
+    body: 'GET en échec : le bloc des avis affiche « Avis indisponibles pour le moment » avec « Réessayer », le reste du profil reste utilisable.',
+    replyTo: 18,
+  },
+  avisSystem('claim', 'Réservation de Reviews/** (demo/avis-ios) expirée.'),
+  {
+    kind: 'question',
+    author: AVIS_WEB_1,
+    body:
+      'ReviewForm web (POST /profiles/{id}/reviews) : trois points restent ouverts malgré #23. ' +
+      '1. Utilisateur non connecté : quel code le POST renvoie-t-il (401 ?) et que fait le web (masquer le formulaire, inviter à se connecter) ? ' +
+      '2. Autres échecs du POST (réseau, 5xx, code inconnu) : quel rendu prévoir ? Même question que #18 pour le GET. ' +
+      '3. Limite de 500 caractères : l’API compte-t-elle en caractères Unicode, en unités UTF-16 ou en octets ? Le compteur du formulaire doit compter comme elle.',
+    files: ['src/ReviewForm.md'],
+  },
+  avisSystem(
+    'mission',
+    'Mission « Formulaire d’avis, web » relâchée par web (Brice) : en attente de réponse.',
+  ),
+  avisSystem('claim', 'Réservation de src/ReviewForm/** (demo/avis-web) libérée.'),
+]
+
+const AVIS_CLIENTS: WorkspaceFixture = {
+  workspace: {
+    id: AVIS_CLIENTS_ID,
+    slug: 'avis-clients',
+    title: 'Avis clients',
+    goal: 'Afficher et déposer des avis sur un profil, sur le web et iOS, avec un seul contrat d’API.',
+    status: 'open',
+    repos: [AVIS_HUB, AVIS_WEB, AVIS_API, AVIS_IOS],
+    linkedContextIds: [],
+    createdBy: 'brice',
+    createdAt: ago(AVIS_START),
+    lastActivityAt: ago(AVIS_END),
+    closedAt: null,
+  },
+  members: [{ userId: 'brice', role: 'creator', addedAt: ago(AVIS_START) }],
+  participants: [MERE, AVIS_WEB_1, AVIS_API_1, AVIS_UI, AVIS_IOS_1].map((ref) => ({
+    workspaceId: AVIS_CLIENTS_ID,
+    session: ref,
+    joinedAt: ago(AVIS_START),
+    lastSeenAt: ago(AVIS_END),
+    cursor: AVIS_SPECS.length,
+  })),
+  claims: [],
+  // Entrées réparties régulièrement sur les 6 heures du travail ; la dernière il y a 6 jours.
+  entries: entries(
+    AVIS_CLIENTS_ID,
+    AVIS_SPECS.map((spec, index) => ({
+      ...spec,
+      at: ago(AVIS_START - Math.round((index * (AVIS_START - AVIS_END)) / (AVIS_SPECS.length - 1))),
+    })),
+  ),
+}
+
 export const WORKSPACE_FIXTURES: readonly WorkspaceFixture[] = [
   MIGRATION_AUTH,
   REFONTE_RECHERCHE,
   PERF_LCP_HOME,
   UPGRADE_NODE,
+  AVIS_CLIENTS,
 ]

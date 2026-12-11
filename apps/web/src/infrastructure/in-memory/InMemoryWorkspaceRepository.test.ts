@@ -33,7 +33,7 @@ describe('InMemoryWorkspaceRepository : appartenance, comme le serveur', () => {
     const { items, counts } = await workspaces.list('all')
     expect(items.map((item) => item.workspace.slug)).not.toContain('migration-auth')
     expect(counts.all).toBe(items.length)
-    expect(items).toHaveLength(3)
+    expect(items).toHaveLength(4)
   })
 
   it('get : le même workspace est refusé (WorkspaceForbiddenError), pas introuvable', async () => {
@@ -46,6 +46,6 @@ describe('InMemoryWorkspaceRepository : appartenance, comme le serveur', () => {
     const { workspaces, overview } = withoutBriceIn('migration-auth')
     const { openWorkspaceCount } = await overview.getOverview()
     expect(openWorkspaceCount).toBe((await workspaces.list('open')).counts.open)
-    expect(openWorkspaceCount).toBe(2)
+    expect(openWorkspaceCount).toBe(3)
   })
 })

@@ -142,6 +142,13 @@ export interface ContextStore {
   countByScope(viewer: Viewer): Promise<Readonly<Record<ScopeKind, number>>>
   /** Contextes visibles du lecteur, archivés exclus (compteur « Bibliothèque » de la sidebar). */
   countActive(viewer: Viewer): Promise<number>
+  /**
+   * Contextes visibles, non archivés, dont l'utilisateur tient le brouillon en cours (jamais
+   * publiés, ou révision au-dessus de la version publiée), le plus récemment modifié d'abord.
+   */
+  draftsOf(viewer: Viewer): Promise<readonly Context[]>
+  /** Nombre de `draftsOf` (compteur « À traiter » de la sidebar). */
+  countDraftsOf(viewer: Viewer): Promise<number>
   /** L'utilisateur est-il l'auteur (créateur) du contexte ? */
   isAuthor(id: ContextId, userId: UserId): Promise<boolean>
   collectionExists(id: string): Promise<boolean>

@@ -23,6 +23,7 @@ import { normalizeRepoPath } from '@mnemo/domain/shared/repo.ts'
 import { deriveWorkspaceStatus } from '@mnemo/domain/workspaces/activity.ts'
 import { claimCovers, normalizeArea } from '@mnemo/domain/workspaces/claims.ts'
 import { buildDelta, buildDigest, type Delta } from '@mnemo/domain/workspaces/digest.ts'
+import { compareOpenQuestions, reviewReply } from '@mnemo/domain/workspaces/questions.ts'
 import { redactEntry } from '@mnemo/domain/workspaces/redaction.ts'
 import {
   CLAIM_TTL_DEFAULT_MINUTES,
@@ -37,6 +38,7 @@ import {
   type HeartbeatResult,
   type JoinResult,
   type LinkedContext,
+  type OpenQuestion,
   type Participant,
   type ParticipantView,
   type SyncResult,
@@ -83,6 +85,8 @@ export interface PostEntryInput extends SessionInput {
   readonly kind: AuthoredEntryKind
   readonly body: string
   readonly files: readonly string[]
+  /** `seq` d'une question du même workspace (note ou décision seulement). */
+  readonly replyTo?: number | null | undefined
 }
 
 export interface ClaimInput {
@@ -187,6 +191,38 @@ export class WorkspaceService {
       items: filter === 'all' ? items : items.filter((item) => item.workspace.status === filter),
       counts: { open, closed: items.length - open, all: items.length },
     }
+  }
+
+  /**
+   * Questions sans réponse des workspaces OUVERTS (Inactifs compris) dont l'utilisateur est membre,
+   * la plus ancienne d'abord (accueil « À traiter »).
+   */
+  async openQuestions(viewer: Viewer): Promise<readonly OpenQuestion[]> {
+    const rows = await this.store.listForMember(viewer.userId, this.clock.now())
+    const byId = new Map(
+      rows
+        .filter(({ workspace }) => workspace.status === 'open')
+        .map(({ workspace }) => [workspace.id, workspace]),
+    )
+    const questions = await this.store.openQuestionsIn([...byId.keys()])
+    return questions
+      .flatMap((entry) => {
+        const workspace = byId.get(entry.workspaceId)
+        return workspace === undefined
+          ? []
+          : [{ workspace: { slug: workspace.slug, title: workspace.title }, entry }]
+      })
+      .sort((a, b) => compareOpenQuestions(a.entry, b.entry))
+  }
+
+  /** Compteur de la navigation : questions ouvertes des workspaces ouverts du membre. */
+  async countOpenQuestions(viewer: Viewer): Promise<number> {
+    const rows = await this.store.listForMember(viewer.userId, this.clock.now())
+    return this.store.countOpenQuestions(
+      rows
+        .filter(({ workspace }) => workspace.status === 'open')
+        .map(({ workspace }) => workspace.id),
+    )
   }
 
   /** @throws WorkspaceNotFoundError, WorkspaceForbiddenError */
@@ -439,6 +475,12 @@ export class WorkspaceService {
     const record = await this.writable(viewer, slug)
     if (input.body.trim() === '') throw new WorkspaceRuleError('entry-empty')
     if (input.body.length > ENTRY_MAX_LENGTH) throw new WorkspaceRuleError('entry-too-long')
+    const replyTo = input.replyTo ?? null
+    // Les entrées sont immuables : la question lue ici existe encore à l'insertion (clé étrangère).
+    const target =
+      replyTo === null ? null : await this.store.entryKind(record.workspace.id, replyTo)
+    const violation = reviewReply(input.kind, replyTo, target === null ? null : { kind: target })
+    if (violation !== null) throw new WorkspaceRuleError(violation)
     const scanned = redactEntry(input.body, input.files)
     // Comme pour un claim : sans repo explicite, celui que la session a déclaré à son join (une
     // passation postée après `/mnemo:leave` garde ainsi son repo). L'UI n'en a pas.
@@ -457,6 +499,7 @@ export class WorkspaceService {
         author: session,
         redactions: scanned.redactions,
         suspicious: scanned.suspicious,
+        replyTo,
       },
       session,
     )
@@ -800,12 +843,13 @@ export class WorkspaceService {
   private async detail(viewer: Viewer, record: WorkspaceRecord): Promise<WorkspaceDetail> {
     const { workspace } = record
     const now = this.clock.now()
-    const [members, participants, claims, linkedContexts, entryCounts] = await Promise.all([
+    const [members, participants, claims, linkedContexts, entryCounts, open] = await Promise.all([
       this.store.listMembers(workspace.id),
       this.store.participants(workspace.id),
       this.store.activeClaims(workspace.id, now),
       this.linkedContexts(viewer, workspace),
       this.store.entryCounts(workspace.id),
+      this.store.openQuestionsIn([workspace.id]),
     ])
     return {
       workspace,
@@ -818,6 +862,8 @@ export class WorkspaceService {
       linkedContexts,
       entryCount: Object.values(entryCounts).reduce((sum, value) => sum + value, 0),
       entryCounts,
+      openQuestions: open,
+      resolvedQuestionCount: entryCounts.question - open.length,
     }
   }
 
@@ -827,11 +873,12 @@ export class WorkspaceService {
   ): Promise<{ text: string; cursor: number }> {
     const { workspace } = record
     const now = this.clock.now()
-    const [recentEntries, decisions, activeClaims, linkedContexts] = await Promise.all([
+    const [recentEntries, decisions, activeClaims, linkedContexts, open] = await Promise.all([
       this.store.latestEntries(workspace.id, null, DIGEST_RECENT_ENTRIES),
       this.store.latestEntries(workspace.id, 'decision', DIGEST_DECISIONS),
       this.store.activeClaims(workspace.id, now),
       this.linkedContexts(viewer, workspace),
+      this.store.openQuestionsIn([workspace.id]),
     ])
     const cursor = (recentEntries.at(-1)?.seq ?? 0) + 1
     return buildDigest(
@@ -849,6 +896,7 @@ export class WorkspaceService {
         activeClaims,
         recentEntries,
         decisions,
+        openQuestionSeqs: open.map(({ seq }) => seq),
         cursor,
       },
       DIGEST_BUDGET_TOKENS,

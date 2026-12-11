@@ -9,6 +9,7 @@ import type {
   Claim,
   EntryPage,
   JoinResult,
+  OpenQuestion,
   ParticipantView,
   Workspace,
   WorkspaceDetail,
@@ -21,6 +22,7 @@ import type {
   CheckWriteResultSchema,
   EntryPageSchema,
   JoinResultSchema,
+  OpenQuestionSchema,
   ParticipantSchema,
   WorkspaceDetailSchema,
   WorkspaceListSchema,
@@ -41,6 +43,7 @@ describe('schémas des workspaces', () => {
     expectTypeOf<WorkspaceDetail>().toExtend<z.input<typeof WorkspaceDetailSchema>>()
     expectTypeOf<EntryPage>().toExtend<z.input<typeof EntryPageSchema>>()
     expectTypeOf<JoinResult>().toExtend<z.input<typeof JoinResultSchema>>()
+    expectTypeOf<OpenQuestion>().toExtend<z.input<typeof OpenQuestionSchema>>()
     expectTypeOf<CheckWriteResult>().toExtend<z.input<typeof CheckWriteResultSchema>>()
     expectTypeOf<
       (typeof WORKSPACE_RULE_VIOLATIONS)[number]

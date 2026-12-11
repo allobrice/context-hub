@@ -24,5 +24,16 @@ export const WorkspaceOverviewSchema = z
     openWorkspaceCount: z.number().int().nonnegative(),
     /** Missions à traiter (à valider, prêtes, en cours) visibles de l'utilisateur. */
     missionTodoCount: z.number().int().nonnegative(),
+    /** Décisions qui attendent l'utilisateur (accueil « À traiter », SPEC-UX §1). */
+    inbox: z
+      .object({
+        /** Missions à valider visibles de l'utilisateur. */
+        toValidate: z.number().int().nonnegative(),
+        /** Questions sans réponse des workspaces ouverts dont l'utilisateur est membre. */
+        openQuestions: z.number().int().nonnegative(),
+        /** Brouillons de l'utilisateur (contextes jamais publiés et révisions en cours). */
+        myDrafts: z.number().int().nonnegative(),
+      })
+      .meta({ id: 'InboxCounts' }),
   })
   .meta({ id: 'WorkspaceOverview' })

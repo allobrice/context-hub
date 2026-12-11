@@ -24,6 +24,7 @@ import {
   HeartbeatResultSchema,
   InviteMemberInputSchema,
   JoinResultSchema,
+  OpenQuestionListSchema,
   PostEntryInputSchema,
   ReleaseInputSchema,
   SyncInputSchema,
@@ -175,6 +176,19 @@ const inviteRoute = createRoute({
   responses: { ...writeResponses, 200: json(WorkspaceDetailSchema, 'Workspace mis à jour') },
 })
 
+const openQuestionsRoute = createRoute({
+  method: 'get',
+  path: '/api/questions',
+  tags: [TAG],
+  summary:
+    'Questions sans réponse des workspaces ouverts dont je suis membre, la plus ancienne d’abord',
+  responses: {
+    500: ERROR_RESPONSES[500],
+    401: unauthorized,
+    200: json(OpenQuestionListSchema, 'Questions ouvertes'),
+  },
+})
+
 const entriesRoute = createRoute({
   method: 'get',
   path: '/api/workspaces/{slug}/entries',
@@ -276,6 +290,10 @@ export function registerWorkspaceRoutes(
   app: OpenAPIHono<AppEnv>,
   workspaces: WorkspaceService,
 ): void {
+  app.openapi(openQuestionsRoute, async (c) =>
+    c.json({ items: await workspaces.openQuestions(c.var.viewer) }, 200),
+  )
+
   app.openapi(listRoute, async (c) =>
     c.json(await workspaces.list(c.var.viewer, c.req.valid('query').status), 200),
   )

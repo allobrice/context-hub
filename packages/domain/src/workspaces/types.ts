@@ -52,6 +52,13 @@ export const AUTHORED_ENTRY_KINDS = [
   'status',
 ] as const satisfies readonly AuthoredEntryKind[]
 
+/**
+ * Types qui peuvent répondre à une question (`replyTo`, SPEC-UX §3) : une décision la tranche, une
+ * note la marque résolue sans trancher.
+ */
+export type ReplyEntryKind = Extract<AuthoredEntryKind, 'note' | 'decision'>
+export const REPLY_ENTRY_KINDS = ['note', 'decision'] as const satisfies readonly ReplyEntryKind[]
+
 /** `mission` : événement d'une mission rattachée au workspace (`missionJournalLine`). */
 export type SystemSource = 'claim' | 'hook' | 'lifecycle' | 'mission'
 export const SYSTEM_SOURCES = [
@@ -83,6 +90,11 @@ export interface WorkspaceEntry {
   readonly redactions: number
   /** Instruction suspecte détectée (conservée, mais signalée). Pas dans le modèle de la SPEC. */
   readonly suspicious: boolean
+  /**
+   * `seq` de la question (même workspace) à laquelle cette entrée répond, sinon null. Une question
+   * est ouverte tant qu'aucune entrée n'y répond (`openQuestions`, dérivé, jamais stocké).
+   */
+  readonly replyTo: number | null
   readonly createdAt: string
 }
 
@@ -155,6 +167,16 @@ export interface WorkspaceDetail {
   readonly linkedContexts: readonly LinkedContext[]
   readonly entryCount: number
   readonly entryCounts: EntryCounts
+  /** Questions sans réponse, la plus ancienne d'abord (même hors de la première page du journal). */
+  readonly openQuestions: readonly WorkspaceEntry[]
+  /** Questions qui ont reçu au moins une réponse. */
+  readonly resolvedQuestionCount: number
+}
+
+/** Question ouverte d'un workspace dont l'utilisateur est membre (accueil « À traiter »). */
+export interface OpenQuestion {
+  readonly workspace: { readonly slug: string; readonly title: string }
+  readonly entry: WorkspaceEntry
 }
 
 export interface EntryPage {

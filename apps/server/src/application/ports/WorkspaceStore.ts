@@ -30,6 +30,8 @@ export interface NewEntry {
   readonly author: NewEntryAuthor
   readonly redactions: number
   readonly suspicious: boolean
+  /** `seq` de la question (même workspace) à laquelle l'entrée répond, déjà vérifiée (`reviewReply`). */
+  readonly replyTo?: number | null
 }
 
 export interface WorkspaceRecord {
@@ -169,6 +171,16 @@ export interface WorkspaceStore {
     limit: number,
   ): Promise<readonly WorkspaceEntry[]>
   entryCounts(workspaceId: string): Promise<EntryCounts>
+  /** Type de l'entrée `seq` de CE workspace, ou null si elle n'existe pas (entrées immuables). */
+  entryKind(workspaceId: string, seq: number): Promise<EntryKind | null>
+  /**
+   * Questions ouvertes (entrées `question` sans entrée qui y réponde par `replyTo`) de ces
+   * workspaces, par workspace puis `seq` croissant. Seules les ouvertes sont lues : les résolues se
+   * déduisent des compteurs (`entryCounts`).
+   */
+  openQuestionsIn(workspaceIds: readonly string[]): Promise<readonly WorkspaceEntry[]>
+  /** Nombre de questions ouvertes de ces workspaces (compteur de la navigation), sans les lire. */
+  countOpenQuestions(workspaceIds: readonly string[]): Promise<number>
 
   acquireClaim(write: AcquireClaimWrite): Promise<AcquireClaimResult>
   releaseClaim(write: ReleaseClaimWrite): Promise<ReleaseClaimResult>

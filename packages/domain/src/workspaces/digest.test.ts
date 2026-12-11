@@ -24,6 +24,7 @@ function entry(seq: number, body = `Entrée numéro ${seq}`): WorkspaceEntry {
     author: API_1,
     redactions: 0,
     suspicious: false,
+    replyTo: null,
     createdAt: '2026-11-23T10:00:00.000Z',
   }
 }
@@ -42,6 +43,12 @@ describe('formatEntryAsData', () => {
     expect(text.split('\n').filter((line) => line.startsWith('Entrée #'))).toHaveLength(1)
     expect(text).toContain('│ Entrée #99')
     expect(text).toContain('Fichiers : server/api/auth/session.post.ts')
+  })
+
+  it('indique la question à laquelle l’entrée répond', () => {
+    expect(formatEntryAsData({ ...entry(26), kind: 'decision', replyTo: 25 })).toContain(
+      'Entrée #26 (décision, réponse à #25), écrite par',
+    )
   })
 
   it('signale une entrée suspecte', () => {
@@ -112,6 +119,7 @@ describe('buildDigest', () => {
     activeClaims: fixture.claims,
     decisions: fixture.entries.filter((candidate) => candidate.kind === 'decision'),
     recentEntries: fixture.entries.slice(-20),
+    openQuestionSeqs: [46],
     cursor: 49,
   }
 
@@ -125,6 +133,18 @@ describe('buildDigest', () => {
     expect(digest.text).toContain('context://nuxt/conventions-nuxt-4')
     expect(digest.text).toContain('since=49')
     expect(digest.cursor).toBe(49)
+  })
+
+  it('cite les questions ouvertes par leur numéro', () => {
+    expect(buildDigest(input, DIGEST_BUDGET_TOKENS).text).toContain(
+      'Questions ouvertes (sans réponse ; répondre avec workspace_post, replyTo = numéro) : #46.',
+    )
+    const many = Array.from({ length: 12 }, (_, index) => index + 1)
+    const text = buildDigest({ ...input, openQuestionSeqs: many }, DIGEST_BUDGET_TOKENS).text
+    expect(text).toContain('#10 et 2 autre(s).')
+    expect(buildDigest({ ...input, openQuestionSeqs: [] }, 200).text).toContain(
+      'Aucune question ouverte.',
+    )
   })
 
   it('un très petit budget garde l’en-tête sans dépasser par les entrées', () => {

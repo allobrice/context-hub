@@ -37,7 +37,7 @@ async function claimsOf(slug = SLUG) {
 describe('accès', () => {
   it('liste les workspaces du membre, avec activité dérivée (maquette 23)', async () => {
     const list = await service().list(BRICE, 'open')
-    expect(list.counts).toEqual({ open: 3, closed: 1, all: 4 })
+    expect(list.counts).toEqual({ open: 4, closed: 1, all: 5 })
     expect(
       list.items.map((item) => [
         item.workspace.slug,
@@ -49,6 +49,7 @@ describe('accès', () => {
     ).toEqual([
       ['migration-auth', 3, 4, 2, 'open'],
       ['refonte-recherche', 1, 2, 1, 'open'],
+      ['avis-clients', 0, 5, 0, 'open'],
       ['perf-lcp-home', 0, 1, 0, 'inactive'],
     ])
   })
@@ -465,7 +466,7 @@ describe('suppression d’un workspace fermé', () => {
     await expect(
       service().sync(BRICE, CLOSED, { session: 'node-1', repo: FRONT, since: 1 }),
     ).rejects.toBeInstanceOf(WorkspaceNotFoundError)
-    expect((await service().list(BRICE, 'all')).counts).toEqual({ open: 3, closed: 0, all: 3 })
+    expect((await service().list(BRICE, 'all')).counts).toEqual({ open: 4, closed: 0, all: 4 })
   })
 
   it('refuse un workspace ouvert (workspace-open), rien n’est supprimé', async () => {
@@ -487,5 +488,83 @@ describe('suppression d’un workspace fermé', () => {
     await expect(service().delete(CAMILLE, CLOSED)).rejects.toBeInstanceOf(WorkspaceForbiddenError)
     await expect(service().delete(BRICE, 'inconnu')).rejects.toBeInstanceOf(WorkspaceNotFoundError)
     expect((await service().get(BRICE, CLOSED)).workspace.status).toBe('closed')
+  })
+})
+
+describe('questions ouvertes et réponses (SPEC-UX §3)', () => {
+  const reply = (replyTo: number, kind: 'note' | 'decision' | 'question' = 'decision') => ({
+    session: 'ui',
+    repo: null,
+    kind,
+    body: '1. Refresh silencieux, pas de redirection.',
+    files: [],
+    replyTo,
+  })
+
+  it('le détail liste les questions sans réponse et compte les résolues', async () => {
+    const detail = await service().get(BRICE, SLUG)
+    expect(detail.openQuestions.map((entry) => entry.seq)).toEqual([46])
+    expect(detail.resolvedQuestionCount).toBe(5)
+  })
+
+  it('une décision qui répond ferme la question, partout', async () => {
+    const entry = await service().postEntry(BRICE, SLUG, reply(46))
+    expect(entry).toMatchObject({ kind: 'decision', replyTo: 46 })
+    const detail = await service().get(BRICE, SLUG)
+    expect(detail.openQuestions).toEqual([])
+    expect(detail.resolvedQuestionCount).toBe(6)
+    const open = await service().openQuestions(BRICE)
+    expect(open.map(({ entry }) => entry.workspaceId)).not.toContain(detail.workspace.id)
+    const delta = await service().delta(BRICE, SLUG, entry.seq, 4_000)
+    expect(delta.text).toContain(`Entrée #${entry.seq} (décision, réponse à #46)`)
+  })
+
+  it('accueil : questions des workspaces ouverts dont je suis membre, la plus ancienne d’abord', async () => {
+    const open = await service().openQuestions(CAMILLE)
+    expect(open.map(({ workspace, entry }) => [workspace.slug, entry.seq])).toEqual([
+      ['migration-auth', 46],
+    ])
+    const mine = await service().openQuestions(BRICE)
+    expect(mine.map(({ workspace, entry }) => [workspace.slug, entry.seq])).toEqual([
+      ['avis-clients', 25],
+      ['migration-auth', 46],
+    ])
+    await service().close(BRICE, SLUG)
+    const afterClose = await service().openQuestions(BRICE)
+    expect(afterClose.map(({ workspace }) => workspace.slug)).toEqual(['avis-clients'])
+  })
+
+  it('le résumé d’une session cite les questions ouvertes', async () => {
+    const joined = await service().join(CAMILLE, SLUG, { session: 'web-3', repo: FRONT })
+    expect(joined.digest).toContain('Questions ouvertes (sans réponse')
+    expect(joined.digest).toContain(': #46.')
+  })
+
+  it('refuse replyTo hors d’une note ou d’une décision, vers une non-question ou une entrée absente', async () => {
+    await expect(service().postEntry(BRICE, SLUG, reply(46, 'question'))).rejects.toEqual(
+      new WorkspaceRuleError('reply-not-allowed'),
+    )
+    await expect(service().postEntry(BRICE, SLUG, reply(47))).rejects.toEqual(
+      new WorkspaceRuleError('reply-not-a-question'),
+    )
+    await expect(service().postEntry(BRICE, SLUG, reply(999))).rejects.toEqual(
+      new WorkspaceRuleError('unknown-entry'),
+    )
+  })
+
+  it('refuse une question d’un autre workspace (même numéro, autre journal)', async () => {
+    // refonte-recherche n'a que 4 entrées, aucune question : #46 n'y existe pas.
+    await expect(service().postEntry(BRICE, 'refonte-recherche', reply(46))).rejects.toEqual(
+      new WorkspaceRuleError('unknown-entry'),
+    )
+  })
+
+  it('masque un secret dans une réponse comme dans toute entrée', async () => {
+    const entry = await service().postEntry(BRICE, SLUG, {
+      ...reply(46),
+      body: '1. Clé de staging : sk_live_51HxDEMOonly3kQ',
+    })
+    expect(entry.body).not.toContain('sk_live_51HxDEMOonly3kQ')
+    expect(entry.redactions).toBe(1)
   })
 })

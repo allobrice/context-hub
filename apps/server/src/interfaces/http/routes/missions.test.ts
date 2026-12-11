@@ -546,13 +546,21 @@ describe('GET /api/missions', () => {
       'brouillon-p2',
       'en-cours-p2',
     ])
-    expect(list.counts).toEqual({ todo: 4, to_validate: 1, ready: 2, archived: 3, all: 7 })
+    expect(list.counts).toEqual({
+      todo: 4,
+      to_validate: 1,
+      ready: 2,
+      in_progress: 1,
+      archived: 3,
+      all: 7,
+    })
   })
 
-  it('filtres to_validate, ready, archived, all', async () => {
+  it('filtres to_validate, ready, in_progress, archived, all', async () => {
     await seedQueue()
     expect(await slugs('?filter=to_validate')).toEqual(['brouillon-p2'])
     expect(await slugs('?filter=ready')).toEqual(['api-p1', 'home-p2'])
+    expect(await slugs('?filter=in_progress')).toEqual(['en-cours-p2'])
     expect(await slugs('?filter=archived')).toEqual(['ancienne', 'terminee-p3', 'abandonnee-p3'])
     expect(await slugs('?filter=all')).toHaveLength(7)
     const archived = MissionListSchema.parse(

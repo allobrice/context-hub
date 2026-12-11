@@ -60,7 +60,8 @@ src/
 drizzle/            # migrations Postgres : 0000 baseline générée, 0001 custom (unaccent, index plein texte),
                     # 0002 custom (triggers plpgsql d'immuabilité et du journal des missions),
                     # 0003 générée (mission_dependencies, index missions(workspace_id)),
-                    # 0004 custom idempotente (NOTIFY des changements : fonction et triggers du temps réel)
+                    # 0004 custom idempotente (NOTIFY des changements : fonction et triggers du temps réel),
+                    # 0007 générée (workspace_entries.reply_to : FK composite vers (workspace_id, seq))
 Dockerfile          # image du serveur (contexte : racine du dépôt)
 tests/architecture/ # garde-fous : couches, dépendances, immuabilité, journal append-only, tables surveillées (live-tables), conteneurisation
 ```

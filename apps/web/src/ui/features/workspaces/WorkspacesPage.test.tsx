@@ -12,17 +12,20 @@ async function rows() {
 describe('Workspaces : liste (maquette 23)', () => {
   it('liste les workspaces ouverts, avec sessions, claims, activité et statut', async () => {
     renderApp('/workspaces')
-    const [first, second, third] = await rows()
+    const [first, second, third, fourth] = await rows()
     expect(first).toHaveTextContent('Migration de l’auth vers les sessions Nitro')
     expect(first).toHaveTextContent('migration-auth')
     expect(first).toHaveTextContent('3 actives / 4')
     expect(first).toHaveTextContent('il y a 40 s')
     expect(first).toHaveTextContent('Ouvert')
     expect(second).toHaveTextContent('1 active / 2')
-    expect(third).toHaveTextContent('0 active / 1')
-    expect(third).toHaveTextContent('il y a 8 j')
-    expect(third).toHaveTextContent('Inactif')
-    expect(screen.getByText('3 workspaces')).toBeInTheDocument()
+    expect(third).toHaveTextContent('Avis clients')
+    expect(third).toHaveTextContent('0 active / 5')
+    expect(third).toHaveTextContent('il y a 6 j')
+    expect(fourth).toHaveTextContent('0 active / 1')
+    expect(fourth).toHaveTextContent('il y a 8 j')
+    expect(fourth).toHaveTextContent('Inactif')
+    expect(screen.getByText('4 workspaces')).toBeInTheDocument()
   })
 
   it('la ligne mène au détail', async () => {
@@ -43,13 +46,13 @@ describe('Workspaces : liste (maquette 23)', () => {
     const closed = await screen.findByRole('link', { name: 'Montée de version vers Node 24' })
     expect(closed.closest('[role="row"]')).toHaveTextContent('Fermé')
     await userEvent.click(screen.getByRole('radio', { name: 'Tous' }))
-    expect(await screen.findByText('4 workspaces')).toBeInTheDocument()
+    expect(await screen.findByText('5 workspaces')).toBeInTheDocument()
   })
 
   it('la sidebar compte les workspaces ouverts', async () => {
     renderApp('/')
     const link = await screen.findByRole('link', { name: /Workspaces/ })
-    expect(await within(link).findByText('3')).toBeInTheDocument()
+    expect(await within(link).findByText('4')).toBeInTheDocument()
   })
 })
 

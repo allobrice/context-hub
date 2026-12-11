@@ -26,8 +26,11 @@ describe('GET /api/workspace', () => {
       contextCount: 39,
       scopeCounts: { personal: 5, project: 11, team: 23 },
       mcpServer: { status: 'online', transport: 'HTTP' },
-      openWorkspaceCount: 3,
-      missionTodoCount: 7,
+      openWorkspaceCount: 4,
+      missionTodoCount: 17,
+      // 11 missions à valider (dont le lot « Perf déconnecté »), les questions #25 d'avis-clients et
+      // #46 de migration-auth, 8 brouillons de Brice (7 jamais publiés et la v5).
+      inbox: { toValidate: 11, openQuestions: 2, myDrafts: 8 },
     })
     expect(overview.tagNames).toHaveLength(34)
   })

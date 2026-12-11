@@ -1,10 +1,11 @@
 /**
  * Missions de démo, partagées par le seed du serveur et l'adapter in-memory du front. Dates relatives
- * à `DEMO_NOW` (« expire dans 13 j », « réservée depuis 18 min »). Deux lots :
+ * à `DEMO_NOW` (« expire dans 13 j », « réservée depuis 18 min »). Trois lots :
  * - « Audit perf · page d'accueil Nuxt » (maquettes 31 à 39), créé par la session perf-1 de Brice,
  *   avec une mission par statut affiché dans la file ;
  * - « Migration auth · sessions Nitro », rattaché au workspace `migration-auth`, avec des prérequis :
- *   le contrat (terminé) précède l'API (en cours), le web (débloqué) et iOS (en attente de l'API).
+ *   le contrat (terminé) précède l'API (en cours), le web (débloqué) et iOS (en attente de l'API) ;
+ * - « Perf déconnecté » (refonte UX) : 10 missions à valider qui expirent dans 3 jours.
  */
 import type { SessionRef } from '../sessions/session.ts'
 import {
@@ -588,7 +589,117 @@ const AUTH_MISSIONS: readonly MissionFixture[] = [
   },
 ]
 
+// ── Lot « Perf déconnecté » (refonte UX, maquettes 01 à 03) ─────────────────────
+
+export const OFFLINE_BATCH_ID = 'perf-deconnecte-2026-11'
+const OFFLINE_COMMIT = '0c40735'
+const ILOKYOU = 'allovoisins/ilokyou'
+const OFFLINE_LOT: Lot = {
+  label: 'Perf déconnecté',
+  batchId: OFFLINE_BATCH_ID,
+  session: session('brice', 'perf-1', ILOKYOU),
+  commit: OFFLINE_COMMIT,
+  workspaceId: null,
+}
+/** Créé il y a 11 j 10 min : les 10 missions expirent sous 72 h (pastille d’urgence de l’accueil). */
+const OFFLINE_AT = 11 * 24 * HOUR + 10 * MINUTE
+
+/** Titre, constat, fichier principal : 4 P1 puis 6 P2, dans l'ordre des maquettes. */
+const OFFLINE_ITEMS: readonly (readonly [MissionCore['priority'], string, string, string])[] = [
+  [
+    'P1',
+    'Mesurer la ligne de base perf de /v/, /r/ et de la home déconnectée',
+    'Lighthouse mobile en médianes (5 runs) sur trois pages déconnectées legacy.',
+    'docs/perf/baseline.md',
+  ],
+  [
+    'P1',
+    'Rendre cachables (HTTP et bfcache) les pages déconnectées anonymes',
+    'Le layout déconnecté force Cache-Control no-store sur toutes les pages : pas de cache HTTP ni de bfcache.',
+    'src/Layout/OfflineLayout.php',
+  ],
+  [
+    'P1',
+    'Retirer le délai volontaire du splash de la home déconnectée (is_loading)',
+    'La home déconnectée garde un splash is_loading pendant 800 ms avant le premier rendu utile.',
+    'web/js/home/splash.js',
+  ],
+  [
+    'P1',
+    'Charger à la demande les modales SeoFilters, SeoSubMenu et SeoSearch',
+    'Les trois modales SEO sont montées au chargement alors qu’aucune n’est visible.',
+    'web/js/seo/modals.js',
+  ],
+  [
+    'P2',
+    'Différer Google One Tap sur la home et /r/ comme c’est déjà fait sur /v/',
+    'Google One Tap est chargé dès le rendu sur la home et /r/, pas sur /v/.',
+    'templates/partials/google_one_tap.html.twig',
+  ],
+  [
+    'P2',
+    'Charger seo_vue_modal_container.js à la première interaction',
+    'seo_vue_modal_container.js (96 ko) est chargé en synchrone sur toutes les pages déconnectées.',
+    'templates/layout/offline.html.twig',
+  ],
+  [
+    'P2',
+    'Servir les avatars de /r/ à la bonne taille, avec dimensions et chargement différé',
+    'Les avatars de /r/ sont servis en 400 px pour un affichage en 48 px, sans width ni height.',
+    'templates/r/avatar.html.twig',
+  ],
+  [
+    'P2',
+    'Faire utiliser le sprite d’icônes déconnecté par sqlcon sur les pages déconnectées',
+    'sqlcon charge le sprite d’icônes complet (connecté) au lieu du sprite déconnecté.',
+    'web/js/sqlcon/icons.js',
+  ],
+  [
+    'P2',
+    'Précharger la police principale des pages déconnectées',
+    'La police principale est découverte tardivement par le CSS sur les pages déconnectées.',
+    'templates/layout/offline.html.twig',
+  ],
+  [
+    'P2',
+    'Supprimer le polyfill IntersectionObserver des pages déconnectées',
+    'Un polyfill IntersectionObserver de 7 ko est encore servi à tous les navigateurs.',
+    'web/js/polyfills.js',
+  ],
+]
+
+const OFFLINE_MISSIONS: readonly MissionFixture[] = OFFLINE_ITEMS.map(
+  ([priority, title, finding, file], index) => {
+    const spec: Spec = {
+      id: `mission-offline-${index + 1}`,
+      slug: `perf-deconnecte-${index + 1}`,
+      title,
+      summary: finding,
+      prompt: templatePrompt(
+        title,
+        `Audit des pages déconnectées, commit \`${OFFLINE_COMMIT}\`. ${finding}`,
+        [file],
+        'Appliquer le correctif, puis mesurer avant et après.',
+        'Gain mesuré sur 5 passages Lighthouse mobile (médiane), sans régression visuelle.',
+      ),
+      priority,
+      tags: ['ilokyou', 'performance'],
+      files: [file],
+      // Une minute d'écart : l'ordre de création suit celui des maquettes.
+      createdAgo: OFFLINE_AT - index * MINUTE,
+      lot: OFFLINE_LOT,
+      repo: ILOKYOU,
+    }
+    return {
+      mission: { ...core(spec, spec.createdAgo), ...OPEN, status: 'draft', validation: null },
+      events: [created(spec)],
+      dependsOn: [],
+    }
+  },
+)
+
 export const MISSION_FIXTURES: readonly MissionFixture[] = [
+  ...OFFLINE_MISSIONS,
   ...AUDIT_MISSIONS.map((fixture) => ({ ...fixture, dependsOn: [] })),
   ...AUTH_MISSIONS,
 ]

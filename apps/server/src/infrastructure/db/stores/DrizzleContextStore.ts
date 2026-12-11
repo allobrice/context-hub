@@ -4,6 +4,7 @@ import {
   CONTEXT_STATUSES,
   SCOPE_KINDS,
   toContextId,
+  type Context,
   type ContextId,
   type ContextStatus,
   type ScopeKind,
@@ -169,6 +170,15 @@ function draftColumns(
   }
 }
 
+/** Brouillons visibles, non archivés, tenus par l'utilisateur (auteur du brouillon en cours). */
+function myDrafts(viewer: Viewer): SQL | undefined {
+  return and(
+    visibleTo(viewer),
+    ne(contexts.status, 'archived'),
+    eq(contextDrafts.authorId, viewer.userId),
+  )
+}
+
 /**
  * Contextes sur Postgres (Drizzle). La pertinence plein texte n'est pas utilisée pour trier la
  * Bibliothèque. Les écritures qui vérifient un état (concurrence optimiste) verrouillent d'abord la
@@ -249,6 +259,29 @@ export class DrizzleContextStore implements ContextStore {
       .from(contexts)
       .where(and(visibleTo(viewer), ne(contexts.status, 'archived')))
     return rows[0]?.total ?? 0
+  }
+
+  async draftsOf(viewer: Viewer): Promise<readonly Context[]> {
+    const rows = await this.db
+      .select({ context: contexts })
+      .from(contexts)
+      .innerJoin(contextDrafts, eq(contextDrafts.contextId, contexts.id))
+      .where(myDrafts(viewer))
+      .orderBy(desc(contextDrafts.updatedAt), asc(contexts.id))
+    return hydrate(
+      this.db,
+      rows.map((row) => row.context),
+      this.clock.now(),
+    )
+  }
+
+  async countDraftsOf(viewer: Viewer): Promise<number> {
+    const [row] = await this.db
+      .select({ total: count() })
+      .from(contexts)
+      .innerJoin(contextDrafts, eq(contextDrafts.contextId, contexts.id))
+      .where(myDrafts(viewer))
+    return row?.total ?? 0
   }
 
   async isAuthor(id: ContextId, userId: UserId): Promise<boolean> {

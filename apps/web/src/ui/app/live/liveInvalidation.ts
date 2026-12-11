@@ -9,8 +9,9 @@ import { queryKeys } from '../queries.ts'
 const OVERVIEW: InvalidateQueryFilters = { queryKey: queryKeys.overview }
 
 /**
- * Requêtes à invalider par domaine. Le journal n'invalide que `tail` : la page `journal` en cache
- * n'est jamais rechargée en entier, elle se complète par la lecture `since` du `tail`.
+ * Requêtes à invalider par domaine. Le journal invalide `tail` (et la vue d'ensemble), jamais la
+ * page `journal` en cache : elle n'est jamais rechargée en entier, elle se complète par la lecture
+ * `since` du `tail`.
  */
 function filtersOf(domain: LiveDomain): readonly InvalidateQueryFilters[] {
   switch (domain) {
@@ -25,7 +26,8 @@ function filtersOf(domain: LiveDomain): readonly InvalidateQueryFilters[] {
         OVERVIEW,
       ]
     case 'journal':
-      return [{ queryKey: [...workspaceKeys.all, 'tail'] }]
+      // Vue d'ensemble : une question posée ou résolue change le compteur « À traiter ».
+      return [{ queryKey: [...workspaceKeys.all, 'tail'] }, OVERVIEW]
     case 'missions':
       return [{ queryKey: missionKeys.all }, OVERVIEW]
   }
