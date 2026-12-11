@@ -278,10 +278,17 @@
             "properties": {
               "name": {
                 "type": "string"
+              },
+              "avatarUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
-              "name"
+              "name",
+              "avatarUrl"
             ]
           },
           "contextCount": {

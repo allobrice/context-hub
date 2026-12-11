@@ -171,6 +171,7 @@ export function composeServer(db: Db, options: CompositionOptions) {
       options.workspaceName,
       workspaces,
       missions,
+      userStore,
     ),
     workspaces,
     missions,

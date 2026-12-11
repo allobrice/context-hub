@@ -6,7 +6,11 @@ import { CollectionSchema } from './taxonomy.ts'
 export const WorkspaceOverviewSchema = z
   .object({
     workspaceName: z.string(),
-    currentUser: z.object({ name: z.string() }),
+    currentUser: z.object({
+      name: z.string(),
+      /** Avatar GitHub ; null : compte jamais connecté par GitHub (initiales à la place). */
+      avatarUrl: z.string().nullable(),
+    }),
     contextCount: z.number().int(),
     collections: z.array(CollectionSchema).readonly(),
     scopeCounts: z.object({
