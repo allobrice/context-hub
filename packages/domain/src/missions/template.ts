@@ -186,3 +186,30 @@ export function promptTemplateSkeleton(): string {
     '\n',
   )
 }
+
+/**
+ * Corps Markdown de la première occurrence non vide d'une section (« ## Constat »…), jusqu'au titre
+ * suivant de même niveau ou supérieur ; null si la section manque ou est vide. Sert au résumé de
+ * l'aperçu (SPEC-UX §2) : le texte rendu reste une donnée non fiable (`MarkdownView`).
+ */
+export function promptSection(markdown: string, section: PromptSection): string | null {
+  const raw = markdown.split('\n').map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line))
+  const lines = classifyLines(markdown)
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]
+    if (line?.kind !== 'heading') continue
+    if (SECTION_BY_TITLE.get(normalizeSectionTitle(line.heading.title)) !== section) continue
+    let end = index + 1
+    while (end < lines.length) {
+      const next = lines[end]
+      if (next?.kind === 'heading' && next.heading.level <= line.heading.level) break
+      end += 1
+    }
+    const body = raw
+      .slice(index + 1, end)
+      .join('\n')
+      .trim()
+    if (body !== '') return body
+  }
+  return null
+}

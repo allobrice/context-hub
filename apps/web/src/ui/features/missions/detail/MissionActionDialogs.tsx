@@ -21,6 +21,8 @@ export interface MissionActionDialogsProps {
   mission: Mission
   action: MissionActionMutation
   onClose: () => void
+  /** Après un rejet (la mission n'existe plus). Défaut : retour à la file des missions. */
+  onRejected?: () => void
 }
 
 /**
@@ -32,6 +34,7 @@ export function MissionActionDialogs({
   mission,
   action,
   onClose,
+  onRejected,
 }: MissionActionDialogsProps) {
   const navigate = useNavigate()
   const [reason, setReason] = useState('')
@@ -74,15 +77,17 @@ export function MissionActionDialogs({
         confirmLabel="Rejeter la mission"
         onConfirm={() => {
           const trimmed = reason.trim()
-          action.mutate(
-            { kind: 'reject', reason: trimmed === '' ? null : trimmed },
-            {
-              onSuccess: () => {
-                done()
-                void navigate(paths.missions())
-              },
-            },
-          )
+          // `mutateAsync` : depuis la file, la mission rejetée quitte la liste et démonte ce dialog
+          // avant la fin de la mutation (le rappel de `mutate` serait perdu). L'échec reste affiché
+          // par `action.error`.
+          action
+            .mutateAsync({ kind: 'reject', reason: trimmed === '' ? null : trimmed })
+            .then(() => {
+              done()
+              if (onRejected === undefined) void navigate(paths.missions())
+              else onRejected()
+            })
+            .catch(() => undefined)
         }}
       >
         <p>

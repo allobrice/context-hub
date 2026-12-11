@@ -1,6 +1,7 @@
 import {
   MISSION_QUEUE_FILTERS,
   type MissionBatchFacet,
+  type MissionFilterCounts,
   type MissionQueueFilter,
 } from '@mnemo/domain/missions/types.ts'
 
@@ -8,8 +9,9 @@ import type { MissionListQuery } from '../../../../application/ports/MissionRepo
 
 /**
  * Filtres de la file des missions sérialisés dans l'URL (SPEC §8.4) :
- * `?filter=&tags=&repo=&batch=`. Les valeurs par défaut sont omises, les paramètres inconnus
- * (ex. `mock`) conservés.
+ * `?filter=&tags=&repo=&batch=`, plus la mission affichée (`?mission=`, SPEC-UX §2). Les valeurs
+ * par défaut sont omises, les paramètres inconnus (ex. `mock`) conservés. Le filtre par défaut
+ * (`todo`) signifie « onglet choisi d'après les compteurs » (`resolveFilter`).
  */
 export const DEFAULT_MISSION_QUERY: MissionListQuery = {
   filter: 'todo',
@@ -83,6 +85,47 @@ export function writeMissionParams(
     if (value === null) params.delete(name)
     else params.set(name, value)
   }
+  return params
+}
+
+// ── Onglets et mission sélectionnée (SPEC-UX §2) ────────────────────────────────
+
+/**
+ * Onglets de la file, dans l'ordre affiché. `todo` (« À traiter ») n'a plus d'onglet : sans filtre
+ * dans l'URL, l'onglet est choisi d'après les compteurs (`resolveFilter`).
+ */
+export const MISSION_TABS = [
+  'to_validate',
+  'ready',
+  'in_progress',
+  'archived',
+  'all',
+] as const satisfies readonly MissionQueueFilter[]
+
+/**
+ * Filtre effectivement listé. Sans onglet choisi (`todo`) : À valider tant qu'il y a quelque chose
+ * à valider (ou que les compteurs ne sont pas encore connus), Prêtes sinon.
+ */
+export function resolveFilter(
+  filter: MissionQueueFilter,
+  counts: Pick<MissionFilterCounts, 'to_validate'> | undefined,
+): MissionQueueFilter {
+  if (filter !== 'todo') return filter
+  return counts?.to_validate === 0 ? 'ready' : 'to_validate'
+}
+
+const SELECTED_PARAM = 'mission'
+
+/** Mission affichée dans l'aperçu (`?mission=<slug>`), ou null. */
+export function parseSelectedMission(params: URLSearchParams): string | null {
+  return nonEmpty(params.get(SELECTED_PARAM))
+}
+
+/** Copie de `base` avec la mission affichée (null : paramètre retiré), autres paramètres conservés. */
+export function writeSelectedMission(base: URLSearchParams, slug: string | null): URLSearchParams {
+  const params = new URLSearchParams(base)
+  if (slug === null) params.delete(SELECTED_PARAM)
+  else params.set(SELECTED_PARAM, slug)
   return params
 }
 

@@ -335,3 +335,34 @@ export function batchSegments(counts: MissionStatusCounts, waiting = 0): readonl
     return { status, count: display[status], label: plural(display[status], one, many) }
   })
 }
+
+/** Issue d'une validation en lot, en nombres (`validateMissions`). */
+export interface BatchValidationCounts {
+  readonly validated: number
+  readonly conflicts: number
+  readonly failed: number
+}
+
+/**
+ * Résumé d'une validation en lot (SPEC-UX §2) : « 3 validées, 1 a changé depuis : à revoir ».
+ * Les refus d'une autre nature sont comptés à part (« 1 refusée »).
+ */
+export function batchValidationSummary({
+  validated,
+  conflicts,
+  failed,
+}: BatchValidationCounts): string {
+  const parts = [plural(validated, 'validée', 'validées')]
+  if (conflicts > 0) {
+    parts.push(
+      `${String(conflicts)} ${conflicts > 1 ? 'ont changé' : 'a changé'} depuis : à revoir`,
+    )
+  }
+  if (failed > 0) parts.push(plural(failed, 'refusée', 'refusées'))
+  return parts.join(', ')
+}
+
+/** Seules les missions à valider se cochent dans la file : la sélection sert à « Valider la sélection ». */
+export function isCheckable(mission: Pick<MissionSummary, 'status'>): boolean {
+  return mission.status === 'draft'
+}

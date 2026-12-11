@@ -4,10 +4,14 @@ import {
   DEFAULT_MISSION_QUERY,
   facetValues,
   nextCommand,
+  MISSION_TABS,
   parseMissionParams,
+  parseSelectedMission,
+  resolveFilter,
   toBatchOptions,
   toggleTag,
   writeMissionParams,
+  writeSelectedMission,
 } from './missionParams.ts'
 
 describe('parseMissionParams', () => {
@@ -166,5 +170,37 @@ describe('toBatchOptions', () => {
     ])
     expect(facetValues(todoFacets.tags, ['ancien'])).toEqual(['ancien', 'perf'])
     expect(facetValues(todoFacets.repos, ['demo/clos'])).toEqual(['demo/clos', 'demo/vivant'])
+  })
+})
+
+describe('onglets (SPEC-UX §2)', () => {
+  it('À valider · Prêtes · En cours · Archivées · Toutes, sans « À traiter »', () => {
+    expect(MISSION_TABS).toEqual(['to_validate', 'ready', 'in_progress', 'archived', 'all'])
+  })
+
+  it('sans onglet choisi : À valider, sauf s’il est vide (Prêtes) ; compteurs inconnus : À valider', () => {
+    expect(resolveFilter('todo', undefined)).toBe('to_validate')
+    expect(resolveFilter('todo', { to_validate: 3 })).toBe('to_validate')
+    expect(resolveFilter('todo', { to_validate: 0 })).toBe('ready')
+    expect(resolveFilter('archived', { to_validate: 3 })).toBe('archived')
+  })
+})
+
+describe('mission affichée (?mission=)', () => {
+  it('lit le slug, ignore une valeur vide', () => {
+    expect(parseSelectedMission(new URLSearchParams('mission=perf-1'))).toBe('perf-1')
+    expect(parseSelectedMission(new URLSearchParams('mission=%20'))).toBeNull()
+    expect(parseSelectedMission(new URLSearchParams(''))).toBeNull()
+  })
+
+  it('écrit ou retire le paramètre, en gardant les autres', () => {
+    const base = new URLSearchParams('filter=ready&mock=1')
+    expect(writeSelectedMission(base, 'perf-2').toString()).toBe(
+      'filter=ready&mock=1&mission=perf-2',
+    )
+    expect(writeSelectedMission(new URLSearchParams('mission=a&mock=1'), null).toString()).toBe(
+      'mock=1',
+    )
+    expect(base.toString()).toBe('filter=ready&mock=1')
   })
 })
