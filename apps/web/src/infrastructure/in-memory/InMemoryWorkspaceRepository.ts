@@ -53,6 +53,7 @@ import {
   simulateMutation,
   simulatePrimary,
   simulateSecondary,
+  storageBusyError,
   type SimulationOptions,
 } from './simulation.ts'
 
@@ -248,9 +249,11 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
   }
 
   openQuestions(): Promise<readonly OpenQuestion[]> {
-    return simulatePrimary(this.simulation, () =>
-      openQuestionsOf(this.records().map((record) => this.view(record))),
-    )
+    return simulatePrimary(this.simulation, () => {
+      // Accueil : la section Questions échoue seule, les autres restent utilisables.
+      if (this.mode() === 'inbox-error-questions') throw storageBusyError()
+      return openQuestionsOf(this.records().map((record) => this.view(record)))
+    })
   }
 
   forceReleaseClaim(slug: string, claimId: string): Promise<void> {

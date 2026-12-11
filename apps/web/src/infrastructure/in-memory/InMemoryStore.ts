@@ -76,9 +76,26 @@ export function createDemoState(): InMemoryState {
 
 /** Vue de l'état selon le mode : `empty` présente un espace sans aucune donnée (maquettes 04 et 20). */
 export function visibleState(state: InMemoryState, mode: MockMode): InMemoryState {
-  return mode === 'empty'
-    ? { contexts: [], collections: [], tags: [], workspaces: [], missions: [] }
-    : state
+  if (mode === 'empty')
+    return { contexts: [], collections: [], tags: [], workspaces: [], missions: [] }
+  if (mode === 'inbox-empty') return withoutDecisions(state)
+  return state
+}
+
+/**
+ * `inbox-empty` (accueil vide) : ni mission à valider, ni question, ni brouillon. Lecture seulement :
+ * les écritures de ce mode ne sont pas fidèles (copies des workspaces).
+ */
+function withoutDecisions(state: InMemoryState): InMemoryState {
+  return {
+    ...state,
+    contexts: state.contexts.filter(({ context }) => context.draft === null),
+    missions: state.missions.filter(({ mission }) => mission.status !== 'draft'),
+    workspaces: state.workspaces.map((record) => ({
+      ...record,
+      entries: record.entries.filter((entry) => entry.kind !== 'question'),
+    })),
+  }
 }
 
 /**

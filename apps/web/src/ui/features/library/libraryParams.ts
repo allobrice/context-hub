@@ -8,6 +8,7 @@ import {
   type LibrarySort,
   type LibraryStatusFilter,
 } from '@mnemo/domain/library/criteria.ts'
+import { paths } from '../../app/paths.ts'
 
 /**
  * État de la Bibliothèque sérialisé dans l'URL (SPEC §5.1) : filtres, tri, recherche, page et vue.
@@ -102,5 +103,20 @@ export function patchLibraryState(
 /** Lien vers la Bibliothèque avec quelques filtres (sidebar, état vide…). */
 export function libraryHref(patch: Partial<LibraryUrlState>): string {
   const search = writeLibraryParams({ ...DEFAULT_LIBRARY_STATE, ...patch }).toString()
-  return search ? `/?${search}` : '/'
+  return search ? `${paths.library}?${search}` : paths.library
+}
+
+/** État de navigation : en arrivant sur la Bibliothèque, son champ de recherche prend le focus. */
+export const FOCUS_SEARCH_STATE = { focusSearch: true } as const
+
+/** Champ de recherche de la Bibliothèque (focalisé par « Rechercher » de la sidebar). */
+export const LIBRARY_SEARCH_SELECTOR = 'input[data-library-search]'
+
+export function isFocusSearchState(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    'focusSearch' in state &&
+    state.focusSearch === true
+  )
 }

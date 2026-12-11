@@ -19,6 +19,7 @@ import { Tag } from '../../components/Tag/Tag.tsx'
 import { TabPanel, Tabs } from '../../components/Tabs/Tabs.tsx'
 import { Tooltip } from '../../components/Tooltip/Tooltip.tsx'
 import { useTheme } from '../theme/themeContext.ts'
+import { paths } from '../paths.ts'
 import styles from './ComponentGallery.module.scss'
 
 /** Tailles de contrôle de la marque : onglet, sidebar, connexion, grand format. */
@@ -73,7 +74,7 @@ export function ComponentGallery() {
           <Button size="sm" icon="refresh">
             Réessayer
           </Button>
-          <ButtonLink to="/">Connecter Claude Code</ButtonLink>
+          <ButtonLink to={paths.mcp}>Connecter Claude Code</ButtonLink>
           <IconButton icon="trash" label="Supprimer conventions" />
           <Menu
             label="Plus d’actions"

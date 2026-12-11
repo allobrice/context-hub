@@ -24,6 +24,12 @@ export const appRoutes: RouteObject[] = [
       {
         index: true,
         lazy: async () => ({
+          Component: (await import('../features/inbox/InboxPage.tsx')).InboxPage,
+        }),
+      },
+      {
+        path: 'library',
+        lazy: async () => ({
           Component: (await import('../features/library/LibraryPage.tsx')).LibraryPage,
         }),
       },

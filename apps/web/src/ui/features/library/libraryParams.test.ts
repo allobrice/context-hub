@@ -40,7 +40,7 @@ describe('paramètres d’URL de la Bibliothèque', () => {
       const written = writeLibraryParams({ ...DEFAULT_LIBRARY_STATE, status })
       expect(parseLibraryParams(written).status).toBe(status)
     }
-    expect(libraryHref({ status: 'draft' })).toBe('/?status=draft')
+    expect(libraryHref({ status: 'draft' })).toBe('/library?status=draft')
   })
 
   it('ignore les valeurs invalides', () => {
@@ -74,7 +74,7 @@ describe('paramètres d’URL de la Bibliothèque', () => {
   })
 
   it('construit des liens de filtre', () => {
-    expect(libraryHref({ collectionId: 'nuxt' })).toBe('/?collection=nuxt')
-    expect(libraryHref({})).toBe('/')
+    expect(libraryHref({ collectionId: 'nuxt' })).toBe('/library?collection=nuxt')
+    expect(libraryHref({})).toBe('/library')
   })
 })

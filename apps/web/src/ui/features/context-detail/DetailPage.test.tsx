@@ -16,7 +16,10 @@ describe('Détail (maquette 08)', () => {
     renderApp(NUXT)
     await findTitle()
     const header = screen.getByRole('banner')
-    expect(within(header).getByRole('link', { name: 'Bibliothèque' })).toHaveAttribute('href', '/')
+    expect(within(header).getByRole('link', { name: 'Bibliothèque' })).toHaveAttribute(
+      'href',
+      '/library',
+    )
     expect(within(header).getByText('Publié')).toBeInTheDocument()
     expect(within(header).getByText('v4')).toBeInTheDocument()
     expect(within(header).getByText(/≈ 2\s140 tokens/u)).toBeInTheDocument()
@@ -103,7 +106,7 @@ describe('Détail — états', () => {
     expect(screen.getByText('404 · CONTEXT_NOT_FOUND · req 2c81d0')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Retour à la bibliothèque' })).toHaveAttribute(
       'href',
-      '/',
+      '/library',
     )
   })
 

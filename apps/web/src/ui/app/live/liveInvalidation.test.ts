@@ -12,7 +12,21 @@ const WS_DETAIL: QueryKey = ['workspaces', 'detail', 'migration-auth']
 const WS_JOURNAL: QueryKey = ['workspaces', 'journal', 'migration-auth']
 const WS_TAIL: QueryKey = ['workspaces', 'tail', 'migration-auth']
 const MISSIONS: QueryKey = ['missions', 'list', {}]
-const ALL = [OVERVIEW, CONTEXTS, TAXONOMY, WS_LIST, WS_DETAIL, WS_JOURNAL, WS_TAIL, MISSIONS]
+/** Accueil « À traiter » : questions ouvertes et mes brouillons. */
+const QUESTIONS: QueryKey = ['workspaces', 'questions']
+const DRAFTS: QueryKey = ['contexts', 'drafts', 'mine']
+const ALL = [
+  OVERVIEW,
+  CONTEXTS,
+  DRAFTS,
+  TAXONOMY,
+  WS_LIST,
+  WS_DETAIL,
+  WS_JOURNAL,
+  WS_TAIL,
+  QUESTIONS,
+  MISSIONS,
+]
 
 /** Clés d'exemple invalidées par l'événement (requêtes réelles d'un cache, pour `matchQuery`). */
 function invalidated(event: LiveEvent): QueryKey[] {
@@ -25,24 +39,33 @@ function invalidated(event: LiveEvent): QueryKey[] {
 }
 
 describe('invalidationFilters', () => {
-  it('contexts : contextes et vue d’ensemble', () => {
-    expect(invalidated({ kind: 'changed', domains: ['contexts'] })).toEqual([OVERVIEW, CONTEXTS])
+  it('contexts : contextes, brouillons de l’accueil et vue d’ensemble', () => {
+    expect(invalidated({ kind: 'changed', domains: ['contexts'] })).toEqual([
+      OVERVIEW,
+      CONTEXTS,
+      DRAFTS,
+    ])
   })
 
   it('taxonomy : taxonomie et vue d’ensemble', () => {
     expect(invalidated({ kind: 'changed', domains: ['taxonomy'] })).toEqual([OVERVIEW, TAXONOMY])
   })
 
-  it('workspaces : liste, détail, vue d’ensemble, jamais journal ni tail', () => {
+  it('workspaces : liste, détail, questions de l’accueil, vue d’ensemble, jamais journal ni tail', () => {
     expect(invalidated({ kind: 'changed', domains: ['workspaces'] })).toEqual([
       OVERVIEW,
       WS_LIST,
       WS_DETAIL,
+      QUESTIONS,
     ])
   })
 
   it('journal : invalide tail et la vue d’ensemble (questions ouvertes), jamais journal', () => {
-    expect(invalidated({ kind: 'changed', domains: ['journal'] })).toEqual([OVERVIEW, WS_TAIL])
+    expect(invalidated({ kind: 'changed', domains: ['journal'] })).toEqual([
+      OVERVIEW,
+      WS_TAIL,
+      QUESTIONS,
+    ])
   })
 
   it('missions : missions et vue d’ensemble', () => {
@@ -58,6 +81,7 @@ describe('invalidationFilters', () => {
     expect(invalidated({ kind: 'changed', domains: ['taxonomy', 'contexts'] })).toEqual([
       OVERVIEW,
       CONTEXTS,
+      DRAFTS,
       TAXONOMY,
     ])
   })

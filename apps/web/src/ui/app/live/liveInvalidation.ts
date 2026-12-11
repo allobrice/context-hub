@@ -23,11 +23,17 @@ function filtersOf(domain: LiveDomain): readonly InvalidateQueryFilters[] {
       return [
         { queryKey: [...workspaceKeys.all, 'list'] },
         { queryKey: [...workspaceKeys.all, 'detail'] },
+        // Accueil : un workspace fermé ou rejoint change les questions ouvertes.
+        { queryKey: workspaceKeys.questions },
         OVERVIEW,
       ]
     case 'journal':
       // Vue d'ensemble : une question posée ou résolue change le compteur « À traiter ».
-      return [{ queryKey: [...workspaceKeys.all, 'tail'] }, OVERVIEW]
+      return [
+        { queryKey: [...workspaceKeys.all, 'tail'] },
+        { queryKey: workspaceKeys.questions },
+        OVERVIEW,
+      ]
     case 'missions':
       return [{ queryKey: missionKeys.all }, OVERVIEW]
   }

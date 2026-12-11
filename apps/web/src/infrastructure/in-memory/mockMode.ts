@@ -11,6 +11,9 @@ export const MOCK_MODES = [
   'ws-forbidden',
   // Missions (maquette 32) : file vide.
   'missions-empty',
+  // Accueil « À traiter » (maquette 01) : rien à traiter ; section Questions en erreur.
+  'inbox-empty',
+  'inbox-error-questions',
   // Connexion : aucune session ouverte (écran de connexion).
   'signed-out',
 ] as const

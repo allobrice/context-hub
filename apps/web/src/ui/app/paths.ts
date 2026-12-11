@@ -2,7 +2,9 @@ import type { ContextId } from '@mnemo/domain/context/types.ts'
 
 /** Chemins de l'application (SPEC §1), en un seul endroit. */
 export const paths = {
-  library: '/',
+  /** Accueil « À traiter » (SPEC-UX §1). */
+  inbox: '/',
+  library: '/library',
   /** Écran de connexion ; `returnTo` : page où revenir une fois connecté. */
   login: (returnTo?: string) =>
     returnTo === undefined || returnTo === '/'
