@@ -18,12 +18,15 @@ Depuis `apps/web` (ou depuis la racine avec `pnpm --filter @mnemo/web <script>`)
 
 Formatage : `pnpm format` à la racine. Fin de chaque tâche : la gate du `CLAUDE.md` racine.
 
-## Référence de design : `design-kit/` à la racine (lecture seule)
+## Référence de design : `design/` à la racine (lecture seule)
 
-- `design-kit/SPEC.md` est la **source de vérité** (domaine, design system, écrans, états). En cas d'écart avec une maquette, la SPEC fait foi.
-- `design-kit/maquettes/png/` : rendu attendu à 1440 px ; `maquettes/html/` : markup, espacements, libellés et tracés SVG exacts ; `manifest.json` : maquette ↔ écran ↔ état.
-- `design-kit/tokens/` : tokens à transcrire dans `src/ui/styles/`.
-- Ne jamais modifier `design-kit/`, ni l'importer dans le bundle. Il est exclu de tsconfig, ESLint et Prettier, et le serveur Vite refuse de le servir (`server.fs.deny`).
+Trois kits, décrits dans `design/README.md` : `design/ui-v1/` (v1), `design/brand/` (identité), `design/ux-refonte/` (refonte UX en cours).
+
+- `design/ui-v1/SPEC.md` est la **source de vérité** (domaine, design system, écrans, états). En cas d'écart avec une maquette, la SPEC fait foi.
+- `design/ux-refonte/SPEC-UX.md` prime sur `design/ui-v1/SPEC.md` pour l'accueil, Missions et le détail d'un workspace.
+- `design/ui-v1/maquettes/png/` : rendu attendu à 1440 px ; `maquettes/html/` : markup, espacements, libellés et tracés SVG exacts ; `manifest.json` : maquette ↔ écran ↔ état.
+- `design/ui-v1/tokens/` : tokens à transcrire dans `src/ui/styles/`.
+- Ne jamais modifier `design/`, ni l'importer dans le bundle. Il est exclu d'ESLint (ignoré, import interdit), de Prettier et de l'image Docker, et le serveur Vite refuse de le servir (`server.fs.deny`).
 
 ## Arborescence
 
@@ -110,7 +113,7 @@ Le filtre de statut de la Bibliothèque vaut `active` par défaut (publiés et b
 
 - SCSS Modules par composant (`Composant.module.scss`), classes en camelCase, nesting ≤ 3 niveaux, `@use` uniquement.
 - Chaque module commence par `@use 'abstracts' as *;` (résolu via `css.preprocessorOptions.scss.loadPaths`) : mixins `focus-ring`, `control`, `panel`, `truncate`, `mono`, `visually-hidden`, `reset-button`, `stack-below`.
-- Couleurs, rayons, tailles de texte et hauteurs de contrôle : toujours `var(--…)`. Seul token hors `design-kit/tokens` : `--text-prose` (13,5 px, corps du prompt et du résultat des maquettes 34-38). Les couleurs littérales n'existent que dans `src/ui/styles/base/_tokens.scss` (vérifié par `tests/architecture/no-hardcoded-colors.test.ts`).
+- Couleurs, rayons, tailles de texte et hauteurs de contrôle : toujours `var(--…)`. Seul token hors `design/ui-v1/tokens` : `--text-prose` (13,5 px, corps du prompt et du résultat des maquettes 34-38). Les couleurs littérales n'existent que dans `src/ui/styles/base/_tokens.scss` (vérifié par `tests/architecture/no-hardcoded-colors.test.ts`).
 - Les espacements hors échelle des maquettes (6, 10, 14, 18 px) restent en px pour reproduire les maquettes au pixel.
 - Thème : `ThemeProvider` (`src/ui/app/theme/`) pilote `<html data-theme>` ; même clé localStorage que le script inline d'`index.html`.
 - Polices : sous-ensemble `latin` de `@fontsource` uniquement (`src/ui/styles/index.ts`).

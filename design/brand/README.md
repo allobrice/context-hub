@@ -4,7 +4,7 @@ Kit d'intégration du logo, piste **B2 « les neuf Muses reliées au hub »** : 
 
 Canevas de référence (Claude Design) : https://claude.ai/artifact/Few83RopNuqHJFVQjkAaA7
 
-À poser à la racine du repo, à côté de `design-kit/`. Lecture seule, jamais importé dans le bundle.
+À poser à la racine du repo, à côté de `design/ui-v1/`. Lecture seule, jamais importé dans le bundle.
 
 ## Règles d'usage
 

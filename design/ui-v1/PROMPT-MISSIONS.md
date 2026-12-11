@@ -1,6 +1,6 @@
 # Prompt Claude Code — Missions (phase 10)
 
-À coller dans Claude Code, en plan mode, à la racine du monorepo Context Hub, après avoir remplacé `design-kit/` par cette version du kit.
+À coller dans Claude Code, en plan mode, à la racine du monorepo Context Hub, après avoir remplacé `design/ui-v1/` par cette version du kit.
 
 ---
 
@@ -10,8 +10,8 @@ Une mission est **une instruction à exécuter**, pas une donnée. La sécurité
 L'existant (bibliothèque, workspaces, plugin, UI) ne doit pas régresser : tous les tests restent verts.
 
 # Références
-- `design-kit/SPEC.md` **§8** : modèle, cycle de vie, gabarit, écrans. Source de vérité.
-- `design-kit/maquettes/png/31…39-*.png` et `maquettes/html/` : rendu attendu. La sidebar de tous les écrans gagne l'entrée « Missions ».
+- `design/ui-v1/SPEC.md` **§8** : modèle, cycle de vie, gabarit, écrans. Source de vérité.
+- `design/ui-v1/maquettes/png/31…39-*.png` et `maquettes/html/` : rendu attendu. La sidebar de tous les écrans gagne l'entrée « Missions ».
 - Le code des Workspaces : réutilise leurs mécanismes (réservation atomique avec durée de vie, heartbeat, scan, identité de session du plugin) au lieu de les dupliquer. **Si un mécanisme doit être extrait pour être partagé, propose-le dans le plan.**
 - Doc Claude Code et doc du SDK MCP : vérifie chaque API avant de l'utiliser.
 

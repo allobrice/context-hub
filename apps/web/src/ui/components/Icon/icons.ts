@@ -1,5 +1,5 @@
 /**
- * Tracés repris tels quels des maquettes (design-kit/maquettes/html), viewBox 24, trait currentColor.
+ * Tracés repris tels quels des maquettes (design/ui-v1/maquettes/html), viewBox 24, trait currentColor.
  * Données pures : le rendu est fait par <Icon />.
  */
 export type IconShape =

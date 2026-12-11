@@ -17,7 +17,7 @@ out, repo by repo, by worker sessions after human validation.
 > The user interface, the linked documentation (`apps/server/README.md`, plugin README, `SPEC.md`)
 > and the code comments are in French. UI labels are quoted in French below, with a translation.
 
-![Context library](design-kit/maquettes/png/01-bibliotheque.png)
+![Context library](design/ui-v1/maquettes/png/01-bibliotheque.png)
 
 ## Table of contents
 
@@ -80,7 +80,7 @@ Apply @mnemo:context://nuxt/conventions-nuxt-4 to this component.
 
 ### Workspaces (live sessions)
 
-![Workspace: log, claims and participants](design-kit/maquettes/png/26-workspace.png)
+![Workspace: log, claims and participants](design/ui-v1/maquettes/png/26-workspace.png)
 
 - **List** (`/workspaces?status=open|closed|all`) and **detail** (`/workspaces/:slug`), kept up to
   date live by the SSE stream; when the stream is down, the log falls back to polling every 3 s
@@ -98,7 +98,7 @@ Apply @mnemo:context://nuxt/conventions-nuxt-4 to this component.
 
 ### Missions (work handed over between sessions)
 
-![Mission queue](design-kit/maquettes/png/31-missions.png)
+![Mission queue](design/ui-v1/maquettes/png/31-missions.png)
 
 - **Queue** (`/missions`): filters “À traiter” (to do), “À valider” (to validate), “Prêtes” (ready),
   “Archivées” (archived), “Toutes” (all); tags, repo and **batch** (`?batch=…`, with an “Origine”
@@ -184,13 +184,13 @@ workspace).
                           packages/domain (shared by web / server)
 ```
 
-| Package                  | Role                                                                                                                                                      |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`               | React UI. Two data sources: `memory` (fixtures, no server) or `http` (server API). Layers `ui → application → domain` and `infrastructure → application`. |
-| `apps/server`            | Node server (Hono): REST API `/api`, MCP server `/mcp`, Postgres persistence (Drizzle), hourly workspace and mission maintenance.                         |
-| `packages/domain`        | `@mnemo/domain`: types, zod schemas and pure business rules (scan, versions, claims, digest…), demo fixtures. Only dependency: `zod`.                     |
-| `packages/claude-plugin` | Claude Code plugin `mnemo`: dependency-free ESM JavaScript, run by `node` in users' repos.                                                                |
-| `design-kit/`            | Read-only design reference: `SPEC.md` (source of truth), 39 PNG and HTML mockups, tokens.                                                                 |
+| Package                  | Role                                                                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`               | React UI. Two data sources: `memory` (fixtures, no server) or `http` (server API). Layers `ui → application → domain` and `infrastructure → application`.                    |
+| `apps/server`            | Node server (Hono): REST API `/api`, MCP server `/mcp`, Postgres persistence (Drizzle), hourly workspace and mission maintenance.                                            |
+| `packages/domain`        | `@mnemo/domain`: types, zod schemas and pure business rules (scan, versions, claims, digest…), demo fixtures. Only dependency: `zod`.                                        |
+| `packages/claude-plugin` | Claude Code plugin `mnemo`: dependency-free ESM JavaScript, run by `node` in users' repos.                                                                                   |
+| `design/`                | Read-only design kits (see `design/README.md`): `ui-v1/` (`SPEC.md`, v1 source of truth, 39 PNG and HTML mockups, tokens), `brand/` (identity), `ux-refonte/` (UX redesign). |
 
 Rules:
 
@@ -761,7 +761,7 @@ context-hub/
 ├── packages/
 │   ├── domain/                 # @mnemo/domain: types, zod schemas, pure rules, fixtures
 │   └── claude-plugin/          # Claude Code plugin (commands, hooks, scripts, skills)
-├── design-kit/                 # SPEC.md, mockups, tokens (read-only)
+├── design/                       # design kits: ui-v1, brand, ux-refonte (read-only)
 ├── .claude-plugin/             # local plugin marketplace
 ├── .github/workflows/ci.yml    # CI
 ├── docker-compose.yml          # Postgres, server and UI (ports on 127.0.0.1)
@@ -776,7 +776,7 @@ All the documents below are in French.
 
 | Document                                                               | Content                                                          |
 | ---------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| [`design-kit/SPEC.md`](design-kit/SPEC.md)                             | **Source of truth**: domain, design system, screens, Workspaces. |
+| [`design/ui-v1/SPEC.md`](design/ui-v1/SPEC.md)                         | **Source of truth**: domain, design system, screens, Workspaces. |
 | [`apps/server/README.md`](apps/server/README.md)                       | Server: MCP surface, connecting Claude Code, MCP Inspector.      |
 | [`packages/claude-plugin/README.md`](packages/claude-plugin/README.md) | Plugin: installation, session identity, hooks, limitations.      |
 | [`CLAUDE.md`](CLAUDE.md), `apps/*/CLAUDE.md`                           | Coding conventions, dependency rules, prohibitions.              |

@@ -49,7 +49,7 @@ Volontairement exclus de la v1 (mission « serveur + MCP + branchement de l'UI �
 
 ## Missions : écarts à SPEC §8 (orchestration multi-plateformes)
 
-`design-kit/` est en lecture seule : les écarts introduits par l'orchestration (lot avec prérequis, session mère, sessions ouvrières) sont décrits ici, dans `apps/server/CLAUDE.md`, `apps/web/CLAUDE.md` et le README du plugin.
+`design/ui-v1/` est en lecture seule : les écarts introduits par l'orchestration (lot avec prérequis, session mère, sessions ouvrières) sont décrits ici, dans `apps/server/CLAUDE.md`, `apps/web/CLAUDE.md` et le README du plugin.
 
 - **§8.1 Modèle** : prérequis `dependsOn` (table `mission_dependencies`), absents du modèle ; ils citent au plus 10 missions existantes du même lot et de la même portée, d'où un graphe acyclique par construction. `workspaceId` est renseigné à la création (`workspace`), pour une mission d'équipe ou de projet seulement. Deux types d'événement s'ajoutent à `MissionEvent` : `edited` (« Modifier ») et `unblocked` (fin de l'attente).
 - **§8.2 Cycle de vie** :

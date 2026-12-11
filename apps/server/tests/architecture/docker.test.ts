@@ -11,7 +11,7 @@ const REPO = join(import.meta.dirname, '../../../..')
 const read = (path: string) => readFileSync(join(REPO, path), 'utf8')
 
 describe('conteneurisation', () => {
-  it('.dockerignore exclut données, bases, secrets, dépendances et design-kit', () => {
+  it('.dockerignore exclut données, bases, secrets, dépendances et kits de design', () => {
     const ignored = read('.dockerignore').split('\n')
     for (const pattern of [
       '**/data',
@@ -20,7 +20,7 @@ describe('conteneurisation', () => {
       '**/.env',
       '**/.env.*',
       '**/node_modules',
-      'design-kit',
+      'design',
     ]) {
       expect(ignored, pattern).toContain(pattern)
     }

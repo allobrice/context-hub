@@ -13,7 +13,6 @@
 .github
 .claude
 .playwright-mcp
-design-kit
-brand-kit
+design
 **/*.local
 **/*:Zone.Identifier

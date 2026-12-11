@@ -28,9 +28,9 @@ export default defineConfig(({ mode }) => ({
     },
   },
   server: {
-    // design-kit/ est une référence en lecture seule : jamais servi ni importé par l'app.
+    // design/ (kits de design) est une référence en lecture seule : jamais servi ni importé par l'app.
     // `deny` remplace la liste par défaut de Vite : on la reprend explicitement.
-    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/design-kit/**'] },
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/design/**'] },
     // '' : charge aussi les variables sans préfixe VITE_ (côté Node uniquement).
     proxy: apiProxy(loadEnv(mode, import.meta.dirname, '')),
   },

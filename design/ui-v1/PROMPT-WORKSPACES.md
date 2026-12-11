@@ -1,6 +1,6 @@
 # Prompt Claude Code — Workspaces (phases 7, 8, 9)
 
-À coller dans Claude Code, en plan mode, à la racine du monorepo Context Hub, après avoir remplacé `design-kit/` par cette version du kit.
+À coller dans Claude Code, en plan mode, à la racine du monorepo Context Hub, après avoir remplacé `design/ui-v1/` par cette version du kit.
 
 ---
 
@@ -12,8 +12,8 @@ Ajouter à Context Hub les **Workspaces** : des espaces de travail en direct, pa
 L'existant (bibliothèque, REST, MCP, UI) ne doit pas régresser : tous les tests restent verts à chaque phase.
 
 # Références
-- `design-kit/SPEC.md` **§7** : modèle, règles, écrans. Source de vérité.
-- `design-kit/maquettes/png/23…30-*.png` et `maquettes/html/` : rendu attendu des écrans Workspaces. La sidebar de tous les écrans a une nouvelle entrée « Workspaces ».
+- `design/ui-v1/SPEC.md` **§7** : modèle, règles, écrans. Source de vérité.
+- `design/ui-v1/maquettes/png/23…30-*.png` et `maquettes/html/` : rendu attendu des écrans Workspaces. La sidebar de tous les écrans a une nouvelle entrée « Workspaces ».
 - `CLAUDE.md` et l'architecture actuelle (`packages/domain`, `apps/server`, `apps/web`).
 - Doc Claude Code (plugins, hooks, slash commands, MCP) : https://code.claude.com/docs. **Vérifie chaque point d'API dans la doc actuelle avant de l'utiliser.**
 

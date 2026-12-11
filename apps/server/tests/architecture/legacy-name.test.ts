@@ -1,7 +1,7 @@
 /**
  * Ancien nom : les variables d'environnement s'appellent `MNEMO_*`, sans repli. Aucun fichier suivi
  * par git ne doit encore citer l'ancien préfixe, hors historique figé (migrations Drizzle déjà
- * générées, plans et specs datés) et `design-kit/` (lecture seule).
+ * générées, plans et specs datés) et `design/` (kits de design, lecture seule).
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -14,7 +14,7 @@ const REPO = join(import.meta.dirname, '../../../..')
 /** Assemblé en morceaux : ce fichier ne doit pas se trouver lui-même. */
 const LEGACY_PREFIX = ['CONTEXT', 'HUB', ''].join('_')
 
-const EXCLUDED = [/^design-kit\//, /^docs\/superpowers\//, /^apps\/server\/drizzle\/.*\.sql$/]
+const EXCLUDED = [/^design\//, /^docs\/superpowers\//, /^apps\/server\/drizzle\/.*\.sql$/]
 
 /** Fichiers suivis et nouveaux fichiers non ignorés (les `.env` locaux sont ignorés). */
 function repoFiles(): string[] {
