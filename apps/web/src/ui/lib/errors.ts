@@ -49,6 +49,8 @@ const WORKSPACE_MESSAGES: Readonly<Record<WorkspaceRuleViolation, string>> = {
   'unknown-context': 'Un contexte lié n’existe plus ou n’est pas publié.',
   'unknown-claim': 'Ce claim a déjà été libéré ou a expiré.',
   'unknown-entry': 'Cette entrée n’existe pas.',
+  'reply-not-allowed': 'Seule une note ou une décision peut répondre à une question.',
+  'reply-not-a-question': 'Cette entrée n’est pas une question : impossible d’y répondre.',
   'not-claim-holder': 'Seule la session détentrice peut libérer ce claim.',
   'workspace-open': 'Seul un workspace fermé peut être supprimé : fermez-le d’abord.',
   'workspace-has-live-missions':

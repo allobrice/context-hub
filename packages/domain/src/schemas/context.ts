@@ -6,6 +6,7 @@
 import { z } from 'zod'
 
 import { isValidFalsePositiveReason } from '../context/editing.ts'
+import { PUBLISH_BLOCKERS } from '../context/publish.ts'
 import { LIBRARY_STATUS_FILTERS } from '../library/criteria.ts'
 import { CONTEXT_STATUSES, DESCRIPTION_MAX_LENGTH, SCOPE_KINDS } from '../context/types.ts'
 
@@ -73,6 +74,32 @@ export const ContextDetailSchema = z
     collectionName: z.string().nullable(),
   })
   .meta({ id: 'ContextDetail' })
+
+export const PublishBlockerSchema = z.enum(PUBLISH_BLOCKERS).meta({ id: 'PublishBlocker' })
+
+export const MyDraftSchema = z
+  .object({
+    id: z.string(),
+    slug: z.string(),
+    title: z.string(),
+    description: z.string(),
+    version: z.number().int().positive(),
+    published: z.boolean().meta({ description: 'Révision d’un contexte déjà publié.' }),
+    updatedAt: Timestamp,
+    blockers: z.array(PublishBlockerSchema).readonly().meta({
+      description:
+        'Ce qui bloque la publication. Les faux positifs marqués dans l’éditeur ne sont pas connus du serveur.',
+    }),
+  })
+  .meta({ id: 'MyDraft' })
+
+export const MyDraftListSchema = z
+  .object({
+    items: z.array(MyDraftSchema).readonly().meta({
+      description: 'Brouillons de l’utilisateur, le plus récemment modifié d’abord.',
+    }),
+  })
+  .meta({ id: 'MyDraftList' })
 
 export const ScanFindingSchema = z
   .discriminatedUnion('kind', [

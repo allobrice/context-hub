@@ -187,6 +187,8 @@ export type WorkspaceRuleViolation =
   | 'unknown-context'
   | 'unknown-claim'
   | 'unknown-entry'
+  | 'reply-not-allowed'
+  | 'reply-not-a-question'
   | 'not-claim-holder'
   | 'workspace-open'
   | 'workspace-has-live-missions'
@@ -206,6 +208,8 @@ export const WORKSPACE_RULE_VIOLATIONS = [
   'unknown-context',
   'unknown-claim',
   'unknown-entry',
+  'reply-not-allowed',
+  'reply-not-a-question',
   'not-claim-holder',
   'workspace-open',
   'workspace-has-live-missions',

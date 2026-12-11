@@ -1,4 +1,5 @@
-import type { ContextId } from '@mnemo/domain/context/types.ts'
+import type { MyDraft } from '@mnemo/domain/context/drafts.ts'
+import { toContextId, type ContextId } from '@mnemo/domain/context/types.ts'
 import type { LibraryCriteria } from '@mnemo/domain/library/criteria.ts'
 
 import type {
@@ -13,6 +14,11 @@ import { toContextDetail, toDraftBody, toSearchResult } from './mappers.ts'
 /** Contextes servis par l'API REST. Le serveur fait autorité (portées, scan, conflits). */
 export class HttpContextRepository implements ContextRepository {
   constructor(private readonly api: ApiClient) {}
+
+  async myDrafts(): Promise<readonly MyDraft[]> {
+    const { items } = await unwrap(this.api.GET('/api/drafts'))
+    return items.map((draft) => ({ ...draft, id: toContextId(draft.id) }))
+  }
 
   async search(criteria: LibraryCriteria): Promise<LibrarySearchResult> {
     const query = {

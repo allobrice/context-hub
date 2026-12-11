@@ -44,6 +44,7 @@ import {
   type MissionBatchPurge,
   type MissionDetail,
   type MissionEvent,
+  type MissionFilterCounts,
   type MissionActor,
   type MissionLinkedContext,
   type MissionList,
@@ -216,6 +217,11 @@ export class MissionService {
 
   /** Compteur « À traiter » de la sidebar, sans charger les missions. */
   async todoCount(viewer: Viewer): Promise<number> {
+    return (await this.filterCounts(viewer)).todo
+  }
+
+  /** Compteurs de chaque filtre de la file, sans filtre de tags, repo ni lot (sidebar). */
+  async filterCounts(viewer: Viewer): Promise<MissionFilterCounts> {
     const { statusCounts } = await this.store.list(viewer, {
       statuses: [],
       tags: [],
@@ -223,7 +229,7 @@ export class MissionService {
       batchId: null,
       archiveLimit: null,
     })
-    return toFilterCounts(statusCounts).todo
+    return toFilterCounts(statusCounts)
   }
 
   /** Bloc « Origine » d'un lot. @throws MissionBatchNotFoundError */

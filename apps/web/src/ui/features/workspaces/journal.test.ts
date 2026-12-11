@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import type { WorkspaceEntry } from '@mnemo/domain/workspaces/types.ts'
 
-import { EMPTY_JOURNAL, mergeEntries, nextSeqOf, olderRangeLabel, oldestSeqOf } from './journal.ts'
+import {
+  changesQuestions,
+  EMPTY_JOURNAL,
+  mergeEntries,
+  nextSeqOf,
+  olderRangeLabel,
+  oldestSeqOf,
+} from './journal.ts'
 
 function entry(seq: number, body = `n° ${seq}`): WorkspaceEntry {
   return {
@@ -14,6 +21,7 @@ function entry(seq: number, body = `n° ${seq}`): WorkspaceEntry {
     author: { system: 'lifecycle' },
     redactions: 0,
     suspicious: false,
+    replyTo: null,
     createdAt: '2026-11-23T10:00:00.000Z',
   }
 }
@@ -38,5 +46,14 @@ describe('journal : fusion incrémentale', () => {
     expect(olderRangeLabel(state)).toBe('#1–#41')
     expect(olderRangeLabel({ ...state, hasOlder: false })).toBeNull()
     expect(nextSeqOf(EMPTY_JOURNAL)).toBe(1)
+  })
+})
+
+describe('journal : entrées qui changent les questions ouvertes', () => {
+  it('une question ou une réponse, pas une note ordinaire', () => {
+    expect(changesQuestions({ kind: 'question', replyTo: null })).toBe(true)
+    expect(changesQuestions({ kind: 'decision', replyTo: 25 })).toBe(true)
+    expect(changesQuestions({ kind: 'note', replyTo: null })).toBe(false)
+    expect(changesQuestions({ kind: 'system', replyTo: null })).toBe(false)
   })
 })

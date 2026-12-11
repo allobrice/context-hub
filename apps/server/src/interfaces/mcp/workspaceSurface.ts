@@ -77,6 +77,15 @@ const PostInput = z.object({
     ),
   body: z.string().min(1).max(ENTRY_MAX_LENGTH),
   files: z.array(z.string().min(1).max(300)).max(ENTRY_MAX_FILES).optional(),
+  replyTo: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      'Numéro (#N) de la question du workspace à laquelle cette entrée répond : note ou decision ' +
+        'seulement. La question n’est plus listée comme ouverte.',
+    ),
 })
 
 const ClaimInput = z.object({
@@ -335,7 +344,7 @@ export function registerWorkspaceSurface(
       inputSchema: PostInput,
       annotations: { readOnlyHint: false, openWorldHint: false },
     },
-    async ({ slug, session, repo, kind, body, files }) =>
+    async ({ slug, session, repo, kind, body, files, replyTo }) =>
       run('workspace_post', slug, async () => {
         const entry = await workspaces.postEntry(viewer, slug, {
           session,
@@ -343,6 +352,7 @@ export function registerWorkspaceSurface(
           kind,
           body,
           files: files ?? [],
+          replyTo: replyTo ?? null,
         })
         return json({ entry })
       }),

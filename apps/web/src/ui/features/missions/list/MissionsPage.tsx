@@ -34,6 +34,7 @@ const NO_RESULT_MESSAGES: Readonly<Record<MissionQueueFilter, string>> = {
   todo: 'Aucune mission à traiter pour ces filtres.',
   to_validate: 'Aucune mission à valider.',
   ready: 'Aucune mission prête.',
+  in_progress: 'Aucune mission en cours.',
   archived: 'Aucune mission archivée.',
   all: 'Aucune mission.',
 }

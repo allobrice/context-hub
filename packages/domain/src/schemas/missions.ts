@@ -149,7 +149,7 @@ const statusCounts = z.object(
 export const MissionQueueFilterSchema = z.enum(MISSION_QUEUE_FILTERS).meta({
   id: 'MissionQueueFilter',
   description:
-    'todo : à valider, prêtes et en cours ; archived : terminées, abandonnées et expirées.',
+    'todo : à valider, prêtes et en cours ; in_progress : en cours ; archived : terminées, abandonnées et expirées.',
 })
 
 export const MissionSummarySchema = MissionSchema.omit({ prompt: true }).meta({

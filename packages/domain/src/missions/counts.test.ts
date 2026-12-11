@@ -29,6 +29,7 @@ describe('comptage des missions', () => {
       todo: 4,
       to_validate: 1,
       ready: 2,
+      in_progress: 1,
       archived: 2,
       all: 6,
     })

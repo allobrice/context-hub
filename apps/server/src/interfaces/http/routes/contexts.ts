@@ -1,7 +1,11 @@
 import { createRoute, type OpenAPIHono } from '@hono/zod-openapi'
 
 import type { LibraryCriteria } from '@mnemo/domain/library/criteria.ts'
-import { ContextDetailSchema, ContextDraftInputSchema } from '@mnemo/domain/schemas/context.ts'
+import {
+  ContextDetailSchema,
+  ContextDraftInputSchema,
+  MyDraftListSchema,
+} from '@mnemo/domain/schemas/context.ts'
 import { LibrarySearchResultSchema } from '@mnemo/domain/schemas/library.ts'
 
 import type { ContextService } from '../../../application/contexts/ContextService.ts'
@@ -36,6 +40,19 @@ const searchRoute = createRoute({
     500: ERROR_RESPONSES[500],
     200: json(LibrarySearchResultSchema, 'Une page et les compteurs de toute la bibliothèque'),
     400: invalid,
+    401: unauthorized,
+  },
+})
+
+const myDraftsRoute = createRoute({
+  method: 'get',
+  path: '/api/drafts',
+  tags: [TAG],
+  summary:
+    'Mes brouillons à publier (jamais publiés ou révisions en cours), avec ce qui bloque leur publication',
+  responses: {
+    500: ERROR_RESPONSES[500],
+    200: json(MyDraftListSchema, 'Le plus récemment modifié d’abord'),
     401: unauthorized,
   },
 })
@@ -158,6 +175,9 @@ const restoreRoute = createRoute({
 })
 
 export function registerContextRoutes(app: OpenAPIHono<AppEnv>, contexts: ContextService): void {
+  app.openapi(myDraftsRoute, async (c) =>
+    c.json({ items: await contexts.myDrafts(c.var.viewer) }, 200),
+  )
   app.openapi(searchRoute, async (c) => {
     const query = c.req.valid('query')
     const criteria: LibraryCriteria = {

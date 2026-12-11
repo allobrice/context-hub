@@ -325,12 +325,17 @@ export const MISSION_ARCHIVE_LIMIT = 100
 
 // ── File et vues de l'API ────────────────────────────────────────────────────
 
-/** Filtres segmentés de la file (SPEC §8.4) : « À traiter » est aussi le compteur de la sidebar. */
-export type MissionQueueFilter = 'todo' | 'to_validate' | 'ready' | 'archived' | 'all'
+/**
+ * Filtres segmentés de la file (SPEC §8.4) : « À traiter » est aussi le compteur de la sidebar.
+ * `in_progress` : onglet « En cours » de la refonte (SPEC-UX §2).
+ */
+export type MissionQueueFilter =
+  'todo' | 'to_validate' | 'ready' | 'in_progress' | 'archived' | 'all'
 export const MISSION_QUEUE_FILTERS = [
   'todo',
   'to_validate',
   'ready',
+  'in_progress',
   'archived',
   'all',
 ] as const satisfies readonly MissionQueueFilter[]
@@ -341,6 +346,7 @@ export const MISSION_FILTER_STATUSES: Readonly<
   todo: ['draft', 'ready', 'in_progress'],
   to_validate: ['draft'],
   ready: ['ready'],
+  in_progress: ['in_progress'],
   archived: ['done', 'dropped', 'expired'],
   all: MISSION_STATUSES,
 }

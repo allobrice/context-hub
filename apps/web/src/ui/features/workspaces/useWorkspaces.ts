@@ -12,6 +12,7 @@ import { useServices } from '../../app/providers/servicesContext.ts'
 import { useLiveConnected } from '../../app/live/useLiveUpdates.ts'
 import { queryKeys } from '../../app/queries.ts'
 import {
+  changesQuestions,
   EMPTY_JOURNAL,
   JOURNAL_PAGE_SIZE,
   mergeEntries,
@@ -85,6 +86,7 @@ export function useJournal(slug: string, live: boolean) {
       const current = queryClient.getQueryData<JournalState>(journalKey) ?? EMPTY_JOURNAL
       let since = nextSeqOf(current)
       let received = false
+      let questionsChanged = false
       let capped = false
       // Pages croissantes : après un écart (resync, reconnexion), on lit jusqu'à la dernière, sinon
       // les plus récentes manqueraient tant que le flux est ouvert (pas de polling pour les rattraper).
@@ -92,6 +94,7 @@ export function useJournal(slug: string, live: boolean) {
         const page = await workspaces.readEntries(slug, { since, limit: tailLimit })
         if (page.entries.length > 0) {
           received = true
+          questionsChanged ||= page.entries.some(changesQuestions)
           queryClient.setQueryData<JournalState>(journalKey, (state) =>
             mergeEntries(state ?? EMPTY_JOURNAL, page.entries),
           )
@@ -100,11 +103,11 @@ export function useJournal(slug: string, live: boolean) {
         since = page.nextSeq
         capped = read === tailMaxPages - 1
       }
-      if (received && !connected) {
+      if (received && (!connected || questionsChanged)) {
         // Une nouvelle entrée peut venir d'un claim, d'une libération ou d'une fermeture. Flux
-        // ouvert, ces cas émettent aussi `workspaces`, qui invalide déjà le détail (une simple note
-        // n'émet que `journal` et ne change rien au détail) : le refaire annulerait la relecture
-        // en cours pour en lancer une seconde.
+        // ouvert, ces cas émettent aussi `workspaces`, qui invalide déjà le détail : le refaire
+        // annulerait la relecture en cours pour en lancer une seconde. Une question ou une
+        // réponse n'émet que `journal`, mais change les questions ouvertes du détail.
         await queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(slug) })
       }
       if (capped) {

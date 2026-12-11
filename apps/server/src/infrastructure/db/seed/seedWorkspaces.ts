@@ -38,6 +38,7 @@ function entryRow(entry: WorkspaceEntry, shift: (iso: string) => string) {
     systemSource: isSystemAuthor(entry.author) ? entry.author.system : null,
     redactions: entry.redactions,
     suspicious: entry.suspicious,
+    replyTo: entry.replyTo,
     createdAt: shift(entry.createdAt),
   }
 }

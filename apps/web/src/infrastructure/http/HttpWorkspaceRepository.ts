@@ -1,14 +1,15 @@
 import type {
   CreateWorkspaceCommand,
   EntryQuery,
+  NewEntryCommand,
   WorkspaceListFilter,
   WorkspaceRepository,
 } from '../../application/ports/WorkspaceRepository.ts'
 import { ContextNotFoundError, WorkspaceNotFoundError } from '@mnemo/domain/shared/errors.ts'
 import { UI_SESSION_LABEL } from '@mnemo/domain/sessions/session.ts'
 import {
-  type AuthoredEntryKind,
   type EntryPage,
+  type OpenQuestion,
   type WorkspaceDetail,
   type WorkspaceEntry,
   type WorkspaceList,
@@ -76,10 +77,7 @@ export class HttpWorkspaceRepository implements WorkspaceRepository {
     )
   }
 
-  postEntry(
-    slug: string,
-    entry: { readonly kind: AuthoredEntryKind; readonly body: string },
-  ): Promise<WorkspaceEntry> {
+  postEntry(slug: string, entry: NewEntryCommand): Promise<WorkspaceEntry> {
     return workspaceCall(slug, () =>
       unwrap(
         this.api.POST('/api/workspaces/{slug}/entries', {
@@ -90,10 +88,15 @@ export class HttpWorkspaceRepository implements WorkspaceRepository {
             kind: entry.kind,
             body: entry.body,
             files: [],
+            replyTo: entry.replyTo ?? null,
           },
         }),
       ),
     )
+  }
+
+  async openQuestions(): Promise<readonly OpenQuestion[]> {
+    return (await unwrap(this.api.GET('/api/questions'))).items
   }
 
   forceReleaseClaim(slug: string, claimId: string): Promise<void> {

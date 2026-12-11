@@ -15,6 +15,7 @@ import {
   JoinResultSchema,
   SyncResultSchema,
   WorkspaceDetailSchema,
+  OpenQuestionListSchema,
   WorkspaceEntrySchema,
   WorkspaceListSchema,
 } from '@mnemo/domain/schemas/workspaces.ts'
@@ -45,9 +46,10 @@ describe('lecture', () => {
     expect(list.items.map((item) => item.workspace.slug)).toEqual([
       'migration-auth',
       'refonte-recherche',
+      'avis-clients',
       'perf-lcp-home',
     ])
-    expect(list.counts).toEqual({ open: 3, closed: 1, all: 4 })
+    expect(list.counts).toEqual({ open: 4, closed: 1, all: 5 })
     const closed = WorkspaceListSchema.parse(
       await (await api.request('/api/workspaces?status=closed')).json(),
     )
@@ -431,5 +433,38 @@ describe('DELETE /api/workspaces/:slug', () => {
     expect((await api.request('/api/workspaces/inconnu', { method: 'DELETE' })).status).toBe(404)
     expect((await api.request(CLOSED, { method: 'DELETE', token: null })).status).toBe(401)
     expect((await api.request(CLOSED)).status).toBe(200)
+  })
+})
+
+describe('questions ouvertes (SPEC-UX §3)', () => {
+  it('GET /api/questions : les questions sans réponse de mes workspaces ouverts', async () => {
+    const response = await api.request('/api/questions')
+    expect(response.status).toBe(200)
+    const { items } = OpenQuestionListSchema.parse(await response.json())
+    expect(items.map(({ workspace, entry }) => [workspace.slug, entry.seq])).toEqual([
+      ['avis-clients', 25],
+      ['migration-auth', 46],
+    ])
+  })
+
+  it('POST entries avec replyTo : répond à la question, 422 si ce n’est pas une question', async () => {
+    const answered = await api.request(`${BASE}/entries`, {
+      method: 'POST',
+      body: { kind: 'decision', body: '1. Refresh silencieux.', replyTo: 46 },
+    })
+    expect(answered.status).toBe(201)
+    expect(WorkspaceEntrySchema.parse(await answered.json()).replyTo).toBe(46)
+    const after = OpenQuestionListSchema.parse(await (await api.request('/api/questions')).json())
+    expect(after.items.map(({ workspace }) => workspace.slug)).toEqual(['avis-clients'])
+
+    const refused = await api.request(`${BASE}/entries`, {
+      method: 'POST',
+      body: { kind: 'note', body: 'x', replyTo: 47 },
+    })
+    expect(refused.status).toBe(422)
+    expect(await error(refused)).toMatchObject({
+      code: 'WORKSPACE_RULE',
+      details: { violation: 'reply-not-a-question' },
+    })
   })
 })

@@ -4,7 +4,23 @@
  * connexions (processus, workers) ne peuvent donc pas lire le même `next_seq` ni le même état des
  * claims ; la seconde attend puis lit l'état écrit par la première.
  */
-import { and, asc, count, desc, eq, gt, inArray, lt, lte, gte, ne, or, type SQL } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  lt,
+  lte,
+  ne,
+  notExists,
+  or,
+  type SQL,
+} from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 
 import { leaseUntil } from '@mnemo/domain/sessions/lease.ts'
 import { isSameSession, type SessionRef } from '@mnemo/domain/sessions/session.ts'
@@ -111,6 +127,7 @@ function toEntry(row: EntryRow, userName: string | null): WorkspaceEntry {
     author,
     redactions: row.redactions,
     suspicious: row.suspicious,
+    replyTo: row.replyTo,
     createdAt: row.createdAt,
   }
 }
@@ -195,6 +212,7 @@ async function appendIn(
     systemSource: 'system' in entry.author ? entry.author.system : null,
     redactions: entry.redactions,
     suspicious: entry.suspicious,
+    replyTo: entry.replyTo ?? null,
     createdAt,
   }
   await tx.insert(workspaceEntries).values(row)
@@ -645,6 +663,54 @@ export class DrizzleWorkspaceStore implements WorkspaceStore {
     }
     for (const kind of ENTRY_KINDS) counts[kind] = totals.get(kind) ?? 0
     return counts
+  }
+
+  async entryKind(workspaceId: string, seq: number): Promise<EntryKind | null> {
+    const [row] = await this.db
+      .select({ kind: workspaceEntries.kind })
+      .from(workspaceEntries)
+      .where(and(eq(workspaceEntries.workspaceId, workspaceId), eq(workspaceEntries.seq, seq)))
+    return row?.kind ?? null
+  }
+
+  async openQuestionsIn(workspaceIds: readonly string[]): Promise<readonly WorkspaceEntry[]> {
+    if (workspaceIds.length === 0) return []
+    const rows = await this.db
+      .select({ entry: workspaceEntries, name: users.name })
+      .from(workspaceEntries)
+      .leftJoin(users, eq(users.id, workspaceEntries.authorUserId))
+      .where(this.openQuestionFilter(workspaceIds))
+      .orderBy(asc(workspaceEntries.workspaceId), asc(workspaceEntries.seq))
+    return rows.map(({ entry, name }) => toEntry(entry, name))
+  }
+
+  async countOpenQuestions(workspaceIds: readonly string[]): Promise<number> {
+    if (workspaceIds.length === 0) return 0
+    const [row] = await this.db
+      .select({ total: count() })
+      .from(workspaceEntries)
+      .where(this.openQuestionFilter(workspaceIds))
+    return row?.total ?? 0
+  }
+
+  /** Question sans réponse : aucune entrée du même workspace dont `reply_to` vise son `seq` (index). */
+  private openQuestionFilter(workspaceIds: readonly string[]): SQL | undefined {
+    const reply = alias(workspaceEntries, 'reply')
+    return and(
+      inArray(workspaceEntries.workspaceId, [...workspaceIds]),
+      eq(workspaceEntries.kind, 'question'),
+      notExists(
+        this.db
+          .select({ seq: reply.seq })
+          .from(reply)
+          .where(
+            and(
+              eq(reply.workspaceId, workspaceEntries.workspaceId),
+              eq(reply.replyTo, workspaceEntries.seq),
+            ),
+          ),
+      ),
+    )
   }
 
   acquireClaim(write: AcquireClaimWrite): Promise<AcquireClaimResult> {

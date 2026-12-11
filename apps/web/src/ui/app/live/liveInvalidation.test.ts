@@ -41,8 +41,8 @@ describe('invalidationFilters', () => {
     ])
   })
 
-  it('journal : invalide tail, jamais journal', () => {
-    expect(invalidated({ kind: 'changed', domains: ['journal'] })).toEqual([WS_TAIL])
+  it('journal : invalide tail et la vue d’ensemble (questions ouvertes), jamais journal', () => {
+    expect(invalidated({ kind: 'changed', domains: ['journal'] })).toEqual([OVERVIEW, WS_TAIL])
   })
 
   it('missions : missions et vue d’ensemble', () => {

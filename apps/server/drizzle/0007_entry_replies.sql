@@ -1,0 +1,3 @@
+ALTER TABLE "workspace_entries" ADD COLUMN "reply_to" integer;--> statement-breakpoint
+ALTER TABLE "workspace_entries" ADD CONSTRAINT "workspace_entries_reply_to_fk" FOREIGN KEY ("workspace_id","reply_to") REFERENCES "public"."workspace_entries"("workspace_id","seq") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "workspace_entries_reply_to_idx" ON "workspace_entries" USING btree ("workspace_id","reply_to");

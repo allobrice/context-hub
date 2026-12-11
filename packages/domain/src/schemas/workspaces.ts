@@ -77,6 +77,9 @@ export const WorkspaceEntrySchema = z
     author: z.union([SessionRefSchema, SystemAuthorSchema]),
     redactions: z.number().int().nonnegative(),
     suspicious: z.boolean(),
+    replyTo: z.number().int().positive().nullable().meta({
+      description: 'Numéro (`seq`) de la question du même workspace à laquelle l’entrée répond.',
+    }),
     createdAt: Timestamp,
   })
   .meta({
@@ -176,8 +179,29 @@ export const WorkspaceDetailSchema = z
     linkedContexts: z.array(LinkedContextSchema).readonly(),
     entryCount: z.number().int().nonnegative(),
     entryCounts: EntryCountsSchema,
+    openQuestions: z
+      .array(WorkspaceEntrySchema)
+      .readonly()
+      .meta({ description: 'Questions sans réponse, la plus ancienne d’abord.' }),
+    resolvedQuestionCount: z.number().int().nonnegative(),
   })
   .meta({ id: 'WorkspaceDetail' })
+
+export const OpenQuestionSchema = z
+  .object({
+    workspace: z.object({ slug: z.string(), title: z.string() }),
+    entry: WorkspaceEntrySchema,
+  })
+  .meta({ id: 'OpenQuestion' })
+
+export const OpenQuestionListSchema = z
+  .object({
+    items: z.array(OpenQuestionSchema).readonly().meta({
+      description:
+        'Questions sans réponse des workspaces ouverts dont l’utilisateur est membre, la plus ancienne d’abord.',
+    }),
+  })
+  .meta({ id: 'OpenQuestionList' })
 
 export const EntryPageSchema = z
   .object({
@@ -219,6 +243,10 @@ export const PostEntryInputSchema = z
     kind: AuthoredEntryKindSchema,
     body: z.string().max(ENTRY_MAX_LENGTH),
     files: FilesSchema.default([]),
+    replyTo: z.number().int().positive().nullable().default(null).meta({
+      description:
+        'Numéro (`seq`) d’une question du même workspace : la note ou la décision y répond.',
+    }),
   })
   .meta({ id: 'PostEntryInput' })
 

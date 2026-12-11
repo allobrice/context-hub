@@ -19,12 +19,19 @@ function radio(name: RegExp) {
 }
 
 // Maquette 31 : 4 missions à traiter. Les fixtures y ajoutent le lot « Migration auth » (3 missions
-// ouvertes) : la file compte 7 missions ; filtrée sur le lot de l'audit, elle retrouve la maquette.
+// ouvertes) et le lot « Perf déconnecté » (10 à valider, refonte UX) : la file compte 17 missions ;
+// filtrée sur le lot de l'audit, elle retrouve la maquette.
 describe('Missions : file (maquette 31 et lot Migration auth)', () => {
   it('liste les missions à traiter par priorité, puis ancienneté', async () => {
     renderApp('/missions')
-    const [lcp, fonts, endpoint, web, ios, vendor, footer, ...rest] = await rows()
-    expect(rest).toHaveLength(0)
+    const all = await rows()
+    expect(all).toHaveLength(17)
+    // Le lot « Perf déconnecté », le plus ancien, ouvre chaque priorité (4 P1, puis 6 P2).
+    expect(all[0]).toHaveTextContent('Mesurer la ligne de base perf de /v/, /r/')
+    expect(all[0]).toHaveTextContent('À valider')
+    expect(all[9]).toHaveTextContent('P2')
+    const [lcp, fonts, endpoint, web, ios] = all.slice(4, 9)
+    const [vendor, footer] = all.slice(15)
 
     expect(lcp).toHaveTextContent('P1')
     expect(lcp).toHaveTextContent('Lazy-load du carrousel de la home')
@@ -67,7 +74,14 @@ describe('Missions : file (maquette 31 et lot Migration auth)', () => {
   it('affiche les compteurs de chaque filtre', async () => {
     renderApp('/missions')
     await rows()
-    const counts = { 'À traiter': '7', 'À valider': '1', Prêtes: '4', Archivées: '3', Toutes: '10' }
+    const counts = {
+      'À traiter': '17',
+      'À valider': '11',
+      Prêtes: '4',
+      'En cours': '2',
+      Archivées: '3',
+      Toutes: '20',
+    }
     for (const [label, count] of Object.entries(counts)) {
       const option = radio(new RegExp(`^${label}`))
       expect(within(option).getByText(count)).toBeInTheDocument()
@@ -80,7 +94,7 @@ describe('Missions : file (maquette 31 et lot Migration auth)', () => {
     const list = services.missions.list.bind(services.missions)
     const answer = vi.spyOn(services.missions, 'list')
     renderApp('/missions', { services })
-    expect(await rows()).toHaveLength(7)
+    expect(await rows()).toHaveLength(17)
 
     let release: () => void = () => undefined
     answer.mockImplementationOnce(async (query) => {
@@ -95,9 +109,9 @@ describe('Missions : file (maquette 31 et lot Migration auth)', () => {
     const body = within(table).getAllByRole('rowgroup').at(-1)
     expect(body).toHaveAttribute('aria-busy', 'true')
     expect(screen.queryByLabelText('Chargement des missions')).not.toBeInTheDocument()
-    expect(await rows()).toHaveLength(7)
+    expect(await rows()).toHaveLength(17)
     expect(within(radio(/^Archivées/)).getByText('3')).toBeInTheDocument()
-    expect(within(radio(/^À traiter/)).getByText('7')).toBeInTheDocument()
+    expect(within(radio(/^À traiter/)).getByText('17')).toBeInTheDocument()
 
     release()
     await waitFor(async () => {
@@ -108,7 +122,7 @@ describe('Missions : file (maquette 31 et lot Migration auth)', () => {
 
   it('lien selon SPEC §1 : ?status=draft ouvre le filtre « À valider »', async () => {
     renderApp('/missions?status=draft')
-    expect(await rows()).toHaveLength(1)
+    expect(await rows()).toHaveLength(11)
     expect(radio(/^À valider/)).toHaveAttribute('aria-checked', 'true')
   })
 
@@ -144,7 +158,7 @@ describe('Missions : file (maquette 31 et lot Migration auth)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Retirer le filtre Tags' }))
     expect(location().search).toBe('')
     await waitFor(async () => {
-      expect(await rows()).toHaveLength(7)
+      expect(await rows()).toHaveLength(17)
     })
   })
 

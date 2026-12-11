@@ -8,7 +8,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { ContextDraftInput } from '@mnemo/domain/context/editing.ts'
 import { NUXT4_CONTEXT_ID } from '@mnemo/domain/fixtures/contexts.ts'
-import { AUDIT_BATCH_ID, AUTH_BATCH_ID, LCP_PROMPT } from '@mnemo/domain/fixtures/missions.ts'
+import {
+  AUDIT_BATCH_ID,
+  AUTH_BATCH_ID,
+  LCP_PROMPT,
+  OFFLINE_BATCH_ID,
+} from '@mnemo/domain/fixtures/missions.ts'
 import { MIGRATION_AUTH_ID } from '@mnemo/domain/fixtures/workspaces.ts'
 import {
   MissionBatchNotFoundError,
@@ -24,12 +29,14 @@ import {
   VersionConflictError,
   WorkspaceClosedError,
   WorkspaceNotFoundError,
+  WorkspaceRuleError,
 } from '@mnemo/domain/shared/errors.ts'
 import { DEFAULT_LIBRARY_CRITERIA, type LibraryCriteria } from '@mnemo/domain/library/criteria.ts'
 import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 
 import type { SaveDraftCommand } from '../../application/ports/ContextRepository.ts'
 import type { CreateMissionCommand } from '../../application/ports/MissionRepository.ts'
+import { validateMissions } from '../../application/missions/validateMissions.ts'
 import type { AppServices } from '../../application/services.ts'
 
 /**
@@ -302,6 +309,60 @@ export function describeServicesContract(
       })
     })
 
+    describe('accueil « À traiter » (SPEC-UX §1)', () => {
+      it('myDrafts : mes brouillons seulement, le plus récent d’abord, avec leurs blocages', async () => {
+        const drafts = await services.contexts.myDrafts()
+        expect(drafts).toHaveLength(8)
+        expect(drafts.map((draft) => draft.id)).not.toContain('ctx-glossary')
+        expect(drafts.find((draft) => draft.id === NUXT4_CONTEXT_ID)).toMatchObject({
+          version: 5,
+          published: true,
+          blockers: ['secret-detected'],
+        })
+        const dates = drafts.map((draft) => draft.updatedAt)
+        expect(dates).toEqual([...dates].sort().reverse())
+      })
+
+      it('openQuestions : sans réponse, workspaces ouverts du lecteur, la plus ancienne d’abord', async () => {
+        const open = await services.workspaces.openQuestions()
+        expect(open.map(({ workspace, entry }) => [workspace.slug, entry.seq])).toEqual([
+          ['avis-clients', 25],
+          ['migration-auth', 46],
+        ])
+        expect(open[0]?.workspace.title).toBe('Avis clients')
+      })
+
+      it('validateMissions : une mission modifiée entre-temps est rendue en conflit, les autres validées', async () => {
+        const { items } = await services.missions.list({
+          filter: 'to_validate',
+          tags: [],
+          repo: null,
+          batchId: OFFLINE_BATCH_ID,
+        })
+        const shown = items.slice(0, 3)
+        const [, changed] = shown
+        if (changed === undefined) throw new Error('lot « Perf déconnecté » incomplet')
+        const { mission } = await services.missions.get(changed.slug)
+        await services.missions.update(changed.slug, {
+          title: mission.title,
+          summary: mission.summary,
+          prompt: mission.prompt,
+          priority: 'P3',
+          tags: mission.tags,
+          expectedUpdatedAt: mission.updatedAt,
+        })
+        const result = await validateMissions(services.missions, shown)
+        expect(result.validated.map((detail) => detail.mission.slug)).toEqual([
+          shown[0]?.slug,
+          shown[2]?.slug,
+        ])
+        expect(result.validated.every((detail) => detail.mission.status === 'ready')).toBe(true)
+        expect(result.conflicts).toEqual([changed.slug])
+        expect(result.failed).toEqual([])
+        expect((await services.missions.get(changed.slug)).mission.status).toBe('draft')
+      })
+    })
+
     describe('navigation', () => {
       it('getOverview : utilisateur, compteurs de portées et tags', async () => {
         const overview = await services.overview.getOverview()
@@ -312,8 +373,11 @@ export function describeServicesContract(
           contextCount: 39,
           scopeCounts: { personal: 5, project: 11, team: 23 },
           mcpServer: { status: 'online' },
-          openWorkspaceCount: 3,
-          missionTodoCount: 7,
+          openWorkspaceCount: 4,
+          missionTodoCount: 17,
+          // 11 à valider (lot « Perf déconnecté » compris), #25 d'avis-clients et #46 de
+          // migration-auth, 8 brouillons tenus par Brice.
+          inbox: { toValidate: 11, openQuestions: 2, myDrafts: 8 },
         })
         expect(overview.tagNames).toHaveLength(34)
       })
@@ -324,7 +388,7 @@ export function describeServicesContract(
 
       it('list : ouverts par défaut (maquette 23), compteurs par statut', async () => {
         const list = await services.workspaces.list('open')
-        expect(list.counts).toEqual({ open: 3, closed: 1, all: 4 })
+        expect(list.counts).toEqual({ open: 4, closed: 1, all: 5 })
         expect(
           list.items.map((item) => [
             item.workspace.slug,
@@ -336,6 +400,7 @@ export function describeServicesContract(
         ).toEqual([
           ['migration-auth', 3, 4, 2, 'open'],
           ['refonte-recherche', 1, 2, 1, 'open'],
+          ['avis-clients', 0, 5, 0, 'open'],
           ['perf-lcp-home', 0, 1, 0, 'inactive'],
         ])
         const closed = await services.workspaces.list('closed')
@@ -396,6 +461,44 @@ export function describeServicesContract(
         expect(page.entries.map((e) => e.seq)).toEqual([49])
       })
 
+      it('postEntry avec replyTo : la question est résolue partout, secret masqué dans la réponse', async () => {
+        const entry = await services.workspaces.postEntry(SLUG, {
+          kind: 'decision',
+          body: '1. Refresh silencieux. Clé STRIPE=sk_live_51HxAbCdEfGh123',
+          replyTo: 46,
+        })
+        expect(entry).toMatchObject({
+          seq: 49,
+          kind: 'decision',
+          replyTo: 46,
+          body: '1. Refresh silencieux. Clé STRIPE=[secret masqué]',
+          redactions: 1,
+        })
+        const detail = await services.workspaces.get(SLUG)
+        expect(detail.openQuestions).toEqual([])
+        expect(detail.resolvedQuestionCount).toBe(6)
+        const open = await services.workspaces.openQuestions()
+        expect(open.map(({ workspace }) => workspace.slug)).toEqual(['avis-clients'])
+      })
+
+      it('postEntry avec replyTo : refusé hors note/décision, vers une non-question ou une entrée absente', async () => {
+        const reply = (kind: 'note' | 'question', replyTo: number) =>
+          services.workspaces.postEntry(SLUG, { kind, body: 'Réponse', replyTo })
+        await expect(reply('question', 46)).rejects.toMatchObject({
+          constructor: WorkspaceRuleError,
+          violation: 'reply-not-allowed',
+        })
+        await expect(reply('note', 47)).rejects.toMatchObject({
+          constructor: WorkspaceRuleError,
+          violation: 'reply-not-a-question',
+        })
+        await expect(reply('note', 999)).rejects.toMatchObject({
+          constructor: WorkspaceRuleError,
+          violation: 'unknown-entry',
+        })
+        expect((await services.workspaces.get(SLUG)).entryCount).toBe(48)
+      })
+
       it('forceReleaseClaim : le claim disparaît, une entrée système prévient le détenteur', async () => {
         const [claim] = (await services.workspaces.get(SLUG)).claims
         if (!claim) throw new Error('claim de fixture manquant')
@@ -440,7 +543,7 @@ export function describeServicesContract(
           WorkspaceNotFoundError,
         )
         expect((await services.workspaces.list('closed')).items).toEqual([])
-        expect((await services.workspaces.list('all')).counts.all).toBe(3)
+        expect((await services.workspaces.list('all')).counts.all).toBe(4)
         await expect(services.workspaces.delete('upgrade-node-24')).rejects.toBeInstanceOf(
           WorkspaceNotFoundError,
         )
@@ -469,18 +572,43 @@ export function describeServicesContract(
     describe('missions', () => {
       const TODO_QUERY = { filter: 'todo', tags: [], repo: null, batchId: null } as const
 
-      it('list : « À traiter » par défaut, tri priorité puis ancienneté, compteurs (audit et lot Migration auth)', async () => {
+      it('list : « À traiter » par défaut, tri priorité puis ancienneté, compteurs (trois lots)', async () => {
         const list = await services.missions.list(TODO_QUERY)
-        expect(list.counts).toEqual({ todo: 7, to_validate: 1, ready: 4, archived: 3, all: 10 })
+        expect(list.counts).toEqual({
+          todo: 17,
+          to_validate: 11,
+          ready: 4,
+          in_progress: 2,
+          archived: 3,
+          all: 20,
+        })
         // Maquette 31 (4 à traiter) : la file filtrée sur le lot de l'audit.
         const audit = await services.missions.list({ ...TODO_QUERY, batchId: AUDIT_BATCH_ID })
-        expect(audit.counts).toEqual({ todo: 4, to_validate: 1, ready: 2, archived: 2, all: 6 })
+        expect(audit.counts).toEqual({
+          todo: 4,
+          to_validate: 1,
+          ready: 2,
+          in_progress: 1,
+          archived: 2,
+          all: 6,
+        })
+        // Le lot « Perf déconnecté », le plus ancien, passe en tête de chaque priorité.
         expect(list.items.map((item) => [item.priority, item.slug, item.status])).toEqual([
+          ['P1', 'perf-deconnecte-1', 'draft'],
+          ['P1', 'perf-deconnecte-2', 'draft'],
+          ['P1', 'perf-deconnecte-3', 'draft'],
+          ['P1', 'perf-deconnecte-4', 'draft'],
           ['P1', 'perf-lcp-carrousel', 'ready'],
           ['P1', 'perf-precharger-polices', 'in_progress'],
           ['P1', 'auth-endpoint-session', 'in_progress'],
           ['P1', 'auth-session-web', 'ready'],
           ['P1', 'auth-session-ios', 'ready'],
+          ['P2', 'perf-deconnecte-5', 'draft'],
+          ['P2', 'perf-deconnecte-6', 'draft'],
+          ['P2', 'perf-deconnecte-7', 'draft'],
+          ['P2', 'perf-deconnecte-8', 'draft'],
+          ['P2', 'perf-deconnecte-9', 'draft'],
+          ['P2', 'perf-deconnecte-10', 'draft'],
           ['P2', 'perf-decouper-chunk-vendor', 'ready'],
           ['P2', 'perf-hydratation-footer', 'draft'],
         ])
@@ -512,6 +640,7 @@ export function describeServicesContract(
         expect(all.facets.repos).toEqual([
           'allovoisins/api',
           'allovoisins/front',
+          'allovoisins/ilokyou',
           'allovoisins/ios',
         ])
       })
@@ -521,6 +650,7 @@ export function describeServicesContract(
         const lots = [
           { batchId: AUTH_BATCH_ID, label: 'Migration auth · sessions Nitro' },
           { batchId: AUDIT_BATCH_ID, label: 'Audit perf · page d’accueil Nuxt' },
+          { batchId: OFFLINE_BATCH_ID, label: 'Perf déconnecté' },
         ]
         const all = await services.missions.list({ ...TODO_QUERY, filter: 'all' })
         expect(all.facets.batches).toEqual(lots)
@@ -542,7 +672,7 @@ export function describeServicesContract(
             origin: { label: 'Audit (suite)', batchId: AUDIT_BATCH_ID },
           }),
         )
-        expect(await ids()).toEqual([AUDIT_BATCH_ID, AUTH_BATCH_ID])
+        expect(await ids()).toEqual([AUDIT_BATCH_ID, AUTH_BATCH_ID, OFFLINE_BATCH_ID])
       })
 
       it('batch : bloc « Origine » du lot', async () => {

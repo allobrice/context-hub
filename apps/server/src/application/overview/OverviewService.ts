@@ -21,6 +21,12 @@ export interface WorkspaceOverview {
   readonly openWorkspaceCount: number
   /** Missions à traiter (compteur « Missions » de la sidebar). */
   readonly missionTodoCount: number
+  /** Décisions qui attendent l'utilisateur (compteur « À traiter », SPEC-UX §1). */
+  readonly inbox: {
+    readonly toValidate: number
+    readonly openQuestions: number
+    readonly myDrafts: number
+  }
 }
 
 /** Données de navigation (sidebar), calculées pour l'utilisateur authentifié. */
@@ -35,16 +41,27 @@ export class OverviewService {
   ) {}
 
   async overview(user: User, viewer: Viewer): Promise<WorkspaceOverview> {
-    const [scopeCounts, contextCount, collections, tags, workspaces, missionTodoCount, account] =
-      await Promise.all([
-        this.contexts.countByScope(viewer),
-        this.contexts.countActive(viewer),
-        this.taxonomy.listCollections(viewer),
-        this.taxonomy.listTags(viewer),
-        this.workspaces.list(viewer, 'open'),
-        this.missions.todoCount(viewer),
-        this.users.find(user.id),
-      ])
+    const [
+      scopeCounts,
+      contextCount,
+      collections,
+      tags,
+      workspaces,
+      missionCounts,
+      account,
+      openQuestions,
+      myDrafts,
+    ] = await Promise.all([
+      this.contexts.countByScope(viewer),
+      this.contexts.countActive(viewer),
+      this.taxonomy.listCollections(viewer),
+      this.taxonomy.listTags(viewer),
+      this.workspaces.list(viewer, 'open'),
+      this.missions.filterCounts(viewer),
+      this.users.find(user.id),
+      this.workspaces.countOpenQuestions(viewer),
+      this.contexts.countDraftsOf(viewer),
+    ])
     const githubId = account?.githubId ?? null
     return {
       workspaceName: this.workspaceName,
@@ -59,7 +76,12 @@ export class OverviewService {
       // Ce serveur sert lui-même /mcp : s'il répond, le serveur MCP est en ligne.
       mcpServer: { status: 'online', transport: 'HTTP' },
       openWorkspaceCount: workspaces.counts.open,
-      missionTodoCount,
+      missionTodoCount: missionCounts.todo,
+      inbox: {
+        toValidate: missionCounts.to_validate,
+        openQuestions,
+        myDrafts,
+      },
     }
   }
 }

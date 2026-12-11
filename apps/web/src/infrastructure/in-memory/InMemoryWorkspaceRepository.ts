@@ -2,6 +2,7 @@ import type { Clock } from '../../application/ports/Clock.ts'
 import type {
   CreateWorkspaceCommand,
   EntryQuery,
+  NewEntryCommand,
   WorkspaceListFilter,
   WorkspaceRepository,
 } from '../../application/ports/WorkspaceRepository.ts'
@@ -21,16 +22,17 @@ import { LIVING_STATUSES } from '@mnemo/domain/missions/purge.ts'
 import { canDeleteWorkspace } from '@mnemo/domain/workspaces/delete.ts'
 import { deriveWorkspaceStatus } from '@mnemo/domain/workspaces/activity.ts'
 import { isClaimExpired } from '@mnemo/domain/workspaces/claims.ts'
+import { answeredSeqs, openQuestions, reviewReply } from '@mnemo/domain/workspaces/questions.ts'
 import { redactEntry } from '@mnemo/domain/workspaces/redaction.ts'
 import {
   ENTRY_KINDS,
   ENTRY_MAX_LENGTH,
   WORKSPACE_SLUG_PATTERN,
-  type AuthoredEntryKind,
   type EntryCounts,
   type EntryKind,
   type EntryPage,
   type LinkedContext,
+  type OpenQuestion,
   type SystemSource,
   type WorkspaceDetail,
   type WorkspaceEntry,
@@ -42,8 +44,10 @@ import {
   isReaderMember,
   visibleState,
   type InMemoryState,
+  type NewInMemoryEntry,
   type WorkspaceRecord,
 } from './InMemoryStore.ts'
+import { openQuestionsOf } from './inbox.ts'
 import type { MockMode } from './mockMode.ts'
 import {
   simulateMutation,
@@ -214,12 +218,16 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
 
   postEntry(
     slug: string,
-    { kind, body }: { readonly kind: AuthoredEntryKind; readonly body: string },
+    { kind, body, replyTo = null }: NewEntryCommand,
   ): Promise<WorkspaceEntry> {
     return simulateMutation(this.simulation, () => {
       const record = this.writable(slug)
       if (body.trim() === '') throw new WorkspaceRuleError('entry-empty')
       if (body.length > ENTRY_MAX_LENGTH) throw new WorkspaceRuleError('entry-too-long')
+      // Comme le serveur : une question du MÊME workspace, pour une note ou une décision.
+      const target = record.entries.find((entry) => entry.seq === replyTo) ?? null
+      const violation = reviewReply(kind, replyTo, target)
+      if (violation !== null) throw new WorkspaceRuleError(violation)
       const scanned = redactEntry(body)
       const author: SessionRef = {
         userId: CURRENT_USER.id,
@@ -234,8 +242,15 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
         author,
         redactions: scanned.redactions,
         suspicious: scanned.suspicious,
+        replyTo,
       })
     })
+  }
+
+  openQuestions(): Promise<readonly OpenQuestion[]> {
+    return simulatePrimary(this.simulation, () =>
+      openQuestionsOf(this.records().map((record) => this.view(record))),
+    )
   }
 
   forceReleaseClaim(slug: string, claimId: string): Promise<void> {
@@ -302,10 +317,7 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
       : record.claims.filter((claim) => !isClaimExpired(claim, now))
   }
 
-  private append(
-    record: WorkspaceRecord,
-    entry: Omit<WorkspaceEntry, 'workspaceId' | 'seq' | 'createdAt'>,
-  ): WorkspaceEntry {
+  private append(record: WorkspaceRecord, entry: NewInMemoryEntry): WorkspaceEntry {
     return appendEntry(record, entry, this.clock.now())
   }
 
@@ -335,6 +347,7 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
     const counts = emptyCounts()
     for (const entry of record.entries) counts[entry.kind] += 1
     const entryCounts: EntryCounts = counts
+    const open = openQuestions(record.entries, answeredSeqs(record.entries))
     return {
       workspace: record.workspace,
       displayStatus: deriveWorkspaceStatus(record.workspace, now),
@@ -351,6 +364,8 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
       linkedContexts: this.linkedContexts(record),
       entryCount: ENTRY_KINDS.reduce((sum, kind) => sum + entryCounts[kind], 0),
       entryCounts,
+      openQuestions: open,
+      resolvedQuestionCount: counts.question - open.length,
     }
   }
 }

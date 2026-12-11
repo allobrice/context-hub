@@ -85,14 +85,22 @@ export function visibleState(state: InMemoryState, mode: MockMode): InMemoryStat
  * Ajoute une entrée au journal d'un workspace : `seq` suivant, sans trou, et activité du workspace
  * mise à jour (comme le serveur). Partagé par les repositories des workspaces et des missions.
  */
+/** Entrée à ajouter : `replyTo` absent = null (entrée qui ne répond à rien). */
+export type NewInMemoryEntry = Omit<
+  WorkspaceEntry,
+  'workspaceId' | 'seq' | 'createdAt' | 'replyTo'
+> &
+  Partial<Pick<WorkspaceEntry, 'replyTo'>>
+
 export function appendEntry(
   record: WorkspaceRecord,
-  entry: Omit<WorkspaceEntry, 'workspaceId' | 'seq' | 'createdAt'>,
+  entry: NewInMemoryEntry,
   at: Date,
 ): WorkspaceEntry {
   const createdAt = at.toISOString()
   const created: WorkspaceEntry = {
     ...entry,
+    replyTo: entry.replyTo ?? null,
     workspaceId: record.workspace.id,
     seq: record.entries.length + 1,
     createdAt,

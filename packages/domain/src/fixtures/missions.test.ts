@@ -10,10 +10,14 @@ import {
   AUDIT_BATCH_ID,
   AUTH_BATCH_ID,
   MISSION_FIXTURES,
+  OFFLINE_BATCH_ID,
   fixturePrerequisites,
   type MissionFixture,
 } from './missions.ts'
+import { DEMO_NOW } from './now.ts'
 import { MIGRATION_AUTH_ID } from './workspaces.ts'
+
+const DAY = 24 * 60 * 60 * 1000
 
 function bySlug(slug: string): MissionFixture {
   const fixture = MISSION_FIXTURES.find(({ mission }) => mission.slug === slug)
@@ -23,10 +27,30 @@ function bySlug(slug: string): MissionFixture {
 
 const missions: readonly Mission[] = MISSION_FIXTURES.map(({ mission }) => mission)
 
-describe('fixtures des missions (maquette 31 et lot à dépendances)', () => {
-  it('compteurs de la file : 7 à traiter, 1 à valider, 4 prêtes, 3 archivées, 10 en tout', () => {
+describe('fixtures des missions (maquette 31, lot à dépendances, lot « Perf déconnecté »)', () => {
+  it('compteurs de la file : 17 à traiter, 11 à valider, 4 prêtes, 3 archivées, 20 en tout', () => {
     const counts = toFilterCounts(countStatuses(missions))
-    expect(counts).toEqual({ todo: 7, to_validate: 1, ready: 4, archived: 3, all: 10 })
+    expect(counts).toEqual({
+      todo: 17,
+      to_validate: 11,
+      ready: 4,
+      in_progress: 2,
+      archived: 3,
+      all: 20,
+    })
+  })
+
+  it('lot « Perf déconnecté » : 10 à valider (4 P1, 6 P2) qui expirent dans 3 jours', () => {
+    const offline = missions.filter((mission) => mission.origin.batchId === OFFLINE_BATCH_ID)
+    expect(offline).toHaveLength(10)
+    expect(offline.every((mission) => mission.status === 'draft')).toBe(true)
+    expect(offline.map((mission) => mission.priority)).toEqual([
+      ...Array<string>(4).fill('P1'),
+      ...Array<string>(6).fill('P2'),
+    ])
+    expect(offline[0]?.tags).toEqual(['ilokyou', 'performance'])
+    const left = offline.map((mission) => Date.parse(mission.expiresAt) - Date.parse(DEMO_NOW))
+    expect(left.every((ms) => ms > 2 * DAY && ms <= 3 * DAY)).toBe(true)
   })
 
   it('deux lots : l’audit perf (6 missions, maquette 31) et la migration auth (4, workspace)', () => {

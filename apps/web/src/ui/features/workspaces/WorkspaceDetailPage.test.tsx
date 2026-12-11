@@ -182,6 +182,34 @@ describe('Workspace : en direct', () => {
     expect(get.mock.calls.length - before).toBe(1)
   })
 
+  it('flux ouvert : une réponse (journal seul) relit le détail, une note ordinaire non', async () => {
+    const services = createTestServices('normal', { mcpUrl: null, workspacePollMs: 60_000 })
+    const get = vi.spyOn(services.workspaces, 'get')
+    renderApp(URL, { services })
+    await journal()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    const before = get.mock.calls.length
+
+    await services.workspaces.postEntry('migration-auth', { kind: 'note', body: 'Note ordinaire.' })
+    services.live.emit({ kind: 'changed', domains: ['journal'] })
+    expect(await screen.findByText('Note ordinaire.')).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(get.mock.calls.length).toBe(before)
+
+    // Une session répond à #46 : seul `journal` est émis, la question ouverte doit disparaître.
+    await services.workspaces.postEntry('migration-auth', {
+      kind: 'decision',
+      body: 'Réponse venue d’une session.',
+      replyTo: 46,
+    })
+    services.live.emit({ kind: 'changed', domains: ['journal'] })
+    expect(await screen.findByText('Réponse venue d’une session.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(get.mock.calls.length).toBe(before + 1)
+    })
+    expect((await services.workspaces.get('migration-auth')).openQuestions).toEqual([])
+  })
+
   it('flux coupé : une nouvelle entrée lue par polling relit le détail', async () => {
     const services = liveServices()
     services.live.setConnected(false)
@@ -452,7 +480,7 @@ describe('Workspace : suppression d’un workspace fermé', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/workspaces')
     })
-    expect((await services.workspaces.list('all')).counts).toEqual({ open: 3, closed: 0, all: 3 })
+    expect((await services.workspaces.list('all')).counts).toEqual({ open: 4, closed: 0, all: 4 })
   })
 
   it('annuler ne supprime rien et efface la saisie', async () => {

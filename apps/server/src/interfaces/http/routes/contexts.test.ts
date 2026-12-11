@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { ContextDraftInput } from '@mnemo/domain/context/editing.ts'
 import { CONTEXT_FIXTURES } from '@mnemo/domain/fixtures/contexts.ts'
-import { ContextDetailSchema } from '@mnemo/domain/schemas/context.ts'
+import { ContextDetailSchema, MyDraftListSchema } from '@mnemo/domain/schemas/context.ts'
 import { ApiErrorSchema, type ApiError } from '@mnemo/domain/schemas/errors.ts'
 import { LibrarySearchResultSchema } from '@mnemo/domain/schemas/library.ts'
 
@@ -352,5 +352,24 @@ describe('archivage et restauration', () => {
     expect(await errorOf(response)).toMatchObject({
       details: { reference: `${NUXT4_SLUG}@99` },
     })
+  })
+})
+
+describe('GET /api/drafts', () => {
+  it('mes brouillons, avec ce qui bloque leur publication ; jamais ceux des autres', async () => {
+    const mine = MyDraftListSchema.parse(await (await api.request('/api/drafts')).json())
+    expect(mine.items).toHaveLength(8)
+    expect(mine.items.map((draft) => draft.id)).not.toContain('ctx-glossary')
+    expect(mine.items.find((draft) => draft.slug === NUXT4_SLUG)).toMatchObject({
+      version: 5,
+      published: true,
+      blockers: ['secret-detected'],
+    })
+    const dates = mine.items.map((draft) => draft.updatedAt)
+    expect(dates).toEqual([...dates].sort().reverse())
+
+    const camille = await api.request('/api/drafts', { token: CAMILLE_TOKEN })
+    const theirs = MyDraftListSchema.parse(await camille.json())
+    expect(theirs.items.map((draft) => draft.id)).toEqual(['ctx-glossary'])
   })
 })

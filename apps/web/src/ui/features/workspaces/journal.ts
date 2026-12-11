@@ -43,3 +43,11 @@ export function olderRangeLabel(state: JournalState): string | null {
   if (!state.hasOlder || oldest === null || oldest <= 1) return null
   return oldest - 1 === 1 ? '#1' : `#1–#${oldest - 1}`
 }
+
+/**
+ * L'entrée change les questions ouvertes du détail (une question, ou une réponse `replyTo`) : le
+ * détail doit être relu même flux ouvert, car elle n'émet que `journal`.
+ */
+export function changesQuestions(entry: Pick<WorkspaceEntry, 'kind' | 'replyTo'>): boolean {
+  return entry.kind === 'question' || entry.replyTo !== null
+}
