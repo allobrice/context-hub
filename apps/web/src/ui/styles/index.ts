@@ -1,4 +1,4 @@
-// Polices auto-hébergées (@fontsource), sous-ensemble latin uniquement (comme design-kit/maquettes/fonts) :
+// Polices auto-hébergées (@fontsource), sous-ensemble latin uniquement (comme design/ui-v1/maquettes/fonts) :
 // il couvre le français. Les rares symboles hors latin (≈, →, ⌘) passent par la police système, comme dans les maquettes.
 import '@fontsource/inter/latin-400.css'
 import '@fontsource/inter/latin-500.css'

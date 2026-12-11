@@ -1,6 +1,6 @@
 # Prompt Claude Code — implémentation de l'UI Context Hub
 
-À coller dans Claude Code, lancé à la racine du projet (qui ne contient que `design-kit/`).
+À coller dans Claude Code, lancé à la racine du projet (qui ne contient que `design/ui-v1/`).
 
 ---
 
@@ -10,18 +10,18 @@ Context Hub centralise des « contextes » Markdown réutilisables, versionnés 
 Le serveur MCP et l'API n'existent pas encore : l'UI doit tourner seule, avec des données mockées derrière une interface remplaçable.
 
 # Références (à lire avant de planifier)
-- `design-kit/README.md` : contenu du kit.
-- `design-kit/SPEC.md` : **spec fonctionnelle et visuelle, source de vérité** (modèle de domaine, design system, écrans, états).
-- `design-kit/maquettes/png/*.png` : rendu attendu de chaque écran et de chaque état. Ouvre-les avec l'outil Read avant d'implémenter un écran.
-- `design-kit/maquettes/html/*.html` : maquettes statiques, avec le markup, les styles inline et les icônes SVG exacts. Reprends-y les tracés SVG, les espacements et les libellés.
-- `design-kit/maquettes/manifest.json` : correspondance entre maquette, écran et état.
-- `design-kit/tokens/` : tokens de couleur et de thème, à transcrire en SCSS.
-- `design-kit/sources/*.dc.html` : sources Claude Design (non exécutables hors de Claude Design ; utiles pour voir la logique d'état dans `renderVals()`).
-`design-kit/` est en lecture seule : ne le modifie pas, ne l'importe pas dans le bundle, et exclus-le d'ESLint, Prettier et tsconfig.
+- `design/ui-v1/README.md` : contenu du kit.
+- `design/ui-v1/SPEC.md` : **spec fonctionnelle et visuelle, source de vérité** (modèle de domaine, design system, écrans, états).
+- `design/ui-v1/maquettes/png/*.png` : rendu attendu de chaque écran et de chaque état. Ouvre-les avec l'outil Read avant d'implémenter un écran.
+- `design/ui-v1/maquettes/html/*.html` : maquettes statiques, avec le markup, les styles inline et les icônes SVG exacts. Reprends-y les tracés SVG, les espacements et les libellés.
+- `design/ui-v1/maquettes/manifest.json` : correspondance entre maquette, écran et état.
+- `design/ui-v1/tokens/` : tokens de couleur et de thème, à transcrire en SCSS.
+- `design/ui-v1/sources/*.dc.html` : sources Claude Design (non exécutables hors de Claude Design ; utiles pour voir la logique d'état dans `renderVals()`).
+`design/ui-v1/` est en lecture seule : ne le modifie pas, ne l'importe pas dans le bundle, et exclus-le d'ESLint, Prettier et tsconfig.
 
 # Mode de travail
 1. **Commence en plan mode.** Ne crée aucun fichier avant que j'aie validé ton plan (arborescence, dépendances, découpage en phases).
-2. Le dossier n'est pas vide (`design-kit/`) : scaffolde sans écraser ce dossier.
+2. Le dossier n'est pas vide (`design/ui-v1/`) : scaffolde sans écraser ce dossier.
 3. Travaille phase par phase. À la fin de chaque phase : `npm run typecheck && npm run lint && npm run test` au vert, puis un résumé de 5 lignes maximum, et tu t'arrêtes pour validation.
 4. Pour chaque écran : relis les PNG concernés, implémente, puis compare ton rendu aux maquettes. Si un outil de capture navigateur est disponible, fais une capture à 1440 px et compare-la au PNG ; sinon, liste les écarts connus.
 5. Pour chaque dépendance, vérifie la dernière version stable (`npm view <pkg> version`).
@@ -42,7 +42,7 @@ Les règles de ces skills priment sur tes habitudes. Si un skill contredit SPEC.
 - Vite + React 19 + TypeScript (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`)
 - React Router en data mode (`createBrowserRouter`), routes chargées en lazy
 - TanStack Query pour le data fetching
-- SCSS Modules + custom properties CSS pour les thèmes (valeurs dans `design-kit/tokens/`). Pas de lib de composants UI, pas de Tailwind.
+- SCSS Modules + custom properties CSS pour les thèmes (valeurs dans `design/ui-v1/tokens/`). Pas de lib de composants UI, pas de Tailwind.
 - Polices via `@fontsource/inter` et `@fontsource/jetbrains-mono`
 - `react-markdown` + `remark-gfm` + `rehype-sanitize`. **Jamais de `rehype-raw` ni de `dangerouslySetInnerHTML`** : le contenu d'un contexte est une donnée non fiable.
 - Vitest + Testing Library (+ `user-event`), ESLint (flat config) + Prettier
@@ -68,7 +68,7 @@ L'adapter in-memory reproduit les états des maquettes via un query param `?mock
 - Tests :
   - unitaires sur tout `domain/` ;
   - composants : les 4 états de la Bibliothèque, la copie d'URI, le blocage de publication, le dialog de fusion.
-- Crée un `CLAUDE.md` à la racine : commandes, arborescence, règle de dépendance entre couches, référence à `design-kit/`, interdits (rehype-raw, dangerouslySetInnerHTML, couleurs en dur hors tokens).
+- Crée un `CLAUDE.md` à la racine : commandes, arborescence, règle de dépendance entre couches, référence à `design/ui-v1/`, interdits (rehype-raw, dangerouslySetInnerHTML, couleurs en dur hors tokens).
 
 # Phases
 0. Lecture du kit, plan, validation de l'arborescence (`auditing-architecture`) → **stop**

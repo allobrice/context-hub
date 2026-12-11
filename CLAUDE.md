@@ -9,7 +9,7 @@ apps/web/          # UI React (Vite) : voir apps/web/CLAUDE.md
 apps/server/       # serveur Hono : API REST /api, MCP /mcp, Postgres (voir apps/server/CLAUDE.md)
 packages/domain/   # @mnemo/domain : types, schémas, règles pures (SPEC §2), tests à côté des sources
 packages/claude-plugin/ # plugin Claude Code « mnemo » (Workspaces, SPEC §7) : voir son README.md
-design-kit/        # référence de design, lecture seule (SPEC.md = source de vérité)
+design/            # kits de design, lecture seule (voir design/README.md) : ui-v1/ (SPEC.md), brand/, ux-refonte/ (SPEC-UX.md)
 ```
 
 ## Commandes (racine)
@@ -51,7 +51,7 @@ Appliquée par `no-restricted-imports` et `eslint-plugin-boundaries` dans `eslin
 
 - `any`, assertions non nulles (`!`) et assertions `as` (sauf `as const` et le constructeur d'un type brandé, ex. `toContextId`).
 - Exports par défaut : exports nommés uniquement. Imports relatifs avec extension `.ts` / `.tsx`.
-- Modifier ou importer `design-kit/`.
+- Modifier ou importer `design/`.
 - Le contenu d'un contexte est une **donnée non fiable** partout (UI, API, MCP, logs).
 
 Hors périmètre de la v1 : `ROADMAP.md`.

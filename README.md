@@ -15,7 +15,7 @@ réservées. Enfin, les **Missions** transmettent du travail d'une session à un
 feature multi-plateformes découpée par une session mère et déroulée, repo par repo, par des
 sessions ouvrières après validation humaine.
 
-![Bibliothèque de contextes](design-kit/maquettes/png/01-bibliotheque.png)
+![Bibliothèque de contextes](design/ui-v1/maquettes/png/01-bibliotheque.png)
 
 ## Sommaire
 
@@ -78,7 +78,7 @@ Applique @mnemo:context://nuxt/conventions-nuxt-4 à ce composant.
 
 ### Workspaces (sessions en direct)
 
-![Workspace : journal, claims et participants](design-kit/maquettes/png/26-workspace.png)
+![Workspace : journal, claims et participants](design/ui-v1/maquettes/png/26-workspace.png)
 
 - **Liste** (`/workspaces?status=open|closed|all`) et **détail** (`/workspaces/:slug`), mis à jour
   en direct par le flux SSE ; si le flux est coupé, repli sur un polling du journal toutes les 3 s
@@ -96,7 +96,7 @@ Applique @mnemo:context://nuxt/conventions-nuxt-4 à ce composant.
 
 ### Missions (travail transmis entre sessions)
 
-![File des missions](design-kit/maquettes/png/31-missions.png)
+![File des missions](design/ui-v1/maquettes/png/31-missions.png)
 
 - **File** (`/missions`) : filtres À traiter, À valider, Prêtes, Archivées, Toutes ; tags, repo et
   **lot** (`?batch=…`, avec un bloc « Origine » et l'avancement du lot) ; tri par priorité.
@@ -182,13 +182,13 @@ vivant ne disparaît** (une mission à valider, prête ou en cours, le journal d
                           packages/domain (partagé front / serveur)
 ```
 
-| Paquet                   | Rôle                                                                                                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `apps/web`               | UI React. Deux sources de données : `memory` (fixtures, sans serveur) ou `http` (API du serveur). Couches `ui → application → domain` et `infrastructure → application`. |
-| `apps/server`            | Serveur Node (Hono) : API REST `/api`, serveur MCP `/mcp`, persistance Postgres (Drizzle), maintenance horaire des workspaces et des missions.                           |
-| `packages/domain`        | `@mnemo/domain` : types, schémas zod et règles métier pures (scan, versions, claims, digest…), fixtures de démo. Seule dépendance : `zod`.                               |
-| `packages/claude-plugin` | Plugin Claude Code `mnemo` : JavaScript ESM sans aucune dépendance, exécuté par `node` dans les repos des utilisateurs.                                                  |
-| `design-kit/`            | Référence de design en lecture seule : `SPEC.md` (source de vérité), 39 maquettes PNG et HTML, tokens.                                                                   |
+| Paquet                   | Rôle                                                                                                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`               | UI React. Deux sources de données : `memory` (fixtures, sans serveur) ou `http` (API du serveur). Couches `ui → application → domain` et `infrastructure → application`.                        |
+| `apps/server`            | Serveur Node (Hono) : API REST `/api`, serveur MCP `/mcp`, persistance Postgres (Drizzle), maintenance horaire des workspaces et des missions.                                                  |
+| `packages/domain`        | `@mnemo/domain` : types, schémas zod et règles métier pures (scan, versions, claims, digest…), fixtures de démo. Seule dépendance : `zod`.                                                      |
+| `packages/claude-plugin` | Plugin Claude Code `mnemo` : JavaScript ESM sans aucune dépendance, exécuté par `node` dans les repos des utilisateurs.                                                                         |
+| `design/`                | Kits de design en lecture seule (voir `design/README.md`) : `ui-v1/` (`SPEC.md`, source de vérité de la v1, 39 maquettes PNG et HTML, tokens), `brand/` (identité), `ux-refonte/` (refonte UX). |
 
 Règles :
 
@@ -762,7 +762,7 @@ context-hub/
 ├── packages/
 │   ├── domain/                 # @mnemo/domain : types, schémas zod, règles pures, fixtures
 │   └── claude-plugin/          # plugin Claude Code (commands, hooks, scripts, skills)
-├── design-kit/                 # SPEC.md, maquettes, tokens (lecture seule)
+├── design/                       # kits de design : ui-v1, brand, ux-refonte (lecture seule)
 ├── .claude-plugin/             # marketplace locale du plugin
 ├── .github/workflows/ci.yml    # CI
 ├── docker-compose.yml          # Postgres, serveur et UI (ports sur 127.0.0.1)
@@ -775,7 +775,7 @@ context-hub/
 
 | Document                                                               | Contenu                                                            |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| [`design-kit/SPEC.md`](design-kit/SPEC.md)                             | **Source de vérité** : domaine, design system, écrans, Workspaces. |
+| [`design/ui-v1/SPEC.md`](design/ui-v1/SPEC.md)                         | **Source de vérité** : domaine, design system, écrans, Workspaces. |
 | [`apps/server/README.md`](apps/server/README.md)                       | Serveur : surface MCP, connexion à Claude Code, MCP Inspector.     |
 | [`packages/claude-plugin/README.md`](packages/claude-plugin/README.md) | Plugin : installation, identité de session, hooks, limites.        |
 | [`CLAUDE.md`](CLAUDE.md), `apps/*/CLAUDE.md`                           | Conventions de code, règles de dépendance, interdits.              |

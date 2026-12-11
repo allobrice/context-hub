@@ -6,7 +6,7 @@ export type BrandMarkVariant = 'rays' | 'dots'
 export interface BrandMarkProps {
   /** Côté affiché, en px. */
   size: number
-  /** Par défaut : `rays` à partir de 24 px, `dots` en dessous (brand-kit/README.md). */
+  /** Par défaut : `rays` à partir de 24 px, `dots` en dessous (design/brand/README.md). */
   variant?: BrandMarkVariant
   /** Sans libellé, la marque est décorative (aria-hidden). Avec, elle est annoncée (role="img"). */
   label?: string
@@ -16,7 +16,7 @@ export interface BrandMarkProps {
 /** En dessous, les rayons deviennent illisibles. */
 const RAYS_MIN_SIZE = 24
 
-// Géométrie de brand-kit/svg/mark-rays-light.svg (grille 64 × 64), dans l'ordre du fichier.
+// Géométrie de design/brand/svg/mark-rays-light.svg (grille 64 × 64), dans l'ordre du fichier.
 const HUB = { cx: 32, cy: 32, r: 8 } as const
 const SATELLITE_R = 5.5
 const SATELLITES = [

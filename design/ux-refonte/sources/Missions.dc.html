@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Missions à valider</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2b48b8}a:hover{color:#15181d}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #ffffff; font-family: Inter, system-ui, sans-serif; color: #15181d">
+<dc-import name="Sidebar" active="missions" hint-size="232px,860px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<header style="padding: 20px 32px 14px; border-bottom: 1px solid #e3e6ea; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+<h1 style="margin: 0; font-size: 22px; font-weight: 600; flex: 1">Missions</h1>
+<code style="font: 500 12.5px &#39;JetBrains Mono&#39;, monospace; background: #f6f7f9; border: 1px solid #e3e6ea; border-radius: 6px; padding: 5px 8px">/mnemo:next</code>
+<button type="button" style="height: 32px; padding: 0 14px; border: 0; border-radius: 6px; background: #3557d4; color: #ffffff; font: 600 13px Inter, sans-serif; cursor: pointer">Nouvelle mission</button>
+</div>
+<div role="tablist" aria-label="File des missions" style="display: flex; gap: 4px; flex-wrap: wrap">
+<button type="button" role="tab" aria-selected="true" style="height: 32px; padding: 0 12px; border: 0; border-radius: 6px; background: #fff1db; color: #8a4b00; font: 600 13px Inter, sans-serif">À valider · {{count}}</button>
+<button type="button" role="tab" aria-selected="false" style="height: 32px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #4a5260; font: 500 13px Inter, sans-serif">Prêtes · 4</button>
+<button type="button" role="tab" aria-selected="false" style="height: 32px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #4a5260; font: 500 13px Inter, sans-serif">En cours · 0</button>
+<button type="button" role="tab" aria-selected="false" style="height: 32px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #4a5260; font: 500 13px Inter, sans-serif">Archivées · 32</button>
+</div>
+</header>
+<div style="display: flex; flex-wrap: wrap; flex: 1; min-height: 0">
+<section aria-label="Liste" style="flex: 1 1 460px; min-width: 0; border-right: 1px solid #e3e6ea; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: {{barBg}}; border-bottom: 1px solid #e3e6ea; flex-wrap: wrap; min-height: 32px">
+<input type="checkbox" aria-label="Tout sélectionner" checked="{{allChecked}}" onChange="{{toggleAll}}" style="width: 16px; height: 16px; margin: 0">
+<span style="flex: 1; font-size: 13px; color: #4a5260">{{barText}}</span>
+<sc-if value="{{hasChecked}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{bulkValidate}}" style="height: 32px; padding: 0 14px; border: 0; border-radius: 6px; background: #3557d4; color: #ffffff; font: 600 13px Inter, sans-serif; cursor: pointer">Valider la sélection</button></sc-if>
+</div>
+<ul style="list-style: none; margin: 0; padding: 0">
+<sc-for list="{{items}}" as="item" hint-placeholder-count="8">
+<li style="display: flex; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #e3e6ea; background: {{item.bg}}; box-shadow: {{item.ring}}">
+<input type="checkbox" aria-label="Sélectionner" checked="{{item.checked}}" onChange="{{item.toggle}}" style="width: 16px; height: 16px; margin: 2px 0 0">
+<span style="font: 600 11px &#39;JetBrains Mono&#39;, monospace; padding: 1px 5px; height: 16px; border-radius: 4px; border: 1px solid {{item.prioColor}}; color: {{item.prioColor}}">{{item.prio}}</span>
+<button type="button" onClick="{{item.pick}}" style="flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; display: flex; flex-direction: column; gap: 3px; font-family: Inter, sans-serif">
+<span style="font-size: 13.5px; line-height: 19px; font-weight: 600; color: #15181d">{{item.title}}</span>
+<span style="font-size: 12px; color: #606875">{{item.meta}}</span>
+</button>
+</li>
+</sc-for>
+</ul>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 32px 16px; font-size: 14px; color: #4a5260; text-align: center">Plus rien à valider. Les sessions peuvent prendre les missions prêtes.</p></sc-if>
+</section>
+<section aria-label="Aperçu de la mission" style="flex: 1.3 1 480px; min-width: 0; padding: 22px 28px; display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{hasSel}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: #4a5260">
+<span style="font-weight: 600; color: #8a4b00; background: #fff1db; padding: 2px 8px; border-radius: 4px">À valider</span>
+<span>portée équipe · expire dans 3 j · code d’origine</span><span style="color: #13703a; font-weight: 500">à jour (0c40735)</span>
+</div>
+<h2 style="margin: 0; font-size: 20px; line-height: 27px; font-weight: 600">{{sel.title}}</h2>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button type="button" onClick="{{validate}}" style="height: 32px; padding: 0 14px; border: 0; border-radius: 6px; background: #3557d4; color: #ffffff; font: 600 13px Inter, sans-serif; cursor: pointer">Valider et passer à la suivante<kbd style="font: 500 11px &#39;JetBrains Mono&#39;, monospace; border: 1px solid #cdd2d9; border-radius: 4px; padding: 0 4px; margin-left: 6px; opacity: 0.8">V</kbd></button>
+<button type="button" style="height: 32px; padding: 0 12px; border: 1px solid #cdd2d9; border-radius: 6px; background: #ffffff; color: #15181d; font: 500 13px Inter, sans-serif; cursor: pointer">Modifier<kbd style="font: 500 11px &#39;JetBrains Mono&#39;, monospace; border: 1px solid #cdd2d9; border-radius: 4px; padding: 0 4px; margin-left: 6px; opacity: 0.8">E</kbd></button>
+<button type="button" style="height: 32px; padding: 0 12px; border: 1px solid #cdd2d9; border-radius: 6px; background: #ffffff; color: #15181d; font: 500 13px Inter, sans-serif; cursor: pointer; color: #b42318">Rejeter…</button>
+</div>
+<div style="background: #f6f7f9; border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 11.5px; letter-spacing: 0.06em; color: #4a5260">CONSTAT</h3>
+<p style="margin: 0; font-size: 14px; line-height: 21px">{{sel.desc}}</p>
+<h3 style="margin: 6px 0 0; font-size: 11.5px; letter-spacing: 0.06em; color: #4a5260">CE QUE LA SESSION FERA</h3>
+<p style="margin: 0; font-size: 14px; line-height: 21px; color: #4a5260">[Prompt de la mission : objectif, fichiers, à faire, critères d’acceptation]</p>
+<button type="button" style="align-self: flex-start; background: none; border: 0; padding: 0; color: #2b48b8; font: 600 13px Inter, sans-serif; cursor: pointer">Lire le prompt complet</button>
+</div>
+<div style="display: flex; gap: 10px; align-items: center; font-size: 12.5px; color: #4a5260; flex-wrap: wrap"><span style="color: #13703a">Scan : aucun secret, aucune instruction suspecte</span><span>· créée par perf-1 (Brice) · lot « Perf déconnecté »</span></div>
+<p style="margin: 0; font-size: 12px; color: #606875">Clavier : J / K pour naviguer, X pour cocher, V pour valider.</p>
+</div>
+</sc-if>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: 0, checked: {}, done: {} }; }
+  renderVals() {
+    const all = [
+      ['P1','Mesurer la ligne de base perf de /v/, /r/ et de la home déconnectée','Lighthouse mobile en médianes (5 runs) sur trois pages déconnectées legacy.'],
+      ['P1','Rendre cachables (HTTP et bfcache) les pages déconnectées anonymes','Le layout déconnecté force Cache-Control no-store sur toutes les pages : pas de cache HTTP ni de bfcache.'],
+      ['P1','Retirer le délai volontaire du splash de la home déconnectée (is_loading)','La home masque son contenu derrière body.is_loading et ne le révèle qu’après un délai volontaire.'],
+      ['P1','Charger à la demande les modales SeoFilters, SeoSubMenu et SeoSearch','Les trois modales de /v/ sont importées statiquement dans seo_listing.js.'],
+      ['P2','Différer Google One Tap sur la home et /r/ comme c’est déjà fait sur /v/','home_disconnected.js et pages_disconnected.js importent et lancent One Tap au chargement.'],
+      ['P2','Charger seo_vue_modal_container.js à la première interaction','Le conteneur de modales Vue pèse 53 Ko, 20 % du JS de la page profil selon un audit.'],
+      ['P2','Servir les avatars de /r/ à la bonne taille, avec dimensions et chargement différé','v_searches_near_you.php demande l’avatar en taille « l » (300 px) pour un affichage réduit.'],
+      ['P2','Faire utiliser le sprite d’icônes déconnecté par sqlcon sur les pages déconnectées','sqlcon reçoit window.sprite_connected_url partout, y compris en déconnecté.']
+    ].map((r, i) => ({ id: i, prio: r[0], title: r[1], desc: r[2] }));
+    const s = this.state;
+    const left = all.filter((m) => !s.done[m.id]);
+    const selIdx = Math.min(s.sel, left.length - 1);
+    const sel = left[selIdx];
+    const nChecked = left.filter((m) => s.checked[m.id]).length;
+    const items = left.map((m, i) => ({
+      ...m,
+      meta: 'ilokyou · performance · expire dans 3 j',
+      prioColor: m.prio === 'P1' ? '#b42318' : '#4a5260',
+      checked: !!s.checked[m.id],
+      bg: i === selIdx ? '#eaf0ff' : '#ffffff',
+      ring: i === selIdx ? 'inset 3px 0 0 #3557d4' : 'none',
+      pick: () => this.setState({ sel: i }),
+      toggle: () => this.setState({ checked: { ...s.checked, [m.id]: !s.checked[m.id] } })
+    }));
+    return {
+      items, sel: sel || { title: '', desc: '' }, hasSel: !!sel, empty: left.length === 0,
+      count: left.length + 2,
+      hasChecked: nChecked > 0,
+      allChecked: left.length > 0 && nChecked === left.length,
+      barBg: nChecked > 0 ? '#eaf0ff' : '#f6f7f9',
+      barText: nChecked > 0 ? nChecked + ' sélectionnée(s)' : 'Tri : priorité, puis expiration',
+      toggleAll: () => { const c = {}; if (nChecked !== left.length) left.forEach((m) => { c[m.id] = true; }); this.setState({ checked: c }); },
+      bulkValidate: () => { const d = { ...s.done }; left.forEach((m) => { if (s.checked[m.id]) d[m.id] = true; }); this.setState({ done: d, checked: {}, sel: 0 }); },
+      validate: () => { if (sel) this.setState({ done: { ...s.done, [sel.id]: true }, sel: selIdx }); }
+    };
+  }
+}
+</script>
+</body>
+</html>
