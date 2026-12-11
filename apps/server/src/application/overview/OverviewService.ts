@@ -2,14 +2,16 @@ import type { ScopeKind } from '@mnemo/domain/context/types.ts'
 import type { Collection } from '@mnemo/domain/taxonomy/types.ts'
 
 import type { ContextStore } from '../ports/ContextStore.ts'
+import type { UserStore } from '../ports/UserStore.ts'
 import type { MissionService } from '../missions/MissionService.ts'
 import type { WorkspaceService } from '../workspaces/WorkspaceService.ts'
 import type { TaxonomyStore } from '../ports/TaxonomyStore.ts'
 import type { User, Viewer } from '../viewer.ts'
+import { githubAvatarUrl } from './githubAvatar.ts'
 
 export interface WorkspaceOverview {
   readonly workspaceName: string
-  readonly currentUser: { readonly name: string }
+  readonly currentUser: { readonly name: string; readonly avatarUrl: string | null }
   readonly contextCount: number
   readonly collections: readonly Collection[]
   readonly scopeCounts: Readonly<Record<ScopeKind, number>>
@@ -29,10 +31,11 @@ export class OverviewService {
     private readonly workspaceName: string,
     private readonly workspaces: WorkspaceService,
     private readonly missions: MissionService,
+    private readonly users: Pick<UserStore, 'find'>,
   ) {}
 
   async overview(user: User, viewer: Viewer): Promise<WorkspaceOverview> {
-    const [scopeCounts, contextCount, collections, tags, workspaces, missionTodoCount] =
+    const [scopeCounts, contextCount, collections, tags, workspaces, missionTodoCount, account] =
       await Promise.all([
         this.contexts.countByScope(viewer),
         this.contexts.countActive(viewer),
@@ -40,10 +43,15 @@ export class OverviewService {
         this.taxonomy.listTags(viewer),
         this.workspaces.list(viewer, 'open'),
         this.missions.todoCount(viewer),
+        this.users.find(user.id),
       ])
+    const githubId = account?.githubId ?? null
     return {
       workspaceName: this.workspaceName,
-      currentUser: { name: user.name },
+      currentUser: {
+        name: user.name,
+        avatarUrl: githubId === null ? null : githubAvatarUrl(githubId),
+      },
       contextCount,
       collections,
       scopeCounts,

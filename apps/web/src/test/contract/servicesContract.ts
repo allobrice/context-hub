@@ -307,7 +307,7 @@ export function describeServicesContract(
         const overview = await services.overview.getOverview()
         expect(overview).toMatchObject({
           workspaceName: 'Espace AlloVoisins',
-          currentUser: { name: 'Brice' },
+          currentUser: { name: 'Brice', avatarUrl: null },
           // 42 contextes dont 3 archivés, non comptés (total comme portées).
           contextCount: 39,
           scopeCounts: { personal: 5, project: 11, team: 23 },

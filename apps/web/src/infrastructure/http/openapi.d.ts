@@ -4631,6 +4631,7 @@ export interface components {
             workspaceName: string;
             currentUser: {
                 name: string;
+                avatarUrl: string | null;
             };
             contextCount: number;
             collections: components["schemas"]["Collection"][];

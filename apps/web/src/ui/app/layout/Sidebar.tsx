@@ -7,6 +7,7 @@ import { SCOPE_KINDS } from '@mnemo/domain/context/types.ts'
 import { BrandMark } from '../../components/BrandMark/BrandMark.tsx'
 import { IconButton } from '../../components/IconButton/IconButton.tsx'
 import { Icon } from '../../components/Icon/Icon.tsx'
+import { UserAvatar } from '../../components/UserAvatar/UserAvatar.tsx'
 import type { IconName } from '../../components/Icon/icons.ts'
 import { cx } from '../../lib/cx.ts'
 import { SCOPE_LABELS } from '../../lib/labels.ts'
@@ -24,10 +25,6 @@ const SCOPE_ICONS: Readonly<Record<ScopeKind, IconName>> = {
   personal: 'user',
   project: 'branch',
   team: 'users',
-}
-
-function initials(name: string): string {
-  return name.slice(0, 2).toUpperCase()
 }
 
 /** Navigation principale (SPEC §4). Collections et portées : uniquement sur la Bibliothèque (décision phase 0). */
@@ -145,9 +142,14 @@ export function Sidebar() {
           </div>
         )}
         <div className={styles.user}>
-          <span className={styles.avatar} aria-hidden="true">
-            {overview ? initials(overview.currentUser.name) : ''}
-          </span>
+          {overview ? (
+            <UserAvatar
+              name={overview.currentUser.name}
+              avatarUrl={overview.currentUser.avatarUrl}
+            />
+          ) : (
+            <span className={styles.avatarPlaceholder} aria-hidden="true" />
+          )}
           <span className={styles.userName}>{overview?.currentUser.name}</span>
           <IconButton
             icon="moon"

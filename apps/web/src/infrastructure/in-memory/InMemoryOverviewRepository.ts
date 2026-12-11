@@ -44,7 +44,8 @@ export class InMemoryOverviewRepository implements OverviewRepository {
       )
       return {
         workspaceName: 'Espace AlloVoisins',
-        currentUser: { name: 'Brice' },
+        // Démo hors ligne : pas d'image distante, initiales.
+        currentUser: { name: 'Brice', avatarUrl: null },
         // Comme le serveur (`countActive`) : les archivés ne sont pas comptés.
         contextCount: contexts.filter((context) => context.status !== 'archived').length,
         collections: collections.map((record) => toCollection(record, contexts)),

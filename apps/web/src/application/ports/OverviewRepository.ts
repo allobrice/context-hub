@@ -6,7 +6,8 @@ export type McpServerStatus = 'online' | 'offline'
 /** Données de navigation (sidebar) : légères, indépendantes de l'écran affiché. */
 export interface WorkspaceOverview {
   readonly workspaceName: string
-  readonly currentUser: { readonly name: string }
+  /** `avatarUrl` : avatar GitHub ; null : initiales. */
+  readonly currentUser: { readonly name: string; readonly avatarUrl: string | null }
   readonly contextCount: number
   /** Collections avec leurs compteurs, système (« Sans collection ») comprise. */
   readonly collections: readonly Collection[]

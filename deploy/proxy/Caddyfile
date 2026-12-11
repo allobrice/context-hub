@@ -21,8 +21,9 @@
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		# Aucun script ni style inline (le thème initial est dans /theme-init.js), aucune ressource
-		# tierce ; images distantes jamais chargées (MarkdownView), d'où img-src sans https:.
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		# tierce ; images distantes jamais chargées (MarkdownView), d'où img-src sans https:, hormis
+		# l'avatar GitHub de l'utilisateur connecté (sidebar), servi par avatars.githubusercontent.com.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 		X-Content-Type-Options nosniff
 		Referrer-Policy same-origin
 		X-Frame-Options DENY

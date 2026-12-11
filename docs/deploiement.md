@@ -282,7 +282,8 @@ contenu : ils se partagent sans précaution.
 - **Origines** : CORS et `/mcp` n'acceptent que l'origine du front ; plus les noms loopback en local
   seulement.
 - **Content-Security-Policy** stricte (`script-src 'self'`, aucun script ni style inline, aucune
-  ressource tierce, pas d'iframe).
+  ressource tierce hormis l'avatar GitHub de l'utilisateur, `avatars.githubusercontent.com`, pas
+  d'iframe).
 - **Exposition minimale** : frontal publié sur l'adresse côté VPN seulement ; serveur et base sur
   des réseaux internes ; conteneurs en lecture seule, sans capacités (sauf l'écoute sur 80/443 pour
   le frontal), `no-new-privileges`.
