@@ -4,9 +4,10 @@ import { useNavigate } from 'react-router'
 
 import type {
   CreateWorkspaceCommand,
+  NewEntryCommand,
   WorkspaceListFilter,
 } from '../../../application/ports/WorkspaceRepository.ts'
-import type { AuthoredEntryKind, WorkspaceDetail } from '@mnemo/domain/workspaces/types.ts'
+import type { WorkspaceDetail } from '@mnemo/domain/workspaces/types.ts'
 import { paths } from '../../app/paths.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { useLiveConnected } from '../../app/live/useLiveUpdates.ts'
@@ -162,13 +163,18 @@ export function usePostEntry(slug: string) {
   const { workspaces } = useServices()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (entry: { kind: AuthoredEntryKind; body: string }) =>
-      workspaces.postEntry(slug, entry),
+    mutationFn: (entry: NewEntryCommand) => workspaces.postEntry(slug, entry),
     onSuccess: async (entry) => {
       queryClient.setQueryData<JournalState>(workspaceKeys.journal(slug), (state) =>
         mergeEntries(state ?? EMPTY_JOURNAL, [entry]),
       )
-      await queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(slug) })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(slug) }),
+        // Réponse ou question : compteurs « À traiter » de la navigation.
+        entry.replyTo !== null || entry.kind === 'question'
+          ? queryClient.invalidateQueries({ queryKey: queryKeys.overview })
+          : undefined,
+      ])
     },
   })
 }

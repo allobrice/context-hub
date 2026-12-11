@@ -14,6 +14,11 @@ describe('LiveIndicator', () => {
     expect(screen.getByRole('status')).toHaveTextContent('En direct · mis à jour il y a 12 s')
   })
 
+  it('repli : l’âge, qui change chaque seconde, n’est pas dans la région annoncée', () => {
+    render(<LiveIndicator connected={false} secondsAgo={12} />)
+    expect(screen.getByText(/mis à jour il y a 12 s/)).toHaveAttribute('aria-hidden', 'true')
+  })
+
   it('flux coupé sans repli : le texte le dit, sans se limiter à une couleur', () => {
     render(<LiveIndicator connected={false} />)
     expect(screen.getByRole('status')).toHaveTextContent('Temps réel interrompu')

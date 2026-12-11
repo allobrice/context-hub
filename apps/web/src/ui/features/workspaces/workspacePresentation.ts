@@ -1,5 +1,6 @@
 /** Libellés et tons des écrans Workspaces (SPEC §7.3–7.4, maquettes 23–30) : fonctions pures. */
 import {
+  ENTRY_KINDS,
   isSystemAuthor,
   type Claim,
   type EntryAuthor,
@@ -42,26 +43,50 @@ const ENTRY_KIND_TONES: Readonly<Record<EntryKind, BadgeTone>> = {
   system: 'neutral',
 }
 
-/** Filtres du journal (chips de la maquette 26) : les notes ne sont visibles que sous « Tout ». */
-export type JournalFilter = 'all' | Exclude<EntryKind, 'note'>
+/**
+ * Vues du journal (SPEC-UX §3, maquette 04) : « Échanges » (tout sauf le système, par défaut),
+ * Décisions, Questions. Le système s'ajoute à part (case « Afficher le système »).
+ */
+export type JournalChip = 'exchanges' | 'decision' | 'question'
+/** `resolved` : questions résolues seulement (lien « N questions résolues »), sous la puce Questions. */
+export type JournalView = JournalChip | 'resolved'
 
-export const JOURNAL_FILTERS: readonly { readonly value: JournalFilter; readonly label: string }[] =
-  [
-    { value: 'all', label: 'Tout' },
-    { value: 'decision', label: 'Décisions' },
-    { value: 'question', label: 'Questions' },
-    { value: 'handoff', label: 'Passations' },
-    { value: 'status', label: 'Statuts' },
-    { value: 'system', label: 'Système' },
-  ]
+export const JOURNAL_VIEWS: readonly { readonly value: JournalChip; readonly label: string }[] = [
+  { value: 'exchanges', label: 'Échanges' },
+  { value: 'decision', label: 'Décisions' },
+  { value: 'question', label: 'Questions' },
+]
 
-/** Types que l'humain peut publier depuis l'UI (composer de la maquette 26). */
+/** Nombre d'entrées d'une vue (compteur de sa puce), d'après les compteurs du détail. */
+export function journalViewCount(view: JournalChip, counts: Readonly<Record<EntryKind, number>>) {
+  if (view !== 'exchanges') return counts[view]
+  return ENTRY_KINDS.reduce((total, kind) => (kind === 'system' ? total : total + counts[kind]), 0)
+}
+
+/**
+ * Entrée visible dans une vue. Le système n'apparaît que sous « Échanges » et sur demande ; une
+ * écriture bloquée par le hook reste toujours visible sous « Échanges » (alerte critique).
+ */
+export function isInJournalView(
+  entry: WorkspaceEntry,
+  view: JournalView,
+  showSystem: boolean,
+  openQuestionSeqs: ReadonlySet<number> = new Set(),
+): boolean {
+  if (view === 'resolved') return entry.kind === 'question' && !openQuestionSeqs.has(entry.seq)
+  if (view !== 'exchanges') return entry.kind === view
+  if (entry.kind !== 'system') return true
+  return showSystem || isBlockedWrite(entry)
+}
+
+/** Types que l'humain publie depuis le composeur (SPEC-UX §3 : Note / Décision / Question). */
 export const COMPOSER_KINDS = [
   { value: 'note', label: 'Note' },
   { value: 'decision', label: 'Décision' },
   { value: 'question', label: 'Question' },
-  { value: 'handoff', label: 'Passation' },
 ] as const
+
+export type ComposerKind = (typeof COMPOSER_KINDS)[number]['value']
 
 const SYSTEM_SOURCE_LABELS: Readonly<Record<SystemSource, string>> = {
   claim: 'claim',
@@ -130,6 +155,33 @@ export const CLAIM_WARNING_MINUTES = 5
 /** « 3 actives / 4 » (maquettes 23 et 26). */
 export function sessionsLabel(active: number, total: number): string {
   return `${plural(active, 'active', 'actives')} / ${total}`
+}
+
+/** Ancre d'une question ouverte (lien depuis l'accueil, « Voir en haut » du journal). */
+export function questionAnchor(seq: number): string {
+  return `question-${seq}`
+}
+
+/** « 0 active sur 5 », « 3 actives sur 4 » (colonne Sessions, maquette 04). */
+export function activeSessionsLabel(active: number, total: number): string {
+  return `${plural(active, 'active', 'actives')} sur ${total}`
+}
+
+/** Jours entiers écoulés (bandeau d'inactivité, pastille des questions). */
+export function elapsedDays(iso: string, now: Date): number {
+  return Math.max(0, Math.floor((now.getTime() - Date.parse(iso)) / DAY))
+}
+
+/** Pastille des questions ouvertes : « 1 sans réponse depuis 6 j », « 2 sans réponse depuis 3 h ». */
+export function unansweredLabel(count: number, oldestIso: string, now: Date): string {
+  const elapsed = now.getTime() - Date.parse(oldestIso)
+  const since =
+    elapsed >= DAY
+      ? `${Math.floor(elapsed / DAY)} j`
+      : elapsed >= HOUR
+        ? `${Math.floor(elapsed / HOUR)} h`
+        : `${Math.max(1, Math.floor(elapsed / MINUTE))} min`
+  return `${count} sans réponse depuis ${since}`
 }
 
 /** Durée d'ouverture d'un workspace fermé : « 2 h 20 », « 3 j ». */
