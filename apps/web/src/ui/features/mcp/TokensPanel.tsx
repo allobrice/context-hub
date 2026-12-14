@@ -162,7 +162,6 @@ export function TokensPanel() {
                 {token.status === 'active' && (
                   <Button
                     size="sm"
-                    variant="danger"
                     className={styles.revoke}
                     onClick={() => {
                       revoke.reset()

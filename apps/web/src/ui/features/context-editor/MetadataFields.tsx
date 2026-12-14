@@ -62,6 +62,7 @@ export function MetadataFields({
       <Field label="Titre" htmlFor={ids.title}>
         <TextInput
           id={ids.title}
+          data-publish-field="title"
           value={values.title}
           placeholder="Ex. Conventions Nuxt 4 — data fetching"
           required
@@ -86,6 +87,7 @@ export function MetadataFields({
           </span>
           <input
             id={ids.slug}
+            data-publish-field="slug"
             className={styles.slugInput}
             value={values.slug}
             placeholder="collection/nom-du-contexte"
@@ -119,6 +121,7 @@ export function MetadataFields({
       >
         <TextInput
           id={ids.description}
+          data-publish-field="description"
           value={values.description}
           placeholder="Une phrase : quand une session doit-elle lire ce contexte ?"
           aria-invalid={descriptionLength > DESCRIPTION_MAX_LENGTH}
@@ -177,6 +180,7 @@ export function MetadataFields({
               </label>
               <input
                 id={ids.repo}
+                data-publish-field="repo"
                 className={styles.repoInput}
                 value={values.scope.repo}
                 placeholder="allovoisins/front"
@@ -208,7 +212,7 @@ export function MetadataFields({
         />
       </Field>
 
-      <div className={styles.full}>
+      <div className={cx(styles.full, styles.checkboxField)}>
         <label className={styles.checkbox}>
           <input
             type="checkbox"
