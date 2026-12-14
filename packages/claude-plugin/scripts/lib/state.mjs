@@ -83,6 +83,8 @@ export function isMissionRef(slug, token) {
  *   par mission (prise hors mode ouvrier, ou repli : mission suspecte, non approuvée, hors du lot)
  * @property {boolean} [stale] fichiers modifiés depuis le commit (ou commit inconnu) : l'accord du lot
  *   ne vaut que si le constat a été revérifié
+ * @property {string} [beatAt] dernier heartbeat tenté (horloge du poste) : espace ceux des appels
+ *   d'outils (hook PostToolUse)
  */
 
 /**
@@ -98,7 +100,8 @@ function isMissionState(value) {
     typeof value.repo === 'string' &&
     typeof value.takenAt === 'string' &&
     (value.batch === undefined || typeof value.batch === 'string') &&
-    (value.stale === undefined || typeof value.stale === 'boolean')
+    (value.stale === undefined || typeof value.stale === 'boolean') &&
+    (value.beatAt === undefined || typeof value.beatAt === 'string')
   )
 }
 
@@ -278,6 +281,21 @@ export function deleteMissionStateIf(dataDir, sessionId, held) {
   const current = readMissionState(dataDir, sessionId)
   if (current?.slug === held.slug && current.token === held.token) {
     deleteMissionState(dataDir, sessionId)
+  }
+}
+
+/**
+ * Note l'heure du dernier heartbeat, seulement si l'état désigne toujours `held` (même slug, même
+ * jeton) : un autre hook de la même session a pu prendre une autre mission pendant l'appel.
+ * @param {string} dataDir
+ * @param {string} sessionId
+ * @param {Pick<MissionState, 'slug' | 'token'>} held
+ * @param {Date} at
+ */
+export function markMissionBeat(dataDir, sessionId, held, at) {
+  const current = readMissionState(dataDir, sessionId)
+  if (current?.slug === held.slug && current.token === held.token) {
+    writeMissionState(dataDir, sessionId, { ...current, beatAt: at.toISOString() })
   }
 }
 

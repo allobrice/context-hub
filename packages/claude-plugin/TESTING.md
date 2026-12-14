@@ -28,7 +28,7 @@ Le blocage et le journal ont déjà été vérifiés en réel par une session no
 
    Pour tester une branche non fusionnée, lancer plutôt chaque session avec `claude --plugin-dir /chemin/vers/context-hub/packages/claude-plugin`, checkout sur la branche, puisque la marketplace ne sert que `main` ; si `/plugin` montre alors deux copies de `mnemo`, désactiver la version installée le temps du test.
 
-4. Dans une session : `/mcp` montre `mnemo` connecté, `/hooks` montre `SessionStart`, `UserPromptSubmit`, `UserPromptExpansion`, `PreToolUse` (matcher `Write|Edit|MultiEdit|NotebookEdit`) et `Stop`.
+4. Dans une session : `/mcp` montre `mnemo` connecté, `/hooks` montre `SessionStart`, `UserPromptSubmit`, `UserPromptExpansion`, `PreToolUse` (matcher `Write|Edit|MultiEdit|NotebookEdit`), `PostToolUse` (sans matcher) et `Stop`.
 
 > Les 3 sessions peuvent utiliser le même jeton (même utilisateur) : les claims sont portés par la **session** (utilisateur + label), pas par l'utilisateur.
 
@@ -183,6 +183,8 @@ La mission `<slug-carrousel>` porte désormais sur un fichier modifié depuis `<
 3. Dans A : `/mnemo:missions`. Attendu : la file de `demo/perf-app`, dont « P2 `<slug-carrousel>` [in_progress · prise par …] · 1 fichier(s) modifié(s) ». Après l'étape 10.4, la file de l'UI affiche « 1 fichier modifié » (warn) dans la colonne du code d'origine, et le détail le bandeau « Le code a changé depuis la création ».
 
 **M5. Heartbeat (B ou C).** Noter `until` (M3, étape 3), envoyer un prompt ordinaire (« où en es-tu ? ») dans la session, relancer la requête : `until` a avancé (30 min après ce prompt). Le contexte injecté contient « Mission en cours : « … » (session « … », token=… ), réservée jusqu'à HH:MM ».
+
+**M5 bis. Heartbeat pendant un long tour (B ou C).** Noter `until`, puis demander une tâche autonome de plus de 5 min (ex. « lance la suite de tests complète, puis résume ») sans taper d'autre prompt. Pendant le tour, relancer la requête : `until` avance au plus toutes les 5 min (30 min après le dernier heartbeat). À la fin du tour, `until` vaut 30 min après la fin du tour (hook `Stop`).
 
 **M6. `mission_complete` : le résultat est enregistré (session qui tient `<slug-hero>`).**
 

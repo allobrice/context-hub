@@ -8,6 +8,7 @@ import type { Api, ApiResult } from '../scripts/lib/api.mjs'
 import type { Config } from '../scripts/lib/config.mjs'
 import type { Git } from '../scripts/lib/git.mjs'
 import {
+  onPostToolUse,
   onPreToolUse,
   onSessionStart,
   onStop,
@@ -17,6 +18,7 @@ import {
   type HookInput,
 } from '../scripts/lib/handlers.mjs'
 import {
+  type MissionState,
   readMissionState,
   readState,
   readWorkerState,
@@ -1908,6 +1910,163 @@ describe('mode ouvrier (/mnemo:worker)', () => {
       openWorker({ consentAt: '2026-11-23T10:10:59.000Z' })
       const text = contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: typed }), deps()))
       expect(text).toContain(`Mode ouvrier déjà ouvert pour le lot « ${BATCH} »`)
+    })
+  })
+})
+
+describe('réservation prolongée pendant le travail (PostToolUse, Stop)', () => {
+  const HEARTBEAT = 'POST /api/missions/perf-lcp-carrousel/heartbeat'
+  const TAKEN_AT = '2026-11-23T10:12:00.000Z'
+  const held: MissionState = {
+    version: 1,
+    slug: 'perf-lcp-carrousel',
+    token: 'chmr_secret-token',
+    label: 'front-aaaa',
+    repo: 'allovoisins/front',
+    takenAt: TAKEN_AT,
+  }
+  /** `deps()` à `minutes` après la prise. */
+  const at = (minutes: number): Deps => ({
+    ...deps(),
+    now: () => new Date(Date.parse(TAKEN_AT) + minutes * 60_000),
+  })
+  const toolUse = (): HookInput =>
+    input(SESSION_A, { hook_event_name: 'PostToolUse', tool_name: 'Bash' })
+  const stop = (): HookInput =>
+    input(SESSION_A, { hook_event_name: 'Stop', stop_hook_active: false })
+  const renewed = () => ok({ expiresAt: '2026-11-23T11:00:00.000Z' })
+
+  function eventOf(output: unknown): string | null {
+    return typeof output === 'object' &&
+      output !== null &&
+      'hookSpecificOutput' in output &&
+      typeof output.hookSpecificOutput === 'object' &&
+      output.hookSpecificOutput !== null &&
+      'hookEventName' in output.hookSpecificOutput &&
+      typeof output.hookSpecificOutput.hookEventName === 'string'
+      ? output.hookSpecificOutput.hookEventName
+      : null
+  }
+
+  describe('appel d’outil', () => {
+    it('sans mission tenue : ni appel réseau, ni sortie', async () => {
+      expect(await onPostToolUse(toolUse(), at(60))).toBeNull()
+      expect(calls).toEqual([])
+    })
+
+    it('moins de 5 min depuis la prise : aucun appel', async () => {
+      writeMissionState(dataDir, SESSION_A, held)
+      routes.set(HEARTBEAT, renewed)
+      expect(await onPostToolUse(toolUse(), at(4))).toBeNull()
+      expect(calls).toEqual([])
+    })
+
+    it('5 min ou plus : prolonge en silence avec le jeton gardé, et note l’heure', async () => {
+      writeMissionState(dataDir, SESSION_A, held)
+      routes.set(HEARTBEAT, renewed)
+      expect(await onPostToolUse(toolUse(), at(5))).toBeNull()
+      expect(calls).toEqual([
+        {
+          method: 'POST',
+          path: '/api/missions/perf-lcp-carrousel/heartbeat',
+          body: { session: 'front-aaaa', repo: 'allovoisins/front', token: 'chmr_secret-token' },
+        },
+      ])
+      expect(readMissionState(dataDir, SESSION_A)?.beatAt).toBe('2026-11-23T10:17:00.000Z')
+    })
+
+    it('un long tour autonome garde la réservation : un heartbeat toutes les 5 min au plus', async () => {
+      writeMissionState(dataDir, SESSION_A, held)
+      routes.set(HEARTBEAT, renewed)
+      // Un outil par minute pendant 40 min, sans prompt : le cas d’une mission perdue en plein travail.
+      for (let minute = 1; minute <= 40; minute += 1) {
+        await onPostToolUse(toolUse(), at(minute))
+      }
+      expect(calls).toHaveLength(8)
+      expect(readMissionState(dataDir, SESSION_A)?.beatAt).toBe('2026-11-23T10:52:00.000Z')
+    })
+
+    it('le heartbeat d’un prompt compte aussi : pas de doublon juste après', async () => {
+      writeMissionState(dataDir, SESSION_A, held)
+      routes.set(HEARTBEAT, renewed)
+      await onUserPromptSubmit(input(SESSION_A, { prompt: 'suite' }), at(10))
+      calls = []
+      expect(await onPostToolUse(toolUse(), at(12))).toBeNull()
+      expect(calls).toEqual([])
+    })
+
+    it('mission perdue (409) : l’état est oublié et le modèle prévenu tout de suite', async () => {
+      writeMissionState(dataDir, SESSION_A, held)
+      routes.set(HEARTBEAT, () => httpError(409, 'MISSION_TRANSITION'))
+      const output = await onPostToolUse(toolUse(), at(31))
+      expect(eventOf(output)).toBe('PostToolUse')
+      expect(contextOf(output)).toContain('« perf-lcp-carrousel » n’est plus tenue')
+      expect(readMissionState(dataDir, SESSION_A)).toBeNull()
+    })
+
+    it('serveur injoignable : rien à chaque outil, état gardé, nouvel essai 5 min plus tard', async () => {
+      writeMissionState(dataDir, SESSION_A, held)
+      expect(await onPostToolUse(toolUse(), at(6))).toBeNull()
+      expect(await onPostToolUse(toolUse(), at(7))).toBeNull()
+      expect(calls).toHaveLength(1)
+      expect(readMissionState(dataDir, SESSION_A)?.slug).toBe('perf-lcp-carrousel')
+      await onPostToolUse(toolUse(), at(11))
+      expect(calls).toHaveLength(2)
+    })
+
+    it('mission remplacée pendant l’appel (autre hook) : l’heure n’est pas notée sur la nouvelle', async () => {
+      writeMissionState(dataDir, SESSION_A, held)
+      const replaced: MissionState = { ...held, slug: 'autre-mission', token: 'chmr_autre' }
+      routes.set(HEARTBEAT, () => {
+        writeMissionState(dataDir, SESSION_A, replaced)
+        return renewed()
+      })
+      await onPostToolUse(toolUse(), at(6))
+      expect(readMissionState(dataDir, SESSION_A)).toEqual(replaced)
+    })
+
+    it('horloge du poste revenue avant le dernier heartbeat : on prolonge', async () => {
+      writeMissionState(dataDir, SESSION_A, { ...held, beatAt: '2026-11-23T11:00:00.000Z' })
+      routes.set(HEARTBEAT, renewed)
+      await onPostToolUse(toolUse(), at(1))
+      expect(calls).toHaveLength(1)
+    })
+  })
+
+  describe('fin de tour hors mode ouvrier', () => {
+    it('mission tenue : prolongée en silence, la session s’arrête', async () => {
+      writeMissionState(dataDir, SESSION_A, held)
+      routes.set(HEARTBEAT, renewed)
+      expect(await onStop(stop(), at(2))).toBeNull()
+      expect(calls.map((call) => call.path)).toEqual(['/api/missions/perf-lcp-carrousel/heartbeat'])
+      expect(readMissionState(dataDir, SESSION_A)?.beatAt).toBe('2026-11-23T10:14:00.000Z')
+    })
+
+    it('accord du lot expiré : la mission tenue est prolongée quand même, sans prise', async () => {
+      writeMissionState(dataDir, SESSION_A, held)
+      writeWorkerState(dataDir, SESSION_A, {
+        version: 1,
+        batch: 'badge-verifie',
+        tag: 'web',
+        label: 'front-aaaa',
+        repo: 'allovoisins/front',
+        consentAt: '2026-11-22T20:00:00.000Z',
+      })
+      routes.set(HEARTBEAT, renewed)
+      expect(await onStop(stop(), at(2))).toBeNull()
+      expect(calls.map((call) => call.path)).toEqual(['/api/missions/perf-lcp-carrousel/heartbeat'])
+    })
+
+    it('mission perdue : état gardé, le prompt suivant le dit au modèle puis l’oublie', async () => {
+      writeMissionState(dataDir, SESSION_A, held)
+      routes.set(HEARTBEAT, () => httpError(409, 'MISSION_TRANSITION'))
+      expect(await onStop(stop(), at(40))).toBeNull()
+      expect(readMissionState(dataDir, SESSION_A)?.slug).toBe('perf-lcp-carrousel')
+      const text = contextOf(
+        await onUserPromptSubmit(input(SESSION_A, { prompt: 'suite' }), at(45)),
+      )
+      expect(text).toContain('« perf-lcp-carrousel » n’est plus tenue')
+      expect(readMissionState(dataDir, SESSION_A)).toBeNull()
     })
   })
 })

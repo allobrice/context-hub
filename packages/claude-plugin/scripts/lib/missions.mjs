@@ -2,7 +2,7 @@
 /**
  * Missions (SPEC §8) côté plugin : prise (`/mnemo:take`, `/mnemo:next`), file
  * (`/mnemo:missions`), identité pour `/mnemo:mission-create`, et heartbeat de la mission
- * en cours à chaque prompt ; mode ouvrier (`/mnemo:worker <lot> <tag>`) : déroulé d'un lot avec
+ * en cours (chaque prompt, appels d'outils espacés, fin de tour) ; mode ouvrier (`/mnemo:worker <lot> <tag>`) : déroulé d'un lot avec
  * l'accord donné une fois, par la commande TAPÉE par l'utilisateur (hook UserPromptExpansion).
  *
  * Le hook prend la mission par l'API REST : l'identité de la session vient de son état (jamais
@@ -17,6 +17,7 @@ import {
   deleteMissionStateIf,
   deleteWorkerStateIf,
   isMissionRef,
+  markMissionBeat,
   readMissionState,
   readState,
   readWorkerState,
@@ -35,6 +36,8 @@ import { clockTime, dateTime, MAX_CONTEXT_CHARS, oneLine, quoted } from './text.
  *   git 1 + prise 4 + lecture du lot 2,5 = 7,5 s (le delta du workspace, 3 s, est parallèle) ;
  * - fin de tour (hook Stop, délai 15 s) : heartbeat 2 + git 1 (racine) + prise 4 + git 1, puis le
  *   delta du workspace (3 s) en série, lu seulement après une prise = 11 s ; file vide jamais classée.
+ * - appel d'outil (hook PostToolUse, délai 5 s) : heartbeat 2 s au plus, une fois par
+ *   `ACTIVITY_BEAT_INTERVAL_MS` ; sinon aucun appel réseau.
  * Après un heartbeat, une file vide n'est jamais classée (lecture du lot au prompt suivant).
  * Seul cas au-delà : état local impossible à écrire après une prise, qui ajoute un relâchement
  * (1 s) ; un hook tué alors laisse une réservation qui expire seule (30 min).
@@ -56,6 +59,12 @@ const MAX_LISTED = 20
 const REPORT_OVERHEAD = 200
 /** Séparateur entre deux parties d'un même compte rendu. */
 const PART_SEPARATOR = '\n\n'
+/**
+ * Écart minimal entre deux heartbeats déclenchés par les appels d'outils (hook PostToolUse). La
+ * réservation dure 30 min (`MISSION_RESERVATION_MINUTES` du domaine) : une session qui agit la garde
+ * pendant un long tour autonome, une session morte la perd en 30 min au plus.
+ */
+export const ACTIVITY_BEAT_INTERVAL_MS = 5 * 60 * 1000
 /** Durée de validité de l'accord du lot (mode ouvrier), depuis la commande tapée. */
 export const WORKER_CONSENT_TTL_MS = 12 * 60 * 60 * 1000
 /**
@@ -635,7 +644,8 @@ export async function missionStep(input, deps, rootOf) {
 }
 
 /**
- * Fin d'un tour (hook Stop) en mode ouvrier : si la mission tenue est close (heartbeat), prend la
+ * Fin d'un tour (hook Stop). Hors mode ouvrier (ou accord expiré) : heartbeat de la mission tenue,
+ * sans rien dire. En mode ouvrier : si la mission tenue est close (heartbeat), prend la
  * suivante du lot, comme le prompt suivant l'aurait fait. Rend le compte rendu SEULEMENT si une
  * mission vient d'être prise : l'appelant bloque alors l'arrêt pour que le modèle la traite. Dans
  * tous les autres cas (pas de mode ouvrier, accord expiré, mission encore tenue, file vide, erreur),
@@ -649,9 +659,15 @@ export async function missionStep(input, deps, rootOf) {
  */
 export async function workerChain(input, deps, rootOf) {
   const worker = readWorkerState(deps.config.dataDir, input.session_id)
-  if (worker === null) return null
-  const consentAt = Date.parse(worker.consentAt)
-  if (Number.isNaN(consentAt) || deps.now().getTime() - consentAt >= WORKER_CONSENT_TTL_MS) {
+  const consentAt = worker === null ? Number.NaN : Date.parse(worker.consentAt)
+  if (
+    worker === null ||
+    Number.isNaN(consentAt) ||
+    deps.now().getTime() - consentAt >= WORKER_CONSENT_TTL_MS
+  ) {
+    // Hors mode ouvrier : la mission tenue est prolongée (une réponse tardive de l'utilisateur ne la
+    // perd pas), mais une perte est laissée au prompt suivant, seul à pouvoir la dire au modèle.
+    await missionHeartbeat(input, deps, { keepLost: true })
     return null
   }
   const beat = await missionHeartbeat(input, deps)
@@ -849,14 +865,38 @@ async function emptyQueue(input, deps, worker) {
 }
 
 /**
- * Heartbeat de la mission tenue par cette session, à chaque prompt. Si le serveur dit qu'elle n'est
- * plus tenue (terminée, libérée, expirée, jeton refusé), l'état local est oublié et le modèle prévenu ;
- * toute autre erreur (serveur injoignable, 5xx, 429…) garde l'état et avertit.
+ * Appel d'outil (hook PostToolUse) : heartbeat de la mission tenue, au plus une fois par
+ * `ACTIVITY_BEAT_INTERVAL_MS` depuis le dernier (prompt, fin de tour ou outil), pour qu'un long tour
+ * autonome (sous-agents compris) ne perde pas la réservation. Rend le texte à dire au modèle
+ * seulement si la mission n'est plus tenue ; sinon null, sans rien dire (une panne du serveur est
+ * signalée au prompt suivant).
  * @param {HookInput} input
  * @param {Deps} deps
- * @returns {Promise<{ text: string, systemMessage?: string } | null>}
+ * @returns {Promise<string | null>}
  */
-export async function missionHeartbeat(input, deps) {
+export async function activityHeartbeat(input, deps) {
+  const held = readMissionState(deps.config.dataDir, input.session_id)
+  if (held === null) return null
+  const last = Date.parse(held.beatAt ?? held.takenAt)
+  const elapsed = deps.now().getTime() - last
+  // Date illisible ou horloge du poste revenue en arrière : on prolonge.
+  if (!Number.isNaN(last) && elapsed >= 0 && elapsed < ACTIVITY_BEAT_INTERVAL_MS) return null
+  const beat = await missionHeartbeat(input, deps)
+  return beat?.lost === true ? beat.text : null
+}
+
+/**
+ * Heartbeat de la mission tenue par cette session (prompt, fin de tour, appels d'outils). Si le
+ * serveur dit qu'elle n'est plus tenue (terminée, libérée, expirée, jeton refusé), l'état local est
+ * oublié et le modèle prévenu (`lost`), sauf `keepLost` : l'état est gardé pour que le prompt suivant
+ * le dise. Toute autre erreur (serveur injoignable, 5xx, 429…) garde l'état et avertit.
+ * L'heure de la tentative est notée (`beatAt`) sauf perte : elle espace les heartbeats des outils.
+ * @param {HookInput} input
+ * @param {Deps} deps
+ * @param {{ keepLost?: boolean }} [options]
+ * @returns {Promise<{ text: string, systemMessage?: string, lost?: true } | null>}
+ */
+export async function missionHeartbeat(input, deps, { keepLost = false } = {}) {
   const held = readMissionState(deps.config.dataDir, input.session_id)
   if (held === null) return null
   const result = await deps.api.post(
@@ -864,6 +904,11 @@ export async function missionHeartbeat(input, deps) {
     { session: held.label, repo: held.repo, token: held.token },
     TIMEOUT_MS.heartbeat,
   )
+  const lostCode =
+    result.kind === 'http-error' && result.code !== null && LOST_MISSION_CODES.has(result.code)
+      ? result.code
+      : null
+  if (lostCode === null) markMissionBeat(deps.config.dataDir, input.session_id, held, deps.now())
   if (result.kind === 'ok') {
     const expiresAt =
       isRecord(result.body) && typeof result.body.expiresAt === 'string'
@@ -873,10 +918,11 @@ export async function missionHeartbeat(input, deps) {
       text: `Mission en cours : « ${held.slug} » (session « ${held.label} », token="${held.token}"), réservée jusqu’à ${expiresAt}.`,
     }
   }
-  if (result.kind === 'http-error' && result.code !== null && LOST_MISSION_CODES.has(result.code)) {
-    deleteMissionStateIf(deps.config.dataDir, input.session_id, held)
+  if (lostCode !== null) {
+    if (!keepLost) deleteMissionStateIf(deps.config.dataDir, input.session_id, held)
     return {
-      text: `La mission « ${held.slug} » n’est plus tenue par cette session (${result.code} : terminée, abandonnée, libérée ou réservation expirée). Ne pas continuer à la traiter sans la reprendre (/mnemo:take ${held.slug}).`,
+      text: `La mission « ${held.slug} » n’est plus tenue par cette session (${lostCode} : terminée, abandonnée, libérée ou réservation expirée). Ne pas continuer à la traiter sans la reprendre (/mnemo:take ${held.slug}).`,
+      lost: true,
     }
   }
   return {

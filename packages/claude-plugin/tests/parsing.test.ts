@@ -167,6 +167,16 @@ describe('/worker sans espace de noms : seul l’arrêt est reconnu', () => {
     expect(parseCommand(prompt)).toBeNull()
   })
 
+  it('PostToolUse suit tous les outils (sans matcher), avec un délai court', () => {
+    const hooks: unknown = JSON.parse(
+      readFileSync(join(import.meta.dirname, '../hooks/hooks.json'), 'utf8'),
+    )
+    const entry = /"PostToolUse":\[(\{.*?\})\]/.exec(JSON.stringify(hooks))?.[1] ?? ''
+    expect(entry).not.toContain('"matcher"')
+    expect(entry).toContain('hook.mjs\\" PostToolUse')
+    expect(entry).toContain('"timeout":5')
+  })
+
   it('le matcher UserPromptExpansion n’accepte que mnemo:worker', () => {
     const hooks: unknown = JSON.parse(
       readFileSync(join(import.meta.dirname, '../hooks/hooks.json'), 'utf8'),
