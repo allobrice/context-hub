@@ -43,7 +43,7 @@ export function compareOpenQuestions(
   return a.seq - b.seq
 }
 
-export function isReplyKind(kind: AuthoredEntryKind): kind is ReplyEntryKind {
+function isReplyKind(kind: AuthoredEntryKind): kind is ReplyEntryKind {
   return REPLY_ENTRY_KINDS.some((replyKind) => replyKind === kind)
 }
 

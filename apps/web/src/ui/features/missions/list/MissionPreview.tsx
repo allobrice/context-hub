@@ -131,8 +131,8 @@ export function MissionPreview({
         </span>
       </p>
       <p className={styles.previewHint}>
-        Clavier : J / K pour naviguer, X pour cocher, V pour valider, E pour modifier, Entrée pour
-        ouvrir la page de la mission.{' '}
+        Clavier : J / K ou flèches pour naviguer, X pour cocher, Échap pour vider la sélection, V
+        pour valider, E pour modifier, Entrée pour ouvrir la page de la mission.{' '}
         <Link to={paths.mission(mission.slug)} className={styles.previewLink}>
           Ouvrir la page de la mission
         </Link>
@@ -217,7 +217,7 @@ function PreviewActions({
         <div className={styles.previewActions}>
           <Button
             variant="primary"
-            disabled={action.isPending}
+            aria-disabled={action.isPending || undefined}
             aria-keyshortcuts="V"
             onClick={onValidate}
           >
@@ -257,8 +257,9 @@ function PreviewActions({
       return (
         <div className={styles.previewActions}>
           <Button
-            disabled={action.isPending}
+            aria-disabled={action.isPending || undefined}
             onClick={() => {
+              if (action.isPending) return
               action.mutate({ kind: 'reopen' })
             }}
           >

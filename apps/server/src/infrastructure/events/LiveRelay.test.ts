@@ -58,6 +58,17 @@ describe('createLiveRelay', () => {
     expect(received).toEqual([{ kind: 'changed', domains: ['contexts', 'missions', 'taxonomy'] }])
   })
 
+  it('traduit le signal « workspace_questions » en domaine questions', async () => {
+    const { source, handlers } = fakeSource()
+    const relay = await createLiveRelay(source, { logger: fakeLogger() })
+    const received: LiveSignal[] = []
+    relay.subscribe((signal) => received.push(signal))
+    handlers.table('workspace_entries')
+    handlers.table('workspace_questions')
+    await vi.advanceTimersByTimeAsync(200)
+    expect(received).toEqual([{ kind: 'changed', domains: ['journal', 'questions'] }])
+  })
+
   it('ignore une table inconnue et la journalise', async () => {
     const { source, handlers } = fakeSource()
     const logger = fakeLogger()

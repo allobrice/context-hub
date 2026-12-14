@@ -34,7 +34,9 @@ export function SessionQuestions() {
     <InboxSection title={TITLE} count={query.data.length}>
       <ul className={styles.card} aria-label={TITLE}>
         {query.data.map(({ workspace, entry }) => {
-          const { intro } = splitQuestionPoints(entry.body)
+          const { intro, points } = splitQuestionPoints(entry.body)
+          // « point par point » seulement si la question en a (sinon un seul champ de réponse).
+          const action = points.length > 0 ? 'Répondre point par point' : 'Répondre'
           const summary = intro.trim() === '' ? entry.body : intro
           return (
             <li key={`${workspace.slug}#${String(entry.seq)}`} className={styles.question}>
@@ -60,9 +62,9 @@ export function SessionQuestions() {
                 variant="primary"
                 className={styles.questionAction}
                 to={`${paths.workspace(workspace.slug)}#${questionAnchor(entry.seq)}`}
-                aria-label={`Répondre point par point à la question #${String(entry.seq)} de ${workspace.title}`}
+                aria-label={`${action} à la question #${String(entry.seq)} de ${workspace.title}`}
               >
-                Répondre point par point
+                {action}
               </ButtonLink>
             </li>
           )

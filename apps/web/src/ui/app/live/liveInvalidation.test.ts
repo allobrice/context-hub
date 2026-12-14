@@ -1,6 +1,7 @@
 import { matchQuery, QueryClient, type QueryKey } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 
+import type { LiveDomain } from '@mnemo/domain/live/events.ts'
 import type { LiveEvent } from '../../../application/ports/LiveUpdates.ts'
 import { invalidationFilters } from './liveInvalidation.ts'
 
@@ -29,9 +30,9 @@ const ALL = [
 ]
 
 /** Clés d'exemple invalidées par l'événement (requêtes réelles d'un cache, pour `matchQuery`). */
-function invalidated(event: LiveEvent): QueryKey[] {
+function invalidated(event: LiveEvent, paused: readonly LiveDomain[] = []): QueryKey[] {
   const client = new QueryClient()
-  const filters = invalidationFilters(event)
+  const filters = invalidationFilters(event, paused)
   return ALL.filter((queryKey) => {
     const query = client.getQueryCache().build(client, { queryKey })
     return filters.some((filter) => matchQuery(filter, query))
@@ -60,10 +61,14 @@ describe('invalidationFilters', () => {
     ])
   })
 
-  it('journal : invalide tail et la vue d’ensemble (questions ouvertes), jamais journal', () => {
-    expect(invalidated({ kind: 'changed', domains: ['journal'] })).toEqual([
+  it('journal : seulement tail (ni journal, ni vue d’ensemble : une note ne change aucun compteur)', () => {
+    expect(invalidated({ kind: 'changed', domains: ['journal'] })).toEqual([WS_TAIL])
+  })
+
+  it('questions : questions de l’accueil, détail et vue d’ensemble (compteur « À traiter »)', () => {
+    expect(invalidated({ kind: 'changed', domains: ['questions'] })).toEqual([
       OVERVIEW,
-      WS_TAIL,
+      WS_DETAIL,
       QUESTIONS,
     ])
   })
@@ -84,6 +89,15 @@ describe('invalidationFilters', () => {
       DRAFTS,
       TAXONOMY,
     ])
+  })
+
+  it('domaine en pause (validation en lot) : ignoré, les autres domaines restent', () => {
+    expect(invalidationFilters({ kind: 'changed', domains: ['missions'] }, ['missions'])).toEqual(
+      [],
+    )
+    expect(
+      invalidated({ kind: 'changed', domains: ['missions', 'journal'] }, ['missions']),
+    ).toEqual([WS_TAIL])
   })
 
   it('resync : tout sauf la page de journal en cache', () => {

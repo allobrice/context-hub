@@ -25,6 +25,8 @@ export function normalizeListQuery(query: MissionListQuery): MissionListQuery {
 
 export const missionKeys = {
   all: ['missions'] as const,
+  /** Clé de mutation de la validation en lot : le temps réel suspend `missions` pendant la boucle. */
+  validateMany: ['missions', 'validate-many'] as const,
   lists: ['missions', 'list'] as const,
   batches: ['missions', 'batch'] as const,
   details: ['missions', 'detail'] as const,
@@ -203,13 +205,15 @@ export function useMissionAction(slug: string, updatedAt: string) {
 /**
  * Validation en lot (SPEC-UX §2) : chaque mission passe par la validation gardée
  * (`expectedUpdatedAt`), une à la fois ; une mission qui a changé depuis son affichage est rendue en
- * conflit, les autres sont validées. Une seule invalidation, à la fin.
+ * conflit, les autres sont validées. Une seule invalidation, à la fin : les événements `missions`
+ * reçus pendant la boucle sont ignorés (`useLiveUpdates`), sinon chaque validation relirait la file.
  */
 export function useValidateMissions() {
   const { missions } = useServices()
   const invalidate = useInvalidateMissions()
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: missionKeys.validateMany,
     mutationFn: (items: readonly MissionToValidate[]) =>
       validateMissions(missions, items, (detail) => {
         queryClient.setQueryData(missionKeys.detail(detail.mission.slug), detail)

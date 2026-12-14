@@ -2,7 +2,7 @@ import type { LiveDomain } from '@mnemo/domain/live/events.ts'
 
 import type { ListenSource, LiveChanges, LiveSignal } from '../../application/ports/LiveChanges.ts'
 import type { Logger } from '../../application/ports/Logger.ts'
-import { LIVE_TABLES } from './liveTables.ts'
+import { LIVE_SIGNALS, LIVE_TABLES } from './liveTables.ts'
 
 const DEFAULT_WINDOW_MS = 200
 
@@ -40,7 +40,11 @@ export async function createLiveRelay(
 
   const stop = await source.start({
     onTable(table) {
-      const domains = Object.hasOwn(LIVE_TABLES, table) ? LIVE_TABLES[table] : undefined
+      const domains = Object.hasOwn(LIVE_TABLES, table)
+        ? LIVE_TABLES[table]
+        : Object.hasOwn(LIVE_SIGNALS, table)
+          ? LIVE_SIGNALS[table]
+          : undefined
       if (domains === undefined) {
         logger.info('live.unknown_table', { table })
         return

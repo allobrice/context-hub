@@ -4,7 +4,18 @@
  */
 import { z } from 'zod'
 
-export const LIVE_DOMAINS = ['contexts', 'taxonomy', 'workspaces', 'journal', 'missions'] as const
+/**
+ * `questions` : une question posée ou une réponse (`replyTo`), aussi signalée comme `journal`. Séparé
+ * pour que les autres entrées du journal (hooks, claims, notes) ne relisent pas la vue d'ensemble.
+ */
+export const LIVE_DOMAINS = [
+  'contexts',
+  'taxonomy',
+  'workspaces',
+  'journal',
+  'questions',
+  'missions',
+] as const
 
 export type LiveDomain = (typeof LIVE_DOMAINS)[number]
 

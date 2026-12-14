@@ -90,6 +90,36 @@ describe('À traiter (SPEC-UX §1, maquette 01)', () => {
     expect(await screen.findByText(/^« .+ » validée\.$/)).toBeInTheDocument()
   })
 
+  it('la dernière validation vide l’accueil : le focus va au titre de la page', async () => {
+    const user = userEvent.setup()
+    const services = createTestServices()
+    // Ni question ni brouillon : valider les missions vide l'accueil.
+    services.workspaces.openQuestions = () => Promise.resolve([])
+    services.contexts.myDrafts = () => Promise.resolve([])
+    renderApp('/', { services })
+
+    await user.click(await screen.findByRole('button', { name: 'Valider le lot (10)…' }))
+    const dialog = await screen.findByRole('dialog', { name: /^Valider le lot/ })
+    await user.click(within(dialog).getByRole('button', { name: 'Valider 10 missions' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    const list = await screen.findByRole('list', {
+      name: 'Missions à valider, les plus prioritaires',
+    })
+    await waitFor(() => {
+      expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+    })
+    await user.click(within(list).getByRole('button', { name: /^Valider : / }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Rien à traiter. Les sessions avancent seules.' }),
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: 'À traiter' })).toHaveFocus()
+    })
+  })
+
   it('vide : « Rien à traiter » et un lien vers Missions (?mock=inbox-empty)', async () => {
     renderApp('/', { mode: 'inbox-empty' })
     expect(

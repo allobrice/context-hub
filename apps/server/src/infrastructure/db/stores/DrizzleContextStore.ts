@@ -4,7 +4,6 @@ import {
   CONTEXT_STATUSES,
   SCOPE_KINDS,
   toContextId,
-  type Context,
   type ContextId,
   type ContextStatus,
   type ScopeKind,
@@ -18,6 +17,7 @@ import {
   type LibrarySort,
   type StatusCounts,
 } from '@mnemo/domain/library/criteria.ts'
+import type { DraftSource } from '@mnemo/domain/context/drafts.ts'
 import { ContextNotFoundError, VersionConflictError } from '@mnemo/domain/shared/errors.ts'
 import { UNCATEGORIZED_COLLECTION_ID } from '@mnemo/domain/taxonomy/types.ts'
 
@@ -261,18 +261,38 @@ export class DrizzleContextStore implements ContextStore {
     return rows[0]?.total ?? 0
   }
 
-  async draftsOf(viewer: Viewer): Promise<readonly Context[]> {
+  async draftsOf(viewer: Viewer): Promise<readonly DraftSource[]> {
+    // Une seule requête, sans `hydrate` (tags, version publiée, lectures MCP, noms) : relue à chaque
+    // événement `contexts` par l'accueil. Même ordre que `compareMyDrafts` (`contexts.updated_at`).
     const rows = await this.db
-      .select({ context: contexts })
+      .select({
+        id: contexts.id,
+        slug: contexts.slug,
+        title: contexts.title,
+        description: contexts.description,
+        status: contexts.status,
+        exposeAsPrompt: contexts.exposeAsPrompt,
+        updatedAt: contexts.updatedAt,
+        publishedNumber: contexts.publishedVersion,
+        draftNumber: contextDrafts.number,
+        draftContent: contextDrafts.content,
+        draftNote: contextDrafts.note,
+      })
       .from(contexts)
       .innerJoin(contextDrafts, eq(contextDrafts.contextId, contexts.id))
       .where(myDrafts(viewer))
-      .orderBy(desc(contextDrafts.updatedAt), asc(contexts.id))
-    return hydrate(
-      this.db,
-      rows.map((row) => row.context),
-      this.clock.now(),
-    )
+      .orderBy(desc(contexts.updatedAt), asc(contexts.id))
+    return rows.map((row) => ({
+      id: toContextId(row.id),
+      slug: row.slug,
+      title: row.title,
+      description: row.description,
+      status: row.status,
+      exposeAsPrompt: row.exposeAsPrompt,
+      updatedAt: row.updatedAt,
+      publishedVersion: row.publishedNumber === null ? null : { number: row.publishedNumber },
+      draft: { number: row.draftNumber, content: row.draftContent, note: row.draftNote },
+    }))
   }
 
   async countDraftsOf(viewer: Viewer): Promise<number> {
