@@ -179,6 +179,16 @@ export interface OpenQuestion {
   readonly entry: WorkspaceEntry
 }
 
+/** Questions ouvertes servies à l'accueil : au plus `OPEN_QUESTION_LIMIT`, avec le total. */
+export const OPEN_QUESTION_LIMIT = 50
+
+export interface OpenQuestionList {
+  /** Les `OPEN_QUESTION_LIMIT` plus anciennes au plus. */
+  readonly items: readonly OpenQuestion[]
+  /** Toutes les questions ouvertes, au-delà de la limite comprises. */
+  readonly total: number
+}
+
 export interface EntryPage {
   readonly entries: readonly WorkspaceEntry[]
   readonly nextSeq: number

@@ -27,13 +27,13 @@ export function SessionQuestions() {
   if (query.isError) {
     return <SectionError title={TITLE} error={query.error} onRetry={() => void query.refetch()} />
   }
-  if (query.data.length === 0) return null
+  if (query.data.total === 0) return null
   const now = clock.now()
 
   return (
-    <InboxSection title={TITLE} count={query.data.length}>
+    <InboxSection title={TITLE} count={query.data.total}>
       <ul className={styles.card} aria-label={TITLE}>
-        {query.data.map(({ workspace, entry }) => {
+        {query.data.items.map(({ workspace, entry }) => {
           const { intro, points } = splitQuestionPoints(entry.body)
           // « point par point » seulement si la question en a (sinon un seul champ de réponse).
           const action = points.length > 0 ? 'Répondre point par point' : 'Répondre'

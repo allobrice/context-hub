@@ -10,13 +10,20 @@ import {
   compareOpenQuestions,
   openQuestions,
 } from '@mnemo/domain/workspaces/questions.ts'
-import type { OpenQuestion } from '@mnemo/domain/workspaces/types.ts'
+import {
+  OPEN_QUESTION_LIMIT,
+  type OpenQuestion,
+  type OpenQuestionList,
+} from '@mnemo/domain/workspaces/types.ts'
 
 import { isReaderMember, type WorkspaceRecord } from './InMemoryStore.ts'
 
-/** Questions ouvertes des workspaces ouverts dont le lecteur est membre, la plus ancienne d'abord. */
-export function openQuestionsOf(records: readonly WorkspaceRecord[]): OpenQuestion[] {
-  return records
+/**
+ * Questions ouvertes des workspaces ouverts dont le lecteur est membre, la plus ancienne d'abord :
+ * les `OPEN_QUESTION_LIMIT` premières et le total, comme le serveur.
+ */
+export function openQuestionsOf(records: readonly WorkspaceRecord[]): OpenQuestionList {
+  const all: OpenQuestion[] = records
     .filter((record) => isReaderMember(record) && record.workspace.status === 'open')
     .flatMap(({ workspace, entries }) =>
       openQuestions(entries, answeredSeqs(entries)).map((entry) => ({
@@ -25,6 +32,7 @@ export function openQuestionsOf(records: readonly WorkspaceRecord[]): OpenQuesti
       })),
     )
     .sort((a, b) => compareOpenQuestions(a.entry, b.entry))
+  return { items: all.slice(0, OPEN_QUESTION_LIMIT), total: all.length }
 }
 
 /** Brouillons que le lecteur tient (auteur du brouillon en cours), le plus récent d'abord. */

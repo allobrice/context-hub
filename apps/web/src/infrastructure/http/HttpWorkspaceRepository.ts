@@ -9,7 +9,7 @@ import { ContextNotFoundError, WorkspaceNotFoundError } from '@mnemo/domain/shar
 import { UI_SESSION_LABEL } from '@mnemo/domain/sessions/session.ts'
 import {
   type EntryPage,
-  type OpenQuestion,
+  type OpenQuestionList,
   type WorkspaceDetail,
   type WorkspaceEntry,
   type WorkspaceList,
@@ -95,8 +95,8 @@ export class HttpWorkspaceRepository implements WorkspaceRepository {
     )
   }
 
-  async openQuestions(): Promise<readonly OpenQuestion[]> {
-    return (await unwrap(this.api.GET('/api/questions'))).items
+  async openQuestions(): Promise<OpenQuestionList> {
+    return unwrap(this.api.GET('/api/questions'))
   }
 
   forceReleaseClaim(slug: string, claimId: string): Promise<void> {

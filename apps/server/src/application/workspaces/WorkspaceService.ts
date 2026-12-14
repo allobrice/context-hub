@@ -38,7 +38,9 @@ import {
   type HeartbeatResult,
   type JoinResult,
   type LinkedContext,
+  OPEN_QUESTION_LIMIT,
   type OpenQuestion,
+  type OpenQuestionList,
   type Participant,
   type ParticipantView,
   type SyncResult,
@@ -195,9 +197,9 @@ export class WorkspaceService {
 
   /**
    * Questions sans réponse des workspaces OUVERTS (Inactifs compris) dont l'utilisateur est membre,
-   * la plus ancienne d'abord (accueil « À traiter »).
+   * la plus ancienne d'abord (accueil « À traiter ») : les `OPEN_QUESTION_LIMIT` premières et le total.
    */
-  async openQuestions(viewer: Viewer): Promise<readonly OpenQuestion[]> {
+  async openQuestions(viewer: Viewer): Promise<OpenQuestionList> {
     const rows = await this.store.listForMember(viewer.userId, this.clock.now())
     const byId = new Map(
       rows
@@ -205,7 +207,7 @@ export class WorkspaceService {
         .map(({ workspace }) => [workspace.id, workspace]),
     )
     const questions = await this.store.openQuestionsIn([...byId.keys()])
-    return questions
+    const all: OpenQuestion[] = questions
       .flatMap((entry) => {
         const workspace = byId.get(entry.workspaceId)
         return workspace === undefined
@@ -213,6 +215,7 @@ export class WorkspaceService {
           : [{ workspace: { slug: workspace.slug, title: workspace.title }, entry }]
       })
       .sort((a, b) => compareOpenQuestions(a.entry, b.entry))
+    return { items: all.slice(0, OPEN_QUESTION_LIMIT), total: all.length }
   }
 
   /**

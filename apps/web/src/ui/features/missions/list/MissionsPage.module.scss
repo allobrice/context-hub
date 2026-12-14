@@ -35,14 +35,9 @@
 }
 
 .snippet {
-  @include mono(var(--text-sm));
-
-  flex: none;
-  padding: var(--space-1) 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--code-bg);
-  white-space: nowrap;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 260px;
 }
 
 .inlineCode {

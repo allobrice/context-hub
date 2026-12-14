@@ -3,6 +3,7 @@
  * injectée. Partagés par la file et le détail.
  */
 import type { Scope } from '@mnemo/domain/context/types.ts'
+import type { BatchValidationResult } from '../../../../application/missions/validateMissions.ts'
 import type {
   Mission,
   MissionEvent,
@@ -106,7 +107,7 @@ export function waitingSubline(mission: Pick<MissionView, 'dependsOn'>): string 
 }
 
 export const MISSION_FILTER_LABELS: Readonly<Record<MissionQueueFilter, string>> = {
-  todo: 'À traiter',
+  todo: 'Actives',
   to_validate: 'À valider',
   ready: 'Prêtes',
   in_progress: 'En cours',
@@ -336,30 +337,33 @@ export function batchSegments(counts: MissionStatusCounts, waiting = 0): readonl
   })
 }
 
-/** Issue d'une validation en lot, en nombres (`validateMissions`). */
-export interface BatchValidationCounts {
-  readonly validated: number
-  readonly conflicts: number
-  readonly failed: number
+/** Compte rendu d'une validation en lot (`validateMissions`), commun à la file et à l'accueil. */
+export interface BatchValidationReport {
+  /** « 3 validées, 1 a changé depuis : à revoir » ; les autres refus à part (« 1 refusée »). */
+  readonly text: string
+  readonly tone: 'ok' | 'warn'
+  /** Missions à revoir (conflits d'abord, puis refus) : elles restent cochées. */
+  readonly toReview: readonly string[]
 }
 
-/**
- * Résumé d'une validation en lot (SPEC-UX §2) : « 3 validées, 1 a changé depuis : à revoir ».
- * Les refus d'une autre nature sont comptés à part (« 1 refusée »).
- */
-export function batchValidationSummary({
+/** Compte rendu d'une validation en lot (SPEC-UX §2), d'après le résultat de `validateMissions`. */
+export function batchValidationReport({
   validated,
   conflicts,
   failed,
-}: BatchValidationCounts): string {
-  const parts = [plural(validated, 'validée', 'validées')]
-  if (conflicts > 0) {
+}: Pick<
+  BatchValidationResult<unknown>,
+  'validated' | 'conflicts' | 'failed'
+>): BatchValidationReport {
+  const parts = [plural(validated.length, 'validée', 'validées')]
+  if (conflicts.length > 0) {
     parts.push(
-      `${String(conflicts)} ${conflicts > 1 ? 'ont changé' : 'a changé'} depuis : à revoir`,
+      `${String(conflicts.length)} ${conflicts.length > 1 ? 'ont changé' : 'a changé'} depuis : à revoir`,
     )
   }
-  if (failed > 0) parts.push(plural(failed, 'refusée', 'refusées'))
-  return parts.join(', ')
+  if (failed.length > 0) parts.push(plural(failed.length, 'refusée', 'refusées'))
+  const toReview = [...conflicts, ...failed.map(({ slug }) => slug)]
+  return { text: parts.join(', '), tone: toReview.length > 0 ? 'warn' : 'ok', toReview }
 }
 
 /** Seules les missions à valider se cochent dans la file : la sélection sert à « Valider la sélection ». */

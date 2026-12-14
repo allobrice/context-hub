@@ -13,7 +13,7 @@ import { cx } from '../../lib/cx.ts'
 import { failureOf } from '../../lib/errors.ts'
 import { plural } from '../../lib/format.ts'
 import { PriorityBadge } from '../missions/shared/MissionBadges.tsx'
-import { batchValidationSummary, scopeLabel } from '../missions/shared/missionPresentation.ts'
+import { batchValidationReport, scopeLabel } from '../missions/shared/missionPresentation.ts'
 import { useMissionList, useValidateMissions } from '../missions/shared/useMissions.ts'
 import { TO_VALIDATE_QUERY } from './useInbox.ts'
 import {
@@ -107,17 +107,13 @@ export function MissionsToValidate({ onAnnounce, onFocusLost }: MissionsToValida
     setReport(null)
     validate
       .mutateAsync(items)
-      .then(({ validated, conflicts, failed }) => {
-        const text = batchValidationSummary({
-          validated: validated.length,
-          conflicts: conflicts.length,
-          failed: failed.length,
-        })
-        const kept = new Set([...conflicts, ...failed.map(({ slug }) => slug)])
-        setChecked(kept)
-        setReport({ text, tone: kept.size > 0 ? 'warn' : 'ok' })
+      .then((result) => {
+        const { text, tone, toReview } = batchValidationReport(result)
+        const { validated } = result
+        setChecked(new Set(toReview))
+        setReport({ text, tone })
         const single = missions.length === 1 && validated.length === 1 ? missions[0] : undefined
-        onAnnounce(single === undefined ? `${text}.` : `« ${single.title} » validée.`)
+        onAnnounce(single === undefined ? `${text}.` : `Mission validée : ${single.title}.`)
         setConfirmBatch(false)
         if (validated.length >= all.length) {
           // La section va disparaître, peut-être avec tout l'accueil (état vide) : son effet ne
@@ -186,7 +182,7 @@ export function MissionsToValidate({ onAnnounce, onFocusLost }: MissionsToValida
                   run(visibleChecked)
                 }}
               >
-                Valider la sélection ({visibleChecked.length})
+                {pending ? 'Validation…' : 'Valider la sélection'}
               </Button>
             </>
           ) : (

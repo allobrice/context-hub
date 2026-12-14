@@ -440,7 +440,8 @@ describe('questions ouvertes (SPEC-UX §3)', () => {
   it('GET /api/questions : les questions sans réponse de mes workspaces ouverts', async () => {
     const response = await api.request('/api/questions')
     expect(response.status).toBe(200)
-    const { items } = OpenQuestionListSchema.parse(await response.json())
+    const { items, total } = OpenQuestionListSchema.parse(await response.json())
+    expect(total).toBe(2)
     expect(items.map(({ workspace, entry }) => [workspace.slug, entry.seq])).toEqual([
       ['avis-clients', 25],
       ['migration-auth', 46],

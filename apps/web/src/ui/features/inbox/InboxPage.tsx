@@ -40,12 +40,13 @@ export function InboxPage() {
             À traiter
           </h1>
           <span className={styles.subtitle}>
-            Ce qui attend une décision de ta part. Le reste avance sans toi.
+            Ce qui attend une décision de votre part. Le reste avance sans vous.
           </span>
         </div>
         <LiveStatusIndicator />
       </header>
-      <p role="status" className="visually-hidden">
+      {/* Annonces des validations ; pas de role="status" : celui de « En direct » (comme Missions). */}
+      <p className="visually-hidden" aria-live="polite" aria-atomic="true">
         {announcement}
       </p>
       <div className={styles.layout}>
@@ -56,7 +57,7 @@ export function InboxPage() {
               title="Rien à traiter. Les sessions avancent seules."
               actions={<ButtonLink to={paths.missions()}>Voir les missions</ButtonLink>}
             >
-              Les missions à valider, les questions des sessions et tes brouillons apparaîtront ici.
+              Les missions à valider, les questions des sessions et vos brouillons apparaîtront ici.
             </EmptyState>
           ) : (
             <>
@@ -80,7 +81,7 @@ function useNothingToDo(): boolean {
   return (
     missions.data?.items.length === 0 &&
     !missions.isError &&
-    questions.data?.length === 0 &&
+    questions.data?.total === 0 &&
     !questions.isError &&
     drafts.data?.length === 0 &&
     !drafts.isError

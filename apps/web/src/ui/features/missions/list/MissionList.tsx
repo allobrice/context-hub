@@ -6,6 +6,7 @@ import { useServices } from '../../../app/providers/servicesContext.ts'
 import { Button } from '../../../components/Button/Button.tsx'
 import { Skeleton } from '../../../components/Skeleton/Skeleton.tsx'
 import { cx } from '../../../lib/cx.ts'
+import { plural } from '../../../lib/format.ts'
 import { MissionStatusBadge, PriorityBadge } from '../shared/MissionBadges.tsx'
 import {
   codeRefState,
@@ -116,7 +117,9 @@ export function MissionList({
         )}
         {checkedCount > 0 ? (
           <>
-            <span className={styles.listBarText}>{checkedCount} sélectionnée(s)</span>
+            <span className={styles.listBarText}>
+              {plural(checkedCount, 'sélectionnée', 'sélectionnées')}
+            </span>
             {/* `aria-disabled` : le bouton garde le focus pendant la validation. */}
             <Button
               variant="primary"

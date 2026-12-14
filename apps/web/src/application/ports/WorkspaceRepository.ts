@@ -1,7 +1,7 @@
 import type {
   AuthoredEntryKind,
   EntryPage,
-  OpenQuestion,
+  OpenQuestionList,
   WorkspaceDetail,
   WorkspaceEntry,
   WorkspaceList,
@@ -54,9 +54,9 @@ export interface WorkspaceRepository {
   postEntry(slug: string, entry: NewEntryCommand): Promise<WorkspaceEntry>
   /**
    * Questions sans réponse des workspaces ouverts dont l'utilisateur est membre, la plus ancienne
-   * d'abord (accueil « À traiter »).
+   * d'abord (accueil « À traiter ») : `OPEN_QUESTION_LIMIT` au plus, et le total.
    */
-  openQuestions(): Promise<readonly OpenQuestion[]>
+  openQuestions(): Promise<OpenQuestionList>
   /** Libération forcée par un humain : une entrée système prévient la session détentrice. */
   forceReleaseClaim(slug: string, claimId: string): Promise<void>
 }

@@ -4964,8 +4964,10 @@ export interface components {
             description: string;
         };
         OpenQuestionList: {
-            /** @description Questions sans réponse des workspaces ouverts dont l’utilisateur est membre, la plus ancienne d’abord. */
+            /** @description Questions sans réponse des workspaces ouverts dont l’utilisateur est membre, la plus ancienne d’abord (50 au plus). */
             items: components["schemas"]["OpenQuestion"][];
+            /** @description Nombre de questions ouvertes, au-delà de la limite comprises. */
+            total: number;
         };
         OpenQuestion: {
             workspace: {

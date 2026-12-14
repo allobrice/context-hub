@@ -60,7 +60,7 @@ export function SectionError({
 }) {
   return (
     <InboxSection title={title}>
-      <LoadErrorState error={error} title={`« ${title} » n’a pas pu être chargé`} onRetry={onRetry}>
+      <LoadErrorState error={error} title={`Impossible de charger « ${title} »`} onRetry={onRetry}>
         Le reste de la page reste utilisable.
       </LoadErrorState>
     </InboxSection>

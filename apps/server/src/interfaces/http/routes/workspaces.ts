@@ -291,7 +291,7 @@ export function registerWorkspaceRoutes(
   workspaces: WorkspaceService,
 ): void {
   app.openapi(openQuestionsRoute, async (c) =>
-    c.json({ items: await workspaces.openQuestions(c.var.viewer) }, 200),
+    c.json(await workspaces.openQuestions(c.var.viewer), 200),
   )
 
   app.openapi(listRoute, async (c) =>

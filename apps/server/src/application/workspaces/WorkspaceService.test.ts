@@ -8,7 +8,7 @@ import {
   WorkspaceNotFoundError,
   WorkspaceRuleError,
 } from '@mnemo/domain/shared/errors.ts'
-import { DIGEST_BUDGET_TOKENS } from '@mnemo/domain/workspaces/types.ts'
+import { DIGEST_BUDGET_TOKENS, OPEN_QUESTION_LIMIT } from '@mnemo/domain/workspaces/types.ts'
 import { estimateTokens } from '@mnemo/domain/context/tokens.ts'
 
 import { createTestApp, type TestApp } from '../../test/testApp.ts'
@@ -514,24 +514,40 @@ describe('questions ouvertes et réponses (SPEC-UX §3)', () => {
     expect(detail.openQuestions).toEqual([])
     expect(detail.resolvedQuestionCount).toBe(6)
     const open = await service().openQuestions(BRICE)
-    expect(open.map(({ entry }) => entry.workspaceId)).not.toContain(detail.workspace.id)
+    expect(open.items.map(({ entry }) => entry.workspaceId)).not.toContain(detail.workspace.id)
     const delta = await service().delta(BRICE, SLUG, entry.seq, 4_000)
     expect(delta.text).toContain(`Entrée #${entry.seq} (décision, réponse à #46)`)
   })
 
   it('accueil : questions des workspaces ouverts dont je suis membre, la plus ancienne d’abord', async () => {
     const open = await service().openQuestions(CAMILLE)
-    expect(open.map(({ workspace, entry }) => [workspace.slug, entry.seq])).toEqual([
+    expect(open.items.map(({ workspace, entry }) => [workspace.slug, entry.seq])).toEqual([
       ['migration-auth', 46],
     ])
     const mine = await service().openQuestions(BRICE)
-    expect(mine.map(({ workspace, entry }) => [workspace.slug, entry.seq])).toEqual([
+    expect(mine.total).toBe(2)
+    expect(mine.items.map(({ workspace, entry }) => [workspace.slug, entry.seq])).toEqual([
       ['avis-clients', 25],
       ['migration-auth', 46],
     ])
     await service().close(BRICE, SLUG)
     const afterClose = await service().openQuestions(BRICE)
-    expect(afterClose.map(({ workspace }) => workspace.slug)).toEqual(['avis-clients'])
+    expect(afterClose.items.map(({ workspace }) => workspace.slug)).toEqual(['avis-clients'])
+  })
+
+  it('accueil : au plus OPEN_QUESTION_LIMIT questions, avec le total exact', async () => {
+    for (let index = 0; index < OPEN_QUESTION_LIMIT; index++) {
+      await service().postEntry(BRICE, SLUG, {
+        ...reply(46, 'question'),
+        replyTo: null,
+        body: `Question ${String(index)} ?`,
+      })
+    }
+    const { items, total } = await service().openQuestions(BRICE)
+    expect(total).toBe(OPEN_QUESTION_LIMIT + 2)
+    expect(items).toHaveLength(OPEN_QUESTION_LIMIT)
+    // Les plus anciennes d'abord : #25 et #46 restent servies.
+    expect(items.slice(0, 2).map(({ entry }) => entry.seq)).toEqual([25, 46])
   })
 
   it('le résumé d’une session cite les questions ouvertes', async () => {
