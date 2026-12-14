@@ -324,7 +324,8 @@ export function describeServicesContract(
       })
 
       it('openQuestions : sans réponse, workspaces ouverts du lecteur, la plus ancienne d’abord', async () => {
-        const open = await services.workspaces.openQuestions()
+        const { items: open, total } = await services.workspaces.openQuestions()
+        expect(total).toBe(2)
         expect(open.map(({ workspace, entry }) => [workspace.slug, entry.seq])).toEqual([
           ['avis-clients', 25],
           ['migration-auth', 46],
@@ -477,7 +478,7 @@ export function describeServicesContract(
         const detail = await services.workspaces.get(SLUG)
         expect(detail.openQuestions).toEqual([])
         expect(detail.resolvedQuestionCount).toBe(6)
-        const open = await services.workspaces.openQuestions()
+        const { items: open } = await services.workspaces.openQuestions()
         expect(open.map(({ workspace }) => workspace.slug)).toEqual(['avis-clients'])
       })
 

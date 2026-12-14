@@ -580,12 +580,13 @@ describe('Missions : temps réel', () => {
     const services = createTestServices()
     renderApp('/missions', { services })
     await rows()
-    expect(screen.getByRole('status')).toHaveTextContent('En direct')
+    // Deux régions `status` : l'indicateur et l'annonce de copie de la commande `/mnemo:next`.
+    expect(screen.getByText('En direct')).toHaveAttribute('role', 'status')
 
     act(() => {
       services.live.setConnected(false)
     })
-    expect(screen.getByRole('status')).toHaveTextContent('Temps réel interrompu')
+    expect(screen.getByText('Temps réel interrompu')).toHaveAttribute('role', 'status')
   })
 
   it('une dépendante débloquée par la fin de son dernier prérequis est surlignée', async () => {
@@ -714,7 +715,7 @@ describe('Missions : validation', () => {
         screen.getByRole('checkbox', { name: new RegExp(`Sélectionner : ${escape(title)}`) }),
       )
     }
-    expect(screen.getByText('3 sélectionnée(s)')).toBeVisible()
+    expect(screen.getByText('3 sélectionnées')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Valider la sélection' }))
 
     expect(
@@ -729,14 +730,14 @@ describe('Missions : validation', () => {
       expect(rowButton(SECOND_OFFLINE)).toHaveAttribute('aria-current', 'true')
     })
     expect(screen.getByRole('checkbox', { name: `Sélectionner : ${SECOND_OFFLINE}` })).toBeChecked()
-    expect(screen.getByText('1 sélectionnée(s)')).toBeVisible()
+    expect(screen.getByText('1 sélectionnée')).toBeVisible()
   })
 
   it('« Tout sélectionner » coche toutes les missions à valider', async () => {
     renderApp('/missions')
     await rows()
     await userEvent.click(screen.getByRole('checkbox', { name: 'Tout sélectionner' }))
-    expect(screen.getByText('11 sélectionnée(s)')).toBeVisible()
+    expect(screen.getByText('11 sélectionnées')).toBeVisible()
     await userEvent.click(screen.getByRole('checkbox', { name: 'Tout sélectionner' }))
     expect(screen.getByText('Tri : priorité, puis ancienneté')).toBeVisible()
   })

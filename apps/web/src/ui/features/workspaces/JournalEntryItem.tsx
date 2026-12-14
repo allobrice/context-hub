@@ -42,6 +42,7 @@ export function JournalEntryItem({
 }) {
   const [expanded, setExpanded] = useState(false)
   const detailsId = useId()
+  const bodyId = useId()
   const { session, detail } = authorLines(entry.author)
   const blocked = isBlockedWrite(entry)
   const system = isSystemAuthor(entry.author)
@@ -65,6 +66,9 @@ export function JournalEntryItem({
       <div className={styles.entryMain}>
         <button
           type="button"
+          // Nom court (le corps peut atteindre ENTRY_MAX_LENGTH caractères) ; le texte en description.
+          aria-label={`#${String(entry.seq)} ${ENTRY_KIND_LABELS[entry.kind]}, ${session}`}
+          aria-describedby={bodyId}
           aria-expanded={expanded}
           aria-controls={expanded ? detailsId : undefined}
           className={cx(styles.entryToggle, !expanded && styles.entryClamped)}
@@ -72,19 +76,18 @@ export function JournalEntryItem({
             setExpanded((current) => !current)
           }}
         >
-          <span className={styles.visuallyHidden}>
-            #{entry.seq} {ENTRY_KIND_LABELS[entry.kind]}, {session} :{' '}
+          <span id={bodyId}>
+            {entry.replyTo !== null && (
+              <span className={styles.replyTo}>Réponse à #{entry.replyTo} · </span>
+            )}
+            {entry.body}
+            {entry.redactions > 0 && (
+              <span className={styles.redaction}>
+                {' '}
+                [{plural(entry.redactions, 'secret masqué', 'secrets masqués')} par le scan]
+              </span>
+            )}
           </span>
-          {entry.replyTo !== null && (
-            <span className={styles.replyTo}>Réponse à #{entry.replyTo} · </span>
-          )}
-          {entry.body}
-          {entry.redactions > 0 && (
-            <span className={styles.redaction}>
-              {' '}
-              [{plural(entry.redactions, 'secret masqué', 'secrets masqués')} par le scan]
-            </span>
-          )}
         </button>
         {entry.suspicious && (
           <Badge tone="warn" className={styles.suspicious}>

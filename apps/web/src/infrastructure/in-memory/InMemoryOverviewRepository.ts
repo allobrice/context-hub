@@ -79,7 +79,7 @@ export class InMemoryOverviewRepository implements OverviewRepository {
         missionTodoCount: missionCounts.todo,
         inbox: {
           toValidate: missionCounts.to_validate,
-          openQuestions: openQuestionsOf(questionWorkspaces).length,
+          openQuestions: openQuestionsOf(questionWorkspaces).total,
           myDrafts: myDraftsOf(contexts).length,
         },
       }

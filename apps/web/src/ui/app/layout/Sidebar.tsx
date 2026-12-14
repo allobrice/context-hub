@@ -83,15 +83,21 @@ export function Sidebar() {
           <Icon name="mission" />
           <span className={styles.label}>Missions</span>
           {overview && (
-            <span className={styles.count} title="Missions à traiter">
+            <span className={styles.count} title="Missions actives : à valider, prêtes ou en cours">
               {overview.missionTodoCount}
+              <span className="visually-hidden"> missions actives</span>
             </span>
           )}
         </NavLink>
         <NavLink to={paths.workspaces()} className={linkClassName}>
           <Icon name="workspace" />
           <span className={styles.label}>Workspaces</span>
-          {overview && <span className={styles.count}>{overview.openWorkspaceCount}</span>}
+          {overview && (
+            <span className={styles.count}>
+              {overview.openWorkspaceCount}
+              <span className="visually-hidden"> ouverts</span>
+            </span>
+          )}
         </NavLink>
         <Link
           to={paths.library}

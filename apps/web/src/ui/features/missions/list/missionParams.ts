@@ -91,7 +91,7 @@ export function writeMissionParams(
 // ── Onglets et mission sélectionnée (SPEC-UX §2) ────────────────────────────────
 
 /**
- * Onglets de la file, dans l'ordre affiché. `todo` (« À traiter ») n'a plus d'onglet : sans filtre
+ * Onglets de la file, dans l'ordre affiché. `todo` (missions actives) n'a plus d'onglet : sans filtre
  * dans l'URL, l'onglet est choisi d'après les compteurs (`resolveFilter`).
  */
 export const MISSION_TABS = [

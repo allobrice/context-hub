@@ -13,7 +13,7 @@ import { toMissionView } from '@mnemo/domain/missions/view.ts'
 import { actorName } from '../detail/missionDetailPresentation.ts'
 import {
   batchSegments,
-  batchValidationSummary,
+  batchValidationReport,
   closedPrerequisites,
   codeRefState,
   shortCommit,
@@ -246,13 +246,24 @@ describe('missionRowVersion : version d’une ligne de file pour la mise en évi
 
 describe('validation en lot (SPEC-UX §2)', () => {
   it('résume les validées, les conflits à revoir et les autres refus', () => {
-    expect(batchValidationSummary({ validated: 3, conflicts: 1, failed: 0 })).toBe(
-      '3 validées, 1 a changé depuis : à revoir',
-    )
-    expect(batchValidationSummary({ validated: 1, conflicts: 2, failed: 1 })).toBe(
-      '1 validée, 2 ont changé depuis : à revoir, 1 refusée',
-    )
-    expect(batchValidationSummary({ validated: 0, conflicts: 0, failed: 0 })).toBe('0 validée')
+    const refused = { slug: 'd', error: new Error('refus') }
+    expect(batchValidationReport({ validated: [1, 2, 3], conflicts: ['a'], failed: [] })).toEqual({
+      text: '3 validées, 1 a changé depuis : à revoir',
+      tone: 'warn',
+      toReview: ['a'],
+    })
+    expect(
+      batchValidationReport({ validated: [1], conflicts: ['b', 'c'], failed: [refused] }),
+    ).toEqual({
+      text: '1 validée, 2 ont changé depuis : à revoir, 1 refusée',
+      tone: 'warn',
+      toReview: ['b', 'c', 'd'],
+    })
+    expect(batchValidationReport({ validated: [1, 2], conflicts: [], failed: [] })).toEqual({
+      text: '2 validées',
+      tone: 'ok',
+      toReview: [],
+    })
   })
 
   it('seules les missions à valider se cochent', () => {

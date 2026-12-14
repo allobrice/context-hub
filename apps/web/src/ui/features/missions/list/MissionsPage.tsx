@@ -11,6 +11,7 @@ import type { MissionListQuery } from '../../../../application/ports/MissionRepo
 import { paths } from '../../../app/paths.ts'
 import { Button } from '../../../components/Button/Button.tsx'
 import { ButtonLink } from '../../../components/Button/ButtonLink.tsx'
+import { CopyField } from '../../../components/CopyField/CopyField.tsx'
 import { EmptyState } from '../../../components/EmptyState/EmptyState.tsx'
 import { LoadErrorState } from '../../../components/LoadErrorState/LoadErrorState.tsx'
 import { LiveStatusIndicator } from '../../../app/live/LiveStatusIndicator.tsx'
@@ -18,7 +19,7 @@ import { failureOf } from '../../../lib/errors.ts'
 import { useMediaQuery } from '../../../lib/useMediaQuery.ts'
 import { useRecentlyChanged } from '../../../lib/useRecentlyChanged.ts'
 import {
-  batchValidationSummary,
+  batchValidationReport,
   isCheckable,
   missionRowVersion,
 } from '../shared/missionPresentation.ts'
@@ -57,7 +58,7 @@ const NARROW_QUERY = '(max-width: 1099px)'
 const NOTHING_TO_VALIDATE = 'Plus rien à valider. Les sessions peuvent prendre les missions prêtes.'
 
 const NO_RESULT_MESSAGES: Readonly<Record<MissionQueueFilter, string>> = {
-  todo: 'Aucune mission à traiter pour ces filtres.',
+  todo: 'Aucune mission active pour ces filtres.',
   to_validate: NOTHING_TO_VALIDATE,
   ready: 'Aucune mission prête.',
   in_progress: 'Aucune mission en cours.',
@@ -232,24 +233,20 @@ export function MissionsPage() {
       .map(({ slug, updatedAt }) => ({ slug, updatedAt }))
     validateMany.mutate(targets, {
       onSuccess: (result) => {
-        const summary = batchValidationSummary({
-          validated: result.validated.length,
-          conflicts: result.conflicts.length,
-          failed: result.failed.length,
-        })
+        const { text, tone, toReview } = batchValidationReport(result)
         const titleOf = (slug: string) =>
           items.find((mission) => mission.slug === slug)?.title ?? slug
         setBatchReport({
-          text: summary,
-          tone: result.conflicts.length + result.failed.length === 0 ? 'ok' : 'warn',
+          text,
+          tone,
           failures: result.failed.map(
             ({ slug, error }) => `${titleOf(slug)} : ${failureOf(error) ?? 'refusée'}`,
           ),
         })
-        announce(summary)
+        announce(`${text}.`)
         // Les missions à revoir restent cochées ; la première en conflit est affichée.
-        setChecked(new Set([...result.conflicts, ...result.failed.map(({ slug }) => slug)]))
-        const review = result.conflicts[0] ?? result.failed[0]?.slug
+        setChecked(new Set(toReview))
+        const review = toReview[0]
         if (review !== undefined) {
           select(review)
           setFocusTarget(
@@ -410,9 +407,11 @@ export function MissionsPage() {
             seule session, traitée, puis archivée avec son résultat.
           </span>
         </div>
-        <code className={styles.snippet} title="Commande Claude Code">
-          {nextCommand(query.tags)}
-        </code>
+        <CopyField
+          value={nextCommand(query.tags)}
+          copyLabel="Copier la commande Claude Code"
+          className={styles.snippet}
+        />
         <LiveStatusIndicator />
         <Button variant="primary" icon="plus" onClick={openCreate}>
           Nouvelle mission

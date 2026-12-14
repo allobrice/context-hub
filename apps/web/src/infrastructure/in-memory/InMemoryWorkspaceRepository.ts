@@ -32,7 +32,7 @@ import {
   type EntryKind,
   type EntryPage,
   type LinkedContext,
-  type OpenQuestion,
+  type OpenQuestionList,
   type SystemSource,
   type WorkspaceDetail,
   type WorkspaceEntry,
@@ -248,7 +248,7 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
     })
   }
 
-  openQuestions(): Promise<readonly OpenQuestion[]> {
+  openQuestions(): Promise<OpenQuestionList> {
     return simulatePrimary(this.simulation, () => {
       // Accueil : la section Questions échoue seule, les autres restent utilisables.
       if (this.mode() === 'inbox-error-questions') throw storageBusyError()

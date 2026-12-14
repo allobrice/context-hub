@@ -48,10 +48,7 @@ describe('Workspace : détail (maquette 26)', () => {
     const redacted = within(list).getAllByRole('listitem')[6]
     expect(redacted).toHaveTextContent('[1 secret masqué par le scan]')
 
-    expect(screen.getByRole('button', { name: /^Échanges · \d+$/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    expect(screen.getByRole('radio', { name: /^Échanges · \d+$/ })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: /^Afficher le système \(\d+\)$/ })).toBeChecked()
     expect(
       screen.getByRole('button', { name: 'Charger les entrées précédentes (#1–#28)' }),
@@ -80,10 +77,11 @@ describe('Workspace : détail (maquette 26)', () => {
   it('filtre par type : Décisions ne montre que les décisions chargées', async () => {
     renderApp(URL)
     const list = await journal()
-    await userEvent.click(screen.getByRole('button', { name: /^Décisions/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^Décisions/ }))
     expect(seqs(list)).toEqual(['#47'])
     // Le texte complet et l'action se déplient au clic sur la ligne.
-    const toggle = within(list).getByRole('button', { name: /Le cookie de session/ })
+    const toggle = within(list).getByRole('button', { name: /^#47 Décision/ })
+    expect(toggle).toHaveAccessibleDescription(/Le cookie de session/)
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -703,10 +701,7 @@ describe('Workspace : questions ouvertes (refonte UX, maquette 04)', () => {
   it('« 3 questions résolues » : le journal ne montre que les questions résolues', async () => {
     renderApp(AVIS)
     await userEvent.click(await screen.findByRole('button', { name: '3 questions résolues' }))
-    expect(screen.getByRole('button', { name: 'Questions · 4' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    expect(screen.getByRole('radio', { name: 'Questions · 4' })).toBeChecked()
     // Première page : les 20 entrées les plus récentes (#3 est plus ancienne) ; #25 est ouverte.
     expect(seqs(await journal())).toEqual(['#18', '#11'])
     expect(screen.getByRole('heading', { level: 2, name: 'Journal' })).toHaveFocus()
@@ -728,10 +723,7 @@ describe('Workspace : journal compact (refonte UX)', () => {
     const { location } = renderApp('/workspaces/avis-clients')
     const list = await journal()
     expect(seqs(list)).toEqual(['#25', '#23', '#18', '#14', '#11'])
-    expect(screen.getByRole('button', { name: 'Échanges · 7' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    expect(screen.getByRole('radio', { name: 'Échanges · 7' })).toBeChecked()
     expect(screen.getByText(/20 entrées système masquées/)).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Afficher le système (20)' }))

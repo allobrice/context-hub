@@ -87,14 +87,14 @@ describe('À traiter (SPEC-UX §1, maquette 01)', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /^Missions à valider/ })).toHaveFocus()
     })
-    expect(await screen.findByText(/^« .+ » validée\.$/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Mission validée : .+\.$/)).toBeInTheDocument()
   })
 
   it('la dernière validation vide l’accueil : le focus va au titre de la page', async () => {
     const user = userEvent.setup()
     const services = createTestServices()
     // Ni question ni brouillon : valider les missions vide l'accueil.
-    services.workspaces.openQuestions = () => Promise.resolve([])
+    services.workspaces.openQuestions = () => Promise.resolve({ items: [], total: 0 })
     services.contexts.myDrafts = () => Promise.resolve([])
     renderApp('/', { services })
 
@@ -135,7 +135,7 @@ describe('À traiter (SPEC-UX §1, maquette 01)', () => {
   it('une section en erreur n’empêche pas les autres (?mock=inbox-error-questions)', async () => {
     renderApp('/', { mode: 'inbox-error-questions' })
     expect(
-      await screen.findByText('« Questions des sessions » n’a pas pu être chargé'),
+      await screen.findByText('Impossible de charger « Questions des sessions »'),
     ).toBeInTheDocument()
     expect(
       within(section('Questions des sessions')).getByRole('button', { name: 'Réessayer' }),

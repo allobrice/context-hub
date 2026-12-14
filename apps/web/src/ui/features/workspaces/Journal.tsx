@@ -13,6 +13,7 @@ import { useNow } from '../../hooks/useNow.ts'
 import { cx } from '../../lib/cx.ts'
 import { failureOf } from '../../lib/errors.ts'
 import { plural } from '../../lib/format.ts'
+import { rovingIndex } from '../../lib/rovingIndex.ts'
 import { JournalEntryItem } from './JournalEntryItem.tsx'
 import { olderRangeLabel } from './journal.ts'
 import { useLiveConnected } from '../../app/live/useLiveUpdates.ts'
@@ -24,6 +25,7 @@ import {
   JOURNAL_VIEWS,
   journalViewCount,
   type ComposerKind,
+  type JournalChip,
   type JournalView,
 } from './workspacePresentation.ts'
 import styles from './Workspace.module.scss'
@@ -52,6 +54,59 @@ interface JournalProps {
   onAnnounce: (text: string) => void
 }
 
+/** Puces du journal : choix exclusif (radiogroup), focus itinérant comme `Segmented`. */
+function JournalChips({
+  view,
+  detail,
+  onViewChange,
+}: Pick<JournalProps, 'view' | 'detail' | 'onViewChange'>) {
+  const buttons = useRef<(HTMLButtonElement | null)[]>([])
+  const checkedOf = (value: JournalChip) =>
+    view === value || (value === 'question' && view === 'resolved')
+
+  const choose = (index: number) => {
+    const chip = JOURNAL_VIEWS[index]
+    if (chip === undefined) return
+    onViewChange(chip.value)
+    buttons.current[index]?.focus()
+  }
+
+  return (
+    <div role="radiogroup" aria-label="Filtrer le journal" className={styles.chips}>
+      {JOURNAL_VIEWS.map(({ value, label }, index) => {
+        const checked = checkedOf(value)
+        return (
+          <button
+            key={value}
+            ref={(element) => {
+              buttons.current[index] = element
+            }}
+            type="button"
+            role="radio"
+            aria-checked={checked}
+            tabIndex={checked ? 0 : -1}
+            className={cx(styles.chip, checked && styles.chipOn)}
+            onClick={() => {
+              onViewChange(value)
+            }}
+            onKeyDown={(event) => {
+              const target = rovingIndex(event.key, index, JOURNAL_VIEWS.length, 'both')
+              if (target === null) return
+              event.preventDefault()
+              choose(target)
+            }}
+          >
+            {label}{' '}
+            <span className={styles.chipCount}>
+              · {journalViewCount(value, detail.entryCounts)}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 /**
  * Journal compact (SPEC-UX §3, maquette 04) : puces Échanges / Décisions / Questions, système masqué
  * par défaut (`?system=1`), composeur sur une ligne, une ligne par entrée, pagination.
@@ -76,6 +131,9 @@ export function Journal({
   const older = data ? olderRangeLabel(data) : null
   const headingId = useId()
   const systemId = useId()
+  const systemHintId = useId()
+  // Le système ne s'affiche que parmi les échanges ; la case reste focalisable et dit pourquoi.
+  const systemLocked = view !== 'exchanges'
   const systemCount = detail.entryCounts.system
   // Heures relatives (« il y a 40 s ») : un rendu du journal toutes les 30 s, pas à chaque polling.
   useNow(RELATIVE_TIME_REFRESH_MS)
@@ -99,27 +157,7 @@ export function Journal({
         <h2 id={headingId} ref={headingRef} tabIndex={-1} className={styles.sectionTitle}>
           Journal
         </h2>
-        <div role="group" aria-label="Filtrer le journal" className={styles.chips}>
-          {JOURNAL_VIEWS.map(({ value, label }) => {
-            const pressed = view === value || (value === 'question' && view === 'resolved')
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={pressed}
-                className={cx(styles.chip, pressed && styles.chipOn)}
-                onClick={() => {
-                  onViewChange(value)
-                }}
-              >
-                {label}{' '}
-                <span className={styles.chipCount}>
-                  · {journalViewCount(value, detail.entryCounts)}
-                </span>
-              </button>
-            )
-          })}
-        </div>
+        <JournalChips view={view} detail={detail} onViewChange={onViewChange} />
         {open ? (
           <JournalLiveIndicator slug={detail.workspace.slug} failed={journal.syncFailed} />
         ) : (
@@ -130,12 +168,18 @@ export function Journal({
             id={systemId}
             type="checkbox"
             checked={showSystem}
-            disabled={view !== 'exchanges'}
+            aria-disabled={systemLocked || undefined}
+            aria-describedby={systemLocked ? systemHintId : undefined}
             onChange={(event) => {
-              setShowSystem(event.target.checked)
+              if (!systemLocked) setShowSystem(event.target.checked)
             }}
           />
           <label htmlFor={systemId}>Afficher le système ({systemCount})</label>
+          {systemLocked && (
+            <span id={systemHintId} className="visually-hidden">
+              Disponible dans la vue Échanges.
+            </span>
+          )}
         </span>
       </div>
 
