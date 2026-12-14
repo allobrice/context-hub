@@ -12,6 +12,7 @@ import { defaultLabel, parseCommand, parseWorker, slugify } from './commands.mjs
 import { localRepoName, parseRemote } from './git.mjs'
 import { pathInside, realPath } from './paths.mjs'
 import {
+  activityHeartbeat,
   listMissions,
   missionCreateIdentity,
   missionReminder,
@@ -59,7 +60,7 @@ const WORKER_COMMAND = 'mnemo:worker'
  *   | { systemMessage: string }} HookOutput
  */
 
-/** @typedef {'SessionStart' | 'UserPromptSubmit' | 'UserPromptExpansion'} ContextEvent */
+/** @typedef {'SessionStart' | 'UserPromptSubmit' | 'UserPromptExpansion' | 'PostToolUse'} ContextEvent */
 
 /**
  * @typedef {object} Deps
@@ -394,7 +395,8 @@ function commandReport(event, text) {
 // ── Stop ────────────────────────────────────────────────────────────────────
 
 /**
- * Fin d'un tour : en mode ouvrier, si la mission tenue vient d'être close, le hook prend la suivante
+ * Fin d'un tour : la mission tenue est prolongée (hors mode ouvrier, sans rien dire ; une perte est
+ * laissée au prompt suivant). En mode ouvrier, si la mission tenue vient d'être close, le hook prend la suivante
  * du lot et bloque l'arrêt (`reason` : compte rendu de la prise, puis delta du workspace), pour que
  * le lot s'enchaîne sans attendre un prompt. Sinon `null` : la session s'arrête. `stop_hook_active`
  * n'y change rien : chaque blocage suit une NOUVELLE prise, et une mission tenue n'en déclenche
@@ -414,6 +416,21 @@ export async function onStop(input, deps) {
       `Compte rendu du hook mnemo à la fin du tour (mission suivante du lot) :\n${text}`,
     ),
   }
+}
+
+// ── PostToolUse ─────────────────────────────────────────────────────────────
+
+/**
+ * Après chaque appel d'outil (sous-agents compris) : prolonge la mission tenue, au plus une fois par
+ * `ACTIVITY_BEAT_INTERVAL_MS`, pour qu'un long tour autonome ne la perde pas. Ne parle au modèle que
+ * si la mission n'est plus tenue. Sans mission tenue : ni appel réseau, ni sortie.
+ * @param {HookInput} input
+ * @param {Deps} deps
+ * @returns {Promise<HookOutput | null>}
+ */
+export async function onPostToolUse(input, deps) {
+  const lost = await activityHeartbeat(input, deps)
+  return lost === null ? null : context('PostToolUse', lost)
 }
 
 // ── UserPromptExpansion ─────────────────────────────────────────────────────

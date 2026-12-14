@@ -10,7 +10,7 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { writeState, writeWorkerState } from '../scripts/lib/state.mjs'
+import { writeMissionState, writeState, writeWorkerState } from '../scripts/lib/state.mjs'
 
 const HOOK = join(import.meta.dirname, '../scripts/hook.mjs')
 const SESSION = 'cccc3333-0000-4000-8000-000000000003'
@@ -211,5 +211,39 @@ describe('hook.mjs (processus)', () => {
     })
     const withoutFetch = ['--import', 'data:text/javascript,delete globalThis.fetch']
     expect(await runHook('Stop', stop, {}, withoutFetch)).toEqual({ code: 0, stdout: '' })
+  })
+  it('PostToolUse : heartbeat de la mission tenue, sans sortie ; en panne, code 0 sans sortie', async () => {
+    const toolUse = JSON.stringify({
+      session_id: SESSION,
+      cwd: ROOT,
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Bash',
+    })
+    const url = await startServer()
+    const env = { MNEMO_URL: url, MNEMO_TOKEN: 'mnemo_test' }
+    expect(await runHook('PostToolUse', toolUse, env)).toEqual({ code: 0, stdout: '' })
+    expect(received).toEqual([])
+    const holdSince = (minutes: number): void => {
+      writeMissionState(dataDir, SESSION, {
+        version: 1,
+        slug: 'perf-lcp-carrousel',
+        token: 'chmr_secret-token',
+        label: 'web-2',
+        repo: 'allovoisins/front',
+        takenAt: new Date(Date.now() - minutes * 60_000).toISOString(),
+      })
+    }
+    holdSince(6)
+    expect(await runHook('PostToolUse', toolUse, env)).toEqual({ code: 0, stdout: '' })
+    expect(received.map((request) => request.path)).toEqual([
+      '/api/missions/perf-lcp-carrousel/heartbeat',
+    ])
+    // Heartbeat dû, mais `fetch` absent : le hook échoue en silence.
+    holdSince(6)
+    const withoutFetch = ['--import', 'data:text/javascript,delete globalThis.fetch']
+    expect(await runHook('PostToolUse', toolUse, env, withoutFetch)).toEqual({
+      code: 0,
+      stdout: '',
+    })
   })
 })

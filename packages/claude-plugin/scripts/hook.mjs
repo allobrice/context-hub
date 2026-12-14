@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * Point d'entrée des hooks du plugin mnemo : `node hook.mjs <SessionStart|UserPromptSubmit|UserPromptExpansion|PreToolUse|Stop>`.
+ * Point d'entrée des hooks du plugin mnemo : `node hook.mjs <SessionStart|UserPromptSubmit|UserPromptExpansion|PreToolUse|PostToolUse|Stop>`.
  * Lit l'entrée JSON sur stdin, écrit au plus un objet JSON sur stdout, et sort TOUJOURS en code 0 :
  * une panne du plugin ne doit jamais bloquer la session (sauf refus explicite en PreToolUse).
  */
@@ -12,6 +12,7 @@ import { readConfig } from './lib/config.mjs'
 import { systemGit } from './lib/git.mjs'
 import {
   isHookInput,
+  onPostToolUse,
   onPreToolUse,
   onSessionStart,
   onStop,
@@ -24,6 +25,7 @@ const HANDLERS = {
   UserPromptSubmit: onUserPromptSubmit,
   UserPromptExpansion: onUserPromptExpansion,
   PreToolUse: onPreToolUse,
+  PostToolUse: onPostToolUse,
   Stop: onStop,
 }
 
@@ -58,8 +60,9 @@ async function main() {
     // Configuration illisible : le mode de panne est relu tel quel dans l'environnement.
     const failMode =
       config?.failMode ?? (process.env.MNEMO_FAIL_MODE?.trim() === 'closed' ? 'closed' : 'open')
-    if (event === 'Stop') {
-      // Fin de tour : une panne du plugin laisse la session s'arrêter, sans message.
+    if (event === 'Stop' || event === 'PostToolUse') {
+      // Fin de tour, appel d'outil : une panne du plugin passe sans message (pas d'avertissement à
+      // chaque outil) ; le prompt suivant signale une réservation non prolongée.
       return
     }
     if (event === 'PreToolUse' && failMode === 'closed') {
