@@ -599,6 +599,12 @@ $line-height: 20px;
 }
 
 // « Publier comme modèle réutilisable » (prompt MCP, SPEC §8.5).
+.checkboxField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .checkbox {
   display: inline-flex;
   align-items: center;

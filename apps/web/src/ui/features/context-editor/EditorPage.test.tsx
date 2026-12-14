@@ -122,6 +122,25 @@ describe('Édition — scan et blocage de publication (maquette 12)', () => {
   })
 })
 
+describe('« Publier » bloqué (SPEC-UX §4.1)', () => {
+  it('au clic : dit ce qui manque et amène le focus au champ', async () => {
+    const user = userEvent.setup()
+    renderApp('/contexts/new')
+    const publish = await findPublish('Publier')
+    expect(publish).toHaveAttribute('aria-disabled', 'true')
+    await user.type(screen.getByRole('textbox', { name: 'Titre' }), 'Hydratation Pinia')
+    await user.click(publish)
+    const hint = await screen.findByRole('alert', { name: /Pas encore publiable/ })
+    expect(hint).toHaveTextContent(/note de version requise/)
+    expect(screen.getByRole('textbox', { name: /^Note de version/ })).toHaveFocus()
+
+    await user.type(screen.getByRole('textbox', { name: /^Note de version/ }), 'Première version')
+    await waitFor(() => {
+      expect(screen.queryByRole('alert', { name: /Pas encore publiable/ })).not.toBeInTheDocument()
+    })
+  })
+})
+
 describe('Création (maquette 14)', () => {
   it('génère l’identifiant, fait apparaître le repo en portée Projet, puis enregistre', async () => {
     const view = renderApp('/contexts/new')

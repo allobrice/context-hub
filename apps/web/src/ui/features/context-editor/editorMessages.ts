@@ -41,6 +41,38 @@ export function rejectionLabel(reason: DraftRejection): string {
   return REJECTION_LABELS[reason]
 }
 
+/** Champ que « Publier » met en avant quand il bloque (attribut `data-publish-field`). */
+export type PublishField = 'title' | 'slug' | 'description' | 'repo' | 'content' | 'versionNote'
+
+const PUBLISH_FIELDS: Readonly<Record<DraftRejection, PublishField | null>> = {
+  'title-empty': 'title',
+  'secret-in-metadata': 'title',
+  'slug-invalid': 'slug',
+  'slug-taken': 'slug',
+  'slug-frozen': 'slug',
+  'description-too-long': 'description',
+  'repo-required': 'repo',
+  'repo-forbidden': 'repo',
+  'personal-scope-forbidden': null,
+  'secret-detected': 'content',
+  'suspicious-prompt': 'content',
+  'version-note-empty': 'versionNote',
+}
+
+/** Premier champ à corriger, dans l'ordre du formulaire (null : rien à cibler). */
+export function firstPublishField(reasons: readonly DraftRejection[]): PublishField | null {
+  const order: readonly PublishField[] = [
+    'title',
+    'slug',
+    'description',
+    'repo',
+    'content',
+    'versionNote',
+  ]
+  const fields = new Set(reasons.map((reason) => PUBLISH_FIELDS[reason]))
+  return order.find((field) => fields.has(field)) ?? null
+}
+
 /** « titre requis · note de version requise » */
 export function describeRejections(reasons: readonly DraftRejection[]): string {
   return reasons.map(rejectionLabel).join(' · ')

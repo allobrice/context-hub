@@ -49,6 +49,8 @@ import {
   REMOTE_CHANGE,
   saveStatusLabel,
   SLUG_REJECTIONS,
+  firstPublishField,
+  type PublishField,
 } from './editorMessages.ts'
 import { MarkdownEditor } from './MarkdownEditor.tsx'
 import { MetadataFields } from './MetadataFields.tsx'
@@ -109,6 +111,8 @@ export function ContextEditor({
   const [conflict, setConflict] = useState<VersionConflictError | null>(null)
   const [beforeRebase, setBeforeRebase] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
+  // « Publier » cliqué alors qu'il bloque : la raison reste affichée tant qu'elle existe.
+  const [publishHintShown, setPublishHintShown] = useState(false)
   /** Findings du scan refait par le serveur lors d'un refus (422), pour le contenu alors envoyé. */
   const [serverScan, setServerScan] = useState<{
     readonly content: string
@@ -296,6 +300,10 @@ export function ContextEditor({
         onPublish={() => {
           submit(true)
         }}
+        onPublishBlocked={() => {
+          setPublishHintShown(true)
+          focusPublishField(firstPublishField(publishBlocked), ids.editor)
+        }}
       />
 
       <div className={styles.body}>
@@ -420,6 +428,14 @@ export function ContextEditor({
           </EditorAlert>
         )}
 
+        {publishHintShown && publishBlockedReason !== null && (
+          <EditorAlert tone="danger" icon="alertTriangle" title="Pas encore publiable">
+            {publishBlocked.length > 0
+              ? `Pour publier : ${describeRejections(publishBlocked)}.`
+              : publishBlockedReason}
+          </EditorAlert>
+        )}
+
         <MetadataFields
           state={state}
           dispatch={dispatch}
@@ -459,6 +475,7 @@ export function ContextEditor({
             </label>
             <TextInput
               id={ids.note}
+              data-publish-field="versionNote"
               value={values.versionNote}
               placeholder="Ce qui change pour les sessions qui lisent ce contexte"
               onChange={(event) => {
@@ -562,4 +579,14 @@ export function ContextEditor({
       </ConfirmDialog>
     </>
   )
+}
+
+/** Amène le focus au champ qui bloque la publication (le contenu : l'éditeur Markdown). */
+function focusPublishField(field: PublishField | null, editorId: string) {
+  if (field === null) return
+  const target =
+    field === 'content'
+      ? document.getElementById(editorId)
+      : document.querySelector<HTMLElement>(`[data-publish-field="${field}"]`)
+  target?.focus()
 }

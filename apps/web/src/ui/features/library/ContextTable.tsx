@@ -45,9 +45,7 @@ export function ContextTableColumns() {
   return (
     <colgroup>
       <col className={styles.colTitle} />
-      <col className={styles.colCollection} />
       <col className={styles.colTags} />
-      <col className={styles.colScope} />
       <col className={styles.colStatus} />
       <col className={styles.colVersion} />
       <col className={styles.colTokens} />
@@ -65,9 +63,7 @@ export function ContextTableHead({ sort }: { sort: LibrarySort }) {
         <th scope="col" aria-sort={title.aria}>
           Titre{title.arrow}
         </th>
-        <th scope="col">Collection</th>
         <th scope="col">Tags</th>
-        <th scope="col">Portée</th>
         <th scope="col">Statut</th>
         <th scope="col">
           <abbr title="Version">Ver.</abbr>
@@ -83,7 +79,10 @@ export function ContextTableHead({ sort }: { sort: LibrarySort }) {
   )
 }
 
-/** Tableau de la Bibliothèque (maquette 01) : vraie <table>, la ligne entière mène au Détail. */
+/**
+ * Tableau de la Bibliothèque (maquette 01) : vraie <table>, la ligne entière mène au Détail. Le titre
+ * prime (SPEC-UX §4.4) : sur 2 lignes, collection et portée en méta dessous.
+ */
 export function ContextTable({ contexts, collectionsById, sort, now, changed }: ContextTableProps) {
   return (
     <div className={styles.wrap}>
@@ -105,21 +104,22 @@ export function ContextTable({ contexts, collectionsById, sort, now, changed }: 
                     <Link to={paths.context(context.id)} className={styles.titleLink}>
                       {context.title}
                     </Link>
+                    <span className={styles.meta}>
+                      <span>{listing.collectionName}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{listing.scopeLabel}</span>
+                      {listing.scopeTarget !== '' && (
+                        <span className={styles.scopeTarget}>{listing.scopeTarget}</span>
+                      )}
+                    </span>
                     <span className={styles.description}>{context.description}</span>
                   </div>
                 </td>
-                <td className={styles.ellipsis}>{listing.collectionName}</td>
                 <td>
                   <div className={styles.tags} title={context.tags.join(', ')}>
                     {context.tags.map((tag) => (
                       <Tag key={tag} name={tag} />
                     ))}
-                  </div>
-                </td>
-                <td>
-                  <div className={styles.scope}>
-                    <span>{listing.scopeLabel}</span>
-                    <span className={styles.scopeTarget}>{listing.scopeTarget}</span>
                   </div>
                 </td>
                 <td>

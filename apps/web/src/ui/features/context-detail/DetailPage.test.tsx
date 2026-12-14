@@ -62,12 +62,14 @@ describe('Détail (maquette 08)', () => {
     expect(await navigator.clipboard.readText()).toBe('context://nuxt/conventions-nuxt-4@4')
   })
 
-  it('bascule la configuration CLI / .mcp.json, sans jeton en clair', async () => {
+  it('renvoie à la page Connexion MCP pour configurer Claude Code (SPEC-UX §4.3)', async () => {
     renderApp(NUXT)
     await findTitle()
-    expect(screen.getByText(/claude mcp add --transport http --scope user/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('radio', { name: '.mcp.json' }))
-    expect(screen.getByText(/"mcpServers"/)).toHaveTextContent('Bearer ${MNEMO_TOKEN}')
+    expect(screen.getByRole('link', { name: 'Configurer Claude Code' })).toHaveAttribute(
+      'href',
+      '/mcp',
+    )
+    expect(screen.queryByText(/claude mcp add/)).not.toBeInTheDocument()
   })
 
   it('affiche métadonnées et historique ; « Comparer… » est indisponible avec une explication', async () => {

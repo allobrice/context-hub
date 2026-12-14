@@ -1,7 +1,10 @@
+import { Link } from 'react-router'
+
 import type { ContextDetail } from '../../../application/ports/ContextRepository.ts'
 import type { ContextVersion } from '@mnemo/domain/context/types.ts'
 import { scopeTarget } from '@mnemo/domain/context/types.ts'
 import { mention, pinnedUri, resourceUri } from '@mnemo/domain/context/uri.ts'
+import { paths } from '../../app/paths.ts'
 import { Badge } from '../../components/Badge/Badge.tsx'
 import { Button } from '../../components/Button/Button.tsx'
 import { CopyField } from '../../components/CopyField/CopyField.tsx'
@@ -15,10 +18,12 @@ import {
   formatShortDateTime,
 } from '../../lib/format.ts'
 import { SCOPE_LABELS } from '../../lib/labels.ts'
-import { McpConfigBlock } from '../mcp/McpConfigBlock.tsx'
 import styles from './Detail.module.scss'
 
-/** « Utiliser dans Claude Code » : mention, URI, URI figée et configuration du serveur. */
+/**
+ * « Utiliser dans Claude Code » : mention, URI et URI figée. La configuration du serveur est sur la
+ * page Connexion MCP (SPEC-UX §4.3), liée ici.
+ */
 export function UsePanel({ detail }: { detail: ContextDetail }) {
   const { context } = detail
   const published = context.publishedVersion
@@ -53,7 +58,9 @@ export function UsePanel({ detail }: { detail: ContextDetail }) {
           </p>
         )}
       </div>
-      <McpConfigBlock />
+      <Link to={paths.mcp} className={styles.configLink}>
+        Configurer Claude Code
+      </Link>
       <p className={styles.note}>
         <Icon name="shield" />
         <span>

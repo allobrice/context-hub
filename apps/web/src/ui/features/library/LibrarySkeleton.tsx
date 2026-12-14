@@ -35,17 +35,12 @@ export function LibrarySkeleton({ view, sort }: { view: LibraryView; sort: Libra
               <td>
                 <div className={styles.titleCell}>
                   <Skeleton width={width} height={12} />
+                  <Skeleton width="40%" height={10} />
                   <Skeleton width="70%" height={10} />
                 </div>
               </td>
               <td>
-                <Skeleton width={90} height={12} />
-              </td>
-              <td>
                 <Skeleton width={120} height={16} />
-              </td>
-              <td>
-                <Skeleton width={70} height={12} />
               </td>
               <td>
                 <Skeleton width={64} height={18} />

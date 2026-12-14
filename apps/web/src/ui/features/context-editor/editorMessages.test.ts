@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { describeRejections, saveStatusLabel, type SaveStatusInput } from './editorMessages.ts'
+import {
+  describeRejections,
+  firstPublishField,
+  saveStatusLabel,
+  type SaveStatusInput,
+} from './editorMessages.ts'
 
 const base: SaveStatusInput = {
   pending: false,
@@ -31,5 +36,14 @@ describe('describeRejections', () => {
     expect(describeRejections(['title-empty', 'repo-required'])).toBe(
       'titre requis · repo requis pour la portée Projet',
     )
+  })
+})
+
+describe('firstPublishField', () => {
+  it('cible le premier champ à corriger, dans l’ordre du formulaire', () => {
+    expect(firstPublishField(['version-note-empty', 'title-empty'])).toBe('title')
+    expect(firstPublishField(['secret-detected', 'version-note-empty'])).toBe('content')
+    expect(firstPublishField(['personal-scope-forbidden'])).toBeNull()
+    expect(firstPublishField([])).toBeNull()
   })
 })

@@ -18,6 +18,8 @@ export interface EditorHeaderProps {
   publishBlockedReason: string | null
   onSave: () => void
   onPublish: () => void
+  /** « Publier » cliqué alors qu'il bloque : montrer ce qui manque et y amener le focus. */
+  onPublishBlocked: () => void
 }
 
 /** En-tête de l'Éditeur (maquettes 12–15) : fil d'Ariane, statut d'enregistrement, actions. */
@@ -30,6 +32,7 @@ export function EditorHeader({
   publishBlockedReason,
   onSave,
   onPublish,
+  onPublishBlocked,
 }: EditorHeaderProps) {
   const heading = contextTitle === null ? 'Nouveau contexte' : 'Modifier le contexte'
   const publishBlocked = publishBlockedReason !== null
@@ -69,7 +72,9 @@ export function EditorHeader({
             aria-disabled={publishBlocked || saving}
             {...trigger}
             onClick={() => {
-              if (!publishBlocked && !saving) onPublish()
+              if (saving) return
+              if (publishBlocked) onPublishBlocked()
+              else onPublish()
             }}
           >
             {draftNumber === null ? 'Publier' : `Publier la v${draftNumber}`}
