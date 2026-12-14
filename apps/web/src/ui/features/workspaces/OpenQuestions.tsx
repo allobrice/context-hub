@@ -152,7 +152,9 @@ function AnswerForm({
   const [answers, setAnswers] = useState<readonly string[]>(() =>
     points.length > 0 ? points.map(() => '') : [''],
   )
-  const [missing, setMissing] = useState(false)
+  // Publication refusée avant envoi : réponse vide, ou réponses assemblées trop longues (chaque
+  // champ est borné, mais `formatPointAnswers` les concatène).
+  const [problem, setProblem] = useState<'missing' | 'too-long' | null>(null)
   const [confirmResolve, setConfirmResolve] = useState(false)
   const fields = useRef<(HTMLInputElement | null)[]>([])
   const firstField = useRef<HTMLElement | null>(null)
@@ -168,7 +170,7 @@ function AnswerForm({
 
   const setAnswer = (index: number, value: string) => {
     setAnswers((current) => current.map((answer, i) => (i === index ? value : answer)))
-    setMissing(false)
+    setProblem(null)
   }
 
   const body =
@@ -186,8 +188,8 @@ function AnswerForm({
           ? null
           : { kind: 'decision' as const, body, replyTo: seq }
         : { kind: 'note' as const, body: RESOLVED_WITHOUT_ANSWER, replyTo: seq }
-    if (entry === null) {
-      setMissing(true)
+    if (entry === null || entry.body.length > ENTRY_MAX_LENGTH) {
+      setProblem(entry === null ? 'missing' : 'too-long')
       firstField.current?.focus()
       return
     }
@@ -201,7 +203,7 @@ function AnswerForm({
   }
 
   const describedBy = (pointId: string | null) =>
-    [pointId, missing ? errorId : null, hintId].filter((id) => id !== null).join(' ')
+    [pointId, problem === null ? null : errorId, hintId].filter((id) => id !== null).join(' ')
   return (
     <form
       aria-label={`Répondre à la question #${seq}`}
@@ -275,11 +277,13 @@ function AnswerForm({
           />
         </div>
       )}
-      {missing && (
+      {problem !== null && (
         <p id={errorId} role="alert" className={styles.inlineError}>
-          {points.length > 0
-            ? 'Répondez à au moins un point avant de publier.'
-            : 'Écrivez une réponse avant de publier.'}
+          {problem === 'too-long'
+            ? `Réponse trop longue : ${String(body?.length ?? 0)} caractères, ${String(ENTRY_MAX_LENGTH)} au plus. Raccourcissez un point.`
+            : points.length > 0
+              ? 'Répondez à au moins un point avant de publier.'
+              : 'Écrivez une réponse avant de publier.'}
         </p>
       )}
       {post.isError && !confirmResolve && (

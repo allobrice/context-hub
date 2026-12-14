@@ -57,18 +57,25 @@ function WorkspaceView({ detail }: { detail: WorkspaceDetail }) {
     focusClosedBanner.current = false
     banner.focus()
   }, [closing, open])
-  // Question répondue : le focus passe à la suivante (ou au journal) une fois le détail relu.
+  // Question répondue : le focus passe à la suivante (ou au journal) une fois le détail relu. Le
+  // détail relu peut arriver avant la fin de la publication (polling, événement en direct) : la
+  // réponse vérifie alors elle-même, sans laisser `answered` armé pour une question future.
   const answered = useRef<number | null>(null)
   const openKey = detail.openQuestions.map((question) => question.seq).join(',')
-
-  useEffect(() => {
-    const seq = answered.current
-    const remaining = openKey === '' ? [] : openKey.split(',')
-    if (seq === null || remaining.includes(String(seq))) return
-    answered.current = null
+  const currentOpenKey = useRef(openKey)
+  const focusAfterAnswer = (seq: number, key: string): boolean => {
+    const remaining = key === '' ? [] : key.split(',')
+    if (remaining.includes(String(seq))) return false
     const next = remaining[0]
     const target = next === undefined ? null : document.getElementById(questionAnchor(Number(next)))
     ;(target ?? journalHeading.current)?.focus()
+    return true
+  }
+
+  useEffect(() => {
+    currentOpenKey.current = openKey
+    const seq = answered.current
+    if (seq !== null && focusAfterAnswer(seq, openKey)) answered.current = null
   }, [openKey])
 
   // Arrivée par un lien `#question-<seq>` (accueil « À traiter ») : focus sur la question.
@@ -115,7 +122,7 @@ function WorkspaceView({ detail }: { detail: WorkspaceDetail }) {
             resolvedCount={detail.resolvedQuestionCount}
             answerable={open}
             onAnswered={(seq, kind) => {
-              answered.current = seq
+              answered.current = focusAfterAnswer(seq, currentOpenKey.current) ? null : seq
               setAnnouncement(
                 kind === 'decision'
                   ? `Réponse à la question #${seq} publiée comme décision.`

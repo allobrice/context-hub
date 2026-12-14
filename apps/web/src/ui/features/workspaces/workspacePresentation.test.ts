@@ -109,9 +109,12 @@ describe('journal compact et questions (refonte UX, maquette 04)', () => {
 
   it('Questions résolues : les questions qui ne sont plus ouvertes', () => {
     const question = { ...at('question'), seq: 25 }
-    expect(isInJournalView(question, 'resolved', false, new Set([25]))).toBe(false)
-    expect(isInJournalView(question, 'resolved', false, new Set([3]))).toBe(true)
-    expect(isInJournalView(at('decision'), 'resolved', false, new Set())).toBe(false)
+    const known = (open: number[], knownSeq = 30) => ({ open: new Set(open), knownSeq })
+    expect(isInJournalView(question, 'resolved', false, known([25]))).toBe(false)
+    expect(isInJournalView(question, 'resolved', false, known([3]))).toBe(true)
+    expect(isInJournalView(at('decision'), 'resolved', false, known([]))).toBe(false)
+    // Plus récente que le détail (reçue en direct) : pas encore « résolue ».
+    expect(isInJournalView(question, 'resolved', false, known([3], 24))).toBe(false)
   })
 
   it('compteurs des puces : Échanges exclut le système', () => {

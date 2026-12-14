@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { AUTH_BATCH_ID, LCP_PROMPT } from '@mnemo/domain/fixtures/missions.ts'
+import { ENTRY_MAX_LENGTH } from '@mnemo/domain/workspaces/types.ts'
 
 import { completeAsSession, finishAsSession, takeAsSession } from '../../../test/missionSession.ts'
 import { createTestServices, renderApp } from '../../../test/renderApp.tsx'
@@ -631,6 +632,33 @@ describe('Workspace : questions ouvertes (refonte UX, maquette 04)', () => {
     expect(within(await journal()).getByText(/Réponse à #25/)).toBeInTheDocument()
   })
 
+  it('détail relu avant la fin de la publication : le focus va quand même au journal', async () => {
+    const services = createTestServices()
+    const original = services.workspaces.postEntry.bind(services.workspaces)
+    // La réponse est écrite, l'événement en direct relit le détail, puis seulement la publication
+    // se termine : la question a déjà disparu quand `onAnswered` est appelé.
+    services.workspaces.postEntry = async (slug, entry) => {
+      const created = await original(slug, entry)
+      act(() => {
+        services.live.emit({ kind: 'changed', domains: ['questions'] })
+      })
+      await waitFor(() => {
+        expect(screen.queryByRole('region', { name: 'Questions ouvertes' })).not.toBeInTheDocument()
+      })
+      return created
+    }
+    renderApp(AVIS, { services })
+    const card = await question25()
+    await userEvent.type(
+      within(card).getByRole('textbox', { name: 'Réponse au point 1' }),
+      'Un 401',
+    )
+    await userEvent.click(within(card).getByRole('button', { name: 'Publier comme Décision' }))
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 2, name: 'Journal' })).toHaveFocus()
+    })
+  })
+
   it('Entrée dans un point passe au suivant, sans publier', async () => {
     const services = createTestServices()
     const post = vi.spyOn(services.workspaces, 'postEntry')
@@ -654,6 +682,25 @@ describe('Workspace : questions ouvertes (refonte UX, maquette 04)', () => {
     expect(within(card).getByRole('alert')).toHaveTextContent(
       'Répondez à au moins un point avant de publier.',
     )
+    expect(within(card).getByRole('textbox', { name: 'Réponse au point 1' })).toHaveFocus()
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('réponses assemblées trop longues : refusé avant envoi, le premier champ reprend le focus', async () => {
+    const services = createTestServices()
+    const post = vi.spyOn(services.workspaces, 'postEntry')
+    renderApp(AVIS, { services })
+    const card = await question25()
+    // Chaque champ est borné à ENTRY_MAX_LENGTH ; deux champs pleins dépassent la limite une fois
+    // assemblés.
+    for (const n of [1, 2]) {
+      await userEvent.click(
+        within(card).getByRole('textbox', { name: `Réponse au point ${String(n)}` }),
+      )
+      await userEvent.paste('x'.repeat(ENTRY_MAX_LENGTH))
+    }
+    await userEvent.click(within(card).getByRole('button', { name: 'Publier comme Décision' }))
+    expect(within(card).getByRole('alert')).toHaveTextContent(/^Réponse trop longue/)
     expect(within(card).getByRole('textbox', { name: 'Réponse au point 1' })).toHaveFocus()
     expect(post).not.toHaveBeenCalled()
   })

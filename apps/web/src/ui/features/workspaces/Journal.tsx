@@ -127,7 +127,12 @@ export function Journal({
   const data = journal.journal.data
   const openSeqs = new Set(detail.openQuestions.map((question) => question.seq))
   const entries =
-    data?.entries.filter((entry) => isInJournalView(entry, view, showSystem, openSeqs)) ?? []
+    data?.entries.filter((entry) =>
+      isInJournalView(entry, view, showSystem, {
+        open: openSeqs,
+        knownSeq: detail.entryCount,
+      }),
+    ) ?? []
   const older = data ? olderRangeLabel(data) : null
   const headingId = useId()
   const systemId = useId()
