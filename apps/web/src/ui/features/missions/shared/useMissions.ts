@@ -5,6 +5,7 @@ import type { MissionDetail } from '@mnemo/domain/missions/types.ts'
 
 import {
   validateMissions,
+  type BatchValidationResult,
   type MissionToValidate,
 } from '../../../../application/missions/validateMissions.ts'
 import type {
@@ -122,13 +123,15 @@ export function usePrefetchMission(slug: string | null) {
  * l'écriture est mis en cache tel quel, sans être redemandé. Les AUTRES détails sont invalidés : un
  * détail porte l'état de ses prérequis (`dependsOn`, `waiting`), qu'une transition d'une autre
  * mission change (rouvrir ou abandonner un prérequis remet sa dépendante en attente). Seuls les
- * détails affichés sont relus tout de suite, les autres au prochain montage.
+ * détails affichés sont relus tout de suite, les autres au prochain montage. `fresh` : détails déjà
+ * à jour (mis en cache pendant une validation en lot), à ne pas relire non plus.
  */
 function useInvalidateMissions() {
   const queryClient = useQueryClient()
-  return (detail?: MissionDetail) => {
-    const written = detail?.mission.slug
+  return (detail?: MissionDetail, fresh: readonly string[] = []) => {
+    const kept = new Set(fresh)
     if (detail !== undefined) {
+      kept.add(detail.mission.slug)
       queryClient.setQueryData(missionKeys.detail(detail.mission.slug), detail)
     }
     return Promise.all([
@@ -136,7 +139,10 @@ function useInvalidateMissions() {
       queryClient.invalidateQueries({ queryKey: missionKeys.batches }),
       queryClient.invalidateQueries({
         queryKey: missionKeys.details,
-        predicate: (query) => query.queryKey[2] !== written,
+        predicate: (query) => {
+          const slug = query.queryKey[2]
+          return typeof slug !== 'string' || !kept.has(slug)
+        },
       }),
       queryClient.invalidateQueries({ queryKey: queryKeys.overview }),
     ])
@@ -218,7 +224,8 @@ export function useValidateMissions() {
       validateMissions(missions, items, (detail) => {
         queryClient.setQueryData(missionKeys.detail(detail.mission.slug), detail)
       }),
-    onSettled: () => invalidate(),
+    onSettled: (result) =>
+      invalidate(undefined, result === undefined ? [] : freshAfterBatch(result)),
   })
 }
 
@@ -244,4 +251,15 @@ export function usePurgeBatch(batchId: string, onPurged: () => void) {
       ])
     },
   })
+}
+
+/**
+ * Détails mis en cache pendant un lot qui sont encore à jour à la fin : ceux dont aucun prérequis
+ * n'a été validé dans le même lot (un prérequis validé après eux changerait leur `dependsOn`).
+ */
+export function freshAfterBatch(result: BatchValidationResult): string[] {
+  const validated = new Set(result.validated.map((detail) => detail.mission.slug))
+  return result.validated
+    .filter((detail) => !detail.mission.dependsOn.some(({ slug }) => validated.has(slug)))
+    .map((detail) => detail.mission.slug)
 }

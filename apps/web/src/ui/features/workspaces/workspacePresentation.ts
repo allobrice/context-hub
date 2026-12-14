@@ -66,14 +66,24 @@ export function journalViewCount(view: JournalChip, counts: Readonly<Record<Entr
 /**
  * Entrée visible dans une vue. Le système n'apparaît que sous « Échanges » et sur demande ; une
  * écriture bloquée par le hook reste toujours visible sous « Échanges » (alerte critique).
+ * « Résolues » : questions que le détail connaît (`seq` ≤ `knownSeq`, son nombre d'entrées : les
+ * `seq` n'ont pas de trou) et ne compte pas parmi les ouvertes. Une question reçue en direct, plus
+ * récente que le détail, n'y apparaît pas avant la relecture de celui-ci.
  */
 export function isInJournalView(
   entry: WorkspaceEntry,
   view: JournalView,
   showSystem: boolean,
-  openQuestionSeqs: ReadonlySet<number> = new Set(),
+  questions: { readonly open: ReadonlySet<number>; readonly knownSeq: number } = {
+    open: new Set(),
+    knownSeq: Number.POSITIVE_INFINITY,
+  },
 ): boolean {
-  if (view === 'resolved') return entry.kind === 'question' && !openQuestionSeqs.has(entry.seq)
+  if (view === 'resolved') {
+    return (
+      entry.kind === 'question' && entry.seq <= questions.knownSeq && !questions.open.has(entry.seq)
+    )
+  }
   if (view !== 'exchanges') return entry.kind === view
   if (entry.kind !== 'system') return true
   return showSystem || isBlockedWrite(entry)
