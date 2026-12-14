@@ -43,9 +43,9 @@ interface MissionsToValidateProps {
   readonly onFocusLost: () => void
 }
 
-/** Où rendre le focus après une validation (objet neuf à chaque validation). */
+/** Demande de focus sur le titre de la section après une validation (objet neuf à chaque fois). */
 interface Refocus {
-  readonly target: 'heading' | 'page'
+  readonly target: 'heading'
 }
 
 export function MissionsToValidate({ onAnnounce, onFocusLost }: MissionsToValidateProps) {
@@ -67,8 +67,7 @@ export function MissionsToValidate({ onAnnounce, onFocusLost }: MissionsToValida
     if (refocus === null || confirmBatch || handledRefocus.current === refocus) return
     handledRefocus.current = refocus
     const timer = window.setTimeout(() => {
-      const heading = headingRef.current
-      if (refocus.target === 'heading' && heading !== null) heading.focus()
+      if (headingRef.current !== null) headingRef.current.focus()
       else onFocusLost()
     }, 0)
     return () => {
@@ -120,7 +119,13 @@ export function MissionsToValidate({ onAnnounce, onFocusLost }: MissionsToValida
         const single = missions.length === 1 && validated.length === 1 ? missions[0] : undefined
         onAnnounce(single === undefined ? `${text}.` : `« ${single.title} » validée.`)
         setConfirmBatch(false)
-        setRefocus({ target: validated.length >= all.length ? 'page' : 'heading' })
+        if (validated.length >= all.length) {
+          // La section va disparaître, peut-être avec tout l'accueil (état vide) : son effet ne
+          // tournerait pas. Le focus va au titre de la page, après la fermeture éventuelle du dialog.
+          window.setTimeout(onFocusLost, 0)
+        } else {
+          setRefocus({ target: 'heading' })
+        }
       })
       .catch((error: unknown) => {
         const text = `Validation interrompue : ${failureOf(error) ?? 'erreur inconnue'}`

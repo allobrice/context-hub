@@ -40,7 +40,8 @@ src/
     app/           # router (lazy), providers, layout, live/ (liveInvalidation, useLiveUpdates, LiveUpdatesBridge)
     components/    # composants génériques
     lib/           # utilitaires d'UI (rovingIndex, useRecentlyChanged…)
-    features/      # library/ context-detail/ context-editor/ taxonomy/ mcp/ workspaces/
+    features/      # inbox/ (À traiter) library/ context-detail/ context-editor/ taxonomy/ mcp/ workspaces/
+                   # missions/ login/
     styles/        # tokens, thèmes, mixins, reset
   test/            # setup Vitest, helpers de rendu
 tests/architecture # garde-fous : couches, dépendances du paquet, couleurs en dur, types OpenAPI à jour
@@ -63,6 +64,7 @@ Les fichiers `*.test.ts(x)` peuvent importer `src/test/` ; seul `src/test/` asse
 - Le repository in-memory joue le rôle du serveur : il revalide le brouillon (`draftRejections`) et rescanne le contenu à la publication (`publishRejections`) ; l'UI n'est jamais seule juge.
 - Missions : `InMemoryMissionRepository` applique les règles du domaine comme le serveur : prérequis revus à la création (`reviewDependencies`, même lot et même portée), `waiting` et `humanApproved` dérivés (`toMissionView`), rejet refusé tant qu'une mission en dépend (`has-dependents`), rattachement à un workspace (`reviewWorkspaceLink`, membre, ouvert) avec une entrée `system/mission` au journal (`missionJournalLine`). Hors du port, `takeAsSession` / `completeAsSession` jouent une session (prise refusée `prerequisites-pending`, déblocage `unblocked` au `complete` du dernier prérequis) pour la suite de contrat. Fixtures : lot « Audit perf » (maquette 31), lot « Migration auth » à dépendances, rattaché à `migration-auth` (contrat terminé, API en cours, web débloqué, iOS en attente), et lot « Perf déconnecté » (refonte UX : 10 missions à valider qui expirent sous 72 h) : la file compte 17 missions à traiter, dont 11 à valider.
 - Copie locale des brouillons (`DraftStorage`, `localStorage` validé par garde de type) : autosave 2 s, conservée sur conflit, effacée après enregistrement serveur.
+- Accueil « À traiter » : `?mock=inbox-empty` (ni mission à valider, ni question, ni brouillon : lecture seulement, les écritures de ce mode ne sont pas fidèles), `?mock=inbox-error-questions` (seule la section Questions échoue) ; `loading` et `error` s'appliquent à chaque section. File des missions : `?mock=missions-empty`.
 - `?mock=conflict` : à l'enregistrement d'un contexte publié, « Camille » publie la version suivante juste avant → `VersionConflictError` ; « Repartir de la vN » débloque.
 - `?mock=empty|loading|error|slow|conflict` : relu à chaque appel. Il ne touche que la requête **principale** de l'écran ; la navigation (sidebar) reste disponible (maquettes 05 et 06).
 - Workspaces : `?mock=ws-empty` (aucun workspace, maquette 24), `ws-closed` (tout workspace présenté fermé, maquette 28), `ws-forbidden` (accès refusé au détail, maquette 30) ; `loading` et `error` s'appliquent à la liste et au détail (maquettes 25, 29). Utilisateur de la démo : Brice (membre des 5 workspaces des fixtures, dont `avis-clients` de la refonte UX : 20 entrées système, question #25 à 3 points sans réponse depuis 6 j, 3 questions résolues par `replyTo`). Comme le serveur (`listForMember`), la liste ne contient que les workspaces dont il est membre ; le détail d'un autre lève `WorkspaceForbiddenError`.
@@ -80,7 +82,7 @@ Les fichiers `*.test.ts(x)` peuvent importer `src/test/` ; seul `src/test/` asse
 
 ## Temps réel
 
-- Port `LiveUpdates` (`application/ports/`) : l'UI s'abonne à des domaines (`contexts`, `taxonomy`, `workspaces`, `journal`, `missions`) et suit l'état de la connexion. Le flux n'apporte **aucune donnée** : un événement ne fait qu'invalider des requêtes.
+- Port `LiveUpdates` (`application/ports/`) : l'UI s'abonne à des domaines (`contexts`, `taxonomy`, `workspaces`, `journal`, `questions`, `missions`) et suit l'état de la connexion. Le flux n'apporte **aucune donnée** : un événement ne fait qu'invalider des requêtes.
 - `SharedLiveUpdates` (HTTP) : **un seul** `EventSource` `/api/events` pour tous les onglets. Le leader est élu par `navigator.locks` et relaie par `BroadcastChannel('mnemo-live')` ; sans l'une de ces API, chaque onglet ouvre son flux. Si le navigateur abandonne la reconnexion, le flux est rouvert après 5 s. `resync` (ou reconnexion) invalide tout **sauf** le cache de pages du journal, rattrapé par son `tail`. Lecture **tolérante** d'un `changed` (onglet resté ouvert pendant une mise à jour du serveur) : champs en trop acceptés, domaines inconnus écartés, événement ignoré seulement s'il ne reste aucun domaine connu ; le serveur émet selon le schéma strict `LiveChangedSchema`.
 - `InMemoryLiveUpdates` (`emit`, `setConnected`) dans `InMemoryAppServices` : les tests simulent un événement ou une coupure.
 - `LiveUpdatesBridge` (dans `AppProviders`) → `useLiveUpdates` : chaque domaine invalide ses requêtes (`liveInvalidation.ts`, testé), chaque filtre une seule fois par événement (`['taxonomy', 'contexts']` ne relit la vue d'ensemble qu'une fois). Le **cache de pages du journal n'est jamais invalidé** (il se fusionne, voir Workspaces). `refetchOnWindowFocus: true` n'est qu'un filet de sécurité (écart au démarrage du flux, écoute Postgres coupée côté serveur) : un onglet masqué reçoit bien les événements ; au retour, seules les requêtes périmées (plus de 30 s) sont relues.
@@ -92,7 +94,7 @@ Les fichiers `*.test.ts(x)` peuvent importer `src/test/` ; seul `src/test/` asse
 
 ## Routes
 
-`/` Bibliothèque · `/contexts/new` (`?title=&description=&content=` : préremplissage, « Proposer comme contexte ») · `/contexts/:id` · `/contexts/:id/edit` · `/taxonomy?tab=tags|collections` · `/workspaces?status=open|closed|all` · `/workspaces/:slug` · `/mcp` · `/__components` (dev uniquement). Tous les écrans de la SPEC sont implémentés.
+`/` À traiter (accueil) · `/library` Bibliothèque · `/missions` (`?filter=&mission=&tags=&repo=&batch=`) · `/missions/:slug` · `/contexts/new` (`?title=&description=&content=` : préremplissage, « Proposer comme contexte ») · `/contexts/:id` · `/contexts/:id/edit` · `/taxonomy?tab=tags|collections` · `/workspaces?status=open|closed|all` · `/workspaces/:slug` · `/mcp` · `/__components` (dev uniquement). Tous les écrans de la SPEC sont implémentés.
 Taxonomie : renommer vers un nom existant = fusionner ; l'impact d'une fusion est calculé par le repository (`previewTagMerge`) ; toute mutation de taxonomie invalide les caches `taxonomy`, `contexts` et la navigation. Chemins centralisés dans `src/ui/app/paths.ts`, routes lazy dans `src/ui/app/routes.tsx`.
 `/contexts/:id` accepte un identifiant ou un slug encodé (`nuxt%2Fconventions-nuxt-4`) ; une référence inconnue donne la 404 de la maquette 11.
 La Bibliothèque garde recherche, filtres, tri, page et vue dans l'URL (`libraryParams.ts`) ; les paramètres inconnus (`mock`) sont conservés.
@@ -166,6 +168,17 @@ Le filtre de statut de la Bibliothèque vaut `active` par défaut (publiés et b
 - TypeScript strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`). Exports nommés uniquement. Imports relatifs avec extension `.ts` / `.tsx`.
 - Prettier : sans point-virgule, guillemets simples, 100 colonnes.
 - Le scan de contenu côté UI (`@mnemo/domain/context/scan.ts`) est indicatif : le serveur fait autorité (422 avec ses findings).
+
+### Refonte UX (`design/ux-refonte/SPEC-UX.md`, phases 1 à 5)
+
+- **Questions ouvertes** : `replyTo` sur une entrée de journal (`note` ou `decision` qui répond à une question du même workspace). Domaine : `@mnemo/domain/workspaces/questions.ts` (`openQuestions`, `reviewReply`, `splitQuestionPoints` (linéaire, pas de regex imbriquée : le corps est non fiable), `formatPointAnswers`, `RESOLVED_WITHOUT_ANSWER`). Ports : `WorkspaceRepository.postEntry({ replyTo })` et `openQuestions()`. Publier une réponse ou une question invalide aussi `workspaceKeys.questions` et la navigation.
+- **Validation en lot** : `application/missions/validateMissions.ts` boucle sur la validation gardée (`expectedUpdatedAt`) et rend `{ validated, conflicts, failed }` sans s'arrêter au premier conflit (pas d'endpoint de lot : succès partiel voulu) ; une invalidation à la fin. Pendant la boucle (`missionKeys.validateMany`), `useLiveUpdates` ignore le domaine `missions` (`invalidationFilters(event, paused)`), sinon chaque validation relirait la file. Résumé : `batchValidationSummary`. Sert la file des Missions et l'accueil.
+- **Temps réel** : `journal` n'invalide que `tail` ; `questions` (question posée ou réponse) invalide les questions ouvertes, le détail des workspaces et la vue d'ensemble.
+- **Missions** (`features/missions/list/`) : liste à sélection simple (`?mission=`), aperçu à droite (plein écran avec « Retour » sous 1100 px), cases pour le lot, raccourcis J/K/flèches, X, V, E, Entrée, Échap (`useMissionShortcuts`, ignorés dans un champ, un dialog ou un menu). Onglets À valider · Prêtes · En cours · Archivées · Toutes ; `todo` reste accepté par l'API.
+- **Workspace** (`features/workspaces/`) : questions ouvertes en tête (réponse point par point, ancre `#question-N`, focus en arrivant de l'accueil), journal compact (puces Échanges / Décisions / Questions, `?system=1` pour le système ; les écritures bloquées `system/hook` restent visibles), bandeau d'inactivité (« Garder ouvert » : `localStorage` `mnemo:workspace-kept-open:<slug>`, 7 j).
+- **Accueil « À traiter »** (`features/inbox/`) : trois sections indépendantes (chacune charge, échoue et se masque seule) : missions à valider (les 4 plus prioritaires, urgence sous 72 h, « Valider le lot (N)… » confirmé pour le lot des missions affichées, écart à la SPEC qui le réserve au cas où toutes sont du même lot), questions des sessions (`GET /api/questions`), brouillons à publier (blocages du serveur, ou de la copie locale `DraftStorage` si elle existe). Colonne « Ça avance sans toi » et « Connexion ». Clés : `inboxKeys` (questions sous `workspaces`, brouillons sous `contexts` : relus par les domaines temps réel et les écritures correspondants).
+- **Recherche** : pas de recherche globale. « Rechercher » (sidebar) et ⌘K / Ctrl K, partout, ouvrent `/library` avec le champ focalisé (`FOCUS_SEARCH_STATE`, retiré de l'historique après usage).
+- **Correctifs (§4)** : « Publier » bloqué reste cliquable et amène le focus au premier champ fautif (`firstPublishField`, attributs `data-publish-field`) ; « Révoquer » secondaire au texte danger ; plus de bloc de configuration MCP dans le Détail (lien vers `/mcp`) ; Bibliothèque : titre sur 2 lignes, collection et portée en méta.
 
 ## Décisions validées (phase 0)
 

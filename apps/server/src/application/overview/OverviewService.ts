@@ -49,7 +49,6 @@ export class OverviewService {
       workspaces,
       missionCounts,
       account,
-      openQuestions,
       myDrafts,
     ] = await Promise.all([
       this.contexts.countByScope(viewer),
@@ -59,9 +58,10 @@ export class OverviewService {
       this.workspaces.list(viewer, 'open'),
       this.missions.filterCounts(viewer),
       this.users.find(user.id),
-      this.workspaces.countOpenQuestions(viewer),
       this.contexts.countDraftsOf(viewer),
     ])
+    // Les workspaces ouverts déjà lus : `listForMember` n'est pas relu pour le compteur.
+    const openQuestions = await this.workspaces.countOpenQuestionsIn(workspaces.items)
     const githubId = account?.githubId ?? null
     return {
       workspaceName: this.workspaceName,

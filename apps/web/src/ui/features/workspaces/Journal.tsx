@@ -1,4 +1,4 @@
-import { useId, useState, type Ref } from 'react'
+import { useId, useRef, useState, type Ref } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { scanContent } from '@mnemo/domain/context/scan.ts'
@@ -231,7 +231,10 @@ function Composer({
   const userName = useWorkspaceOverview().data?.currentUser.name ?? ''
   const [body, setBody] = useState('')
   const [kind, setKind] = useState<ComposerKind>('note')
-  const ids = { body: useId(), hint: useId() }
+  const ids = { body: useId(), hint: useId(), empty: useId() }
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  // Publier à vide reste cliquable (SPEC-UX §4.1, comme l'éditeur) : le clic dit ce qui manque.
+  const [emptyTried, setEmptyTried] = useState(false)
   const hasSecret = scanContent(body).some((finding) => finding.kind === 'secret')
   const empty = body.trim() === ''
 
@@ -241,7 +244,12 @@ function Composer({
       className={styles.composer}
       onSubmit={(event) => {
         event.preventDefault()
-        if (empty || post.isPending) return
+        if (post.isPending) return
+        if (empty) {
+          setEmptyTried(true)
+          inputRef.current?.focus()
+          return
+        }
         post
           .mutateAsync({ kind, body })
           .then((entry) => {
@@ -261,10 +269,13 @@ function Composer({
           rows={1}
           maxLength={ENTRY_MAX_LENGTH}
           placeholder="Écrire aux sessions…"
-          aria-describedby={ids.hint}
+          ref={inputRef}
+          aria-describedby={emptyTried && empty ? `${ids.empty} ${ids.hint}` : ids.hint}
+          aria-invalid={emptyTried && empty ? true : undefined}
           value={body}
           onChange={(event) => {
             setBody(event.target.value)
+            setEmptyTried(false)
           }}
         />
         <Segmented
@@ -275,7 +286,12 @@ function Composer({
           value={kind}
           onChange={setKind}
         />
-        <Button type="submit" size="sm" variant="primary" aria-disabled={empty || post.isPending}>
+        <Button
+          type="submit"
+          size="sm"
+          variant="primary"
+          aria-disabled={post.isPending || undefined}
+        >
           Publier
         </Button>
       </div>
@@ -286,6 +302,11 @@ function Composer({
       <p role="status" className={styles.composerHintVisible}>
         {hasSecret ? 'Un secret a été détecté : le serveur le masquera.' : ''}
       </p>
+      {emptyTried && empty && (
+        <p id={ids.empty} role="alert" className={styles.inlineError}>
+          Écrivez un message avant de publier.
+        </p>
+      )}
       {post.isError && (
         <p role="alert" className={styles.inlineError}>
           {failureOf(post.error)}

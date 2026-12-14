@@ -7,6 +7,7 @@ import type {
   Scope,
   ScopeKind,
 } from '@mnemo/domain/context/types.ts'
+import type { DraftSource } from '@mnemo/domain/context/drafts.ts'
 import type { LibraryCriteria, Page, StatusCounts } from '@mnemo/domain/library/criteria.ts'
 
 import type { UserId, Viewer } from '../viewer.ts'
@@ -145,8 +146,9 @@ export interface ContextStore {
   /**
    * Contextes visibles, non archivés, dont l'utilisateur tient le brouillon en cours (jamais
    * publiés, ou révision au-dessus de la version publiée), le plus récemment modifié d'abord.
+   * Projection (`DraftSource`) : seulement ce que lit `toMyDraft`.
    */
-  draftsOf(viewer: Viewer): Promise<readonly Context[]>
+  draftsOf(viewer: Viewer): Promise<readonly DraftSource[]>
   /** Nombre de `draftsOf` (compteur « À traiter » de la sidebar). */
   countDraftsOf(viewer: Viewer): Promise<number>
   /** L'utilisateur est-il l'auteur (créateur) du contexte ? */

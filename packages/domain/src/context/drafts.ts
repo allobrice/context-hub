@@ -4,7 +4,7 @@
  */
 import { publishBlockers, type PublishBlocker } from './publish.ts'
 import { scanContent } from './scan.ts'
-import type { Context, ContextId } from './types.ts'
+import type { Context, ContextId, ContextVersion } from './types.ts'
 
 export interface MyDraft {
   readonly id: ContextId
@@ -24,8 +24,20 @@ export interface MyDraft {
   readonly blockers: readonly PublishBlocker[]
 }
 
+/**
+ * Ce que `toMyDraft` lit d'un contexte : un `Context` convient, et le serveur n'en projette que ces
+ * colonnes (ni tags, ni version publiée complète, ni lectures MCP).
+ */
+export interface DraftSource extends Pick<
+  Context,
+  'id' | 'slug' | 'title' | 'description' | 'status' | 'exposeAsPrompt' | 'updatedAt'
+> {
+  readonly publishedVersion: Pick<ContextVersion, 'number'> | null
+  readonly draft: Pick<ContextVersion, 'number' | 'content' | 'note'> | null
+}
+
 /** Brouillon à publier d'un contexte, ou null s'il n'y a rien à publier (archivé, sans révision). */
-export function toMyDraft(context: Context): MyDraft | null {
+export function toMyDraft(context: DraftSource): MyDraft | null {
   const { draft } = context
   if (context.status === 'archived' || draft === null) return null
   const candidate = {

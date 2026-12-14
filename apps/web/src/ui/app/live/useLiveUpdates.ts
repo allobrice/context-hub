@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useSyncExternalStore } from 'react'
 
+import type { LiveDomain } from '@mnemo/domain/live/events.ts'
 import type { LiveUpdates } from '../../../application/ports/LiveUpdates.ts'
+import { missionKeys } from '../../features/missions/shared/useMissions.ts'
 import { useServices } from '../providers/servicesContext.ts'
 import { invalidationFilters } from './liveInvalidation.ts'
 
@@ -17,7 +19,10 @@ export function useLiveUpdates(): void {
   useEffect(
     () =>
       live.subscribe((event) => {
-        for (const filter of invalidationFilters(event)) {
+        // Validation en lot en cours : elle relit les missions à sa fin (`useValidateMissions`).
+        const paused: readonly LiveDomain[] =
+          queryClient.isMutating({ mutationKey: missionKeys.validateMany }) > 0 ? ['missions'] : []
+        for (const filter of invalidationFilters(event, paused)) {
           void queryClient.invalidateQueries(filter)
         }
       }),

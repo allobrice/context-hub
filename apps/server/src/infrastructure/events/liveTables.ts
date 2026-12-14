@@ -27,6 +27,14 @@ export const LIVE_TABLES: Readonly<Record<string, readonly LiveDomain[]>> = {
   mission_dependencies: ['missions'],
 }
 
+/**
+ * Signaux qui ne sont pas des tables : charge utile émise sur le même canal par un trigger dédié
+ * (`0008_questions_live` : question posée ou réponse, un `INSERT` filtré par `WHEN`).
+ */
+export const LIVE_SIGNALS: Readonly<Record<string, readonly LiveDomain[]>> = {
+  workspace_questions: ['questions'],
+}
+
 /** Sans effet visible dans l'UI : jamais notifiées (`context_search` est réécrite avec `contexts`). */
 export const UNWATCHED_TABLES = [
   'users',

@@ -215,11 +215,13 @@ export class WorkspaceService {
       .sort((a, b) => compareOpenQuestions(a.entry, b.entry))
   }
 
-  /** Compteur de la navigation : questions ouvertes des workspaces ouverts du membre. */
-  async countOpenQuestions(viewer: Viewer): Promise<number> {
-    const rows = await this.store.listForMember(viewer.userId, this.clock.now())
+  /**
+   * Compteur de la navigation : questions ouvertes des workspaces donnés, ceux que `list(viewer,
+   * 'open')` vient de lire (membre, ouverts) : la vue d'ensemble ne relit pas `listForMember`.
+   */
+  async countOpenQuestionsIn(items: WorkspaceList['items']): Promise<number> {
     return this.store.countOpenQuestions(
-      rows
+      items
         .filter(({ workspace }) => workspace.status === 'open')
         .map(({ workspace }) => workspace.id),
     )
