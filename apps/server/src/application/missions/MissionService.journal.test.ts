@@ -178,6 +178,29 @@ describe('MissionService : entrées system/mission', () => {
     ])
   })
 
+  it('réouverture d’une expirée : à valider si elle l’attendait, prête sinon, 14 jours de plus', async () => {
+    const draft = await api.missions.createBySession(BRICE, input('Sans validation'), SESSION)
+    const ready = await create('Oubliée')
+    clock.advance(15 * DAY_MS)
+    await api.missions.expireDue()
+
+    const reopenedDraft = await api.missions.reopen(BRICE, draft.mission.slug)
+    const reopenedReady = await api.missions.reopen(BRICE, ready)
+    expect(reopenedDraft.mission.status).toBe('draft')
+    expect(reopenedReady.mission.status).toBe('ready')
+    expect(reopenedReady.mission.expiresAt).toBe(
+      new Date(clock.now().getTime() + 14 * DAY_MS).toISOString(),
+    )
+    expect(reopenedReady.events.map((event) => event.type)).toEqual([
+      'created',
+      'expired',
+      'reopened',
+    ])
+    const lines = await missionLines()
+    expect(lines).toContain('Mission « Sans validation » rouverte après expiration (à valider)')
+    expect(lines).toContain('Mission « Oubliée » rouverte après expiration (prête)')
+  })
+
   it('« Modifier » est journalisé, validation retirée comprise', async () => {
     const draft = await api.missions.createBySession(BRICE, input('À relire'), SESSION)
     const validated = await api.missions.validate(BRICE, draft.mission.slug)

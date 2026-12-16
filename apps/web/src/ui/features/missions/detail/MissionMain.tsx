@@ -92,8 +92,8 @@ function ResultPanel({ detail }: { detail: MissionDetail }) {
         </p>
       ) : mission.status === 'expired' ? (
         <p className={styles.resultEmpty}>
-          Pas de résultat : la mission a expiré sans avoir été prise. Rouvrez-en une nouvelle si le
-          constat tient toujours.
+          Pas de résultat : la mission a expiré sans avoir été prise. Rouvrez-la si le constat tient
+          toujours : elle repart pour 14 jours (à valider si elle n’avait pas été validée).
         </p>
       ) : (
         <p className={styles.resultEmpty}>

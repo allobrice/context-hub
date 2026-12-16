@@ -6,6 +6,7 @@
  * injecté dans le contexte des autres sessions. Le titre et une raison (rejet, abandon) restent des
  * données libres : ramenées à une ligne, et bornées (raison, détail, livrables).
  */
+import { isReopenAfterExpiry } from './eventDetails.ts'
 import type { Deliverable, Mission, MissionEvent, MissionEventActor } from './types.ts'
 
 /** Longueur maximale d'un texte libre recopié (raison, détail, référence de livrable). */
@@ -61,7 +62,9 @@ export function missionJournalLine(
     case 'expired':
       return `${subject} expirée`
     case 'reopened':
-      return `${subject} rouverte`
+      return isReopenAfterExpiry(event)
+        ? `${subject} rouverte après expiration (${mission.status === 'draft' ? 'à valider' : 'prête'})`
+        : `${subject} rouverte`
     case 'edited':
       return `${subject} modifiée${detail}`
     case 'unblocked':

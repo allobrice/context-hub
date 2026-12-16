@@ -6,6 +6,7 @@ import { pendingPrerequisites } from '@mnemo/domain/missions/dependencies.ts'
 import {
   freshnessChangedCount,
   isClaimExpiry,
+  isReopenAfterExpiry,
   isValidationWithdrawal,
 } from '@mnemo/domain/missions/eventDetails.ts'
 import type {
@@ -123,7 +124,9 @@ function eventLabel(
     case 'expired':
       return 'Expirée sans avoir été prise'
     case 'reopened':
-      return `Rouverte par ${who}`
+      return isReopenAfterExpiry(event)
+        ? `Rouverte par ${who} après expiration`
+        : `Rouverte par ${who}`
     case 'edited':
       return event.detail === null ? `Modifiée par ${who}` : `Modifiée par ${who} · ${event.detail}`
     case 'unblocked':
@@ -209,8 +212,8 @@ export function validationWithdrawal({
 
 /**
  * Pied du panneau « Prérequis » : ce qui reste à terminer. Une mission encore ouverte (à valider ou
- * prête) dont un prérequis a expiré ne pourra jamais être prise ; abandonné, il faut le rouvrir.
- * Sinon, l'écarter : la rejeter si elle est à valider, l'abandonner si elle est prête.
+ * prête) dont un prérequis a expiré ou a été abandonné ne sera prise que s'il est rouvert. Sinon,
+ * l'écarter : la rejeter si elle est à valider, l'abandonner si elle est prête.
  */
 export function prerequisitesFoot(mission: Pick<MissionView, 'status' | 'waiting' | 'dependsOn'>): {
   readonly tone: 'warn' | null
@@ -221,15 +224,13 @@ export function prerequisitesFoot(mission: Pick<MissionView, 'status' | 'waiting
   if ((mission.status === 'draft' || mission.status === 'ready') && closed.length > 0) {
     // Le domaine refuse d'abandonner une mission à valider : elle se rejette.
     const discard = mission.status === 'draft' ? 'rejetez-la' : 'abandonnez-la'
-    return closed.some((prereq) => prereq.status === 'expired')
-      ? {
-          tone: 'warn',
-          text: `Un prérequis a expiré : cette mission ne pourra jamais être prise, ${discard}.`,
-        }
-      : {
-          tone: 'warn',
-          text: `Un prérequis a été abandonné : rouvrez-le pour que cette mission puisse être prise, ou ${discard}.`,
-        }
+    const what = closed.some((prereq) => prereq.status === 'expired')
+      ? 'a expiré'
+      : 'a été abandonné'
+    return {
+      tone: 'warn',
+      text: `Un prérequis ${what} : rouvrez-le pour que cette mission puisse être prise, ou ${discard}.`,
+    }
   }
   const remaining = plural(pending, 'prérequis non terminé', 'prérequis non terminés')
   if (mission.waiting) {
