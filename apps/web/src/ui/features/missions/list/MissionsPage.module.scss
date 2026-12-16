@@ -519,6 +519,23 @@ $narrow: 1099px;
   outline-offset: var(--focus-offset);
 }
 
+// Métadonnées à gauche (elles passent à la ligne), « Ouvrir la page » toujours en haut à droite.
+.previewHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+
+  > .previewMeta {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+.openPage {
+  flex-shrink: 0;
+}
+
 .previewMeta {
   display: flex;
   flex-wrap: wrap;
@@ -617,10 +634,6 @@ $narrow: 1099px;
   margin: 0;
   color: var(--fg-3);
   font-size: var(--text-xs);
-}
-
-.previewLink {
-  color: var(--accent-text);
 }
 
 // Changement de filtre en cours : lignes précédentes encore affichées (comme la Bibliothèque).

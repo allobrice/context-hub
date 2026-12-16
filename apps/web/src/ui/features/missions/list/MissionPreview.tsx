@@ -1,5 +1,4 @@
 import { useId, useState, type Ref } from 'react'
-import { Link } from 'react-router'
 
 import { promptSection } from '@mnemo/domain/missions/template.ts'
 import type { Mission, MissionDetail } from '@mnemo/domain/missions/types.ts'
@@ -7,6 +6,7 @@ import type { Mission, MissionDetail } from '@mnemo/domain/missions/types.ts'
 import { paths } from '../../../app/paths.ts'
 import { useServices } from '../../../app/providers/servicesContext.ts'
 import { Button } from '../../../components/Button/Button.tsx'
+import { ButtonLink } from '../../../components/Button/ButtonLink.tsx'
 import { MarkdownView } from '../../../components/Markdown/MarkdownView.tsx'
 import { Skeleton } from '../../../components/Skeleton/Skeleton.tsx'
 import { Tooltip } from '../../../components/Tooltip/Tooltip.tsx'
@@ -81,16 +81,28 @@ export function MissionPreview({
           Choisissez une mission dans la liste pour continuer.
         </p>
       )}
-      <p className={styles.previewMeta}>
-        <MissionStatusBadge status={displayStatus(mission)} />
-        <span>
-          {scopeLabel(mission.scope).toLowerCase()} · {deadlineLabel(mission, now)} · code
-          d’origine{' '}
-        </span>
-        <span className={code.tone === 'ok' ? styles.ok : styles.warn} title={code.title}>
-          {inline(code.label)}
-        </span>
-      </p>
+      <div className={styles.previewHeader}>
+        <p className={styles.previewMeta}>
+          <MissionStatusBadge status={displayStatus(mission)} />
+          <span>
+            {scopeLabel(mission.scope).toLowerCase()} · {deadlineLabel(mission, now)} · code
+            d’origine{' '}
+          </span>
+          <span className={code.tone === 'ok' ? styles.ok : styles.warn} title={code.title}>
+            {inline(code.label)}
+          </span>
+        </p>
+        {/* Vers la vue complète : en haut à droite, comme dans tout panneau d'aperçu. */}
+        <ButtonLink
+          size="sm"
+          to={paths.mission(mission.slug)}
+          aria-label="Ouvrir la page de la mission"
+          className={styles.openPage}
+        >
+          Ouvrir la page
+          <Kbd>Entrée</Kbd>
+        </ButtonLink>
+      </div>
       <h2
         id={titleId}
         ref={titleRef}
@@ -132,10 +144,7 @@ export function MissionPreview({
       </p>
       <p className={styles.previewHint}>
         Clavier : J / K ou flèches pour naviguer, X pour cocher, Échap pour vider la sélection, V
-        pour valider, E pour modifier, Entrée pour ouvrir la page de la mission.{' '}
-        <Link to={paths.mission(mission.slug)} className={styles.previewLink}>
-          Ouvrir la page de la mission
-        </Link>
+        pour valider, E pour modifier, Entrée pour ouvrir la page de la mission.
       </p>
     </article>
   )
