@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { renderApp } from '../../../test/renderApp.tsx'
 
-describe('Connexion MCP : mes jetons d’agent', () => {
+describe('Claude Code : mes jetons d’agent', () => {
   it('liste les jetons avec leur statut', async () => {
     renderApp('/mcp')
     const list = await screen.findByRole('list', { name: 'Jetons' })

@@ -1,0 +1,124 @@
+@use 'abstracts' as *;
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sectionTitle {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.text,
+.list {
+  color: var(--fg-2);
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--fg-2);
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.help,
+.example {
+  color: var(--fg-3);
+  font-size: var(--text-xs);
+}
+
+.mono {
+  @include mono;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.groupTitle {
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.commands {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.command {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+
+  & + & {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.commandBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+
+  th,
+  td {
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  thead th {
+    color: var(--fg-3);
+    font-weight: 600;
+  }
+}
+
+.link {
+  align-self: flex-start;
+  color: var(--accent-text);
+  font-size: var(--text-sm);
+
+  @include focus-ring;
+}

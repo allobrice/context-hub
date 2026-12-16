@@ -52,6 +52,9 @@ function JoinPanel({ slug }: { slug: string }) {
         />
       </div>
       <CopyField value={joinCommand(slug)} copyLabel="Copier la commande" />
+      <Link to={paths.mcp} className={styles.pluginLink}>
+        Installer le plugin mnemo
+      </Link>
     </section>
   )
 }

@@ -83,6 +83,9 @@ function TakePanel({ mission }: { mission: Mission }) {
         </li>
         <li>Elle traite la mission, puis enregistre le résultat.</li>
       </ol>
+      <Link to={paths.mcp} className={styles.pluginLink}>
+        Installer le plugin mnemo
+      </Link>
     </section>
   )
 }

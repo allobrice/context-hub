@@ -22,7 +22,7 @@ import styles from './Detail.module.scss'
 
 /**
  * « Utiliser dans Claude Code » : mention, URI et URI figée. La configuration du serveur est sur la
- * page Connexion MCP (SPEC-UX §4.3), liée ici.
+ * page Claude Code (`/mcp`, SPEC-UX §4.3), liée ici.
  */
 export function UsePanel({ detail }: { detail: ContextDetail }) {
   const { context } = detail

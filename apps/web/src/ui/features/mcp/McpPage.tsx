@@ -1,39 +1,44 @@
 import { McpConfigBlock } from './McpConfigBlock.tsx'
 import styles from './McpPage.module.scss'
-import { TokensPanel } from './TokensPanel.tsx'
+import {
+  PluginCommands,
+  PluginInstall,
+  PluginVariables,
+  PluginWhy,
+  PluginWorkerMode,
+} from './PluginGuide.tsx'
 
-/** « Connexion MCP » (décision phase 0) : la configuration du Détail, sans contexte particulier. */
+/**
+ * « Claude Code » (route `/mcp`) : mode d'emploi du plugin `mnemo` (pourquoi, installation,
+ * commandes, mode ouvrier, variables), puis la configuration manuelle du serveur MCP en repli.
+ */
 export function McpPage() {
   return (
     <>
-      <title>Connexion MCP · Mnémosyne</title>
+      <title>Claude Code · Mnémosyne</title>
       <header className={styles.header}>
-        <h1 className={styles.title}>Connexion MCP</h1>
-        <span className={styles.subtitle}>Brancher Claude Code sur le serveur Mnémosyne</span>
+        <h1 className={styles.title}>Claude Code</h1>
+        <span className={styles.subtitle}>Brancher vos sessions sur Mnémosyne</span>
       </header>
       <div className={styles.content}>
-        <section aria-labelledby="mcp-steps-title">
-          <h2 id="mcp-steps-title" className="visually-hidden">
-            Mise en route
+        <PluginWhy />
+        <PluginInstall />
+        <PluginCommands />
+        <PluginWorkerMode />
+        <PluginVariables />
+        <section className={styles.panel} aria-labelledby="mcp-manual-title">
+          <h2 id="mcp-manual-title" className={styles.sectionTitle}>
+            Sans le plugin
           </h2>
-          <ol className={styles.steps}>
-            <li>
-              Créez un jeton ci-dessous et exportez-le dans{' '}
-              <span className={styles.mono}>MNEMO_TOKEN</span> (jamais dans un fichier versionné).
-            </li>
-            <li>
-              Ajoutez le serveur avec la commande CLI, ou versionnez le fichier .mcp.json dans le
-              repo (bloc «&nbsp;Connecter le serveur&nbsp;», plus bas).
-            </li>
-            <li>
-              Dans une session, mentionnez un contexte avec{' '}
-              <span className={styles.mono}>@mnemo:context://…</span> ou laissez Claude le chercher.
-            </li>
-          </ol>
-        </section>
-        <TokensPanel />
-        <section className={styles.panel}>
-          <McpConfigBlock headingLevel={2} />
+          <p className={styles.text}>
+            Pour n’utiliser que les contextes et les outils MCP, sans journal synchronisé ni zones
+            réservées. Retirez cette configuration si vous installez le plugin.
+          </p>
+          <McpConfigBlock headingLevel={3} />
+          <p className={styles.text}>
+            Dans une session, mentionnez un contexte avec{' '}
+            <span className={styles.mono}>@mnemo:context://…</span> ou laissez Claude le chercher.
+          </p>
         </section>
       </div>
     </>

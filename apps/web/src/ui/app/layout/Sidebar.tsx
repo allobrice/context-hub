@@ -114,7 +114,7 @@ export function Sidebar() {
         </NavLink>
         <NavLink to="/mcp" className={linkClassName}>
           <Icon name="plug" />
-          <span className={styles.label}>Connexion MCP</span>
+          <span className={styles.label}>Claude Code</span>
         </NavLink>
       </div>
 

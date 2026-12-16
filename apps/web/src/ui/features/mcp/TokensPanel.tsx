@@ -43,7 +43,8 @@ const STATUS: Readonly<Record<ApiTokenStatus, { label: string; tone: BadgeTone }
  * Jetons d'agent de l'utilisateur : émission (affichée une seule fois), liste, révocation. Un jeton
  * sert à une session Claude Code (`MNEMO_TOKEN`) ; jamais à l'UI, qui a sa session.
  */
-export function TokensPanel() {
+export function TokensPanel({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
+  const Heading = headingLevel === 2 ? 'h2' : 'h3'
   const tokens = useTokens()
   const issue = useIssueToken()
   const revoke = useRevokeToken()
@@ -63,9 +64,9 @@ export function TokensPanel() {
   const issued = issue.data
   return (
     <section className={styles.panel} aria-labelledby="tokens-title">
-      <h2 id="tokens-title" className={styles.title}>
+      <Heading id="tokens-title" className={styles.title}>
         Mes jetons d’agent
-      </h2>
+      </Heading>
       <p className={styles.lead}>
         Un jeton par poste ou par usage : il donne à Claude Code l’accès à vos contextes et
         missions, sans les actions réservées à l’UI (valider, publier). Révoquez-le dès qu’il ne
