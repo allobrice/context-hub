@@ -164,9 +164,8 @@ function HeaderActions({
         </div>
       )
     case 'dropped':
-      return <div className={styles.actions}>{reopen}</div>
     case 'expired':
-      return null
+      return <div className={styles.actions}>{reopen}</div>
   }
 }
 

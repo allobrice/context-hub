@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { MISSION_FIXTURES, type MissionFixture } from '@mnemo/domain/fixtures/missions.ts'
+import { MISSION_EVENT_DETAILS } from '@mnemo/domain/missions/eventDetails.ts'
 import type { Mission, MissionEvent } from '@mnemo/domain/missions/types.ts'
 import { toMissionView } from '@mnemo/domain/missions/view.ts'
 
@@ -85,6 +86,13 @@ describe('historyItems', () => {
     }
     expect(historyItems(withNames(mission, [...events, reopened]))[0]?.label).toBe(
       'Rouverte par Brice',
+    )
+    const afterExpiry: MissionEvent = {
+      ...reopened,
+      detail: MISSION_EVENT_DETAILS.reopenedAfterExpiry,
+    }
+    expect(historyItems(withNames(mission, [...events, afterExpiry]))[0]?.label).toBe(
+      'Rouverte par Brice après expiration',
     )
   })
 
@@ -211,14 +219,14 @@ describe('prerequisitesFoot', () => {
     })
   })
 
-  it('prérequis expiré : la mission ne sera jamais prise ; abandonné : à rouvrir', () => {
+  it('prérequis expiré ou abandonné : à rouvrir, ou écarter la mission', () => {
     const expired = { ...endpoint, status: 'expired' } as const
     const dropped = { ...endpoint, status: 'dropped' } as const
     expect(
       prerequisitesFoot({ status: 'ready', waiting: true, dependsOn: [dropped, expired] }),
     ).toEqual({
       tone: 'warn',
-      text: 'Un prérequis a expiré : cette mission ne pourra jamais être prise, abandonnez-la.',
+      text: 'Un prérequis a expiré : rouvrez-le pour que cette mission puisse être prise, ou abandonnez-la.',
     })
     expect(prerequisitesFoot({ status: 'ready', waiting: true, dependsOn: [dropped] })).toEqual({
       tone: 'warn',
@@ -230,7 +238,7 @@ describe('prerequisitesFoot', () => {
       text: 'Un prérequis a été abandonné : rouvrez-le pour que cette mission puisse être prise, ou rejetez-la.',
     })
     expect(prerequisitesFoot({ status: 'draft', waiting: false, dependsOn: [expired] }).text).toBe(
-      'Un prérequis a expiré : cette mission ne pourra jamais être prise, rejetez-la.',
+      'Un prérequis a expiré : rouvrez-le pour que cette mission puisse être prise, ou rejetez-la.',
     )
     // Déjà prise ou terminée : plus rien à débloquer.
     expect(prerequisitesFoot({ status: 'done', waiting: false, dependsOn: [dropped] }).tone).toBe(

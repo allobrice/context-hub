@@ -83,7 +83,7 @@ export const MISSION_TRANSITIONS = {
   complete: { from: ['in_progress'], actors: ['session'] },
   drop: { from: ['ready', 'in_progress'], actors: ['session', 'human'] },
   expire: { from: ['draft', 'ready'], actors: ['job'] },
-  reopen: { from: ['done', 'dropped'], actors: ['human'] },
+  reopen: { from: ['done', 'dropped', 'expired'], actors: ['human'] },
   unblock: { from: ['ready'], actors: ['job'] },
 } as const satisfies Record<MissionCommandType, TransitionRule>
 
@@ -148,6 +148,12 @@ export type NewMission = Omit<MissionCore, 'createdAt' | 'expiresAt' | 'updatedA
  */
 export function initialStatus(scope: Scope, creator: ActorKind): 'draft' | 'ready' {
   return creator === 'session' && scope.kind !== 'personal' ? 'draft' : 'ready'
+}
+
+/** Mission qui attendait encore sa validation humaine (statut initial `draft`, jamais validée). */
+function awaitedValidation(mission: Pick<Mission, 'scope' | 'origin' | 'validation'>): boolean {
+  const creator: ActorKind = mission.origin.session === null ? 'human' : 'session'
+  return mission.validation === null && initialStatus(mission.scope, creator) === 'draft'
 }
 
 export function createMission(
@@ -298,20 +304,25 @@ export function transition(
       if (waiting || !isLeaseExpired(mission, now)) return refuse('not-due')
       return updated({ ...mission, status: 'expired', closedAt: at, updatedAt: at }, 'expired')
     }
-    case 'reopen':
-      if (mission.status !== 'done' && mission.status !== 'dropped') return refuse('invalid-status')
-      return updated(
-        {
-          ...mission,
-          status: 'ready',
-          result: null,
-          dropReason: null,
-          closedAt: null,
-          expiresAt: new Date(now.getTime() + MISSION_EXPIRY_MS).toISOString(),
-          updatedAt: at,
-        },
-        'reopened',
-      )
+    case 'reopen': {
+      const closed = ['done', 'dropped', 'expired'] as const
+      if (!closed.some((status) => status === mission.status)) return refuse('invalid-status')
+      const reopened = {
+        ...mission,
+        claim: null,
+        result: null,
+        dropReason: null,
+        closedAt: null,
+        expiresAt: new Date(now.getTime() + MISSION_EXPIRY_MS).toISOString(),
+        updatedAt: at,
+      }
+      if (mission.status !== 'expired') return updated({ ...reopened, status: 'ready' }, 'reopened')
+      // Expirée en attendant sa validation : elle y retourne, la réouverture ne valide rien.
+      const detail = MISSION_EVENT_DETAILS.reopenedAfterExpiry
+      return awaitedValidation(mission)
+        ? updated({ ...reopened, status: 'draft', validation: null }, 'reopened', detail)
+        : updated({ ...reopened, status: 'ready' }, 'reopened', detail)
+    }
     case 'unblock': {
       if (mission.status !== 'ready') return refuse('invalid-status')
       if (command.pendingPrerequisites > 0) return refuse('prerequisites-pending')

@@ -4118,7 +4118,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rouvre une mission terminée ou abandonnée */
+        /** Rouvre une mission terminée, abandonnée ou expirée */
         post: {
             parameters: {
                 query?: never;

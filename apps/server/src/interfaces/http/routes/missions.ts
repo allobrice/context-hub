@@ -232,7 +232,7 @@ const dropRoute = createRoute({
   request: { params: SlugParams, ...body(DropMissionInputSchema) },
   responses: { ...actionResponses, 200: json(MissionDetailSchema, 'Mission abandonnée') },
 })
-const reopenRoute = actionRoute('reopen', 'Rouvre une mission terminée ou abandonnée')
+const reopenRoute = actionRoute('reopen', 'Rouvre une mission terminée, abandonnée ou expirée')
 
 const rejectRoute = createRoute({
   method: 'post',

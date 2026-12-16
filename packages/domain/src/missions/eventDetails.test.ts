@@ -4,6 +4,7 @@ import {
   MISSION_EVENT_DETAILS,
   freshnessChangedCount,
   isClaimExpiry,
+  isReopenAfterExpiry,
   isValidationWithdrawal,
 } from './eventDetails.ts'
 import { applyEdit } from './lifecycle.ts'
@@ -27,6 +28,13 @@ describe('détails des événements : écriture et relecture', () => {
   it('unblocked : détail fixe, distinct des autres', () => {
     expect(MISSION_EVENT_DETAILS.unblocked).toBe('prérequis terminés')
     expect(MISSION_EVENT_DETAILS.unblocked).not.toBe(MISSION_EVENT_DETAILS.claimExpired)
+  })
+
+  it('isReopenAfterExpiry : réouverture d’une expirée seulement', () => {
+    const detail = MISSION_EVENT_DETAILS.reopenedAfterExpiry
+    expect(isReopenAfterExpiry({ type: 'reopened', detail })).toBe(true)
+    expect(isReopenAfterExpiry({ type: 'reopened', detail: null })).toBe(false)
+    expect(isReopenAfterExpiry({ type: 'released', detail })).toBe(false)
   })
 
   it('isClaimExpiry : libération par échéance seulement', () => {

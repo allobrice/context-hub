@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Scope } from '../context/types.ts'
 import type { SessionRef } from '../sessions/session.ts'
 import type { Result } from '../shared/result.ts'
+import { MISSION_EVENT_DETAILS } from './eventDetails.ts'
 import {
   MISSION_COMMAND_TYPES,
   MISSION_TRANSITIONS,
@@ -332,6 +333,7 @@ const SPEC_ALLOWED_CELLS = [
   'expire · ready · job',
   'reopen · done · human',
   'reopen · dropped · human',
+  'reopen · expired · human',
   'unblock · ready · job',
 ]
 
@@ -736,6 +738,30 @@ describe('reopen', () => {
     expect(next.mission.validation).toEqual(VALIDATION)
     expect(next.mission.freshness).toEqual(FRESHNESS)
     expect(next.event).toEqual(eventOf('reopened', { userId: 'u-lead' }, null))
+  })
+
+  const AFTER_EXPIRY = MISSION_EVENT_DETAILS.reopenedAfterExpiry
+  const reopenedFields = {
+    closedAt: null,
+    expiresAt: '2026-12-09T10:00:00.000Z',
+    updatedAt: NOW_ISO,
+  } as const
+
+  it('expirée en attendant sa validation (session, portée équipe) → draft : rien n’est validé', () => {
+    const mission = expiredMission()
+    const next = expectUpdated(transition(mission, COMMANDS.reopen, HUMAN, NOW))
+    expect(next.mission).toEqual({ ...mission, ...reopenedFields, status: 'draft' })
+    expect(next.event).toEqual(eventOf('reopened', { userId: 'u-lead' }, AFTER_EXPIRY))
+  })
+
+  it.each([
+    ['validée', { ...expiredMission(), validation: VALIDATION }],
+    ['de portée personnelle', expiredMission({ scope: { kind: 'personal', owner: 'u-brice' } })],
+    ['créée par un humain', expiredMission({ origin: { ...NEW_MISSION.origin, session: null } })],
+  ])('expirée %s → ready, nouvelle échéance', (_, mission) => {
+    const next = expectUpdated(transition(mission, COMMANDS.reopen, HUMAN, NOW))
+    expect(next.mission).toEqual({ ...mission, ...reopenedFields, status: 'ready' })
+    expect(next.event).toEqual(eventOf('reopened', { userId: 'u-lead' }, AFTER_EXPIRY))
   })
 })
 

@@ -81,8 +81,8 @@ export const DISPLAY_STATUS_TONES: Readonly<Record<MissionDisplayStatus, BadgeTo
 }
 
 /**
- * Prérequis non terminés qui ne le seront pas d'eux-mêmes : expirés (définitivement, aucune commande
- * ne rouvre une mission expirée) ou abandonnés (tant qu'un humain ne les rouvre pas). La mission qui
+ * Prérequis non terminés qui ne le seront pas d'eux-mêmes : expirés ou abandonnés, tant qu'un humain
+ * ne les rouvre pas. La mission qui
  * en dépend reste en attente sans qu'aucune session puisse la débloquer.
  */
 export function closedPrerequisites(

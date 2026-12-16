@@ -254,6 +254,7 @@ function PreviewActions({
       )
     case 'done':
     case 'dropped':
+    case 'expired':
       return (
         <div className={styles.previewActions}>
           <Button
@@ -267,8 +268,6 @@ function PreviewActions({
           </Button>
         </div>
       )
-    case 'expired':
-      return null
   }
 }
 

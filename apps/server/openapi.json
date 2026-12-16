@@ -8893,7 +8893,7 @@
         "tags": [
           "Missions"
         ],
-        "summary": "Rouvre une mission terminée ou abandonnée",
+        "summary": "Rouvre une mission terminée, abandonnée ou expirée",
         "parameters": [
           {
             "schema": {

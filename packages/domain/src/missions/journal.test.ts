@@ -78,6 +78,20 @@ describe('missionJournalLine', () => {
     ['expired', JOB, null, 'expired', 'Mission « Contrat API » expirée'],
     ['reopened', HUMAN, null, 'draft', 'Mission « Contrat API » rouverte'],
     [
+      'reopened',
+      HUMAN,
+      MISSION_EVENT_DETAILS.reopenedAfterExpiry,
+      'draft',
+      'Mission « Contrat API » rouverte après expiration (à valider)',
+    ],
+    [
+      'reopened',
+      HUMAN,
+      MISSION_EVENT_DETAILS.reopenedAfterExpiry,
+      'ready',
+      'Mission « Contrat API » rouverte après expiration (prête)',
+    ],
+    [
       'unblocked',
       JOB,
       MISSION_EVENT_DETAILS.unblocked,

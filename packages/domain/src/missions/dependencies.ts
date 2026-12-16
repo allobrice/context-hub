@@ -43,7 +43,7 @@ export function pendingPrerequisites(
   return prereqs.filter((prereq) => prereq.status !== 'done')
 }
 
-/** Statuts d'un prérequis qui ne passera jamais à `done` (aucune commande ne rouvre `expired`). */
+/** Statuts d'un prérequis qui ne passera pas à `done` de lui-même (seul un humain le rouvre). */
 const CLOSED_STATUSES: ReadonlySet<MissionStatus> = new Set(['expired', 'dropped'])
 
 /** Statuts d'un prérequis qui peut encore aboutir (exportés pour les requêtes du store). */
@@ -56,7 +56,7 @@ const LIVE_STATUSES: ReadonlySet<MissionStatus> = new Set(LIVE_PREREQUISITE_STAT
 
 /**
  * Prérequis encore vivants (à valider, prêts ou en cours), dans l'ordre reçu. Un prérequis abandonné
- * ou expiré ne passera jamais à `done` : il bloque la prise, mais ne retient plus l'expiration.
+ * ou expiré ne passera pas à `done` sans être rouvert : il bloque la prise, mais ne retient plus l'expiration.
  */
 export function livePrerequisites(prereqs: readonly MissionPrerequisite[]): MissionPrerequisite[] {
   return prereqs.filter((prereq) => LIVE_STATUSES.has(prereq.status))
