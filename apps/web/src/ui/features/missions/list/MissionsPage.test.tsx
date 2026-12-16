@@ -669,9 +669,14 @@ describe('Missions : aperçu (SPEC-UX §2, maquette 02)', () => {
     expect(rowButton(FIRST_OFFLINE)).toHaveAttribute('aria-current', 'true')
   })
 
-  it('« Ouvrir la page de la mission » mène au détail', async () => {
+  it('« Ouvrir la page de la mission » : un seul lien, en tête de l’aperçu, mène au détail', async () => {
     const { location } = renderApp('/missions')
     const article = await preview()
+    const links = within(article).getAllByRole('link', { name: 'Ouvrir la page de la mission' })
+    expect(links).toHaveLength(1)
+    const title = within(article).getByRole('heading', { level: 2 })
+    // Avant le titre dans l'ordre du document : dans l'en-tête, pas en pied d'aperçu.
+    expect(links[0]?.compareDocumentPosition(title) ?? 0).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     await userEvent.click(
       within(article).getByRole('link', { name: 'Ouvrir la page de la mission' }),
     )
