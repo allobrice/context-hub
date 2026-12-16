@@ -779,3 +779,12 @@ $entry-narrow: 760px;
 
   @include focus-ring;
 }
+
+// Lien vers la page Claude Code (`/mcp`) : installation du plugin mnemo.
+.pluginLink {
+  align-self: flex-start;
+  color: var(--accent-text);
+  font-size: var(--text-xs);
+
+  @include focus-ring;
+}

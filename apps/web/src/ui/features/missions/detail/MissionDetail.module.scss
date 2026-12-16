@@ -505,3 +505,12 @@
   padding: var(--space-2) 10px;
   resize: vertical;
 }
+
+// Lien vers la page Claude Code (`/mcp`) : installation du plugin mnemo.
+.pluginLink {
+  align-self: flex-start;
+  color: var(--accent-text);
+  font-size: var(--text-xs);
+
+  @include focus-ring;
+}

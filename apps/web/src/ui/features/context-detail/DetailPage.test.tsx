@@ -62,7 +62,7 @@ describe('Détail (maquette 08)', () => {
     expect(await navigator.clipboard.readText()).toBe('context://nuxt/conventions-nuxt-4@4')
   })
 
-  it('renvoie à la page Connexion MCP pour configurer Claude Code (SPEC-UX §4.3)', async () => {
+  it('renvoie à la page Claude Code pour configurer Claude Code (SPEC-UX §4.3)', async () => {
     renderApp(NUXT)
     await findTitle()
     expect(screen.getByRole('link', { name: 'Configurer Claude Code' })).toHaveAttribute(
@@ -168,11 +168,11 @@ describe('Détail — actions', () => {
   })
 })
 
-describe('Connexion MCP', () => {
+describe('page Claude Code', () => {
   it('reprend la configuration du Détail', async () => {
     renderApp('/mcp')
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Connexion MCP' }),
+      await screen.findByRole('heading', { level: 1, name: 'Claude Code' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copier la configuration' })).toBeInTheDocument()
   })

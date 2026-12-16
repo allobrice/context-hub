@@ -18,11 +18,13 @@ Contenu :
 | `skills/travailler-en-ouvrier/`                             | Mode ouvrier : fraîcheur, exécution dans le périmètre, critères, PR sans fusion, `mission_complete` avec la PR ; repli sur l'accord par mission.                                                                                                                                                                                                                             |
 | `skills/orchestrer-une-feature/`                            | Session mère : cadrage dans le workspace de la feature, découpage validé par l'utilisateur, contrat tranché par l'humain, lot (`team`, `dependsOn`, `workspace`), suivi et bilan ; n'ouvre jamais le mode ouvrier.                                                                                                                                                           |
 
+La page « Claude Code » de l'UI (`apps/web/src/ui/features/mcp/pluginCommands.ts`) reprend les commandes pour les utilisateurs : une commande ajoutée, retirée ou dont l'`argument-hint` change doit y suivre (vérifié par `apps/web/tests/architecture/plugin-commands.test.ts`).
+
 Les scripts sont du JavaScript ESM **sans dépendance** (Node 18 ou plus récent, `fetch` natif) : ils s'exécutent dans les repos où vous travaillez, quelle que soit leur version de Node.
 
 ## Installation
 
-Prérequis : un serveur Mnémosyne qui tourne sur le port `8787` (`docker compose up -d` à la racine de ce monorepo, ou `docker compose up -d db` puis `pnpm dev`) et un jeton d'agent (page « Connexion MCP » de l'UI, ou `pnpm --filter @mnemo/server db:token` en local ; affiché une seule fois).
+Prérequis : un serveur Mnémosyne qui tourne sur le port `8787` (`docker compose up -d` à la racine de ce monorepo, ou `docker compose up -d db` puis `pnpm dev`) et un jeton d'agent (page « Claude Code » de l'UI, qui donne aussi ce guide pas à pas, ou `pnpm --filter @mnemo/server db:token` en local ; affiché une seule fois).
 
 1. Exporter les variables dans le shell qui lance Claude Code (par exemple dans `~/.zshrc`) :
 
