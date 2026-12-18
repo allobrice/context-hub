@@ -87,12 +87,8 @@
           "name": "api_tokens_user_id_users_id_fk",
           "tableFrom": "api_tokens",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -102,9 +98,7 @@
         "api_tokens_id_unique": {
           "name": "api_tokens_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "id"
-          ]
+          "columns": ["id"]
         }
       },
       "policies": {},
@@ -219,12 +213,8 @@
           "name": "context_drafts_context_id_contexts_id_fk",
           "tableFrom": "context_drafts",
           "tableTo": "contexts",
-          "columnsFrom": [
-            "context_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["context_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -232,12 +222,8 @@
           "name": "context_drafts_author_id_users_id_fk",
           "tableFrom": "context_drafts",
           "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -293,12 +279,8 @@
           "name": "context_tags_context_id_contexts_id_fk",
           "tableFrom": "context_tags",
           "tableTo": "contexts",
-          "columnsFrom": [
-            "context_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["context_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -306,12 +288,8 @@
           "name": "context_tags_tag_name_tags_name_fk",
           "tableFrom": "context_tags",
           "tableTo": "tags",
-          "columnsFrom": [
-            "tag_name"
-          ],
-          "columnsTo": [
-            "name"
-          ],
+          "columnsFrom": ["tag_name"],
+          "columnsTo": ["name"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -319,10 +297,7 @@
       "compositePrimaryKeys": {
         "context_tags_context_id_tag_name_pk": {
           "name": "context_tags_context_id_tag_name_pk",
-          "columns": [
-            "context_id",
-            "tag_name"
-          ]
+          "columns": ["context_id", "tag_name"]
         }
       },
       "uniqueConstraints": {},
@@ -390,12 +365,8 @@
           "name": "context_versions_context_id_contexts_id_fk",
           "tableFrom": "context_versions",
           "tableTo": "contexts",
-          "columnsFrom": [
-            "context_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["context_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -403,12 +374,8 @@
           "name": "context_versions_author_id_users_id_fk",
           "tableFrom": "context_versions",
           "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -416,10 +383,7 @@
       "compositePrimaryKeys": {
         "context_versions_context_id_number_pk": {
           "name": "context_versions_context_id_number_pk",
-          "columns": [
-            "context_id",
-            "number"
-          ]
+          "columns": ["context_id", "number"]
         }
       },
       "uniqueConstraints": {},
@@ -655,12 +619,8 @@
           "name": "contexts_collection_id_collections_id_fk",
           "tableFrom": "contexts",
           "tableTo": "collections",
-          "columnsFrom": [
-            "collection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["collection_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -668,12 +628,8 @@
           "name": "contexts_published_collection_id_collections_id_fk",
           "tableFrom": "contexts",
           "tableTo": "collections",
-          "columnsFrom": [
-            "published_collection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["published_collection_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -681,12 +637,8 @@
           "name": "contexts_author_id_users_id_fk",
           "tableFrom": "contexts",
           "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -696,9 +648,7 @@
         "contexts_slug_unique": {
           "name": "contexts_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -779,12 +729,8 @@
           "name": "mcp_reads_context_id_contexts_id_fk",
           "tableFrom": "mcp_reads",
           "tableTo": "contexts",
-          "columnsFrom": [
-            "context_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["context_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -792,12 +738,8 @@
           "name": "mcp_reads_user_id_users_id_fk",
           "tableFrom": "mcp_reads",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -847,12 +789,8 @@
           "name": "mission_dependencies_mission_id_missions_id_fk",
           "tableFrom": "mission_dependencies",
           "tableTo": "missions",
-          "columnsFrom": [
-            "mission_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["mission_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -860,12 +798,8 @@
           "name": "mission_dependencies_prerequisite_id_missions_id_fk",
           "tableFrom": "mission_dependencies",
           "tableTo": "missions",
-          "columnsFrom": [
-            "prerequisite_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["prerequisite_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -873,10 +807,7 @@
       "compositePrimaryKeys": {
         "mission_dependencies_mission_id_prerequisite_id_pk": {
           "name": "mission_dependencies_mission_id_prerequisite_id_pk",
-          "columns": [
-            "mission_id",
-            "prerequisite_id"
-          ]
+          "columns": ["mission_id", "prerequisite_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1047,12 +978,8 @@
           "name": "mission_tags_mission_id_missions_id_fk",
           "tableFrom": "mission_tags",
           "tableTo": "missions",
-          "columnsFrom": [
-            "mission_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["mission_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1060,10 +987,7 @@
       "compositePrimaryKeys": {
         "mission_tags_mission_id_tag_pk": {
           "name": "mission_tags_mission_id_tag_pk",
-          "columns": [
-            "mission_id",
-            "tag"
-          ]
+          "columns": ["mission_id", "tag"]
         }
       },
       "uniqueConstraints": {},
@@ -1455,12 +1379,8 @@
           "name": "missions_origin_user_id_users_id_fk",
           "tableFrom": "missions",
           "tableTo": "users",
-          "columnsFrom": [
-            "origin_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["origin_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1468,12 +1388,8 @@
           "name": "missions_created_by_users_id_fk",
           "tableFrom": "missions",
           "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1481,12 +1397,8 @@
           "name": "missions_freshness_user_id_users_id_fk",
           "tableFrom": "missions",
           "tableTo": "users",
-          "columnsFrom": [
-            "freshness_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["freshness_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1494,12 +1406,8 @@
           "name": "missions_workspace_id_workspaces_id_fk",
           "tableFrom": "missions",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1507,12 +1415,8 @@
           "name": "missions_validation_by_users_id_fk",
           "tableFrom": "missions",
           "tableTo": "users",
-          "columnsFrom": [
-            "validation_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["validation_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1520,12 +1424,8 @@
           "name": "missions_claim_user_id_users_id_fk",
           "tableFrom": "missions",
           "tableTo": "users",
-          "columnsFrom": [
-            "claim_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["claim_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1535,9 +1435,7 @@
         "missions_slug_unique": {
           "name": "missions_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
@@ -1650,12 +1548,8 @@
           "name": "ui_sessions_user_id_users_id_fk",
           "tableFrom": "ui_sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1689,12 +1583,8 @@
           "name": "user_repos_user_id_users_id_fk",
           "tableFrom": "user_repos",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1702,10 +1592,7 @@
       "compositePrimaryKeys": {
         "user_repos_user_id_repo_pk": {
           "name": "user_repos_user_id_repo_pk",
-          "columns": [
-            "user_id",
-            "repo"
-          ]
+          "columns": ["user_id", "repo"]
         }
       },
       "uniqueConstraints": {},
@@ -1780,9 +1667,7 @@
         "users_github_id_unique": {
           "name": "users_github_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "github_id"
-          ]
+          "columns": ["github_id"]
         }
       },
       "policies": {},
@@ -1930,12 +1815,8 @@
           "name": "workspace_claims_workspace_id_workspaces_id_fk",
           "tableFrom": "workspace_claims",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1943,12 +1824,8 @@
           "name": "workspace_claims_holder_user_id_users_id_fk",
           "tableFrom": "workspace_claims",
           "tableTo": "users",
-          "columnsFrom": [
-            "holder_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["holder_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2094,12 +1971,8 @@
           "name": "workspace_entries_workspace_id_workspaces_id_fk",
           "tableFrom": "workspace_entries",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2107,12 +1980,8 @@
           "name": "workspace_entries_author_user_id_users_id_fk",
           "tableFrom": "workspace_entries",
           "tableTo": "users",
-          "columnsFrom": [
-            "author_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2120,14 +1989,8 @@
           "name": "workspace_entries_reply_to_fk",
           "tableFrom": "workspace_entries",
           "tableTo": "workspace_entries",
-          "columnsFrom": [
-            "workspace_id",
-            "reply_to"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "seq"
-          ],
+          "columnsFrom": ["workspace_id", "reply_to"],
+          "columnsTo": ["workspace_id", "seq"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2135,10 +1998,7 @@
       "compositePrimaryKeys": {
         "workspace_entries_workspace_id_seq_pk": {
           "name": "workspace_entries_workspace_id_seq_pk",
-          "columns": [
-            "workspace_id",
-            "seq"
-          ]
+          "columns": ["workspace_id", "seq"]
         }
       },
       "uniqueConstraints": {},
@@ -2175,12 +2035,8 @@
           "name": "workspace_linked_contexts_workspace_id_workspaces_id_fk",
           "tableFrom": "workspace_linked_contexts",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2188,12 +2044,8 @@
           "name": "workspace_linked_contexts_context_id_contexts_id_fk",
           "tableFrom": "workspace_linked_contexts",
           "tableTo": "contexts",
-          "columnsFrom": [
-            "context_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["context_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2201,10 +2053,7 @@
       "compositePrimaryKeys": {
         "workspace_linked_contexts_workspace_id_context_id_pk": {
           "name": "workspace_linked_contexts_workspace_id_context_id_pk",
-          "columns": [
-            "workspace_id",
-            "context_id"
-          ]
+          "columns": ["workspace_id", "context_id"]
         }
       },
       "uniqueConstraints": {},
@@ -2263,12 +2112,8 @@
           "name": "workspace_members_workspace_id_workspaces_id_fk",
           "tableFrom": "workspace_members",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2276,12 +2121,8 @@
           "name": "workspace_members_user_id_users_id_fk",
           "tableFrom": "workspace_members",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2289,10 +2130,7 @@
       "compositePrimaryKeys": {
         "workspace_members_workspace_id_user_id_pk": {
           "name": "workspace_members_workspace_id_user_id_pk",
-          "columns": [
-            "workspace_id",
-            "user_id"
-          ]
+          "columns": ["workspace_id", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -2354,12 +2192,8 @@
           "name": "workspace_participants_workspace_id_workspaces_id_fk",
           "tableFrom": "workspace_participants",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2367,12 +2201,8 @@
           "name": "workspace_participants_user_id_users_id_fk",
           "tableFrom": "workspace_participants",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2380,11 +2210,7 @@
       "compositePrimaryKeys": {
         "workspace_participants_workspace_id_user_id_session_label_pk": {
           "name": "workspace_participants_workspace_id_user_id_session_label_pk",
-          "columns": [
-            "workspace_id",
-            "user_id",
-            "session_label"
-          ]
+          "columns": ["workspace_id", "user_id", "session_label"]
         }
       },
       "uniqueConstraints": {},
@@ -2505,12 +2331,8 @@
           "name": "workspaces_created_by_users_id_fk",
           "tableFrom": "workspaces",
           "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2518,12 +2340,8 @@
           "name": "workspaces_closed_by_users_id_fk",
           "tableFrom": "workspaces",
           "tableTo": "users",
-          "columnsFrom": [
-            "closed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["closed_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2533,9 +2351,7 @@
         "workspaces_slug_unique": {
           "name": "workspaces_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
+          "columns": ["slug"]
         }
       },
       "policies": {},
