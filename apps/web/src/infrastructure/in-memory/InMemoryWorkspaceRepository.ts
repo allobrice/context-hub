@@ -2,6 +2,7 @@ import type { Clock } from '../../application/ports/Clock.ts'
 import type {
   CreateWorkspaceCommand,
   EntryQuery,
+  UpdateWorkspaceCommand,
   NewEntryCommand,
   WorkspaceListFilter,
   WorkspaceRepository,
@@ -24,6 +25,7 @@ import { deriveWorkspaceStatus } from '@mnemo/domain/workspaces/activity.ts'
 import { isClaimExpired } from '@mnemo/domain/workspaces/claims.ts'
 import { answeredSeqs, openQuestions, reviewReply } from '@mnemo/domain/workspaces/questions.ts'
 import { redactEntry } from '@mnemo/domain/workspaces/redaction.ts'
+import { reviewNotifyWebhook } from '@mnemo/domain/workspaces/teamsNotification.ts'
 import {
   ENTRY_KINDS,
   ENTRY_MAX_LENGTH,
@@ -62,6 +64,16 @@ const CURRENT_USER = DEMO_USERS.brice
 
 function nameOf(userId: string): string {
   return Object.values(DEMO_USERS).find((user) => user.id === userId)?.name ?? userId
+}
+
+/**
+ * Comme le serveur : URL revue par le domaine, jamais conservée. Vide ou null : aucun webhook.
+ * @throws WorkspaceRuleError `notify-webhook-invalid`
+ */
+function reviewedWebhook(raw: string | null): boolean {
+  if (raw === null || raw.trim() === '') return false
+  if (!reviewNotifyWebhook(raw).ok) throw new WorkspaceRuleError('notify-webhook-invalid')
+  return true
 }
 
 function emptyCounts(): Record<EntryKind, number> {
@@ -119,6 +131,7 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
       if (this.state.workspaces.some((record) => record.workspace.slug === command.slug)) {
         throw new WorkspaceRuleError('slug-taken')
       }
+      const notifyWebhookConfigured = reviewedWebhook(command.notifyWebhook ?? null)
       const linkedContextIds = command.linkedContextIds.map((id) => {
         const context = this.state.contexts.find((record) => record.context.id === id)?.context
         if (context?.status !== 'published') throw new WorkspaceRuleError('unknown-context')
@@ -144,10 +157,38 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
         participants: [],
         claims: [],
         entries: [],
+        notifyWebhookConfigured,
       }
       this.state.workspaces.push(record)
       this.appendSystem(record, 'lifecycle', `Workspace créé par ${CURRENT_USER.name}.`)
       return this.detail(record)
+    })
+  }
+
+  updateSettings(slug: string, command: UpdateWorkspaceCommand): Promise<WorkspaceDetail> {
+    return simulateMutation(this.simulation, () => {
+      const record = this.writable(slug)
+      const configured = reviewedWebhook(command.notifyWebhook)
+      record.notifyWebhookConfigured = configured
+      this.appendSystem(
+        record,
+        'lifecycle',
+        configured
+          ? `${CURRENT_USER.name} a configuré la notification Teams des questions.`
+          : `${CURRENT_USER.name} a retiré la notification Teams des questions.`,
+      )
+      return this.detail(record)
+    })
+  }
+
+  sendTestNotification(slug: string): Promise<{ readonly delivered: boolean }> {
+    return simulateMutation(this.simulation, () => {
+      const record = this.access(slug)
+      if (record.notifyWebhookConfigured !== true) {
+        throw new WorkspaceRuleError('notify-webhook-missing')
+      }
+      // Rien ne part sur le réseau en mode démo : l'envoi est réputé accepté.
+      return { delivered: true }
     })
   }
 
@@ -369,6 +410,7 @@ export class InMemoryWorkspaceRepository implements WorkspaceRepository {
       entryCounts,
       openQuestions: open,
       resolvedQuestionCount: counts.question - open.length,
+      notifyWebhookConfigured: record.notifyWebhookConfigured === true,
     }
   }
 }

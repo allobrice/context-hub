@@ -134,6 +134,12 @@ export function removeTemplate(template: SeededTemplate): Promise<void> {
 /** Origine du front attendue par le serveur de test (défaut de `MNEMO_WEB_ORIGIN`). */
 export const WEB_ORIGIN = 'http://localhost:5173'
 
+/**
+ * Clé de chiffrement de test (32 octets en base64) : le webhook Teams d'un workspace ne s'enregistre
+ * pas sans clé. Jamais une clé réelle.
+ */
+export const TEST_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64')
+
 /** Variables d'un serveur qui accepte la connexion de dev (session cookie de l'UI). */
 export const DEV_LOGIN_ENV = {
   MNEMO_AUTH_DEV_LOGIN: '1',

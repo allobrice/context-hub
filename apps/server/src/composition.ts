@@ -13,6 +13,7 @@ import { ContextService } from './application/contexts/ContextService.ts'
 import type { MaintenanceTask } from './application/maintenance.ts'
 import { ContextCatalog } from './application/mcp/ContextCatalog.ts'
 import type { Cipher } from './application/ports/Cipher.ts'
+import type { QuestionNotifier } from './application/ports/QuestionNotifier.ts'
 import type { Clock } from './application/ports/Clock.ts'
 import type { IdentityProvider } from './application/ports/IdentityProvider.ts'
 import { noLiveChanges, type LiveChanges } from './application/ports/LiveChanges.ts'
@@ -37,6 +38,7 @@ import {
   InProcessContextEvents,
   InProcessWorkspaceEvents,
 } from './infrastructure/events/InProcessContextEvents.ts'
+import { NoopQuestionNotifier } from './infrastructure/notifications/NoopQuestionNotifier.ts'
 import { createHttpApp } from './interfaces/http/app.ts'
 import { mountMcp } from './interfaces/mcp/mountMcp.ts'
 
@@ -82,6 +84,13 @@ export interface CompositionOptions {
   readonly newMissionId?: () => string
   readonly newReservationToken?: () => string
   readonly uiAuth?: UiAuthOptions
+  /**
+   * Notification Teams des questions (défaut : aucune, pour les CLI). Le webhook est chiffré par
+   * `uiAuth.cipher` (`MNEMO_ENCRYPTION_KEY`) : sans clé, il ne peut pas être enregistré.
+   */
+  readonly questionNotifier?: QuestionNotifier
+  /** Chiffrement du webhook Teams (défaut : `uiAuth.cipher`, la même clé ; tests : clé de test). */
+  readonly cipher?: Cipher | null
 }
 
 /** Origines locales, plus celle du front : les autres sont refusées sur /mcp (403). */
@@ -144,6 +153,10 @@ export function composeServer(db: Db, options: CompositionOptions) {
     clock: options.clock,
     newId: options.newWorkspaceId ?? newWorkspaceId,
     events: workspaceEvents,
+    notifier: options.questionNotifier ?? new NoopQuestionNotifier(),
+    cipher: options.cipher === undefined ? uiAuthOptions.cipher : options.cipher,
+    webOrigin: options.webOrigin,
+    logger: options.logger,
   })
   const missionStore = new DrizzleMissionStore(db)
   const missions = new MissionService({
@@ -201,6 +214,11 @@ export function composeServer(db: Db, options: CompositionOptions) {
   const maintenance: readonly MaintenanceTask[] = [
     { name: 'auth', run: () => uiAuth.maintain() },
     { name: 'workspaces', run: () => workspaces.closeIdleWorkspaces() },
+    // Après une rotation de MNEMO_ENCRYPTION_KEY : webhooks Teams rechiffrés avec la clé courante.
+    {
+      name: 'notify-webhooks',
+      run: async () => ({ ...(await workspaces.rotateNotifyWebhooks()) }),
+    },
     {
       name: 'missions',
       // Copie littérale : une interface n'est pas assignable à `LogFields` (signature d'index).

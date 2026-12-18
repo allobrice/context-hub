@@ -109,4 +109,20 @@ describe('Nouveau workspace', () => {
       await within(dialog).findByText('Ce slug est déjà pris par un autre workspace.'),
     ).toBeInTheDocument()
   })
+
+  it('webhook Teams facultatif : champ masqué, configuré à la création', async () => {
+    renderApp('/workspaces')
+    await userEvent.click(await screen.findByRole('button', { name: 'Nouveau workspace' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau workspace' })
+    await userEvent.type(within(dialog).getByLabelText('Titre'), 'Paiement Teams')
+    const webhook = within(dialog).getByLabelText('Webhook Teams (facultatif)')
+    expect(webhook).toHaveAttribute('type', 'password')
+    expect(webhook).toHaveAccessibleDescription(
+      'URL d’un webhook Workflows Teams. Elle est traitée comme un secret.',
+    )
+    await userEvent.type(webhook, 'https://prod-1.westeurope.logic.azure.com/workflows/x')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Créer le workspace' }))
+    const panel = await screen.findByRole('region', { name: 'Notifications' })
+    expect(panel).toHaveTextContent('Teams : configuré')
+  })
 })

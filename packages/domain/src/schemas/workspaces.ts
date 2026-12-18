@@ -25,6 +25,7 @@ import {
   WORKSPACE_TITLE_MAX_LENGTH,
 } from '../workspaces/types.ts'
 import { AREA_MAX_LENGTH } from '../workspaces/claims.ts'
+import { NOTIFY_WEBHOOK_MAX_LENGTH } from '../workspaces/teamsNotification.ts'
 import { orNull } from './context.ts'
 import { RepoSchema, SessionInputSchema, SessionLabelSchema, SessionRefSchema } from './sessions.ts'
 
@@ -184,6 +185,9 @@ export const WorkspaceDetailSchema = z
       .readonly()
       .meta({ description: 'Questions sans réponse, la plus ancienne d’abord.' }),
     resolvedQuestionCount: z.number().int().nonnegative(),
+    notifyWebhookConfigured: z.boolean().meta({
+      description: 'Un webhook Teams est enregistré. Son URL (un secret) n’est jamais renvoyée.',
+    }),
   })
   .meta({ id: 'WorkspaceDetail' })
 
@@ -223,6 +227,12 @@ export const EntryPageSchema = z
 
 // ── Entrées ───────────────────────────────────────────────────────────────────
 
+/** URL d'un webhook Workflows Teams : un SECRET, revu par `reviewNotifyWebhook` côté serveur. */
+const NotifyWebhookSchema = z.string().max(NOTIFY_WEBHOOK_MAX_LENGTH).meta({
+  description:
+    'URL d’un webhook Workflows Teams (https, *.logic.azure.com ou *.powerplatform.com). Secret : jamais renvoyée.',
+})
+
 export const CreateWorkspaceInputSchema = z
   .object({
     title: z.string().max(WORKSPACE_TITLE_MAX_LENGTH),
@@ -230,8 +240,23 @@ export const CreateWorkspaceInputSchema = z
     goal: z.string().max(WORKSPACE_GOAL_MAX_LENGTH).default(''),
     repos: z.array(RepoSchema).max(WORKSPACE_MAX_REPOS).default([]),
     linkedContextIds: z.array(z.string().min(1)).max(WORKSPACE_MAX_LINKED_CONTEXTS).default([]),
+    notifyWebhook: NotifyWebhookSchema.nullable().default(null),
   })
   .meta({ id: 'CreateWorkspaceInput' })
+
+export const UpdateWorkspaceInputSchema = z
+  .object({
+    notifyWebhook: NotifyWebhookSchema.nullable().meta({
+      description: 'null : retire le webhook.',
+    }),
+  })
+  .meta({ id: 'UpdateWorkspaceInput' })
+
+export const NotificationTestResultSchema = z
+  .object({
+    delivered: z.boolean().meta({ description: 'Teams a accepté le message.' }),
+  })
+  .meta({ id: 'NotificationTestResult' })
 
 export const InviteMemberInputSchema = z
   .object({ userId: z.string().min(1).max(100) })

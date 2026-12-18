@@ -1411,7 +1411,8 @@
               "claim",
               "hook",
               "lifecycle",
-              "mission"
+              "mission",
+              "notification"
             ]
           }
         },
@@ -1625,6 +1626,10 @@
           "resolvedQuestionCount": {
             "type": "integer",
             "minimum": 0
+          },
+          "notifyWebhookConfigured": {
+            "type": "boolean",
+            "description": "Un webhook Teams est enregistré. Son URL (un secret) n’est jamais renvoyée."
           }
         },
         "required": [
@@ -1639,7 +1644,8 @@
           "entryCount",
           "entryCounts",
           "openQuestions",
-          "resolvedQuestionCount"
+          "resolvedQuestionCount",
+          "notifyWebhookConfigured"
         ]
       },
       "WorkspaceMember": {
@@ -1840,7 +1846,10 @@
                   "reply-not-a-question",
                   "not-claim-holder",
                   "workspace-open",
-                  "workspace-has-live-missions"
+                  "workspace-has-live-missions",
+                  "notify-webhook-invalid",
+                  "notify-webhook-unavailable",
+                  "notify-webhook-missing"
                 ]
               }
             },
@@ -1893,6 +1902,15 @@
             },
             "maxItems": 10,
             "default": []
+          },
+          "notifyWebhook": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2048,
+            "default": null,
+            "description": "URL d’un webhook Workflows Teams (https, *.logic.azure.com ou *.powerplatform.com). Secret : jamais renvoyée."
           }
         },
         "required": [
@@ -1961,6 +1979,34 @@
           "details"
         ],
         "description": "Workspace fermé : lecture seule."
+      },
+      "UpdateWorkspaceInput": {
+        "type": "object",
+        "properties": {
+          "notifyWebhook": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2048,
+            "description": "null : retire le webhook."
+          }
+        },
+        "required": [
+          "notifyWebhook"
+        ]
+      },
+      "NotificationTestResult": {
+        "type": "object",
+        "properties": {
+          "delivered": {
+            "type": "boolean",
+            "description": "Teams a accepté le message."
+          }
+        },
+        "required": [
+          "delivered"
+        ]
       },
       "WorkspaceDeletion": {
         "type": "object",
@@ -6019,6 +6065,7 @@
           "Workspaces"
         ],
         "summary": "Crée un workspace (le créateur en est membre)",
+        "description": "Ouverte au plugin (jeton d’agent), sauf `notifyWebhook` : un webhook Teams ne se règle que depuis l’UI (403 `HUMAN_CHANNEL_REQUIRED`).",
         "requestBody": {
           "required": true,
           "content": {
@@ -6101,6 +6148,130 @@
       }
     },
     "/api/workspaces/{slug}": {
+      "patch": {
+        "tags": [
+          "Workspaces"
+        ],
+        "summary": "Réglages d’un workspace ouvert : webhook Teams des questions (humain seulement)",
+        "description": "L’URL du webhook est un secret : chiffrée au repos, jamais renvoyée (`notifyWebhookConfigured` seulement).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "description": "Minuscules, chiffres et tirets, ex. « migration-auth »."
+            },
+            "required": true,
+            "description": "Minuscules, chiffres et tirets, ex. « migration-auth ».",
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkspaceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Workspace mis à jour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Non membre du workspace, ou mutation depuis une origine étrangère",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WorkspaceForbiddenError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Introuvable ou hors de portée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Workspace fermé : lecture seule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceClosedError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Règle métier refusée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceRuleError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête pour le support)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "tags": [
           "Workspaces"
@@ -6277,6 +6448,111 @@
           },
           "409": {
             "description": "Suppression refusée : workspace ouvert (`workspace-open`) ou mission vivante rattachée (`workspace-has-live-missions`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceRuleError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur interne (identifiant de requête pour le support)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workspaces/{slug}/notify-test": {
+      "post": {
+        "tags": [
+          "Workspaces"
+        ],
+        "summary": "Envoie un message de test au webhook Teams enregistré (humain seulement)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "description": "Minuscules, chiffres et tirets, ex. « migration-auth »."
+            },
+            "required": true,
+            "description": "Minuscules, chiffres et tirets, ex. « migration-auth ».",
+            "name": "slug",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Résultat de l’envoi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationTestResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Non membre du workspace, ou mutation depuis une origine étrangère",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WorkspaceForbiddenError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ForbiddenOriginError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HumanChannelRequiredError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Introuvable ou hors de portée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Aucun webhook enregistré (`notify-webhook-missing`)",
             "content": {
               "application/json": {
                 "schema": {

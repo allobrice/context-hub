@@ -192,6 +192,12 @@ export type WorkspaceRuleViolation =
   | 'not-claim-holder'
   | 'workspace-open'
   | 'workspace-has-live-missions'
+  /** URL de webhook refusée (`reviewNotifyWebhook`). */
+  | 'notify-webhook-invalid'
+  /** Pas de clé de chiffrement configurée : le webhook ne peut pas être stocké. */
+  | 'notify-webhook-unavailable'
+  /** « Envoyer un test » sans webhook enregistré. */
+  | 'notify-webhook-missing'
 
 export const WORKSPACE_RULE_VIOLATIONS = [
   'slug-invalid',
@@ -213,6 +219,9 @@ export const WORKSPACE_RULE_VIOLATIONS = [
   'not-claim-holder',
   'workspace-open',
   'workspace-has-live-missions',
+  'notify-webhook-invalid',
+  'notify-webhook-unavailable',
+  'notify-webhook-missing',
 ] as const satisfies readonly WorkspaceRuleViolation[]
 
 export class WorkspaceRuleError extends DomainError {

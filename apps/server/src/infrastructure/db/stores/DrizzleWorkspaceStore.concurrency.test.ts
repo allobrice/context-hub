@@ -46,6 +46,7 @@ beforeEach(async () => {
       closedAt: null,
     },
     creator: toUserId('brice'),
+    notifyWebhookEncrypted: null,
     entry: {
       kind: 'system',
       body: 'Workspace créé.',

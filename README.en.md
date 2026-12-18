@@ -95,6 +95,19 @@ Apply @mnemo:context://nuxt/conventions-nuxt-4 to this component.
   draft, never published automatically).
 - **Lifecycle**: open → inactive (7 days without activity) → closed (manually, or automatically after
   30 days).
+- **Teams notification of questions**: each published `question` (by a session, the UI or a worker
+  session of a batch) is posted as a card to a Teams channel, if the workspace has a Workflows
+  webhook. To create one: in the channel, “…” → **Workflows** → template “Post to a channel when a
+  webhook request is received”, pick the team and channel, copy the URL
+  (`https://….logic.azure.com/…` or `https://….powerplatform.com/…`). Paste it in “Nouveau
+  workspace” or in the workspace's “Notifications” panel, then “Envoyer un test” (send a test).
+  - The URL is a **secret** (anyone holding it can post in the channel): encrypted at rest, never
+    shown again, set only by a human signed in to the UI. Requires `MNEMO_ENCRYPTION_KEY`.
+  - The card shows an excerpt of the question (secrets masked, plain text) and a link to the question
+    in the UI, built on `MNEMO_WEB_ORIGIN`: locally, it only opens the UI on the machine running
+    Mnémosyne.
+  - It appears as “<flow creator> via Workflows”. A failed delivery never blocks the question: it is
+    reported in the workspace log.
 
 ### Missions (work handed over between sessions)
 
@@ -343,23 +356,23 @@ from the host (`pnpm dev`, `db:*`).
 > Outside a container, the server reads the root `.env` then `apps/server/.env.local` (which takes
 > precedence). In the container, `docker-compose.yml` provides these variables.
 
-| Variable                                               | Default                 | Role                                                                                                            |
-| ------------------------------------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                         | (required)              | Postgres database (`postgres://user:password@host:port/database`).                                              |
-| `MNEMO_HOST`                                           | `127.0.0.1`             | Listening interface (local only by default).                                                                    |
-| `MNEMO_PORT`                                           | `8787`                  | HTTP port.                                                                                                      |
-| `MNEMO_WEB_ORIGIN`                                     | `http://localhost:5173` | Only origin allowed by CORS on `/api`. `https://` required outside the local machine.                           |
-| `MNEMO_WORKSPACE_NAME`                                 | `Espace AlloVoisins`    | Space name displayed in the UI.                                                                                 |
-| `MNEMO_ALLOWED_HOSTS`                                  | web app host            | Hosts accepted in the `Host` header on `/api` and `/mcp` (DNS rebinding). Locally: loopback names.              |
-| `MNEMO_GITHUB_CLIENT_ID`, `MNEMO_GITHUB_CLIENT_SECRET` | (none)                  | GitHub App for UI sign-in. Together with `MNEMO_GITHUB_ORG` and `MNEMO_ENCRYPTION_KEY`.                         |
-| `MNEMO_GITHUB_ORG`                                     | (none)                  | Org the user must be an active member of (e.g. `AlloVoisins`).                                                  |
-| `MNEMO_GITHUB_TEAM`                                    | (none)                  | Slug of a team of the org to restrict access to (optional).                                                     |
-| `MNEMO_GITHUB_LINKS`                                   | (empty)                 | Existing accounts to link on first sign-in: `brice=allobrice,…` (id=GitHub login).                              |
-| `MNEMO_ENCRYPTION_KEY`                                 | (none)                  | AES-256 key for stored GitHub refresh tokens (`openssl rand -base64 32`), kept out of the database and backups. |
-| `MNEMO_AUTH_DEV_LOGIN`                                 | (empty)                 | `1`: dev sign-in without GitHub (`POST /api/auth/dev-login`), refused unless the front is plain-http loopback.  |
-| `MNEMO_ENCRYPTION_KEY_PREVIOUS`                        | (none)                  | Rotation: previous keys (base64, comma-separated), read-only while re-encrypting.                               |
-| `…_FILE`                                               | (none)                  | Secret read from a file: `MNEMO_GITHUB_CLIENT_SECRET`, `MNEMO_ENCRYPTION_KEY(_PREVIOUS)`.                       |
-| `MNEMO_DATABASE_PASSWORD_FILE`                         | (none)                  | `DATABASE_URL` password read from a file (the URL then carries none).                                           |
+| Variable                                               | Default                 | Role                                                                                                                                                            |
+| ------------------------------------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                         | (required)              | Postgres database (`postgres://user:password@host:port/database`).                                                                                              |
+| `MNEMO_HOST`                                           | `127.0.0.1`             | Listening interface (local only by default).                                                                                                                    |
+| `MNEMO_PORT`                                           | `8787`                  | HTTP port.                                                                                                                                                      |
+| `MNEMO_WEB_ORIGIN`                                     | `http://localhost:5173` | Only origin allowed by CORS on `/api`. `https://` required outside the local machine. Link of Teams cards.                                                      |
+| `MNEMO_WORKSPACE_NAME`                                 | `Espace AlloVoisins`    | Space name displayed in the UI.                                                                                                                                 |
+| `MNEMO_ALLOWED_HOSTS`                                  | web app host            | Hosts accepted in the `Host` header on `/api` and `/mcp` (DNS rebinding). Locally: loopback names.                                                              |
+| `MNEMO_GITHUB_CLIENT_ID`, `MNEMO_GITHUB_CLIENT_SECRET` | (none)                  | GitHub App for UI sign-in. Together with `MNEMO_GITHUB_ORG` and `MNEMO_ENCRYPTION_KEY`.                                                                         |
+| `MNEMO_GITHUB_ORG`                                     | (none)                  | Org the user must be an active member of (e.g. `AlloVoisins`).                                                                                                  |
+| `MNEMO_GITHUB_TEAM`                                    | (none)                  | Slug of a team of the org to restrict access to (optional).                                                                                                     |
+| `MNEMO_GITHUB_LINKS`                                   | (empty)                 | Existing accounts to link on first sign-in: `brice=allobrice,…` (id=GitHub login).                                                                              |
+| `MNEMO_ENCRYPTION_KEY`                                 | (none)                  | AES-256 key for stored GitHub refresh tokens and Teams webhooks (`openssl rand -base64 32`), kept out of the database and backups. No Teams webhook without it. |
+| `MNEMO_AUTH_DEV_LOGIN`                                 | (empty)                 | `1`: dev sign-in without GitHub (`POST /api/auth/dev-login`), refused unless the front is plain-http loopback.                                                  |
+| `MNEMO_ENCRYPTION_KEY_PREVIOUS`                        | (none)                  | Rotation: previous keys (base64, comma-separated), read-only while re-encrypting.                                                                               |
+| `…_FILE`                                               | (none)                  | Secret read from a file: `MNEMO_GITHUB_CLIENT_SECRET`, `MNEMO_ENCRYPTION_KEY(_PREVIOUS)`.                                                                       |
+| `MNEMO_DATABASE_PASSWORD_FILE`                         | (none)                  | `DATABASE_URL` password read from a file (the URL then carries none).                                                                                           |
 
 ### Web: `apps/web/.env.local`
 

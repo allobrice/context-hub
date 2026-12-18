@@ -1,0 +1,1 @@
+ALTER TABLE "workspaces" ADD COLUMN "notify_webhook_encrypted" text;

@@ -9,6 +9,21 @@ const TAG_BYTES = 16
 /** Préfixe de version : permet de changer d'algorithme ou de clé sans ambiguïté. */
 const VERSION = 'v1'
 
+/** Découpe `v1.<iv>.<tag>.<chiffré>`. @throws Error si le format n'est pas reconnu */
+function parts(ciphertext: string): { iv: string; tag: string; body: string } {
+  const [version, iv, tag, body, ...rest] = ciphertext.split('.')
+  if (
+    version !== VERSION ||
+    iv === undefined ||
+    tag === undefined ||
+    body === undefined ||
+    rest.length > 0
+  ) {
+    throw new Error('Secret chiffré illisible')
+  }
+  return { iv, tag, body }
+}
+
 /**
  * AES-256-GCM (chiffrement authentifié). Format : `v1.<iv>.<tag>.<chiffré>`, en base64url. La clé
  * (32 octets) vient de la configuration, jamais de la base : un dump seul ne livre aucun secret.
@@ -40,21 +55,21 @@ export class AesGcmCipher implements Cipher {
   }
 
   decrypt(ciphertext: string): string {
-    const [version, iv, tag, body, ...rest] = ciphertext.split('.')
-    if (
-      version !== VERSION ||
-      iv === undefined ||
-      tag === undefined ||
-      body === undefined ||
-      rest.length > 0
-    ) {
-      throw new Error('Secret chiffré illisible')
-    }
+    const { iv, tag, body } = parts(ciphertext)
     for (const key of [this.key, ...this.previousKeys]) {
       const plaintext = this.tryDecrypt(key, iv, tag, body)
       if (plaintext !== null) return plaintext
     }
     throw new Error('Secret chiffré illisible : aucune clé ne convient')
+  }
+
+  isCurrent(ciphertext: string): boolean {
+    try {
+      const { iv, tag, body } = parts(ciphertext)
+      return this.tryDecrypt(this.key, iv, tag, body) !== null
+    } catch {
+      return false
+    }
   }
 
   private tryDecrypt(key: Buffer, iv: string, tag: string, body: string): string | null {

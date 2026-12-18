@@ -38,6 +38,8 @@ export interface WorkspaceRecord {
   readonly workspace: Workspace
   readonly createdByName: string
   readonly closedByName: string | null
+  /** Un webhook Teams est enregistré (le chiffré ne se lit que par `notifyWebhookOf`). */
+  readonly notifyWebhookConfigured: boolean
 }
 
 export interface WorkspaceListRow {
@@ -52,6 +54,8 @@ export interface CreateWorkspaceWrite {
   readonly creator: UserId
   /** Entrée `system/lifecycle` de création (#1). */
   readonly entry: NewEntry
+  /** URL du webhook Teams, déjà chiffrée ; null : aucun. */
+  readonly notifyWebhookEncrypted: string | null
 }
 
 export interface EntryQuery {
@@ -138,6 +142,22 @@ export interface WorkspaceStore {
 
   /** @returns false si le slug est déjà pris. */
   create(write: CreateWorkspaceWrite): Promise<boolean>
+  /** URL chiffrée du webhook Teams, ou null. */
+  notifyWebhookOf(workspaceId: string): Promise<string | null>
+  /** Enregistre (déjà chiffrée) ou retire (null) le webhook d'un workspace OUVERT. */
+  setNotifyWebhook(
+    workspaceId: string,
+    encrypted: string | null,
+  ): Promise<'updated' | 'closed' | 'not-found'>
+  /** Webhooks Teams enregistrés (chiffrés), ouverts ou fermés : rechiffrement après rotation de clé. */
+  listNotifyWebhooks(): Promise<
+    readonly { readonly workspaceId: string; readonly encrypted: string }[]
+  >
+  /**
+   * Remplace le chiffré s'il n'a pas changé entre-temps (`expected`) : un réglage concurrent l'emporte.
+   * @returns faux si le webhook a changé ou disparu
+   */
+  replaceNotifyWebhook(workspaceId: string, expected: string, next: string): Promise<boolean>
   /** Idempotent : un membre déjà présent garde son rôle. */
   addMember(workspaceId: string, userId: UserId, at: Date): Promise<void>
   /** Ferme (claims supprimés, entrée `lifecycle`) ; null s'il était déjà fermé. */

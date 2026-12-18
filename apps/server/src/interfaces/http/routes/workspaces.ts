@@ -24,11 +24,13 @@ import {
   HeartbeatResultSchema,
   InviteMemberInputSchema,
   JoinResultSchema,
+  NotificationTestResultSchema,
   OpenQuestionListSchema,
   PostEntryInputSchema,
   ReleaseInputSchema,
   SyncInputSchema,
   SyncResultSchema,
+  UpdateWorkspaceInputSchema,
   WorkspaceDeletionSchema,
   WorkspaceDetailSchema,
   WorkspaceEntrySchema,
@@ -38,6 +40,7 @@ import {
 import { SessionInputSchema, SessionLabelSchema } from '@mnemo/domain/schemas/sessions.ts'
 
 import type { WorkspaceService } from '../../../application/workspaces/WorkspaceService.ts'
+import { HUMAN_CHANNEL_REQUIRED } from '../channelPolicy.ts'
 import type { AppEnv } from '../env.ts'
 import { ERROR_RESPONSES, json } from '../schemas.ts'
 
@@ -121,6 +124,8 @@ const createWorkspaceRoute = createRoute({
   path: '/api/workspaces',
   tags: [TAG],
   summary: 'Crée un workspace (le créateur en est membre)',
+  description:
+    'Ouverte au plugin (jeton d’agent), sauf `notifyWebhook` : un webhook Teams ne se règle que depuis l’UI (403 `HUMAN_CHANNEL_REQUIRED`).',
   request: body(CreateWorkspaceInputSchema),
   responses: {
     500: ERROR_RESPONSES[500],
@@ -139,6 +144,30 @@ const getRoute = createRoute({
   summary: 'Détail : membres, participants, claims actifs, contextes liés, compteurs du journal',
   request: { params: SlugParams },
   responses: { ...readResponses, 200: json(WorkspaceDetailSchema, 'Le workspace') },
+})
+
+const updateRoute = createRoute({
+  method: 'patch',
+  path: '/api/workspaces/{slug}',
+  tags: [TAG],
+  summary: 'Réglages d’un workspace ouvert : webhook Teams des questions (humain seulement)',
+  description:
+    'L’URL du webhook est un secret : chiffrée au repos, jamais renvoyée (`notifyWebhookConfigured` seulement).',
+  request: { params: SlugParams, ...body(UpdateWorkspaceInputSchema) },
+  responses: { ...writeResponses, 200: json(WorkspaceDetailSchema, 'Workspace mis à jour') },
+})
+
+const notifyTestRoute = createRoute({
+  method: 'post',
+  path: '/api/workspaces/{slug}/notify-test',
+  tags: [TAG],
+  summary: 'Envoie un message de test au webhook Teams enregistré (humain seulement)',
+  request: { params: SlugParams },
+  responses: {
+    ...readResponses,
+    200: json(NotificationTestResultSchema, 'Résultat de l’envoi'),
+    422: json(WorkspaceRuleErrorSchema, 'Aucun webhook enregistré (`notify-webhook-missing`)'),
+  },
 })
 
 const closeRoute = createRoute({
@@ -298,8 +327,24 @@ export function registerWorkspaceRoutes(
     c.json(await workspaces.list(c.var.viewer, c.req.valid('query').status), 200),
   )
 
-  app.openapi(createWorkspaceRoute, async (c) =>
-    c.json(await workspaces.create(c.var.viewer, c.req.valid('json')), 201),
+  app.openapi(createWorkspaceRoute, async (c) => {
+    const input = c.req.valid('json')
+    // Le plugin crée des workspaces, mais une session ne règle jamais le webhook Teams (un secret).
+    if (c.var.channel === 'agent' && (input.notifyWebhook ?? '').trim() !== '') {
+      return c.json(HUMAN_CHANNEL_REQUIRED, 403)
+    }
+    return c.json(await workspaces.create(c.var.viewer, input), 201)
+  })
+
+  app.openapi(updateRoute, async (c) =>
+    c.json(
+      await workspaces.updateSettings(c.var.viewer, c.req.valid('param').slug, c.req.valid('json')),
+      200,
+    ),
+  )
+
+  app.openapi(notifyTestRoute, async (c) =>
+    c.json(await workspaces.sendTestNotification(c.var.viewer, c.req.valid('param').slug), 200),
   )
 
   app.openapi(getRoute, async (c) =>

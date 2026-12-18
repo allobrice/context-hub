@@ -21,6 +21,7 @@ import {
 
 import { SCOPE_KINDS } from '@mnemo/domain/context/types.ts'
 import { MISSION_EVENT_TYPES, MISSION_STATUSES, PRIORITIES } from '@mnemo/domain/missions/types.ts'
+import { SYSTEM_SOURCES } from '@mnemo/domain/workspaces/types.ts'
 
 import { API_TOKEN_SCOPES } from '../../application/auth/apiToken.ts'
 
@@ -266,6 +267,11 @@ export const workspaces = pgTable(
     closedBy: text('closed_by').references(() => users.id),
     /** Prochain `seq` à attribuer (commence à 1). */
     nextSeq: integer('next_seq').notNull().default(1),
+    /**
+     * URL du webhook Workflows Teams des questions, CHIFFRÉE (`Cipher`, `MNEMO_ENCRYPTION_KEY`) : un
+     * secret, jamais servi ni journalisé. null : pas de notification.
+     */
+    notifyWebhookEncrypted: text('notify_webhook_encrypted'),
   },
   (table) => [index('workspaces_status_activity_idx').on(table.status, table.lastActivityAt)],
 )
@@ -324,7 +330,7 @@ export const workspaceEntries = pgTable(
     authorUserId: text('author_user_id').references(() => users.id),
     authorSessionLabel: text('author_session_label'),
     authorRepo: text('author_repo'),
-    systemSource: text('system_source', { enum: ['claim', 'hook', 'lifecycle', 'mission'] }),
+    systemSource: text('system_source', { enum: SYSTEM_SOURCES }),
     redactions: integer('redactions').notNull().default(0),
     suspicious: boolean('suspicious').notNull().default(false),
     /** `seq` de la question (même workspace) à laquelle l'entrée répond (SPEC-UX §3). */

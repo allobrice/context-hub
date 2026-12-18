@@ -41,6 +41,11 @@ export interface WorkspaceRecord {
   participants: Participant[]
   claims: Claim[]
   entries: WorkspaceEntry[]
+  /**
+   * Un webhook Teams est enregistré. L'in-memory ne garde jamais l'URL (un secret) et n'envoie rien :
+   * il joue seulement le serveur (revue de l'URL, `notifyWebhookConfigured`).
+   */
+  notifyWebhookConfigured?: boolean
 }
 
 /**

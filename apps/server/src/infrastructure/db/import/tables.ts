@@ -55,6 +55,7 @@ const POSTGRES_ONLY_COLUMNS: ReadonlySet<string> = new Set([
   'api_tokens.expires_at',
   'api_tokens.revoked_at',
   'workspace_entries.reply_to',
+  'workspaces.notify_webhook_encrypted',
 ])
 
 function specOf(table: PgTable): TableSpec {

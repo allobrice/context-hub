@@ -59,13 +59,17 @@ export const AUTHORED_ENTRY_KINDS = [
 export type ReplyEntryKind = Extract<AuthoredEntryKind, 'note' | 'decision'>
 export const REPLY_ENTRY_KINDS = ['note', 'decision'] as const satisfies readonly ReplyEntryKind[]
 
-/** `mission` : événement d'une mission rattachée au workspace (`missionJournalLine`). */
-export type SystemSource = 'claim' | 'hook' | 'lifecycle' | 'mission'
+/**
+ * `mission` : événement d'une mission rattachée au workspace (`missionJournalLine`) ;
+ * `notification` : envoi Teams d'une question en échec (`teamsNotification.ts`).
+ */
+export type SystemSource = 'claim' | 'hook' | 'lifecycle' | 'mission' | 'notification'
 export const SYSTEM_SOURCES = [
   'claim',
   'hook',
   'lifecycle',
   'mission',
+  'notification',
 ] as const satisfies readonly SystemSource[]
 
 export interface SystemAuthor {
@@ -171,6 +175,8 @@ export interface WorkspaceDetail {
   readonly openQuestions: readonly WorkspaceEntry[]
   /** Questions qui ont reçu au moins une réponse. */
   readonly resolvedQuestionCount: number
+  /** Un webhook Teams est enregistré (son URL, un secret, n'est jamais servie). */
+  readonly notifyWebhookConfigured: boolean
 }
 
 /** Question ouverte d'un workspace dont l'utilisateur est membre (accueil « À traiter »). */

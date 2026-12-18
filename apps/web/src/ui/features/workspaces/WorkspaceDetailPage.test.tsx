@@ -833,3 +833,37 @@ describe('Workspace : bandeau d’inactivité', () => {
     expect(screen.queryByRole('region', { name: 'Workspace inactif' })).not.toBeInTheDocument()
   })
 })
+
+describe('Workspace : notifications Teams', () => {
+  it('enregistre le webhook, envoie un test, puis le retire', async () => {
+    renderApp(URL)
+    const panel = await screen.findByRole('region', { name: 'Notifications' })
+    const input = within(panel).getByLabelText('Webhook Teams')
+    expect(input).toHaveAttribute('type', 'password')
+    await userEvent.type(input, 'https://example.com/hook')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Enregistrer' }))
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(/URL refusée/)
+
+    await userEvent.clear(input)
+    await userEvent.type(input, 'https://prod-1.westeurope.logic.azure.com/workflows/x')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Enregistrer' }))
+    expect(await within(panel).findByText('Teams : configuré')).toBeInTheDocument()
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument()
+
+    await userEvent.click(within(panel).getByRole('button', { name: 'Envoyer un test' }))
+    expect(await within(panel).findByRole('status')).toHaveTextContent(
+      'Message de test envoyé dans le canal.',
+    )
+
+    await userEvent.click(within(panel).getByRole('button', { name: 'Retirer' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Retirer le webhook Teams ?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Retirer' }))
+    expect(await within(panel).findByLabelText('Webhook Teams')).toHaveValue('')
+  })
+
+  it('workspace fermé : pas de panneau', async () => {
+    renderApp('/workspaces/upgrade-node-24')
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.queryByRole('region', { name: 'Notifications' })).not.toBeInTheDocument()
+  })
+})

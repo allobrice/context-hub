@@ -1774,7 +1774,10 @@ export interface paths {
             };
         };
         put?: never;
-        /** Crée un workspace (le créateur en est membre) */
+        /**
+         * Crée un workspace (le créateur en est membre)
+         * @description Ouverte au plugin (jeton d’agent), sauf `notifyWebhook` : un webhook Teams ne se règle que depuis l’UI (403 `HUMAN_CHANNEL_REQUIRED`).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -2006,6 +2009,192 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        /**
+         * Réglages d’un workspace ouvert : webhook Teams des questions (humain seulement)
+         * @description L’URL du webhook est un secret : chiffrée au repos, jamais renvoyée (`notifyWebhookConfigured` seulement).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateWorkspaceInput"];
+                };
+            };
+            responses: {
+                /** @description Workspace mis à jour */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceDetail"];
+                    };
+                };
+                /** @description Requête invalide */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+                /** @description Jeton absent ou invalide */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnauthorizedError"];
+                    };
+                };
+                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
+                    };
+                };
+                /** @description Introuvable ou hors de portée */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotFoundError"];
+                    };
+                };
+                /** @description Workspace fermé : lecture seule */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceClosedError"];
+                    };
+                };
+                /** @description Règle métier refusée */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceRuleError"];
+                    };
+                };
+                /** @description Erreur interne (identifiant de requête pour le support) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InternalError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/workspaces/{slug}/notify-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Envoie un message de test au webhook Teams enregistré (humain seulement) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Résultat de l’envoi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationTestResult"];
+                    };
+                };
+                /** @description Requête invalide */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationError"];
+                    };
+                };
+                /** @description Jeton absent ou invalide */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnauthorizedError"];
+                    };
+                };
+                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
+                    };
+                };
+                /** @description Introuvable ou hors de portée */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotFoundError"];
+                    };
+                };
+                /** @description Aucun webhook enregistré (`notify-webhook-missing`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkspaceRuleError"];
+                    };
+                };
+                /** @description Erreur interne (identifiant de requête pour le support) */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InternalError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5001,7 +5190,7 @@ export interface components {
         };
         SystemAuthor: {
             /** @enum {string} */
-            system: "claim" | "hook" | "lifecycle" | "mission";
+            system: "claim" | "hook" | "lifecycle" | "mission" | "notification";
         };
         WorkspaceList: {
             items: components["schemas"]["WorkspaceSummary"][];
@@ -5056,6 +5245,8 @@ export interface components {
             /** @description Questions sans réponse, la plus ancienne d’abord. */
             openQuestions: components["schemas"]["WorkspaceEntry"][];
             resolvedQuestionCount: number;
+            /** @description Un webhook Teams est enregistré. Son URL (un secret) n’est jamais renvoyée. */
+            notifyWebhookConfigured: boolean;
         };
         WorkspaceMember: {
             userId: string;
@@ -5108,7 +5299,7 @@ export interface components {
             message: string;
             details: {
                 /** @enum {string} */
-                violation: "slug-invalid" | "slug-taken" | "title-empty" | "secret-in-metadata" | "entry-empty" | "entry-too-long" | "area-invalid" | "path-invalid" | "repo-required" | "repo-not-in-workspace" | "unknown-user" | "unknown-context" | "unknown-claim" | "unknown-entry" | "reply-not-allowed" | "reply-not-a-question" | "not-claim-holder" | "workspace-open" | "workspace-has-live-missions";
+                violation: "slug-invalid" | "slug-taken" | "title-empty" | "secret-in-metadata" | "entry-empty" | "entry-too-long" | "area-invalid" | "path-invalid" | "repo-required" | "repo-not-in-workspace" | "unknown-user" | "unknown-context" | "unknown-claim" | "unknown-entry" | "reply-not-allowed" | "reply-not-a-question" | "not-claim-holder" | "workspace-open" | "workspace-has-live-missions" | "notify-webhook-invalid" | "notify-webhook-unavailable" | "notify-webhook-missing";
             };
         };
         CreateWorkspaceInput: {
@@ -5121,6 +5312,11 @@ export interface components {
             repos: string[];
             /** @default [] */
             linkedContextIds: string[];
+            /**
+             * @description URL d’un webhook Workflows Teams (https, *.logic.azure.com ou *.powerplatform.com). Secret : jamais renvoyée.
+             * @default null
+             */
+            notifyWebhook: string | null;
         };
         /** @description Seuls les membres d’un workspace (créateur et invités) y accèdent. */
         WorkspaceForbiddenError: {
@@ -5139,6 +5335,14 @@ export interface components {
             details: {
                 slug: string;
             };
+        };
+        UpdateWorkspaceInput: {
+            /** @description null : retire le webhook. */
+            notifyWebhook: string | null;
+        };
+        NotificationTestResult: {
+            /** @description Teams a accepté le message. */
+            delivered: boolean;
         };
         WorkspaceDeletion: {
             /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
