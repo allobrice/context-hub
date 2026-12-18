@@ -32,7 +32,10 @@ Volontairement exclus de la v1 (mission « serveur + MCP + branchement de l'UI �
 - **Artefacts versionnés** (`Artifact`) attachés à un workspace.
 - **Rôles par plateforme** (intégration de Zeus) : en v1, tout membre peut inviter, écrire, réserver, libérer de force, fermer et supprimer un workspace fermé (pas d'admin pour le nettoyage de l'UI).
 - **WebSocket** pour l'UI : le temps réel passe par SSE (`GET /api/events`, voir « Temps réel : chantiers ultérieurs »).
-- **Notifications externes** (Slack…).
+- **Notifications externes** : seule la notification Teams d'une **question** existe (webhook Workflows par workspace, voir `apps/server/CLAUDE.md`). Hors périmètre :
+  - **Canal Teams créé à la volée, fil par workspace, bouton « Répondre »** : demandent une app Teams, un bot et un consentement administrateur Entra (Graph ne permet pas à une application seule de poster dans un canal, hors migration). Avec un webhook Workflows, la carte s'affiche sous « <créateur du flow> via Workflows ».
+  - **Autres événements** (mission à valider, handoff, décision) et **autres cibles** (Slack).
+  - **File d'envoi persistante (outbox)** : l'envoi part en tâche de fond après la publication ; un envoi en cours à l'arrêt du serveur, ou en échec après sa relance, est perdu (signalé dans le journal par une entrée `system/notification`). À envisager si les pertes deviennent gênantes.
 - **`notifications/resources/updated` pour les clients 2026-07-28** : le bus du SDK (`handler.notify.resourceUpdated`) diffuse à tout flux abonné à l'URI sans contrôle d'appartenance ; seules les sessions 2025 membres et abonnées sont notifiées.
 - **Plusieurs instances** : la déduplication des entrées de blocage (`check-write`) vit en mémoire du processus, comme les bus d'évènements.
 

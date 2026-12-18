@@ -15,19 +15,19 @@ Card dans le canal.
 
 ## Tâches
 
-- [ ] **1. Domaine** : `workspaces/teamsNotification.ts` (`reviewNotifyWebhook`,
+- [x] **1. Domaine** : `workspaces/teamsNotification.ts` (`reviewNotifyWebhook`,
       `questionNotification`, `adaptiveCardMessage`), source système `notification`, schémas
       (`CreateWorkspaceInput.notifyWebhook`, `UpdateWorkspaceInput`, `WorkspaceDetail.notifyWebhookConfigured`)
       et tests à côté.
-- [ ] **2. Données** : colonne `notify_webhook_encrypted` (migration `0009` générée), store :
+- [x] **2. Données** : colonne `notify_webhook_encrypted` (migration `0009` générée), store :
       `notifyWebhookConfigured` dans `WorkspaceRecord`, `create` avec le chiffré, `notifyWebhookOf`,
       `setNotifyWebhook`.
-- [ ] **3. Application** : port `QuestionNotifier`, `WorkspaceService` (`postEntry` notifie,
+- [x] **3. Application** : port `QuestionNotifier`, `WorkspaceService` (`postEntry` notifie,
       `updateSettings`, `sendTestNotification`, `create` avec webhook), tests du service.
-- [ ] **4. Infrastructure** : `TeamsWorkflowNotifier` + `NoopQuestionNotifier`, câblage
+- [x] **4. Infrastructure** : `TeamsWorkflowNotifier` + `NoopQuestionNotifier`, câblage
       (`composition.ts`, `main.ts`, `testApp.ts`), tests sur serveur HTTP local.
-- [ ] **5. API** : routes PATCH et `notify-test`, erreurs, `openapi.json`, tests (canal, fuite).
-- [ ] **6. Front** : types OpenAPI régénérés, services HTTP et in-memory, contrat, dialogue de
+- [x] **5. API** : routes PATCH et `notify-test`, erreurs, `openapi.json`, tests (canal, fuite).
+- [x] **6. Front** : types OpenAPI régénérés, services HTTP et in-memory, contrat, dialogue de
       création, section « Notifications » de l'aside, tests.
-- [ ] **7. Docs** : `ROADMAP.md`, `apps/server/CLAUDE.md`, `apps/web/CLAUDE.md`, `.env.example` si
+- [x] **7. Docs** : `ROADMAP.md`, `apps/server/CLAUDE.md`, `apps/web/CLAUDE.md`, `.env.example` si
       besoin ; PR (étapes de création du webhook, lien `MNEMO_WEB_ORIGIN`).
