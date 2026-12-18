@@ -14,6 +14,7 @@ import { createLiveRelay } from './infrastructure/events/LiveRelay.ts'
 import { PgListenSource } from './infrastructure/events/PgListenSource.ts'
 import { GitHubIdentityProvider } from './infrastructure/identity/GitHubIdentityProvider.ts'
 import { consoleLogger } from './infrastructure/logging/jsonLogger.ts'
+import { TeamsWorkflowNotifier } from './infrastructure/notifications/TeamsWorkflowNotifier.ts'
 
 const config = readServerConfig()
 // Une seule instance par base, prise avant les migrations ; perdue (connexion coupée), le serveur
@@ -35,7 +36,7 @@ const live = await createLiveRelay(
   new PgListenSource(config.databaseUrl, { logger: consoleLogger }),
   { logger: consoleLogger },
 )
-const { app, mcp, maintenance } = composeServer(database.db, {
+const { app, mcp, maintenance, workspaces } = composeServer(database.db, {
   clock: systemClock,
   logger: consoleLogger,
   live,
@@ -43,6 +44,8 @@ const { app, mcp, maintenance } = composeServer(database.db, {
   webOrigin: config.webOrigin,
   workspaceName: config.workspaceName,
   allowedHosts: config.allowedHosts,
+  // Webhook chiffré par la même clé que les refresh tokens (`uiAuth.cipher`) : sans clé, refusé.
+  questionNotifier: new TeamsWorkflowNotifier(),
   uiAuth: {
     identity: config.github === null ? null : new GitHubIdentityProvider(config.github),
     cipher:
@@ -86,11 +89,14 @@ function shutdown(): void {
   clearInterval(maintenanceTimer)
   // Ferme d'abord les sessions MCP et le relais (arrêt de l'écoute), puis termine les flux SSE de
   // /api/events (sinon `server.close` attendrait leur fin) ; les autres requêtes sont menées à terme.
-  void Promise.allSettled([mcp.close(), live.close()]).then(async () => {
-    shutdownController.abort()
-    await closeHttpServer(server, SHUTDOWN_GRACE_MS)
-    await database.close().finally(() => instanceLock.release().finally(() => process.exit(0)))
-  })
+  // Les notifications Teams en cours sont attendues (bornées par leur timeout).
+  void Promise.allSettled([mcp.close(), live.close(), workspaces.settleNotifications()]).then(
+    async () => {
+      shutdownController.abort()
+      await closeHttpServer(server, SHUTDOWN_GRACE_MS)
+      await database.close().finally(() => instanceLock.release().finally(() => process.exit(0)))
+    },
+  )
 }
 
 process.on('SIGINT', shutdown)
