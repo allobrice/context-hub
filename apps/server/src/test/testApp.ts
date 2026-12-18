@@ -12,6 +12,7 @@ import {
   SESSION_IDLE_MS,
 } from '../application/auth/UiAuthService.ts'
 import type { LiveChanges } from '../application/ports/LiveChanges.ts'
+import type { QuestionNotifier } from '../application/ports/QuestionNotifier.ts'
 import type { Clock } from '../application/ports/Clock.ts'
 import type { LogFields, Logger } from '../application/ports/Logger.ts'
 import { toUserId, type UserId } from '../application/viewer.ts'
@@ -20,6 +21,7 @@ import { createLiveRelay } from '../infrastructure/events/LiveRelay.ts'
 import { authCookies } from '../interfaces/http/authCookies.ts'
 import { CSRF_HEADER } from '../interfaces/http/middleware/authenticate.ts'
 import { PgliteListenSource } from '../infrastructure/events/PgliteListenSource.ts'
+import { testCipher } from './testCipher.ts'
 import { createTestDatabase, TEST_TOKEN, type TestDatabase } from './testDatabase.ts'
 
 export const WEB_ORIGIN = 'http://localhost:5173'
@@ -95,6 +97,8 @@ export interface TestAppOptions {
   readonly shutdownSignal?: AbortSignal
   /** Connexion de l'UI (faux GitHub, connexion de dev) ; défaut : Bearer seulement. */
   readonly uiAuth?: UiAuthOptions
+  /** Notification Teams des questions ; défaut : aucune (rien ne part sur le réseau). */
+  readonly questionNotifier?: QuestionNotifier
 }
 
 let workspaceSequence = 0
@@ -138,6 +142,7 @@ export async function createTestApp({
   heartbeatMs,
   shutdownSignal,
   uiAuth,
+  questionNotifier,
 }: TestAppOptions = {}): Promise<TestApp> {
   const database = await createTestDatabase({ demoMissions, ...(clock ? { clock } : {}) })
   await database.users.createToken({
@@ -165,6 +170,8 @@ export async function createTestApp({
     newMissionId: sequentialMissionId,
     newReservationToken: reservationTokens(),
     ...(uiAuth ? { uiAuth } : {}),
+    ...(questionNotifier ? { questionNotifier } : {}),
+    cipher: testCipher(),
   })
   const cookies = authCookies(WEB_ORIGIN)
   /**

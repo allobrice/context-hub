@@ -59,10 +59,13 @@ Teams choisi par les membres du workspace.
 - `WorkspaceService.postEntry` : après `append`, si `kind === 'question'` et que le workspace a un
   webhook, déchiffrement, puis envoi. Toute erreur est attrapée : log `warn`
   (`workspace.notification_failed`, slug, seq, raison courte), puis entrée `system/notification`
-  « Notification Teams non envoyée pour la question #N. ». Envoi attendu (`await`) : simple et
-  testable ; le timeout borne l'attente.
+  « Notification Teams non envoyée pour la question #N. ». Envoi en tâche de fond : la publication
+  (MCP ou UI) ne l'attend pas, Teams pouvant répondre en plusieurs secondes ; les envois en cours
+  sont suivis par le service (`settleNotifications`, pour les tests). Un envoi en cours à l'arrêt du
+  serveur est perdu (pas d'outbox).
 - `updateSettings(viewer, slug, { notifyWebhook })` (membre, workspace ouvert) et
-  `sendTestNotification(viewer, slug)`. Sans `Cipher` configuré, écrire un webhook est refusé
+  `sendTestNotification(viewer, slug)` (`{ delivered }`). Un réglage changé est journalisé
+  (`system/lifecycle`, sans l'URL). Sans `Cipher` configuré, écrire un webhook est refusé
   (`WorkspaceRuleError('notify-webhook-unavailable')`).
 
 ### Données

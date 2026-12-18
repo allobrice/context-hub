@@ -26,6 +26,13 @@ import { buildDelta, buildDigest, type Delta } from '@mnemo/domain/workspaces/di
 import { compareOpenQuestions, reviewReply } from '@mnemo/domain/workspaces/questions.ts'
 import { redactEntry } from '@mnemo/domain/workspaces/redaction.ts'
 import {
+  adaptiveCardMessage,
+  questionNotification,
+  reviewNotifyWebhook,
+  testNotification,
+  type NotificationMessage,
+} from '@mnemo/domain/workspaces/teamsNotification.ts'
+import {
   CLAIM_TTL_DEFAULT_MINUTES,
   DELTA_BUDGET_TOKENS,
   DIGEST_BUDGET_TOKENS,
@@ -54,7 +61,10 @@ import {
 
 import type { ContextService } from '../contexts/ContextService.ts'
 import { checkLinkedContexts, resolveLinkedContexts } from '../contexts/linkedContexts.ts'
+import type { Cipher } from '../ports/Cipher.ts'
 import type { Clock } from '../ports/Clock.ts'
+import type { Logger } from '../ports/Logger.ts'
+import { NotificationDeliveryError, type QuestionNotifier } from '../ports/QuestionNotifier.ts'
 import type { ContextDetail, ContextStore } from '../ports/ContextStore.ts'
 import type { WorkspaceEvents } from '../ports/WorkspaceEvents.ts'
 import type {
@@ -81,6 +91,13 @@ export interface CreateWorkspaceInput {
   readonly goal: string
   readonly repos: readonly string[]
   readonly linkedContextIds: readonly string[]
+  /** URL du webhook Workflows Teams (un secret) ; null ou absente : aucune notification. */
+  readonly notifyWebhook?: string | null | undefined
+}
+
+export interface UpdateWorkspaceInput {
+  /** null : retire le webhook. */
+  readonly notifyWebhook: string | null
 }
 
 export interface PostEntryInput extends SessionInput {
@@ -133,6 +150,13 @@ export interface WorkspaceServiceDependencies {
   readonly clock: Clock
   readonly newId: (prefix: 'ws' | 'claim') => string
   readonly events: WorkspaceEvents
+  /** Notification Teams des questions (`NoopQuestionNotifier` sans réseau). */
+  readonly notifier: QuestionNotifier
+  /** Chiffrement du webhook au repos ; null : aucun webhook ne peut être enregistré. */
+  readonly cipher: Cipher | null
+  /** Origine de l'UI : seul lien des notifications (`MNEMO_WEB_ORIGIN`). */
+  readonly webOrigin: string
+  readonly logger: Logger
 }
 
 function systemEntry(source: SystemSource, body: string, files: readonly string[] = []): NewEntry {
@@ -164,8 +188,14 @@ export class WorkspaceService {
   private readonly clock: Clock
   private readonly newId: (prefix: 'ws' | 'claim') => string
   private readonly events: WorkspaceEvents
+  private readonly notifier: QuestionNotifier
+  private readonly cipher: Cipher | null
+  private readonly webOrigin: string
+  private readonly logger: Logger
   /** Dernier blocage journalisé par (claim, session) : évite d'inonder le journal. */
   private readonly lastBlockedWrite = new Map<string, number>()
+  /** Notifications en cours d'envoi (jamais attendues par la publication). */
+  private readonly pendingNotifications = new Set<Promise<void>>()
 
   constructor(deps: WorkspaceServiceDependencies) {
     this.store = deps.store
@@ -174,6 +204,10 @@ export class WorkspaceService {
     this.clock = deps.clock
     this.newId = deps.newId
     this.events = deps.events
+    this.notifier = deps.notifier
+    this.cipher = deps.cipher
+    this.webOrigin = deps.webOrigin
+    this.logger = deps.logger
   }
 
   // ── Lecture ────────────────────────────────────────────────────────────────
@@ -279,6 +313,7 @@ export class WorkspaceService {
       throw new WorkspaceRuleError('secret-in-metadata')
     }
     const linkedContextIds = await this.checkLinkedContexts(viewer, input.linkedContextIds)
+    const notifyWebhookEncrypted = this.sealWebhook(input.notifyWebhook ?? null)
     const now = this.clock.now()
     const at = now.toISOString()
     const name = await this.nameOf(viewer)
@@ -299,7 +334,7 @@ export class WorkspaceService {
       workspace,
       creator: viewer.userId,
       entry: systemEntry('lifecycle', `Workspace créé par ${name}.`),
-      notifyWebhookEncrypted: null,
+      notifyWebhookEncrypted,
     })
     if (!created) throw new WorkspaceRuleError('slug-taken')
     return this.get(viewer, input.slug)
@@ -338,6 +373,64 @@ export class WorkspaceService {
       case 'deleted':
         this.events.emit({ slug, memberIds })
         return { slug }
+    }
+  }
+
+  /**
+   * Réglages d'un workspace ouvert (tout membre, humain : la route est hors du canal agent et du MCP).
+   * Le changement est journalisé, sans l'URL.
+   * @throws WorkspaceRuleError `notify-webhook-invalid` | `notify-webhook-unavailable`,
+   * WorkspaceClosedError
+   */
+  async updateSettings(
+    viewer: Viewer,
+    slug: string,
+    input: UpdateWorkspaceInput,
+  ): Promise<WorkspaceDetail> {
+    const record = await this.writable(viewer, slug)
+    const encrypted = this.sealWebhook(input.notifyWebhook)
+    const result = await this.store.setNotifyWebhook(record.workspace.id, encrypted)
+    if (result === 'not-found') throw new WorkspaceNotFoundError(slug)
+    if (result === 'closed') throw new WorkspaceClosedError(slug)
+    const name = await this.nameOf(viewer)
+    await this.append(
+      record,
+      systemEntry(
+        'lifecycle',
+        encrypted === null
+          ? `${name} a retiré la notification Teams des questions.`
+          : `${name} a configuré la notification Teams des questions.`,
+      ),
+      null,
+    )
+    return this.get(viewer, slug)
+  }
+
+  /**
+   * « Envoyer un test » (membre, humain) : un message vers le webhook enregistré. Un échec d'envoi
+   * n'est pas une erreur : `delivered: false`, journalisé sans l'URL.
+   * @throws WorkspaceRuleError `notify-webhook-missing`
+   */
+  async sendTestNotification(
+    viewer: Viewer,
+    slug: string,
+  ): Promise<{ readonly delivered: boolean }> {
+    const { workspace } = await this.access(viewer, slug)
+    const encrypted = await this.store.notifyWebhookOf(workspace.id)
+    if (encrypted === null) throw new WorkspaceRuleError('notify-webhook-missing')
+    try {
+      await this.deliver(encrypted, testNotification(workspace, this.webOrigin))
+      return { delivered: true }
+    } catch (error) {
+      this.logNotificationFailure(workspace.slug, null, error)
+      return { delivered: false }
+    }
+  }
+
+  /** Attend les notifications en cours (tests, arrêt). Ne lève jamais. */
+  async settleNotifications(): Promise<void> {
+    while (this.pendingNotifications.size > 0) {
+      await Promise.allSettled([...this.pendingNotifications])
     }
   }
 
@@ -496,7 +589,7 @@ export class WorkspaceService {
         ? null
         : await this.sessionRepo(viewer, record, input.session))
     const session = sessionKey(viewer, { session: input.session, repo })
-    return this.append(
+    const entry = await this.append(
       record,
       {
         kind: input.kind,
@@ -509,6 +602,10 @@ export class WorkspaceService {
       },
       session,
     )
+    if (entry.kind === 'question' && record.notifyWebhookConfigured) {
+      this.notifyQuestion(record, entry)
+    }
+    return entry
   }
 
   // ── Claims ─────────────────────────────────────────────────────────────────
@@ -767,6 +864,76 @@ export class WorkspaceService {
     if (result.kind === 'closed') throw new WorkspaceClosedError(record.workspace.slug)
     await this.notify(record)
     return result.entry
+  }
+
+  /**
+   * Chiffre une URL de webhook revue par le domaine ; null ou vide : aucun webhook.
+   * @throws WorkspaceRuleError `notify-webhook-invalid` | `notify-webhook-unavailable`
+   */
+  private sealWebhook(raw: string | null): string | null {
+    if (raw === null || raw.trim() === '') return null
+    const review = reviewNotifyWebhook(raw)
+    if (!review.ok) throw new WorkspaceRuleError('notify-webhook-invalid')
+    if (this.cipher === null) throw new WorkspaceRuleError('notify-webhook-unavailable')
+    return this.cipher.encrypt(review.url)
+  }
+
+  /** Déchiffre, revoit de nouveau l'URL (SSRF) puis envoie. @throws NotificationDeliveryError */
+  private async deliver(encrypted: string, message: NotificationMessage): Promise<void> {
+    let url: string
+    try {
+      if (this.cipher === null) throw new NotificationDeliveryError('invalid-url')
+      url = this.cipher.decrypt(encrypted)
+    } catch {
+      throw new NotificationDeliveryError('invalid-url')
+    }
+    const review = reviewNotifyWebhook(url)
+    if (!review.ok) throw new NotificationDeliveryError('invalid-url')
+    await this.notifier.notify(review.url, adaptiveCardMessage(message))
+  }
+
+  /**
+   * Notification Teams d'une question, en tâche de fond : la publication ne l'attend jamais et n'échoue
+   * jamais à cause d'elle. Un échec est journalisé (sans l'URL) et signalé au journal du workspace.
+   */
+  private notifyQuestion(record: WorkspaceRecord, entry: WorkspaceEntry): void {
+    const { workspace } = record
+    const run = (async () => {
+      try {
+        const encrypted = await this.store.notifyWebhookOf(workspace.id)
+        if (encrypted === null) return
+        await this.deliver(encrypted, questionNotification(workspace, entry, this.webOrigin))
+      } catch (error) {
+        this.logNotificationFailure(workspace.slug, entry.seq, error)
+        await this.append(
+          record,
+          systemEntry(
+            'notification',
+            `Notification Teams non envoyée pour la question #${entry.seq}.`,
+          ),
+          null,
+        ).catch((appendError: unknown) => {
+          this.logger.error('workspace.notification_entry_failed', {
+            slug: workspace.slug,
+            seq: entry.seq,
+            error: appendError instanceof Error ? appendError.name : 'unknown',
+          })
+        })
+      }
+    })()
+    this.pendingNotifications.add(run)
+    void run.finally(() => this.pendingNotifications.delete(run))
+  }
+
+  /** Jamais l'URL ni le message d'une erreur inconnue : la raison, le statut, le nom de l'erreur. */
+  private logNotificationFailure(slug: string, seq: number | null, error: unknown): void {
+    this.logger.error('workspace.notification_failed', {
+      slug,
+      seq,
+      reason: error instanceof NotificationDeliveryError ? error.reason : 'unknown',
+      status: error instanceof NotificationDeliveryError ? error.status : null,
+      error: error instanceof Error ? error.name : 'unknown',
+    })
   }
 
   private async notify(record: WorkspaceRecord): Promise<void> {
