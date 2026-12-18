@@ -214,6 +214,11 @@ export function composeServer(db: Db, options: CompositionOptions) {
   const maintenance: readonly MaintenanceTask[] = [
     { name: 'auth', run: () => uiAuth.maintain() },
     { name: 'workspaces', run: () => workspaces.closeIdleWorkspaces() },
+    // Après une rotation de MNEMO_ENCRYPTION_KEY : webhooks Teams rechiffrés avec la clé courante.
+    {
+      name: 'notify-webhooks',
+      run: async () => ({ ...(await workspaces.rotateNotifyWebhooks()) }),
+    },
     {
       name: 'missions',
       // Copie littérale : une interface n'est pas assignable à `LogFields` (signature d'index).

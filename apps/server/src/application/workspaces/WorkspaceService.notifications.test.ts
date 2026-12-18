@@ -12,6 +12,7 @@ import { createTestApp, type TestApp } from '../../test/testApp.ts'
 import { BRICE, CAMILLE } from '../../test/testDatabase.ts'
 import { ManualClock } from '../../test/manualClock.ts'
 import { RecordingNotifier, TEST_WEBHOOK } from '../../test/recordingNotifier.ts'
+import { cipherWith } from '../../test/testCipher.ts'
 
 const SLUG = 'migration-auth'
 /** L'URL telle que la revue du domaine la normalise (port 443 implicite). */
@@ -165,5 +166,55 @@ describe('envoyer un test', () => {
     expect(JSON.stringify(notifier.sent[0]?.payload)).toContain('Test de notification')
     notifier.fail = true
     expect(await service().sendTestNotification(BRICE, SLUG)).toEqual({ delivered: false })
+  })
+})
+
+describe('rotation de MNEMO_ENCRYPTION_KEY', () => {
+  const OLD_KEY = Buffer.alloc(32, 1)
+  const NEW_KEY = Buffer.alloc(32, 2)
+
+  async function storedWebhook(slug: string): Promise<string | null> {
+    const { rows } = await api.database.client.query<{ encrypted: string | null }>(
+      'SELECT notify_webhook_encrypted AS encrypted FROM workspaces WHERE slug = $1',
+      [slug],
+    )
+    return rows[0]?.encrypted ?? null
+  }
+
+  async function storeWebhook(slug: string, encrypted: string): Promise<void> {
+    await api.database.client.query(
+      'UPDATE workspaces SET notify_webhook_encrypted = $1 WHERE slug = $2',
+      [encrypted, slug],
+    )
+  }
+
+  async function rotate() {
+    const task = api.maintenance.find(({ name }) => name === 'notify-webhooks')
+    return task?.run()
+  }
+
+  it('rechiffre avec la clé courante un webhook chiffré avec l’ancienne, puis ne touche plus à rien', async () => {
+    await api.close()
+    notifier = new RecordingNotifier()
+    const cipher = cipherWith(NEW_KEY, [OLD_KEY])
+    api = await createTestApp({
+      clock: new ManualClock(DEMO_NOW),
+      questionNotifier: notifier,
+      cipher,
+    })
+    await storeWebhook(SLUG, cipherWith(OLD_KEY).encrypt(TEST_WEBHOOK))
+    // Illisible par toutes les clés : compté, jamais effacé.
+    await storeWebhook('avis-clients', cipherWith(Buffer.alloc(32, 3)).encrypt(TEST_WEBHOOK))
+
+    expect(await rotate()).toEqual({ rotated: 1, unreadable: 1 })
+    const rotated = await storedWebhook(SLUG)
+    expect(rotated !== null && cipherWith(NEW_KEY).decrypt(rotated)).toBe(TEST_WEBHOOK)
+    expect(await storedWebhook('avis-clients')).not.toBeNull()
+    expect(await rotate()).toEqual({ rotated: 0, unreadable: 1 })
+    expect(await storedWebhook(SLUG)).toBe(rotated)
+
+    // Sans l'ancienne clé, l'envoi marche encore.
+    await post('question')
+    expect(notifier.sent.map(({ url }) => url)).toEqual([REVIEWED_WEBHOOK])
   })
 })

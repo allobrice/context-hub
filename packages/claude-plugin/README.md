@@ -2,6 +2,8 @@
 
 Relie des sessions Claude Code qui travaillent en même temps sur un même sujet, depuis une ou plusieurs machines, à un **workspace** Mnémosyne : un journal partagé (notes, décisions, questions, passations, statuts) et des **zones réservées** du code (claims). Une session est **bloquée** si elle écrit dans une zone réservée par une autre.
 
+Une **question** postée dans un workspace qui a un webhook Teams (réglé par un humain dans l'UI) part aussi en carte dans le canal Teams de l'équipe : un extrait, secrets masqués, et un lien vers la question. Y poster ce qu'on y écrirait pour des collègues.
+
 Le plugin donne aussi accès aux **missions** : du travail préparé par une session (ou un humain) pour une autre, prise par une seule session, traitée **après accord de l'utilisateur**, puis close avec son résultat (voir « Missions » ci-dessous). Pour une feature répartie sur plusieurs repos, une **session mère** découpe le travail en un lot de missions avec prérequis (skill `orchestrer-une-feature`) ; un humain le valide dans l'UI ; en **mode ouvrier** (`/mnemo:worker <lot> <tag>`), une session par repo déroule les missions validées de ce lot avec un seul accord, donné par cette commande tapée (voir « Mode ouvrier »).
 
 Contenu :

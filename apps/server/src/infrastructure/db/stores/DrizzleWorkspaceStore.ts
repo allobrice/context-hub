@@ -13,6 +13,7 @@ import {
   gt,
   gte,
   inArray,
+  isNotNull,
   lt,
   lte,
   ne,
@@ -379,6 +380,31 @@ export class DrizzleWorkspaceStore implements WorkspaceStore {
       .from(workspaces)
       .where(eq(workspaces.id, workspaceId))
     return row?.encrypted ?? null
+  }
+
+  async listNotifyWebhooks(): Promise<
+    readonly { readonly workspaceId: string; readonly encrypted: string }[]
+  > {
+    const rows = await this.db
+      .select({ workspaceId: workspaces.id, encrypted: workspaces.notifyWebhookEncrypted })
+      .from(workspaces)
+      .where(isNotNull(workspaces.notifyWebhookEncrypted))
+    return rows.flatMap(({ workspaceId, encrypted }) =>
+      encrypted === null ? [] : [{ workspaceId, encrypted }],
+    )
+  }
+
+  async replaceNotifyWebhook(
+    workspaceId: string,
+    expected: string,
+    next: string,
+  ): Promise<boolean> {
+    const updated = await this.db
+      .update(workspaces)
+      .set({ notifyWebhookEncrypted: next })
+      .where(and(eq(workspaces.id, workspaceId), eq(workspaces.notifyWebhookEncrypted, expected)))
+      .returning({ id: workspaces.id })
+    return updated.length > 0
   }
 
   setNotifyWebhook(

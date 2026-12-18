@@ -427,6 +427,34 @@ export class WorkspaceService {
     }
   }
 
+  /**
+   * Maintenance après une rotation de `MNEMO_ENCRYPTION_KEY` : chaque webhook encore chiffré avec
+   * une ancienne clé l'est de nouveau avec la clé courante (comme les refresh tokens). Un webhook
+   * illisible par toutes les clés est compté, jamais effacé : ses envois échouent jusqu'à ce qu'un
+   * membre recolle l'URL. Rien n'est journalisé de l'URL.
+   */
+  async rotateNotifyWebhooks(): Promise<{
+    readonly rotated: number
+    readonly unreadable: number
+  }> {
+    const cipher = this.cipher
+    if (cipher === null) return { rotated: 0, unreadable: 0 }
+    let rotated = 0
+    let unreadable = 0
+    for (const { workspaceId, encrypted } of await this.store.listNotifyWebhooks()) {
+      if (cipher.isCurrent(encrypted)) continue
+      let next: string
+      try {
+        next = cipher.encrypt(cipher.decrypt(encrypted))
+      } catch {
+        unreadable += 1
+        continue
+      }
+      if (await this.store.replaceNotifyWebhook(workspaceId, encrypted, next)) rotated += 1
+    }
+    return { rotated, unreadable }
+  }
+
   /** Attend les notifications en cours (tests, arrêt). Ne lève jamais. */
   async settleNotifications(): Promise<void> {
     while (this.pendingNotifications.size > 0) {

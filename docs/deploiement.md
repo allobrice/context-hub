@@ -197,7 +197,9 @@ deploy/backup/restore.sh --yes /var/backups/mnemo/daily/mnemo-….dump
 
 Le serveur est arrêté pendant l'opération puis relancé (migrations au démarrage). Avec un autre
 `.env.prod` (VPS reconstruit), reprendre **la même** `MNEMO_ENCRYPTION_KEY` : sinon les
-refresh tokens GitHub stockés sont illisibles, et chacun doit se reconnecter.
+refresh tokens GitHub stockés sont illisibles, et chacun doit se reconnecter ; les webhooks Teams
+des workspaces aussi (envois en échec, signalés dans le journal du workspace) : un membre recolle
+l'URL dans le panneau « Notifications ».
 
 **Sur un poste** (compose local) : `MNEMO_BACKUP_DIR=~/mnemo-backups
 deploy/backup/backup.sh` ; la vérification demande l'image locale
@@ -236,7 +238,7 @@ sudo env MNEMO_SECRETS_DIR=/etc/mnemo/secrets \
 3. `dc restart server`, puis se connecter à l'UI pour vérifier.
 4. GitHub → supprimer l'ancien secret.
 
-**Clé de chiffrement** (refresh tokens GitHub stockés ; aucune reconnexion) :
+**Clé de chiffrement** (refresh tokens GitHub et webhooks Teams stockés ; aucune reconnexion) :
 
 1. `sudo mv` de `encryption_key` vers `encryption_key_previous` dans le dossier des secrets, puis une
    nouvelle clé : `openssl rand -base64 32 | sudo tee …/encryption_key`, droits `root:1000 0440`.
@@ -244,7 +246,8 @@ sudo env MNEMO_SECRETS_DIR=/etc/mnemo/secrets \
    `dc up -d server`. L'ancienne clé ne sert plus qu'à lire.
 3. Attendre une vérification d'appartenance (toutes les heures) : chaque refresh token est
    rechiffré avec la nouvelle clé. Vérifier dans `dc logs server` qu'`auth.maintenance` ne compte
-   aucun `failed`.
+   aucun `failed`. La même maintenance rechiffre les webhooks Teams des workspaces (tâche
+   `notify-webhooks` : `rotated`, puis 0 au passage suivant ; `unreadable` doit rester à 0).
 4. Recommenter la ligne, `dc up -d server`, supprimer `encryption_key_previous` et mettre à jour le
    gestionnaire de secrets. Un compte qui n'a pas été vérifié entre-temps (refresh token illisible)
    devra simplement se reconnecter.

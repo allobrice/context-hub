@@ -40,4 +40,14 @@ describe('AesGcmCipher', () => {
     expect(() => new AesGcmCipher(oldKey).decrypt(after)).toThrow('aucune clé')
     expect(() => new AesGcmCipher(newKey, [Buffer.alloc(16)])).toThrow('32 octets')
   })
+
+  it('isCurrent : vrai pour la clé courante, faux pour une ancienne clé ou un format inconnu', () => {
+    const previous = new AesGcmCipher(Buffer.alloc(32, 2))
+    const rotated = new AesGcmCipher(Buffer.alloc(32, 1), [Buffer.alloc(32, 2)])
+    expect(rotated.isCurrent(cipher.encrypt('x'))).toBe(true)
+    const old = previous.encrypt('x')
+    expect(rotated.isCurrent(old)).toBe(false)
+    expect(rotated.decrypt(old)).toBe('x')
+    expect(rotated.isCurrent('v2.a.b.c')).toBe(false)
+  })
 })

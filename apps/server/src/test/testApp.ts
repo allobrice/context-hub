@@ -11,6 +11,7 @@ import {
   SESSION_ABSOLUTE_MS,
   SESSION_IDLE_MS,
 } from '../application/auth/UiAuthService.ts'
+import type { Cipher } from '../application/ports/Cipher.ts'
 import type { LiveChanges } from '../application/ports/LiveChanges.ts'
 import type { QuestionNotifier } from '../application/ports/QuestionNotifier.ts'
 import type { Clock } from '../application/ports/Clock.ts'
@@ -99,6 +100,8 @@ export interface TestAppOptions {
   readonly uiAuth?: UiAuthOptions
   /** Notification Teams des questions ; défaut : aucune (rien ne part sur le réseau). */
   readonly questionNotifier?: QuestionNotifier
+  /** Chiffrement du webhook Teams ; défaut : clé de test (`testCipher`). */
+  readonly cipher?: Cipher
 }
 
 let workspaceSequence = 0
@@ -143,6 +146,7 @@ export async function createTestApp({
   shutdownSignal,
   uiAuth,
   questionNotifier,
+  cipher,
 }: TestAppOptions = {}): Promise<TestApp> {
   const database = await createTestDatabase({ demoMissions, ...(clock ? { clock } : {}) })
   await database.users.createToken({
@@ -171,7 +175,7 @@ export async function createTestApp({
     newReservationToken: reservationTokens(),
     ...(uiAuth ? { uiAuth } : {}),
     ...(questionNotifier ? { questionNotifier } : {}),
-    cipher: testCipher(),
+    cipher: cipher ?? testCipher(),
   })
   const cookies = authCookies(WEB_ORIGIN)
   /**

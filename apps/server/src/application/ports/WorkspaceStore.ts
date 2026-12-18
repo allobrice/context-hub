@@ -149,6 +149,15 @@ export interface WorkspaceStore {
     workspaceId: string,
     encrypted: string | null,
   ): Promise<'updated' | 'closed' | 'not-found'>
+  /** Webhooks Teams enregistrés (chiffrés), ouverts ou fermés : rechiffrement après rotation de clé. */
+  listNotifyWebhooks(): Promise<
+    readonly { readonly workspaceId: string; readonly encrypted: string }[]
+  >
+  /**
+   * Remplace le chiffré s'il n'a pas changé entre-temps (`expected`) : un réglage concurrent l'emporte.
+   * @returns faux si le webhook a changé ou disparu
+   */
+  replaceNotifyWebhook(workspaceId: string, expected: string, next: string): Promise<boolean>
   /** Idempotent : un membre déjà présent garde son rôle. */
   addMember(workspaceId: string, userId: UserId, at: Date): Promise<void>
   /** Ferme (claims supprimés, entrée `lifecycle`) ; null s'il était déjà fermé. */
