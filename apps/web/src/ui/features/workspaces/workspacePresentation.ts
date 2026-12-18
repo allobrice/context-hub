@@ -103,6 +103,7 @@ const SYSTEM_SOURCE_LABELS: Readonly<Record<SystemSource, string>> = {
   hook: 'hook PreToolUse',
   lifecycle: 'cycle de vie',
   mission: 'mission',
+  notification: 'notification Teams',
 }
 
 /** Un blocage d'écriture par le hook : fond danger (maquette 26, #48). */
@@ -231,3 +232,7 @@ export function proposalFromEntry(
     ].join('\n'),
   }
 }
+
+/** Aide du champ webhook Teams (création et réglages du workspace). */
+export const TEAMS_WEBHOOK_HINT =
+  'URL d’un webhook Workflows Teams. Elle est traitée comme un secret.'

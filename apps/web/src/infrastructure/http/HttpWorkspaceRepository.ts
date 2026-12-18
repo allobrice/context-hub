@@ -1,6 +1,7 @@
 import type {
   CreateWorkspaceCommand,
   EntryQuery,
+  UpdateWorkspaceCommand,
   NewEntryCommand,
   WorkspaceListFilter,
   WorkspaceRepository,
@@ -51,6 +52,7 @@ export class HttpWorkspaceRepository implements WorkspaceRepository {
             ...command,
             repos: [...command.repos],
             linkedContextIds: [...command.linkedContextIds],
+            notifyWebhook: command.notifyWebhook ?? null,
           },
         }),
       ),
@@ -97,6 +99,25 @@ export class HttpWorkspaceRepository implements WorkspaceRepository {
 
   async openQuestions(): Promise<OpenQuestionList> {
     return unwrap(this.api.GET('/api/questions'))
+  }
+
+  updateSettings(slug: string, command: UpdateWorkspaceCommand): Promise<WorkspaceDetail> {
+    return workspaceCall(slug, async () =>
+      toWorkspaceDetail(
+        await unwrap(
+          this.api.PATCH('/api/workspaces/{slug}', {
+            params: { path: { slug } },
+            body: { notifyWebhook: command.notifyWebhook },
+          }),
+        ),
+      ),
+    )
+  }
+
+  sendTestNotification(slug: string): Promise<{ readonly delivered: boolean }> {
+    return workspaceCall(slug, () =>
+      unwrap(this.api.POST('/api/workspaces/{slug}/notify-test', { params: { path: { slug } } })),
+    )
   }
 
   forceReleaseClaim(slug: string, claimId: string): Promise<void> {

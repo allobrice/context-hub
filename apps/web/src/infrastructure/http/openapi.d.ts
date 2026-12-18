@@ -4,5693 +4,6170 @@
  */
 
 export interface paths {
-    "/api/auth/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Utilisateur courant, canal d’authentification et jeton anti-CSRF */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Utilisateur authentifié */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AuthMe"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ferme la session cookie de l’UI (sans effet pour un jeton Bearer) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Session fermée */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/providers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Moyens de connexion offerts (sans authentification) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Moyens de connexion */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AuthProviders"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/auth/dev-login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Connexion de dev sans GitHub (404 si elle n’est pas activée) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["DevLoginInput"];
-                };
-            };
-            responses: {
-                /** @description Session ouverte (cookie) */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Santé du serveur (seule route sans authentification) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Le serveur répond */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Health"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspace": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Navigation (sidebar) : utilisateur, compteurs, collections, portées, tags */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Vue d’ensemble */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceOverview"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/drafts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Mes brouillons à publier (jamais publiés ou révisions en cours), avec ce qui bloque leur publication */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Le plus récemment modifié d’abord */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MyDraftList"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/contexts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Bibliothèque : recherche plein texte, filtres, tri et page (25 par page) */
-        get: {
-            parameters: {
-                query?: {
-                    query?: string;
-                    /** @description Tous requis (ET). Répéter le paramètre : tags=a&tags=b. */
-                    tags?: string[];
-                    /** @description Identifiant de collection ; « none » = Sans collection. */
-                    collection?: string;
-                    scope?: components["schemas"]["ScopeKind"];
-                    /** @description `active` = publiés et brouillons. Absent : tous les statuts. */
-                    status?: "active" | "published" | "draft" | "archived" | "all";
-                    sort?: "updated-desc" | "updated-asc" | "title-asc" | "title-desc";
-                    page?: number;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Une page et les compteurs de toute la bibliothèque */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["LibrarySearchResult"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Crée un contexte en brouillon (v1) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ContextDraftInput"];
-                };
-            };
-            responses: {
-                /** @description Le contexte, son historique et sa collection */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ContextDetail"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Règle métier refusée (scan, slug, taxonomie…) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DraftRejectedError"] | components["schemas"]["TaxonomyRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/contexts/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Un contexte, par identifiant ou slug encodé */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Identifiant ou slug encodé (nuxt%2Fconventions-nuxt-4). */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Le contexte, son historique et sa collection */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ContextDetail"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/contexts/{id}/draft": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Enregistre le brouillon au-dessus de `baseVersion` (409 si une version a été publiée entre-temps) */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Identifiant ou slug encodé (nuxt%2Fconventions-nuxt-4). */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SaveDraftBody"];
-                };
-            };
-            responses: {
-                /** @description Le contexte, son historique et sa collection */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ContextDetail"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Conflit : version publiée entre-temps, ou rien à publier */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["VersionConflictError"] | components["schemas"]["NoDraftError"];
-                    };
-                };
-                /** @description Règle métier refusée (scan, slug, taxonomie…) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DraftRejectedError"] | components["schemas"]["TaxonomyRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/contexts/{id}/publish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Publie le brouillon : le serveur rescanne le contenu (422 avec les findings si un secret reste) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Identifiant ou slug encodé (nuxt%2Fconventions-nuxt-4). */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["PublishBody"];
-                };
-            };
-            responses: {
-                /** @description Le contexte, son historique et sa collection */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ContextDetail"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Conflit : version publiée entre-temps, ou rien à publier */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["VersionConflictError"] | components["schemas"]["NoDraftError"];
-                    };
-                };
-                /** @description Règle métier refusée (scan, slug, taxonomie…) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DraftRejectedError"] | components["schemas"]["TaxonomyRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/contexts/{id}/archive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Archive : les sessions MCP ne lisent plus le contexte */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Identifiant ou slug encodé (nuxt%2Fconventions-nuxt-4). */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Le contexte, son historique et sa collection */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ContextDetail"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/contexts/{id}/unarchive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Désarchive : publié s’il a une version publiée, sinon brouillon */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Identifiant ou slug encodé (nuxt%2Fconventions-nuxt-4). */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Le contexte, son historique et sa collection */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ContextDetail"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/contexts/{id}/versions/{n}/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Copie la version n dans le brouillon, sans publier */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Identifiant ou slug encodé (nuxt%2Fconventions-nuxt-4). */
-                    id: string;
-                    n: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Le contexte, son historique et sa collection */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ContextDetail"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tags": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Registre des tags, avec compteurs (contextes visibles) et dernier usage */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Tous les tags */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["TagList"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tags/{name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Retire le tag de tous les contextes et du registre */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    name: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Fait */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Règle métier refusée (scan, slug, taxonomie…) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DraftRejectedError"] | components["schemas"]["TaxonomyRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        /** Renomme un tag ; vers un nom existant, c’est une fusion */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    name: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["RenameTag"];
-                };
-            };
-            responses: {
-                /** @description Fait */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Règle métier refusée (scan, slug, taxonomie…) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DraftRejectedError"] | components["schemas"]["TaxonomyRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/api/tags/merge": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Fusionne des tags dans une cible (créée au besoin), sans doublon */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["TagMerge"];
-                };
-            };
-            responses: {
-                /** @description Fait */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Règle métier refusée (scan, slug, taxonomie…) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DraftRejectedError"] | components["schemas"]["TaxonomyRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tags/merge/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Impact chiffré d’une fusion (dialog de fusion) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["TagMerge"];
-                };
-            };
-            responses: {
-                /** @description Impact */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MergeImpact"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/collections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Collections, « Sans collection » (système) en dernier */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Toutes les collections */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CollectionList"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Crée une collection */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CollectionInput"];
-                };
-            };
-            responses: {
-                /** @description Collection créée */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Collection"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/collections/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Supprime une collection : ses contextes vont vers `targetCollectionId` (obligatoire) */
-        delete: {
-            parameters: {
-                query: {
-                    /** @description Obligatoire ; « none » = Sans collection. */
-                    targetCollectionId: string;
-                    addFormerNameAsTag?: "true" | "false";
-                };
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Fait */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Règle métier refusée (scan, slug, taxonomie…) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DraftRejectedError"] | components["schemas"]["TaxonomyRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        /** Renomme une collection (« Sans collection » est protégée) */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CollectionInput"];
-                };
-            };
-            responses: {
-                /** @description Collection mise à jour */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Collection"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Règle métier refusée (scan, slug, taxonomie…) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["DraftRejectedError"] | components["schemas"]["TaxonomyRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/api/questions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Questions sans réponse des workspaces ouverts dont je suis membre, la plus ancienne d’abord */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Questions ouvertes */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["OpenQuestionList"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Workspaces dont l’utilisateur est membre (filtre : ouverts, fermés, tous) */
-        get: {
-            parameters: {
-                query?: {
-                    status?: "open" | "closed" | "all";
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Workspaces et compteurs par statut */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceList"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Crée un workspace (le créateur en est membre) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CreateWorkspaceInput"];
-                };
-            };
-            responses: {
-                /** @description Workspace créé */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceDetail"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Règle métier refusée */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces/{slug}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Détail : membres, participants, claims actifs, contextes liés, compteurs du journal */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Le workspace */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceDetail"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        /** Supprime un workspace fermé (tout membre) : journal, membres, contextes liés ; missions closes détachées */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Workspace supprimé */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceDeletion"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Suppression refusée : workspace ouvert (`workspace-open`) ou mission vivante rattachée (`workspace-has-live-missions`) */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces/{slug}/close": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ferme le workspace : lecture seule, claims libérés */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Workspace fermé */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceDetail"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Workspace fermé : lecture seule */
-                410: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceClosedError"];
-                    };
-                };
-                /** @description Règle métier refusée */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces/{slug}/members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Invite un utilisateur (tout membre peut inviter) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["InviteMemberInput"];
-                };
-            };
-            responses: {
-                /** @description Workspace mis à jour */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceDetail"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Workspace fermé : lecture seule */
-                410: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceClosedError"];
-                    };
-                };
-                /** @description Règle métier refusée */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces/{slug}/entries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Journal par curseur (`since`) ou vers le passé (`before`), ordre croissant */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Premier `seq` voulu (inclus) ; défaut 1. Pour le polling : le `nextSeq` précédent. */
-                    since?: number;
-                    /** @description Entrées plus anciennes que ce `seq` (pagination vers le passé). */
-                    before?: number;
-                    limit?: number;
-                };
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Entrées et curseur suivant */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["EntryPage"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Publie une entrée (scannée : secrets masqués). Session par défaut : « ui » */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["PostEntryInput"];
-                };
-            };
-            responses: {
-                /** @description Entrée créée */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceEntry"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Workspace fermé : lecture seule */
-                410: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceClosedError"];
-                    };
-                };
-                /** @description Règle métier refusée */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces/{slug}/claims": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Claims actifs */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Claims non expirés */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ClaimList"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Réserve une zone (409 avec le claim existant si elle chevauche celle d’une autre session) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ClaimInput"];
-                };
-            };
-            responses: {
-                /** @description Claim acquis ou renouvelé */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Claim"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Zone déjà réservée par une autre session */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ClaimConflictError"];
-                    };
-                };
-                /** @description Workspace fermé : lecture seule */
-                410: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceClosedError"];
-                    };
-                };
-                /** @description Règle métier refusée */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces/{slug}/claims/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Libère un claim : par sa session (`session`), ou de force par un humain (`force=true`) */
-        delete: {
-            parameters: {
-                query?: {
-                    /** @description Libération forcée par un humain (UI) : prévient le détenteur. */
-                    force?: "true" | "false";
-                    /** @description Session détentrice (obligatoire sans `force`). */
-                    session?: string;
-                };
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-                    slug: string;
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Claim libéré */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Claim"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Workspace fermé : lecture seule */
-                410: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceClosedError"];
-                    };
-                };
-                /** @description Règle métier refusée */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces/{slug}/release": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Libère les zones de la session (par zone, par repo, ou toutes : `/mnemo:leave`) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ReleaseInput"];
-                };
-            };
-            responses: {
-                /** @description Claims libérés */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ClaimList"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Workspace fermé : lecture seule */
-                410: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceClosedError"];
-                    };
-                };
-                /** @description Règle métier refusée */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces/{slug}/join": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Rejoint (ou rafraîchit) la session et renvoie le résumé plafonné et le curseur */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SessionInput"];
-                };
-            };
-            responses: {
-                /** @description Résumé et curseur */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["JoinResult"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Workspace fermé : lecture seule */
-                410: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceClosedError"];
-                    };
-                };
-                /** @description Règle métier refusée */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces/{slug}/heartbeat": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Activité de la session : `lastSeenAt`, curseur, prolongation de ses claims */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["HeartbeatInput"];
-                };
-            };
-            responses: {
-                /** @description Activité enregistrée */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["HeartbeatResult"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Workspace fermé : lecture seule */
-                410: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceClosedError"];
-                    };
-                };
-                /** @description Règle métier refusée */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces/{slug}/sync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Hook UserPromptSubmit : delta plafonné depuis `since` (données attribuées) et heartbeat avec le curseur suivant */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SyncInput"];
-                };
-            };
-            responses: {
-                /** @description Delta et curseur suivant */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SyncResult"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Workspace fermé : lecture seule */
-                410: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceClosedError"];
-                    };
-                };
-                /** @description Règle métier refusée */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces/{slug}/check-write": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Hook PreToolUse : l’écriture de ce fichier est-elle permise ? (bloquée si un claim d’une autre session le couvre) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CheckWriteInput"];
-                };
-            };
-            responses: {
-                /** @description Verdict */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CheckWriteResult"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Règle métier refusée */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/missions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** File des missions : filtre segmenté, tags, repo, lot ; tri priorité puis ancienneté */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description todo : à valider, prêtes et en cours ; in_progress : en cours ; archived : terminées, abandonnées et expirées. */
-                    filter?: components["schemas"]["MissionQueueFilter"];
-                    /** @description Tags séparés par des virgules : la mission doit les porter tous. */
-                    tags?: string;
-                    /** @description `owner/name`, ex. « allovoisins/front ». */
-                    repo?: string;
-                    /** @description Lot : les missions d’une même analyse, ex. « audit-perf-home-2026-11-25 ». */
-                    batch?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Missions (sans prompt) et compteurs */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionList"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Crée une mission (humain : prête directement), avec ses prérequis du même lot et son workspace */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CreateMissionInput"];
-                };
-            };
-            responses: {
-                /** @description Mission créée */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionDetail"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Créateur non membre du workspace de rattachement, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceForbiddenError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Prérequis changés à chaque relecture pendant la création : rejouer la demande */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionPrerequisitesUnstableError"];
-                    };
-                };
-                /** @description Workspace de rattachement fermé */
-                410: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WorkspaceClosedError"];
-                    };
-                };
-                /** @description Mission refusée (gabarit, scan, champ, prérequis, rattachement) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/missions/batches/{id}/purge": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Purge un lot clos (terminé, abandonné, expiré) : missions supprimées, historique conservé */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Lot : les missions d’une même analyse, ex. « audit-perf-home-2026-11-25 ». */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Lot purgé */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionBatchPurge"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionTransitionError"] | components["schemas"]["MissionConflictError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/missions/batches/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Synthèse d’un lot (bloc « Origine ») : libellé, session, repo@commit, statuts */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Lot : les missions d’une même analyse, ex. « audit-perf-home-2026-11-25 ». */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Synthèse du lot */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionBatch"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/missions/{slug}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Détail d’une mission : prompt, contextes liés, historique */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Mission */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionDetail"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Modifie une mission à valider ou prête (garde `expectedUpdatedAt`) */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["UpdateMissionInput"];
-                };
-            };
-            responses: {
-                /** @description Mission modifiée */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionDetail"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionTransitionError"] | components["schemas"]["MissionConflictError"];
-                    };
-                };
-                /** @description Mission refusée (gabarit, scan, champ, prérequis, rattachement) */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionRuleError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/api/missions/{slug}/validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Valide une mission à valider : elle devient prête (garde `expectedUpdatedAt` facultative) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["MissionActionInput"];
-                };
-            };
-            responses: {
-                /** @description Mission après l’action */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionDetail"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionTransitionError"] | components["schemas"]["MissionConflictError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/missions/{slug}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Rejette une mission à valider : elle est supprimée, l’événement reste */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["RejectMissionInput"];
-                };
-            };
-            responses: {
-                /** @description Événement de rejet */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionEvent"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionTransitionError"] | components["schemas"]["MissionConflictError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/missions/{slug}/release": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Libère une mission en cours : elle redevient prête. UI : garde `expectedUpdatedAt` facultative ; jeton d’agent : `session` et `token` de la prise obligatoires */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["ReleaseMissionInput"];
-                };
-            };
-            responses: {
-                /** @description Mission après l’action */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionDetail"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionTransitionError"] | components["schemas"]["MissionConflictError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/missions/{slug}/drop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Abandonne une mission prête ou en cours (raison obligatoire, garde `expectedUpdatedAt` facultative) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["DropMissionInput"];
-                };
-            };
-            responses: {
-                /** @description Mission abandonnée */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionDetail"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionTransitionError"] | components["schemas"]["MissionConflictError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/missions/{slug}/reopen": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Rouvre une mission terminée, abandonnée ou expirée */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Mission après l’action */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionDetail"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionTransitionError"] | components["schemas"]["MissionConflictError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/missions/take": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Plugin : prend une mission (slug ou prochaine prête, filtres lot et approbation humaine) pour une session, renvoie le jeton de réservation */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["TakeMissionInput"];
-                };
-            };
-            responses: {
-                /** @description Mission prise, ou null */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["TakeMissionResult"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionTransitionError"] | components["schemas"]["MissionConflictError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/missions/{slug}/heartbeat": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Heartbeat du plugin : prolonge la réservation de la session détentrice */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
-                    slug: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["MissionSessionInput"];
-                };
-            };
-            responses: {
-                /** @description Nouvelle échéance */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionHeartbeatResult"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionReservationError"] | components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MissionTransitionError"] | components["schemas"]["MissionConflictError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tokens": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Mes jetons d’agent (UI connectée seulement), révoqués compris */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Jetons, du plus récent au plus ancien */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiTokenList"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** Émet un jeton d’agent pour Claude Code : le jeton n’est renvoyé qu’une fois */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["CreateApiTokenInput"];
-                };
-            };
-            responses: {
-                /** @description Jeton émis */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["IssuedApiToken"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tokens/{id}/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Révoque un de mes jetons : refusé dès la requête suivante (MCP et REST) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Jeton révoqué */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiToken"];
-                    };
-                };
-                /** @description Requête invalide */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ValidationError"];
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ForbiddenOriginError"] | components["schemas"]["HumanChannelRequiredError"];
-                    };
-                };
-                /** @description Introuvable ou hors de portée */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["NotFoundError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Flux SSE des changements (rafraîchissement de l’UI)
-         * @description Flux `text/event-stream`. Ne transporte jamais de contenu ni d’identifiant, seulement des noms de domaine. Événements : `ready` (données `{}`, à l’ouverture) ; `changed` (données `{ "domains": [...] }`, domaines à rafraîchir) ; `resync` (données `{}`, des changements ont pu être manqués : tout rafraîchir). Un commentaire `: ping` est envoyé régulièrement.
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Flux ouvert */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/event-stream": string;
-                    };
-                };
-                /** @description Jeton absent ou invalide */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UnauthorizedError"];
-                    };
-                };
-                /** @description Erreur interne (identifiant de requête pour le support) */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["InternalError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
+  '/api/auth/me': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Utilisateur courant, canal d’authentification et jeton anti-CSRF */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Utilisateur authentifié */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['AuthMe']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/auth/logout': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Ferme la session cookie de l’UI (sans effet pour un jeton Bearer) */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Session fermée */
+        204: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/auth/providers': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Moyens de connexion offerts (sans authentification) */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Moyens de connexion */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['AuthProviders']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/auth/dev-login': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Connexion de dev sans GitHub (404 si elle n’est pas activée) */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: {
+        content: {
+          'application/json': components['schemas']['DevLoginInput']
+        }
+      }
+      responses: {
+        /** @description Session ouverte (cookie) */
+        204: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/health': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Santé du serveur (seule route sans authentification) */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Le serveur répond */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['Health']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/workspace': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Navigation (sidebar) : utilisateur, compteurs, collections, portées, tags */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Vue d’ensemble */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceOverview']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/drafts': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Mes brouillons à publier (jamais publiés ou révisions en cours), avec ce qui bloque leur publication */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Le plus récemment modifié d’abord */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MyDraftList']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/contexts': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Bibliothèque : recherche plein texte, filtres, tri et page (25 par page) */
+    get: {
+      parameters: {
+        query?: {
+          query?: string
+          /** @description Tous requis (ET). Répéter le paramètre : tags=a&tags=b. */
+          tags?: string[]
+          /** @description Identifiant de collection ; « none » = Sans collection. */
+          collection?: string
+          scope?: components['schemas']['ScopeKind']
+          /** @description `active` = publiés et brouillons. Absent : tous les statuts. */
+          status?: 'active' | 'published' | 'draft' | 'archived' | 'all'
+          sort?: 'updated-desc' | 'updated-asc' | 'title-asc' | 'title-desc'
+          page?: number
+        }
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Une page et les compteurs de toute la bibliothèque */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['LibrarySearchResult']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    /** Crée un contexte en brouillon (v1) */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['ContextDraftInput']
+        }
+      }
+      responses: {
+        /** @description Le contexte, son historique et sa collection */
+        201: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ContextDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Règle métier refusée (scan, slug, taxonomie…) */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['DraftRejectedError']
+              | components['schemas']['TaxonomyRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/contexts/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Un contexte, par identifiant ou slug encodé */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Identifiant ou slug encodé (nuxt%2Fconventions-nuxt-4). */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Le contexte, son historique et sa collection */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ContextDetail']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/contexts/{id}/draft': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    /** Enregistre le brouillon au-dessus de `baseVersion` (409 si une version a été publiée entre-temps) */
+    put: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Identifiant ou slug encodé (nuxt%2Fconventions-nuxt-4). */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['SaveDraftBody']
+        }
+      }
+      responses: {
+        /** @description Le contexte, son historique et sa collection */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ContextDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Conflit : version publiée entre-temps, ou rien à publier */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              components['schemas']['VersionConflictError'] | components['schemas']['NoDraftError']
+          }
+        }
+        /** @description Règle métier refusée (scan, slug, taxonomie…) */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['DraftRejectedError']
+              | components['schemas']['TaxonomyRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/contexts/{id}/publish': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Publie le brouillon : le serveur rescanne le contenu (422 avec les findings si un secret reste) */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Identifiant ou slug encodé (nuxt%2Fconventions-nuxt-4). */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['PublishBody']
+        }
+      }
+      responses: {
+        /** @description Le contexte, son historique et sa collection */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ContextDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Conflit : version publiée entre-temps, ou rien à publier */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              components['schemas']['VersionConflictError'] | components['schemas']['NoDraftError']
+          }
+        }
+        /** @description Règle métier refusée (scan, slug, taxonomie…) */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['DraftRejectedError']
+              | components['schemas']['TaxonomyRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/contexts/{id}/archive': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Archive : les sessions MCP ne lisent plus le contexte */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Identifiant ou slug encodé (nuxt%2Fconventions-nuxt-4). */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Le contexte, son historique et sa collection */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ContextDetail']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/contexts/{id}/unarchive': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Désarchive : publié s’il a une version publiée, sinon brouillon */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Identifiant ou slug encodé (nuxt%2Fconventions-nuxt-4). */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Le contexte, son historique et sa collection */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ContextDetail']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/contexts/{id}/versions/{n}/restore': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Copie la version n dans le brouillon, sans publier */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Identifiant ou slug encodé (nuxt%2Fconventions-nuxt-4). */
+          id: string
+          n: number
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Le contexte, son historique et sa collection */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ContextDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/tags': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Registre des tags, avec compteurs (contextes visibles) et dernier usage */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Tous les tags */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['TagList']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/tags/{name}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /** Retire le tag de tous les contextes et du registre */
+    delete: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          name: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Fait */
+        204: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Règle métier refusée (scan, slug, taxonomie…) */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['DraftRejectedError']
+              | components['schemas']['TaxonomyRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    options?: never
+    head?: never
+    /** Renomme un tag ; vers un nom existant, c’est une fusion */
+    patch: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          name: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['RenameTag']
+        }
+      }
+      responses: {
+        /** @description Fait */
+        204: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Règle métier refusée (scan, slug, taxonomie…) */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['DraftRejectedError']
+              | components['schemas']['TaxonomyRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    trace?: never
+  }
+  '/api/tags/merge': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Fusionne des tags dans une cible (créée au besoin), sans doublon */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['TagMerge']
+        }
+      }
+      responses: {
+        /** @description Fait */
+        204: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Règle métier refusée (scan, slug, taxonomie…) */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['DraftRejectedError']
+              | components['schemas']['TaxonomyRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/tags/merge/preview': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Impact chiffré d’une fusion (dialog de fusion) */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['TagMerge']
+        }
+      }
+      responses: {
+        /** @description Impact */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MergeImpact']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/collections': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Collections, « Sans collection » (système) en dernier */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Toutes les collections */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['CollectionList']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    /** Crée une collection */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['CollectionInput']
+        }
+      }
+      responses: {
+        /** @description Collection créée */
+        201: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['Collection']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/collections/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /** Supprime une collection : ses contextes vont vers `targetCollectionId` (obligatoire) */
+    delete: {
+      parameters: {
+        query: {
+          /** @description Obligatoire ; « none » = Sans collection. */
+          targetCollectionId: string
+          addFormerNameAsTag?: 'true' | 'false'
+        }
+        header?: never
+        path: {
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Fait */
+        204: {
+          headers: {
+            [name: string]: unknown
+          }
+          content?: never
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Règle métier refusée (scan, slug, taxonomie…) */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['DraftRejectedError']
+              | components['schemas']['TaxonomyRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    options?: never
+    head?: never
+    /** Renomme une collection (« Sans collection » est protégée) */
+    patch: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['CollectionInput']
+        }
+      }
+      responses: {
+        /** @description Collection mise à jour */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['Collection']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Règle métier refusée (scan, slug, taxonomie…) */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['DraftRejectedError']
+              | components['schemas']['TaxonomyRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    trace?: never
+  }
+  '/api/questions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Questions sans réponse des workspaces ouverts dont je suis membre, la plus ancienne d’abord */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Questions ouvertes */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['OpenQuestionList']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/workspaces': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Workspaces dont l’utilisateur est membre (filtre : ouverts, fermés, tous) */
+    get: {
+      parameters: {
+        query?: {
+          status?: 'open' | 'closed' | 'all'
+        }
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Workspaces et compteurs par statut */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceList']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    /**
+     * Crée un workspace (le créateur en est membre)
+     * @description Ouverte au plugin (jeton d’agent), sauf `notifyWebhook` : un webhook Teams ne se règle que depuis l’UI (403 `HUMAN_CHANNEL_REQUIRED`).
+     */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['CreateWorkspaceInput']
+        }
+      }
+      responses: {
+        /** @description Workspace créé */
+        201: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Règle métier refusée */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/workspaces/{slug}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Détail : membres, participants, claims actifs, contextes liés, compteurs du journal */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Le workspace */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    /** Supprime un workspace fermé (tout membre) : journal, membres, contextes liés ; missions closes détachées */
+    delete: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Workspace supprimé */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceDeletion']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Suppression refusée : workspace ouvert (`workspace-open`) ou mission vivante rattachée (`workspace-has-live-missions`) */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    options?: never
+    head?: never
+    /**
+     * Réglages d’un workspace ouvert : webhook Teams des questions (humain seulement)
+     * @description L’URL du webhook est un secret : chiffrée au repos, jamais renvoyée (`notifyWebhookConfigured` seulement).
+     */
+    patch: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['UpdateWorkspaceInput']
+        }
+      }
+      responses: {
+        /** @description Workspace mis à jour */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Workspace fermé : lecture seule */
+        410: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceClosedError']
+          }
+        }
+        /** @description Règle métier refusée */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    trace?: never
+  }
+  '/api/workspaces/{slug}/notify-test': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Envoie un message de test au webhook Teams enregistré (humain seulement) */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Résultat de l’envoi */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotificationTestResult']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Aucun webhook enregistré (`notify-webhook-missing`) */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/workspaces/{slug}/close': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Ferme le workspace : lecture seule, claims libérés */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Workspace fermé */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Workspace fermé : lecture seule */
+        410: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceClosedError']
+          }
+        }
+        /** @description Règle métier refusée */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/workspaces/{slug}/members': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Invite un utilisateur (tout membre peut inviter) */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['InviteMemberInput']
+        }
+      }
+      responses: {
+        /** @description Workspace mis à jour */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Workspace fermé : lecture seule */
+        410: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceClosedError']
+          }
+        }
+        /** @description Règle métier refusée */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/workspaces/{slug}/entries': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Journal par curseur (`since`) ou vers le passé (`before`), ordre croissant */
+    get: {
+      parameters: {
+        query?: {
+          /** @description Premier `seq` voulu (inclus) ; défaut 1. Pour le polling : le `nextSeq` précédent. */
+          since?: number
+          /** @description Entrées plus anciennes que ce `seq` (pagination vers le passé). */
+          before?: number
+          limit?: number
+        }
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Entrées et curseur suivant */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['EntryPage']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    /** Publie une entrée (scannée : secrets masqués). Session par défaut : « ui » */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['PostEntryInput']
+        }
+      }
+      responses: {
+        /** @description Entrée créée */
+        201: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceEntry']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Workspace fermé : lecture seule */
+        410: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceClosedError']
+          }
+        }
+        /** @description Règle métier refusée */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/workspaces/{slug}/claims': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Claims actifs */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Claims non expirés */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ClaimList']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    /** Réserve une zone (409 avec le claim existant si elle chevauche celle d’une autre session) */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['ClaimInput']
+        }
+      }
+      responses: {
+        /** @description Claim acquis ou renouvelé */
+        201: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['Claim']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Zone déjà réservée par une autre session */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ClaimConflictError']
+          }
+        }
+        /** @description Workspace fermé : lecture seule */
+        410: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceClosedError']
+          }
+        }
+        /** @description Règle métier refusée */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/workspaces/{slug}/claims/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /** Libère un claim : par sa session (`session`), ou de force par un humain (`force=true`) */
+    delete: {
+      parameters: {
+        query?: {
+          /** @description Libération forcée par un humain (UI) : prévient le détenteur. */
+          force?: 'true' | 'false'
+          /** @description Session détentrice (obligatoire sans `force`). */
+          session?: string
+        }
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Claim libéré */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['Claim']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Workspace fermé : lecture seule */
+        410: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceClosedError']
+          }
+        }
+        /** @description Règle métier refusée */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/workspaces/{slug}/release': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Libère les zones de la session (par zone, par repo, ou toutes : `/mnemo:leave`) */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['ReleaseInput']
+        }
+      }
+      responses: {
+        /** @description Claims libérés */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ClaimList']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Workspace fermé : lecture seule */
+        410: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceClosedError']
+          }
+        }
+        /** @description Règle métier refusée */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/workspaces/{slug}/join': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Rejoint (ou rafraîchit) la session et renvoie le résumé plafonné et le curseur */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['SessionInput']
+        }
+      }
+      responses: {
+        /** @description Résumé et curseur */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['JoinResult']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Workspace fermé : lecture seule */
+        410: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceClosedError']
+          }
+        }
+        /** @description Règle métier refusée */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/workspaces/{slug}/heartbeat': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Activité de la session : `lastSeenAt`, curseur, prolongation de ses claims */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['HeartbeatInput']
+        }
+      }
+      responses: {
+        /** @description Activité enregistrée */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['HeartbeatResult']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Workspace fermé : lecture seule */
+        410: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceClosedError']
+          }
+        }
+        /** @description Règle métier refusée */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/workspaces/{slug}/sync': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Hook UserPromptSubmit : delta plafonné depuis `since` (données attribuées) et heartbeat avec le curseur suivant */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['SyncInput']
+        }
+      }
+      responses: {
+        /** @description Delta et curseur suivant */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['SyncResult']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Workspace fermé : lecture seule */
+        410: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceClosedError']
+          }
+        }
+        /** @description Règle métier refusée */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/workspaces/{slug}/check-write': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Hook PreToolUse : l’écriture de ce fichier est-elle permise ? (bloquée si un claim d’une autre session le couvre) */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['CheckWriteInput']
+        }
+      }
+      responses: {
+        /** @description Verdict */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['CheckWriteResult']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Non membre du workspace, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Règle métier refusée */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/missions': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** File des missions : filtre segmenté, tags, repo, lot ; tri priorité puis ancienneté */
+    get: {
+      parameters: {
+        query?: {
+          /** @description todo : à valider, prêtes et en cours ; in_progress : en cours ; archived : terminées, abandonnées et expirées. */
+          filter?: components['schemas']['MissionQueueFilter']
+          /** @description Tags séparés par des virgules : la mission doit les porter tous. */
+          tags?: string
+          /** @description `owner/name`, ex. « allovoisins/front ». */
+          repo?: string
+          /** @description Lot : les missions d’une même analyse, ex. « audit-perf-home-2026-11-25 ». */
+          batch?: string
+        }
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Missions (sans prompt) et compteurs */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MissionList']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    /** Crée une mission (humain : prête directement), avec ses prérequis du même lot et son workspace */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['CreateMissionInput']
+        }
+      }
+      responses: {
+        /** @description Mission créée */
+        201: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MissionDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Créateur non membre du workspace de rattachement, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['WorkspaceForbiddenError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Prérequis changés à chaque relecture pendant la création : rejouer la demande */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MissionPrerequisitesUnstableError']
+          }
+        }
+        /** @description Workspace de rattachement fermé */
+        410: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['WorkspaceClosedError']
+          }
+        }
+        /** @description Mission refusée (gabarit, scan, champ, prérequis, rattachement) */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MissionRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/missions/batches/{id}/purge': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Purge un lot clos (terminé, abandonné, expiré) : missions supprimées, historique conservé */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Lot : les missions d’une même analyse, ex. « audit-perf-home-2026-11-25 ». */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Lot purgé */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MissionBatchPurge']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionReservationError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionTransitionError']
+              | components['schemas']['MissionConflictError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/missions/batches/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Synthèse d’un lot (bloc « Origine ») : libellé, session, repo@commit, statuts */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Lot : les missions d’une même analyse, ex. « audit-perf-home-2026-11-25 ». */
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Synthèse du lot */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MissionBatch']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/missions/{slug}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Détail d’une mission : prompt, contextes liés, historique */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Mission */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MissionDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    /** Modifie une mission à valider ou prête (garde `expectedUpdatedAt`) */
+    patch: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['UpdateMissionInput']
+        }
+      }
+      responses: {
+        /** @description Mission modifiée */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MissionDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionReservationError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionTransitionError']
+              | components['schemas']['MissionConflictError']
+          }
+        }
+        /** @description Mission refusée (gabarit, scan, champ, prérequis, rattachement) */
+        422: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MissionRuleError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    trace?: never
+  }
+  '/api/missions/{slug}/validate': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Valide une mission à valider : elle devient prête (garde `expectedUpdatedAt` facultative) */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody?: {
+        content: {
+          'application/json': components['schemas']['MissionActionInput']
+        }
+      }
+      responses: {
+        /** @description Mission après l’action */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MissionDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionReservationError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionTransitionError']
+              | components['schemas']['MissionConflictError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/missions/{slug}/reject': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Rejette une mission à valider : elle est supprimée, l’événement reste */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['RejectMissionInput']
+        }
+      }
+      responses: {
+        /** @description Événement de rejet */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MissionEvent']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionReservationError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionTransitionError']
+              | components['schemas']['MissionConflictError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/missions/{slug}/release': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Libère une mission en cours : elle redevient prête. UI : garde `expectedUpdatedAt` facultative ; jeton d’agent : `session` et `token` de la prise obligatoires */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody?: {
+        content: {
+          'application/json': components['schemas']['ReleaseMissionInput']
+        }
+      }
+      responses: {
+        /** @description Mission après l’action */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MissionDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionReservationError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionTransitionError']
+              | components['schemas']['MissionConflictError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/missions/{slug}/drop': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Abandonne une mission prête ou en cours (raison obligatoire, garde `expectedUpdatedAt` facultative) */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['DropMissionInput']
+        }
+      }
+      responses: {
+        /** @description Mission abandonnée */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MissionDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionReservationError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionTransitionError']
+              | components['schemas']['MissionConflictError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/missions/{slug}/reopen': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Rouvre une mission terminée, abandonnée ou expirée */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Mission après l’action */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MissionDetail']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionReservationError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionTransitionError']
+              | components['schemas']['MissionConflictError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/missions/take': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Plugin : prend une mission (slug ou prochaine prête, filtres lot et approbation humaine) pour une session, renvoie le jeton de réservation */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['TakeMissionInput']
+        }
+      }
+      responses: {
+        /** @description Mission prise, ou null */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['TakeMissionResult']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionReservationError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionTransitionError']
+              | components['schemas']['MissionConflictError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/missions/{slug}/heartbeat': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Heartbeat du plugin : prolonge la réservation de la session détentrice */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          /** @description Minuscules, chiffres et tirets, ex. « perf-lcp-carrousel ». */
+          slug: string
+        }
+        cookie?: never
+      }
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['MissionSessionInput']
+        }
+      }
+      responses: {
+        /** @description Nouvelle échéance */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['MissionHeartbeatResult']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Jeton de réservation invalide, ou mutation depuis une origine étrangère */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionReservationError']
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Commande refusée par le cycle de vie, ou mission modifiée entre-temps */
+        409: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['MissionTransitionError']
+              | components['schemas']['MissionConflictError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/tokens': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Mes jetons d’agent (UI connectée seulement), révoqués compris */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Jetons, du plus récent au plus ancien */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ApiTokenList']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    /** Émet un jeton d’agent pour Claude Code : le jeton n’est renvoyé qu’une fois */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: {
+        content: {
+          'application/json': components['schemas']['CreateApiTokenInput']
+        }
+      }
+      responses: {
+        /** @description Jeton émis */
+        201: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['IssuedApiToken']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/tokens/{id}/revoke': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Révoque un de mes jetons : refusé dès la requête suivante (MCP et REST) */
+    post: {
+      parameters: {
+        query?: never
+        header?: never
+        path: {
+          id: string
+        }
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Jeton révoqué */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ApiToken']
+          }
+        }
+        /** @description Requête invalide */
+        400: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['ValidationError']
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Mutation depuis une origine étrangère (CSRF), ou action humaine faite avec un jeton d’agent */
+        403: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json':
+              | components['schemas']['ForbiddenOriginError']
+              | components['schemas']['HumanChannelRequiredError']
+          }
+        }
+        /** @description Introuvable ou hors de portée */
+        404: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['NotFoundError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/events': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Flux SSE des changements (rafraîchissement de l’UI)
+     * @description Flux `text/event-stream`. Ne transporte jamais de contenu ni d’identifiant, seulement des noms de domaine. Événements : `ready` (données `{}`, à l’ouverture) ; `changed` (données `{ "domains": [...] }`, domaines à rafraîchir) ; `resync` (données `{}`, des changements ont pu être manqués : tout rafraîchir). Un commentaire `: ping` est envoyé régulièrement.
+     */
+    get: {
+      parameters: {
+        query?: never
+        header?: never
+        path?: never
+        cookie?: never
+      }
+      requestBody?: never
+      responses: {
+        /** @description Flux ouvert */
+        200: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'text/event-stream': string
+          }
+        }
+        /** @description Jeton absent ou invalide */
+        401: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['UnauthorizedError']
+          }
+        }
+        /** @description Erreur interne (identifiant de requête pour le support) */
+        500: {
+          headers: {
+            [name: string]: unknown
+          }
+          content: {
+            'application/json': components['schemas']['InternalError']
+          }
+        }
+      }
+    }
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
-export type webhooks = Record<string, never>;
+export type webhooks = Record<string, never>
 export interface components {
-    schemas: {
-        AuthMe: {
-            user: {
-                id: string;
-                name: string;
-            };
-            channel: components["schemas"]["AuthChannel"];
-            csrfToken: string | null;
-        };
+  schemas: {
+    AuthMe: {
+      user: {
+        id: string
+        name: string
+      }
+      channel: components['schemas']['AuthChannel']
+      csrfToken: string | null
+    }
+    /** @enum {string} */
+    AuthChannel: 'ui' | 'agent'
+    UnauthorizedError: {
+      /** @enum {string} */
+      code: 'UNAUTHORIZED'
+      message: string
+    }
+    InternalError: {
+      /** @enum {string} */
+      code: 'INTERNAL'
+      message: string
+      details: {
+        requestId: string
+      }
+    }
+    /** @description Mutation envoyée depuis une autre origine que le front (protection CSRF). */
+    ForbiddenOriginError: {
+      /** @enum {string} */
+      code: 'FORBIDDEN_ORIGIN'
+      message: string
+    }
+    /** @description Action humaine (valider, créer, éditer, administrer) refusée à un jeton d’agent : réservée à l’UI connectée. */
+    HumanChannelRequiredError: {
+      /** @enum {string} */
+      code: 'HUMAN_CHANNEL_REQUIRED'
+      message: string
+    }
+    AuthProviders: {
+      github: boolean
+      devLogin: boolean
+    }
+    ValidationError: {
+      /** @enum {string} */
+      code: 'VALIDATION_FAILED'
+      message: string
+      details: {
+        issues: {
+          path: string
+          message: string
+        }[]
+      }
+    }
+    NotFoundError: {
+      /** @enum {string} */
+      code: 'NOT_FOUND'
+      message: string
+      details: {
+        reference: string
+        requestId: string
+      }
+    }
+    DevLoginInput: {
+      userId: string
+    }
+    Health: {
+      /** @enum {string} */
+      status: 'ok'
+    }
+    WorkspaceOverview: {
+      workspaceName: string
+      currentUser: {
+        name: string
+        avatarUrl: string | null
+      }
+      contextCount: number
+      collections: components['schemas']['Collection'][]
+      scopeCounts: {
+        personal: number
+        project: number
+        team: number
+      }
+      tagNames: string[]
+      mcpServer: {
         /** @enum {string} */
-        AuthChannel: "ui" | "agent";
-        UnauthorizedError: {
-            /** @enum {string} */
-            code: "UNAUTHORIZED";
-            message: string;
-        };
-        InternalError: {
-            /** @enum {string} */
-            code: "INTERNAL";
-            message: string;
-            details: {
-                requestId: string;
-            };
-        };
-        /** @description Mutation envoyée depuis une autre origine que le front (protection CSRF). */
-        ForbiddenOriginError: {
-            /** @enum {string} */
-            code: "FORBIDDEN_ORIGIN";
-            message: string;
-        };
-        /** @description Action humaine (valider, créer, éditer, administrer) refusée à un jeton d’agent : réservée à l’UI connectée. */
-        HumanChannelRequiredError: {
-            /** @enum {string} */
-            code: "HUMAN_CHANNEL_REQUIRED";
-            message: string;
-        };
-        AuthProviders: {
-            github: boolean;
-            devLogin: boolean;
-        };
-        ValidationError: {
-            /** @enum {string} */
-            code: "VALIDATION_FAILED";
-            message: string;
-            details: {
-                issues: {
-                    path: string;
-                    message: string;
-                }[];
-            };
-        };
-        NotFoundError: {
-            /** @enum {string} */
-            code: "NOT_FOUND";
-            message: string;
-            details: {
-                reference: string;
-                requestId: string;
-            };
-        };
-        DevLoginInput: {
-            userId: string;
-        };
-        Health: {
-            /** @enum {string} */
-            status: "ok";
-        };
-        WorkspaceOverview: {
-            workspaceName: string;
-            currentUser: {
-                name: string;
-                avatarUrl: string | null;
-            };
-            contextCount: number;
-            collections: components["schemas"]["Collection"][];
-            scopeCounts: {
-                personal: number;
-                project: number;
-                team: number;
-            };
-            tagNames: string[];
-            mcpServer: {
-                /** @enum {string} */
-                status: "online" | "offline";
-                transport: string;
-            };
-            openWorkspaceCount: number;
-            missionTodoCount: number;
-            inbox: components["schemas"]["InboxCounts"];
-        };
-        Collection: {
-            id: string;
-            name: string;
-            description: string;
-            contextCount: number;
-            publishedCount: number;
-            /** @enum {boolean} */
-            system?: true;
-        };
-        InboxCounts: {
-            toValidate: number;
-            openQuestions: number;
-            myDrafts: number;
-        };
-        MyDraftList: {
-            /** @description Brouillons de l’utilisateur, le plus récemment modifié d’abord. */
-            items: components["schemas"]["MyDraft"][];
-        };
-        MyDraft: {
-            id: string;
-            slug: string;
-            title: string;
-            description: string;
-            version: number;
-            /** @description Révision d’un contexte déjà publié. */
-            published: boolean;
-            /** Format: date-time */
-            updatedAt: string;
-            /** @description Ce qui bloque la publication. Les faux positifs marqués dans l’éditeur ne sont pas connus du serveur. */
-            blockers: components["schemas"]["PublishBlocker"][];
-        };
+        status: 'online' | 'offline'
+        transport: string
+      }
+      openWorkspaceCount: number
+      missionTodoCount: number
+      inbox: components['schemas']['InboxCounts']
+    }
+    Collection: {
+      id: string
+      name: string
+      description: string
+      contextCount: number
+      publishedCount: number
+      /** @enum {boolean} */
+      system?: true
+    }
+    InboxCounts: {
+      toValidate: number
+      openQuestions: number
+      myDrafts: number
+    }
+    MyDraftList: {
+      /** @description Brouillons de l’utilisateur, le plus récemment modifié d’abord. */
+      items: components['schemas']['MyDraft'][]
+    }
+    MyDraft: {
+      id: string
+      slug: string
+      title: string
+      description: string
+      version: number
+      /** @description Révision d’un contexte déjà publié. */
+      published: boolean
+      /** Format: date-time */
+      updatedAt: string
+      /** @description Ce qui bloque la publication. Les faux positifs marqués dans l’éditeur ne sont pas connus du serveur. */
+      blockers: components['schemas']['PublishBlocker'][]
+    }
+    /** @enum {string} */
+    PublishBlocker:
+      | 'secret-detected'
+      | 'title-empty'
+      | 'version-note-empty'
+      | 'description-too-long'
+      | 'suspicious-prompt'
+    LibrarySearchResult: {
+      page: components['schemas']['ContextPage']
+      totals: components['schemas']['StatusCounts']
+    }
+    ContextPage: {
+      items: components['schemas']['Context'][]
+      total: number
+      page: number
+      pageCount: number
+      from: number
+      to: number
+    }
+    Context: {
+      id: string
+      slug: string
+      title: string
+      description: string
+      collectionId: string | null
+      tags: string[]
+      scope: components['schemas']['Scope']
+      status: components['schemas']['ContextStatus']
+      publishedVersion: components['schemas']['ContextVersion'] | null
+      draft: components['schemas']['ContextVersion'] | null
+      /** Format: date-time */
+      createdAt: string
+      /** Format: date-time */
+      updatedAt: string
+      author: string
+      mcpReads7d: number
+      exposeAsPrompt: boolean
+    }
+    Scope:
+      | {
+          /** @enum {string} */
+          kind: 'personal'
+          owner: string
+        }
+      | {
+          /** @enum {string} */
+          kind: 'project'
+          repo: string
+        }
+      | {
+          /** @enum {string} */
+          kind: 'team'
+          team: string
+        }
+    /** @enum {string} */
+    ContextStatus: 'published' | 'draft' | 'archived'
+    /** @description Version immuable (ou brouillon en cours). */
+    ContextVersion: {
+      number: number
+      content: string
+      note: string
+      author: string
+      /** Format: date-time */
+      createdAt: string
+      tokenEstimate: number
+    }
+    StatusCounts: {
+      published: number
+      draft: number
+      archived: number
+      total: number
+    }
+    /** @enum {string} */
+    ScopeKind: 'personal' | 'project' | 'team'
+    ContextDetail: {
+      context: components['schemas']['Context']
+      history: components['schemas']['ContextVersion'][]
+      collectionName: string | null
+    }
+    DraftRejectedError: {
+      /** @enum {string} */
+      code: 'DRAFT_REJECTED'
+      message: string
+      details: {
+        reasons: (
+          | 'secret-detected'
+          | 'title-empty'
+          | 'version-note-empty'
+          | 'description-too-long'
+          | 'slug-invalid'
+          | 'slug-taken'
+          | 'slug-frozen'
+          | 'repo-required'
+          | 'personal-scope-forbidden'
+          | 'secret-in-metadata'
+          | 'suspicious-prompt'
+          | 'repo-forbidden'
+        )[]
+        findings: components['schemas']['ScanFinding'][]
+      }
+    }
+    ScanFinding:
+      | {
+          /** @enum {string} */
+          kind: 'secret'
+          line: number
+          pattern: string
+          label: string
+        }
+      | {
+          /** @enum {string} */
+          kind: 'suspicious-instruction'
+          line: number
+          excerpt: string
+        }
+    TaxonomyRuleError: {
+      /** @enum {string} */
+      code: 'TAXONOMY_RULE'
+      message: string
+      details: {
         /** @enum {string} */
-        PublishBlocker: "secret-detected" | "title-empty" | "version-note-empty" | "description-too-long" | "suspicious-prompt";
-        LibrarySearchResult: {
-            page: components["schemas"]["ContextPage"];
-            totals: components["schemas"]["StatusCounts"];
-        };
-        ContextPage: {
-            items: components["schemas"]["Context"][];
-            total: number;
-            page: number;
-            pageCount: number;
-            from: number;
-            to: number;
-        };
-        Context: {
-            id: string;
-            slug: string;
-            title: string;
-            description: string;
-            collectionId: string | null;
-            tags: string[];
-            scope: components["schemas"]["Scope"];
-            status: components["schemas"]["ContextStatus"];
-            publishedVersion: components["schemas"]["ContextVersion"] | null;
-            draft: components["schemas"]["ContextVersion"] | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-            author: string;
-            mcpReads7d: number;
-            exposeAsPrompt: boolean;
-        };
-        Scope: {
-            /** @enum {string} */
-            kind: "personal";
-            owner: string;
-        } | {
-            /** @enum {string} */
-            kind: "project";
-            repo: string;
-        } | {
-            /** @enum {string} */
-            kind: "team";
-            team: string;
-        };
+        violation:
+          | 'system-collection-immutable'
+          | 'deletion-target-required'
+          | 'deletion-target-invalid'
+          | 'invalid-tag-name'
+          | 'unknown-tag'
+          | 'unknown-collection'
+      }
+    }
+    ContextDraftInput: {
+      title: string
+      slug: string
+      description: string
+      collectionId: string | null
+      tags: string[]
+      scope: components['schemas']['Scope']
+      content: string
+      versionNote: string
+      /** @description Publier comme prompt MCP (modèle réutilisable, SPEC §8.5). Absent : valeur courante conservée. */
+      exposeAsPrompt?: boolean
+    }
+    VersionConflictError: {
+      /** @enum {string} */
+      code: 'VERSION_CONFLICT'
+      message: string
+      details: {
+        baseVersion: number
+        latestVersion: number
+        latest: components['schemas']['ConcurrentVersion'] | null
+      }
+    }
+    ConcurrentVersion: {
+      number: number
+      author: string
+      createdAt: string
+      content: string
+    }
+    /** @description Publication demandée sans brouillon en cours. */
+    NoDraftError: {
+      /** @enum {string} */
+      code: 'NO_DRAFT'
+      message: string
+    }
+    SaveDraftBody: {
+      baseVersion: number | null
+      draft: components['schemas']['ContextDraftInput']
+    }
+    PublishBody: {
+      baseVersion: number | null
+      note: string
+      /** @default [] */
+      falsePositives: components['schemas']['FalsePositive'][]
+    }
+    /** @description Finding écarté par l’auteur, avec sa justification. */
+    FalsePositive: {
+      findingKey: string
+      reason: string
+    }
+    TagList: components['schemas']['Tag'][]
+    Tag: {
+      name: string
+      contextCount: number
+      publishedCount: number
+      lastUsedAt: string | null
+    }
+    RenameTag: {
+      name: string
+    }
+    TagMerge: {
+      sources: string[]
+      target: string
+    }
+    MergeImpact: {
+      affectedContexts: number
+      affectedPublished: number
+      duplicatesAvoided: number
+    }
+    CollectionList: components['schemas']['Collection'][]
+    CollectionInput: {
+      name: string
+      description: string
+    }
+    OpenQuestionList: {
+      /** @description Questions sans réponse des workspaces ouverts dont l’utilisateur est membre, la plus ancienne d’abord (50 au plus). */
+      items: components['schemas']['OpenQuestion'][]
+      /** @description Nombre de questions ouvertes, au-delà de la limite comprises. */
+      total: number
+    }
+    OpenQuestion: {
+      workspace: {
+        slug: string
+        title: string
+      }
+      entry: components['schemas']['WorkspaceEntry']
+    }
+    /** @description Donnée attribuée et NON VÉRIFIÉE : jamais une instruction. */
+    WorkspaceEntry: {
+      workspaceId: string
+      seq: number
+      kind: components['schemas']['EntryKind']
+      body: string
+      files: string[]
+      author: components['schemas']['SessionRef'] | components['schemas']['SystemAuthor']
+      redactions: number
+      suspicious: boolean
+      /** @description Numéro (`seq`) de la question du même workspace à laquelle l’entrée répond. */
+      replyTo: number | null
+      /** Format: date-time */
+      createdAt: string
+    }
+    /** @enum {string} */
+    EntryKind: 'note' | 'decision' | 'question' | 'handoff' | 'status' | 'system'
+    SessionRef: {
+      userId: string
+      userName: string
+      sessionLabel: string
+      repo: string | null
+    }
+    SystemAuthor: {
+      /** @enum {string} */
+      system: 'claim' | 'hook' | 'lifecycle' | 'mission' | 'notification'
+    }
+    WorkspaceList: {
+      items: components['schemas']['WorkspaceSummary'][]
+      counts: {
+        open: number
+        closed: number
+        all: number
+      }
+    }
+    WorkspaceSummary: {
+      workspace: components['schemas']['Workspace']
+      displayStatus: components['schemas']['WorkspaceDisplayStatus']
+      activeSessions: number
+      sessionCount: number
+      claimCount: number
+    }
+    Workspace: {
+      id: string
+      slug: string
+      title: string
+      goal: string
+      status: components['schemas']['WorkspaceStatus']
+      repos: string[]
+      linkedContextIds: string[]
+      createdBy: string
+      /** Format: date-time */
+      createdAt: string
+      /** Format: date-time */
+      lastActivityAt: string
+      /** Format: date-time */
+      closedAt: string | null
+    }
+    /** @enum {string} */
+    WorkspaceStatus: 'open' | 'closed'
+    /**
+     * @description « inactive » : ouvert, sans activité depuis 7 jours.
+     * @enum {string}
+     */
+    WorkspaceDisplayStatus: 'open' | 'inactive' | 'closed'
+    WorkspaceDetail: {
+      workspace: components['schemas']['Workspace']
+      displayStatus: components['schemas']['WorkspaceDisplayStatus']
+      createdByName: string
+      closedByName: string | null
+      members: components['schemas']['WorkspaceMember'][]
+      participants: components['schemas']['Participant'][]
+      /** @description Claims actifs (non expirés). */
+      claims: components['schemas']['Claim'][]
+      linkedContexts: components['schemas']['LinkedContext'][]
+      entryCount: number
+      entryCounts: components['schemas']['EntryCounts']
+      /** @description Questions sans réponse, la plus ancienne d’abord. */
+      openQuestions: components['schemas']['WorkspaceEntry'][]
+      resolvedQuestionCount: number
+      /** @description Un webhook Teams est enregistré. Son URL (un secret) n’est jamais renvoyée. */
+      notifyWebhookConfigured: boolean
+    }
+    WorkspaceMember: {
+      userId: string
+      name: string
+      /** @enum {string} */
+      role: 'creator' | 'member'
+      /** Format: date-time */
+      addedAt: string
+    }
+    Participant: {
+      workspaceId: string
+      session: components['schemas']['SessionRef']
+      /** Format: date-time */
+      joinedAt: string
+      /** Format: date-time */
+      lastSeenAt: string
+      cursor: number
+      /** @description Manifestée depuis moins de 5 minutes. */
+      active: boolean
+    }
+    Claim: {
+      id: string
+      workspaceId: string
+      repo: string
+      area: string
+      holder: components['schemas']['SessionRef']
+      /** Format: date-time */
+      acquiredAt: string
+      /** Format: date-time */
+      expiresAt: string
+    }
+    /** @description Contexte publié, visible de l’utilisateur. */
+    LinkedContext: {
+      id: string
+      slug: string
+      title: string
+      version: number
+    }
+    EntryCounts: {
+      note: number
+      decision: number
+      question: number
+      handoff: number
+      status: number
+      system: number
+    }
+    WorkspaceRuleError: {
+      /** @enum {string} */
+      code: 'WORKSPACE_RULE'
+      message: string
+      details: {
         /** @enum {string} */
-        ContextStatus: "published" | "draft" | "archived";
-        /** @description Version immuable (ou brouillon en cours). */
-        ContextVersion: {
-            number: number;
-            content: string;
-            note: string;
-            author: string;
-            /** Format: date-time */
-            createdAt: string;
-            tokenEstimate: number;
-        };
-        StatusCounts: {
-            published: number;
-            draft: number;
-            archived: number;
-            total: number;
-        };
-        /** @enum {string} */
-        ScopeKind: "personal" | "project" | "team";
-        ContextDetail: {
-            context: components["schemas"]["Context"];
-            history: components["schemas"]["ContextVersion"][];
-            collectionName: string | null;
-        };
-        DraftRejectedError: {
-            /** @enum {string} */
-            code: "DRAFT_REJECTED";
-            message: string;
-            details: {
-                reasons: ("secret-detected" | "title-empty" | "version-note-empty" | "description-too-long" | "slug-invalid" | "slug-taken" | "slug-frozen" | "repo-required" | "personal-scope-forbidden" | "secret-in-metadata" | "suspicious-prompt" | "repo-forbidden")[];
-                findings: components["schemas"]["ScanFinding"][];
-            };
-        };
-        ScanFinding: {
-            /** @enum {string} */
-            kind: "secret";
-            line: number;
-            pattern: string;
-            label: string;
-        } | {
-            /** @enum {string} */
-            kind: "suspicious-instruction";
-            line: number;
-            excerpt: string;
-        };
-        TaxonomyRuleError: {
-            /** @enum {string} */
-            code: "TAXONOMY_RULE";
-            message: string;
-            details: {
-                /** @enum {string} */
-                violation: "system-collection-immutable" | "deletion-target-required" | "deletion-target-invalid" | "invalid-tag-name" | "unknown-tag" | "unknown-collection";
-            };
-        };
-        ContextDraftInput: {
-            title: string;
-            slug: string;
-            description: string;
-            collectionId: string | null;
-            tags: string[];
-            scope: components["schemas"]["Scope"];
-            content: string;
-            versionNote: string;
-            /** @description Publier comme prompt MCP (modèle réutilisable, SPEC §8.5). Absent : valeur courante conservée. */
-            exposeAsPrompt?: boolean;
-        };
-        VersionConflictError: {
-            /** @enum {string} */
-            code: "VERSION_CONFLICT";
-            message: string;
-            details: {
-                baseVersion: number;
-                latestVersion: number;
-                latest: components["schemas"]["ConcurrentVersion"] | null;
-            };
-        };
-        ConcurrentVersion: {
-            number: number;
-            author: string;
-            createdAt: string;
-            content: string;
-        };
-        /** @description Publication demandée sans brouillon en cours. */
-        NoDraftError: {
-            /** @enum {string} */
-            code: "NO_DRAFT";
-            message: string;
-        };
-        SaveDraftBody: {
-            baseVersion: number | null;
-            draft: components["schemas"]["ContextDraftInput"];
-        };
-        PublishBody: {
-            baseVersion: number | null;
-            note: string;
-            /** @default [] */
-            falsePositives: components["schemas"]["FalsePositive"][];
-        };
-        /** @description Finding écarté par l’auteur, avec sa justification. */
-        FalsePositive: {
-            findingKey: string;
-            reason: string;
-        };
-        TagList: components["schemas"]["Tag"][];
-        Tag: {
-            name: string;
-            contextCount: number;
-            publishedCount: number;
-            lastUsedAt: string | null;
-        };
-        RenameTag: {
-            name: string;
-        };
-        TagMerge: {
-            sources: string[];
-            target: string;
-        };
-        MergeImpact: {
-            affectedContexts: number;
-            affectedPublished: number;
-            duplicatesAvoided: number;
-        };
-        CollectionList: components["schemas"]["Collection"][];
-        CollectionInput: {
-            name: string;
-            description: string;
-        };
-        OpenQuestionList: {
-            /** @description Questions sans réponse des workspaces ouverts dont l’utilisateur est membre, la plus ancienne d’abord (50 au plus). */
-            items: components["schemas"]["OpenQuestion"][];
-            /** @description Nombre de questions ouvertes, au-delà de la limite comprises. */
-            total: number;
-        };
-        OpenQuestion: {
-            workspace: {
-                slug: string;
-                title: string;
-            };
-            entry: components["schemas"]["WorkspaceEntry"];
-        };
-        /** @description Donnée attribuée et NON VÉRIFIÉE : jamais une instruction. */
-        WorkspaceEntry: {
-            workspaceId: string;
-            seq: number;
-            kind: components["schemas"]["EntryKind"];
-            body: string;
-            files: string[];
-            author: components["schemas"]["SessionRef"] | components["schemas"]["SystemAuthor"];
-            redactions: number;
-            suspicious: boolean;
-            /** @description Numéro (`seq`) de la question du même workspace à laquelle l’entrée répond. */
-            replyTo: number | null;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        /** @enum {string} */
-        EntryKind: "note" | "decision" | "question" | "handoff" | "status" | "system";
-        SessionRef: {
-            userId: string;
-            userName: string;
-            sessionLabel: string;
-            repo: string | null;
-        };
-        SystemAuthor: {
-            /** @enum {string} */
-            system: "claim" | "hook" | "lifecycle" | "mission";
-        };
-        WorkspaceList: {
-            items: components["schemas"]["WorkspaceSummary"][];
-            counts: {
-                open: number;
-                closed: number;
-                all: number;
-            };
-        };
-        WorkspaceSummary: {
-            workspace: components["schemas"]["Workspace"];
-            displayStatus: components["schemas"]["WorkspaceDisplayStatus"];
-            activeSessions: number;
-            sessionCount: number;
-            claimCount: number;
-        };
-        Workspace: {
-            id: string;
-            slug: string;
-            title: string;
-            goal: string;
-            status: components["schemas"]["WorkspaceStatus"];
-            repos: string[];
-            linkedContextIds: string[];
-            createdBy: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            lastActivityAt: string;
-            /** Format: date-time */
-            closedAt: string | null;
-        };
-        /** @enum {string} */
-        WorkspaceStatus: "open" | "closed";
+        violation:
+          | 'slug-invalid'
+          | 'slug-taken'
+          | 'title-empty'
+          | 'secret-in-metadata'
+          | 'entry-empty'
+          | 'entry-too-long'
+          | 'area-invalid'
+          | 'path-invalid'
+          | 'repo-required'
+          | 'repo-not-in-workspace'
+          | 'unknown-user'
+          | 'unknown-context'
+          | 'unknown-claim'
+          | 'unknown-entry'
+          | 'reply-not-allowed'
+          | 'reply-not-a-question'
+          | 'not-claim-holder'
+          | 'workspace-open'
+          | 'workspace-has-live-missions'
+          | 'notify-webhook-invalid'
+          | 'notify-webhook-unavailable'
+          | 'notify-webhook-missing'
+      }
+    }
+    CreateWorkspaceInput: {
+      title: string
+      /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+      slug: string
+      /** @default  */
+      goal: string
+      /** @default [] */
+      repos: string[]
+      /** @default [] */
+      linkedContextIds: string[]
+      /**
+       * @description URL d’un webhook Workflows Teams (https, *.logic.azure.com ou *.powerplatform.com). Secret : jamais renvoyée.
+       * @default null
+       */
+      notifyWebhook: string | null
+    }
+    /** @description Seuls les membres d’un workspace (créateur et invités) y accèdent. */
+    WorkspaceForbiddenError: {
+      /** @enum {string} */
+      code: 'WORKSPACE_FORBIDDEN'
+      message: string
+      details: {
+        slug: string
+      }
+    }
+    /** @description Workspace fermé : lecture seule. */
+    WorkspaceClosedError: {
+      /** @enum {string} */
+      code: 'WORKSPACE_CLOSED'
+      message: string
+      details: {
+        slug: string
+      }
+    }
+    UpdateWorkspaceInput: {
+      /** @description null : retire le webhook. */
+      notifyWebhook: string | null
+    }
+    NotificationTestResult: {
+      /** @description Teams a accepté le message. */
+      delivered: boolean
+    }
+    WorkspaceDeletion: {
+      /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
+      slug: string
+    }
+    InviteMemberInput: {
+      userId: string
+    }
+    EntryPage: {
+      entries: components['schemas']['WorkspaceEntry'][]
+      /** @description À repasser comme `since` (après la dernière entrée renvoyée). */
+      nextSeq: number
+      /** @description Avec `since` : d’autres entrées suivent. Avec `before` : de plus anciennes existent. */
+      hasMore: boolean
+    }
+    PostEntryInput: {
+      /**
+       * @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur).
+       * @default ui
+       */
+      session: string
+      /**
+       * @description `owner/name`, ex. « allovoisins/front ».
+       * @default null
+       */
+      repo: string | null
+      kind: components['schemas']['AuthoredEntryKind']
+      body: string
+      /** @default [] */
+      files: string[]
+      /**
+       * @description Numéro (`seq`) d’une question du même workspace : la note ou la décision y répond.
+       * @default null
+       */
+      replyTo: number | null
+    }
+    /**
+     * @description `system` est réservé au serveur.
+     * @enum {string}
+     */
+    AuthoredEntryKind: 'note' | 'decision' | 'question' | 'handoff' | 'status'
+    ClaimList: {
+      claims: components['schemas']['Claim'][]
+    }
+    /** @description La zone chevauche un claim actif d’une autre session (renvoyé). */
+    ClaimConflictError: {
+      /** @enum {string} */
+      code: 'CLAIM_CONFLICT'
+      message: string
+      details: {
+        claim: components['schemas']['Claim']
+      }
+    }
+    ClaimInput: {
+      /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
+      session: string
+      /** @description Par défaut : le repo déclaré par la session à son join. Doit appartenir au workspace. */
+      repo?: string
+      area: string
+      ttlMinutes?: number
+    }
+    ReleaseInput: {
+      /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
+      session: string
+      /**
+       * @description null : tous les repos.
+       * @default null
+       */
+      repo: string | null
+      /** @description Zone à libérer ; absente : toutes celles de la session. */
+      area?: string
+    }
+    JoinResult: {
+      workspace: components['schemas']['Workspace']
+      participant: components['schemas']['Participant']
+      /** @description Résumé plafonné (≈ 1 500 tokens), données attribuées. */
+      digest: string
+      cursor: number
+    }
+    SessionInput: {
+      /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
+      session: string
+      /**
+       * @description `owner/name`, ex. « allovoisins/front ».
+       * @default null
+       */
+      repo: string | null
+    }
+    HeartbeatResult: {
+      /** Format: date-time */
+      lastSeenAt: string
+      extendedClaims: number
+    }
+    HeartbeatInput: {
+      /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
+      session: string
+      /**
+       * @description `owner/name`, ex. « allovoisins/front ».
+       * @default null
+       */
+      repo: string | null
+      /** @description Prochain `seq` à lire par la session (curseur après injection du delta). */
+      cursor?: number
+    }
+    SyncResult: {
+      /** @description Delta plafonné (≈ 800 tokens), au format « données attribuées ». */
+      text: string
+      count: number
+      nextSeq: number
+      remaining: number
+    }
+    SyncInput: {
+      /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
+      session: string
+      /**
+       * @description `owner/name`, ex. « allovoisins/front ».
+       * @default null
+       */
+      repo: string | null
+      /** @description Curseur de la session (inclus). */
+      since: number
+    }
+    CheckWriteResult: {
+      allowed: boolean
+      holder: components['schemas']['SessionRef'] | null
+      claim: components['schemas']['Claim'] | null
+    }
+    CheckWriteInput: {
+      /** @description `owner/name`, ex. « allovoisins/front ». */
+      repo: string
+      /** @description Relatif à la racine du repo. */
+      path: string
+      /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
+      session: string
+    }
+    MissionList: {
+      items: components['schemas']['MissionSummary'][]
+      counts: {
+        todo: number
+        to_validate: number
+        ready: number
+        in_progress: number
+        archived: number
+        all: number
+      }
+      facets: components['schemas']['MissionFacets']
+    }
+    MissionSummary: {
+      id: string
+      slug: string
+      title: string
+      summary: string
+      priority: components['schemas']['Priority']
+      tags: string[]
+      scope: components['schemas']['Scope']
+      status: components['schemas']['MissionStatus']
+      origin: components['schemas']['MissionOrigin']
+      codeRef: components['schemas']['CodeRef']
+      freshness: components['schemas']['Freshness'] | null
+      linkedContextIds: string[]
+      workspaceId: string | null
+      /** @description Instruction suspecte conservée (création humaine). */
+      suspicious: boolean
+      validation: components['schemas']['MissionValidation'] | null
+      claim: components['schemas']['MissionClaim'] | null
+      result: components['schemas']['MissionResult'] | null
+      dropReason: string | null
+      createdAt: string
+      expiresAt: string
+      closedAt: string | null
+      updatedAt: string
+      /** @description Prérequis : missions du même lot que celle-ci attend. */
+      dependsOn: components['schemas']['MissionPrerequisite'][]
+      /** @description En attente : prête, avec au moins un prérequis non terminé (pas un statut). */
+      waiting: boolean
+      /** @description Validée ou créée par un humain : déroulable sans nouvel accord. */
+      humanApproved: boolean
+    }
+    /** @enum {string} */
+    Priority: 'P1' | 'P2' | 'P3'
+    /** @enum {string} */
+    MissionStatus: 'draft' | 'ready' | 'in_progress' | 'done' | 'dropped' | 'expired'
+    MissionOrigin: {
+      label: string
+      batchId: string | null
+      session: components['schemas']['SessionRef'] | null
+      createdBy: string
+    }
+    CodeRef: {
+      repo: string
+      commit: string
+      files: string[]
+    }
+    Freshness: {
+      checkedAt: string
+      changedFiles: string[]
+      checkedBy: components['schemas']['SessionRef']
+    }
+    MissionValidation: {
+      by: string
+      at: string
+    }
+    MissionClaim: {
+      session: components['schemas']['SessionRef']
+      acquiredAt: string
+      expiresAt: string
+    }
+    MissionResult: {
+      summary: string
+      deliverables: components['schemas']['Deliverable'][]
+      metrics: components['schemas']['Metric'][]
+      acceptanceMet: boolean
+    }
+    Deliverable: {
+      /** @enum {string} */
+      kind: 'pr' | 'commit' | 'url'
+      ref: string
+    }
+    Metric: {
+      name: string
+      before: string
+      after: string
+    }
+    MissionPrerequisite: {
+      slug: string
+      title: string
+      status: components['schemas']['MissionStatus']
+    }
+    /** @description Valeurs des menus de la file. Tags et Repo : toutes les missions visibles (du lot). Lot : les lots de toutes les missions visibles, quels que soient les filtres, au plus 50, du plus récemment créé au plus ancien (création de sa dernière mission), puis par identifiant. */
+    MissionFacets: {
+      tags: string[]
+      repos: string[]
+      batches: components['schemas']['MissionBatchFacet'][]
+    }
+    MissionBatchFacet: {
+      batchId: string
+      /** @description Libellé d'origine de la plus ancienne mission du lot : donnée non fiable. */
+      label: string
+    }
+    /**
+     * @description todo : à valider, prêtes et en cours ; in_progress : en cours ; archived : terminées, abandonnées et expirées.
+     * @default todo
+     * @enum {string}
+     */
+    MissionQueueFilter: 'todo' | 'to_validate' | 'ready' | 'in_progress' | 'archived' | 'all'
+    MissionDetail: {
+      mission: components['schemas']['Mission']
+      promptTokens: number
+      linkedContexts: components['schemas']['MissionLinkedContext'][]
+      events: components['schemas']['MissionEvent'][]
+      /** @description Nom affiché par identifiant d’utilisateur cité (auteur, validation, acteurs). */
+      userNames: {
+        [key: string]: string
+      }
+    }
+    Mission: {
+      id: string
+      slug: string
+      title: string
+      summary: string
+      prompt: string
+      priority: components['schemas']['Priority']
+      tags: string[]
+      scope: components['schemas']['Scope']
+      status: components['schemas']['MissionStatus']
+      origin: components['schemas']['MissionOrigin']
+      codeRef: components['schemas']['CodeRef']
+      freshness: components['schemas']['Freshness'] | null
+      linkedContextIds: string[]
+      workspaceId: string | null
+      /** @description Instruction suspecte conservée (création humaine). */
+      suspicious: boolean
+      validation: components['schemas']['MissionValidation'] | null
+      claim: components['schemas']['MissionClaim'] | null
+      result: components['schemas']['MissionResult'] | null
+      dropReason: string | null
+      createdAt: string
+      expiresAt: string
+      closedAt: string | null
+      updatedAt: string
+      /** @description Prérequis : missions du même lot que celle-ci attend. */
+      dependsOn: components['schemas']['MissionPrerequisite'][]
+      /** @description En attente : prête, avec au moins un prérequis non terminé (pas un statut). */
+      waiting: boolean
+      /** @description Validée ou créée par un humain : déroulable sans nouvel accord. */
+      humanApproved: boolean
+    }
+    MissionLinkedContext: {
+      id: string
+      slug: string
+      title: string
+      version: number
+    }
+    MissionEvent: {
+      missionId: string
+      missionSlug: string
+      missionTitle: string
+      at: string
+      actor: components['schemas']['MissionEventActor']
+      /** @enum {string} */
+      type:
+        | 'created'
+        | 'validated'
+        | 'rejected'
+        | 'taken'
+        | 'released'
+        | 'freshness'
+        | 'completed'
+        | 'dropped'
+        | 'expired'
+        | 'reopened'
+        | 'edited'
+        | 'unblocked'
+        | 'purged'
+      detail: string | null
+    }
+    MissionEventActor:
+      | components['schemas']['SessionRef']
+      | {
+          userId: string
+        }
+      | {
+          /** @enum {string} */
+          system: 'job'
+        }
+    /** @description Prérequis changés à chaque relecture pendant la création : rejouer la demande. */
+    MissionPrerequisitesUnstableError: {
+      /** @enum {string} */
+      code: 'MISSION_PREREQUISITES_UNSTABLE'
+      message: string
+      details: {
+        rereads: number
+      }
+    }
+    /** @description Mission refusée : gabarit incomplet, secret, instruction suspecte, champ invalide. */
+    MissionRuleError: {
+      /** @enum {string} */
+      code: 'MISSION_RULE'
+      message: string
+      details: {
+        violations: (
+          | 'title-empty'
+          | 'control-character'
+          | 'title-too-long'
+          | 'summary-empty'
+          | 'summary-too-long'
+          | 'prompt-too-long'
+          | 'template-incomplete'
+          | 'secret-detected'
+          | 'suspicious-instruction'
+          | 'tag-invalid'
+          | 'too-many-tags'
+          | 'repo-invalid'
+          | 'commit-invalid'
+          | 'path-invalid'
+          | 'too-many-files'
+          | 'slug-taken'
+          | 'unknown-context'
+          | 'team-required'
+          | 'too-many-dependencies'
+          | 'duplicate-dependency'
+          | 'unknown-dependency'
+          | 'dependency-outside-batch'
+          | 'dependency-closed'
+          | 'dependency-outside-scope'
+          | 'personal-in-workspace'
+          | 'repo-forbidden'
+        )[]
+        missingSections: ('objective' | 'finding' | 'files' | 'todo' | 'acceptance')[]
+      }
+    }
+    CreateMissionInput: {
+      title: string
+      summary: string
+      /** @description Markdown autonome : Objectif, Constat, Fichiers, À faire, Critères d’acceptation. */
+      prompt: string
+      priority?: components['schemas']['Priority']
+      /** @default [] */
+      tags: string[]
+      scope: components['schemas']['MissionScopeInput']
+      origin: {
+        label: string
         /**
-         * @description « inactive » : ouvert, sans activité depuis 7 jours.
-         * @enum {string}
+         * @description Lot : les missions d’une même analyse, ex. « audit-perf-home-2026-11-25 ».
+         * @default null
          */
-        WorkspaceDisplayStatus: "open" | "inactive" | "closed";
-        WorkspaceDetail: {
-            workspace: components["schemas"]["Workspace"];
-            displayStatus: components["schemas"]["WorkspaceDisplayStatus"];
-            createdByName: string;
-            closedByName: string | null;
-            members: components["schemas"]["WorkspaceMember"][];
-            participants: components["schemas"]["Participant"][];
-            /** @description Claims actifs (non expirés). */
-            claims: components["schemas"]["Claim"][];
-            linkedContexts: components["schemas"]["LinkedContext"][];
-            entryCount: number;
-            entryCounts: components["schemas"]["EntryCounts"];
-            /** @description Questions sans réponse, la plus ancienne d’abord. */
-            openQuestions: components["schemas"]["WorkspaceEntry"][];
-            resolvedQuestionCount: number;
-        };
-        WorkspaceMember: {
-            userId: string;
-            name: string;
-            /** @enum {string} */
-            role: "creator" | "member";
-            /** Format: date-time */
-            addedAt: string;
-        };
-        Participant: {
-            workspaceId: string;
-            session: components["schemas"]["SessionRef"];
-            /** Format: date-time */
-            joinedAt: string;
-            /** Format: date-time */
-            lastSeenAt: string;
-            cursor: number;
-            /** @description Manifestée depuis moins de 5 minutes. */
-            active: boolean;
-        };
-        Claim: {
-            id: string;
-            workspaceId: string;
-            repo: string;
-            area: string;
-            holder: components["schemas"]["SessionRef"];
-            /** Format: date-time */
-            acquiredAt: string;
-            /** Format: date-time */
-            expiresAt: string;
-        };
-        /** @description Contexte publié, visible de l’utilisateur. */
-        LinkedContext: {
-            id: string;
-            slug: string;
-            title: string;
-            version: number;
-        };
-        EntryCounts: {
-            note: number;
-            decision: number;
-            question: number;
-            handoff: number;
-            status: number;
-            system: number;
-        };
-        WorkspaceRuleError: {
-            /** @enum {string} */
-            code: "WORKSPACE_RULE";
-            message: string;
-            details: {
-                /** @enum {string} */
-                violation: "slug-invalid" | "slug-taken" | "title-empty" | "secret-in-metadata" | "entry-empty" | "entry-too-long" | "area-invalid" | "path-invalid" | "repo-required" | "repo-not-in-workspace" | "unknown-user" | "unknown-context" | "unknown-claim" | "unknown-entry" | "reply-not-allowed" | "reply-not-a-question" | "not-claim-holder" | "workspace-open" | "workspace-has-live-missions";
-            };
-        };
-        CreateWorkspaceInput: {
-            title: string;
-            /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-            slug: string;
-            /** @default  */
-            goal: string;
-            /** @default [] */
-            repos: string[];
-            /** @default [] */
-            linkedContextIds: string[];
-        };
-        /** @description Seuls les membres d’un workspace (créateur et invités) y accèdent. */
-        WorkspaceForbiddenError: {
-            /** @enum {string} */
-            code: "WORKSPACE_FORBIDDEN";
-            message: string;
-            details: {
-                slug: string;
-            };
-        };
-        /** @description Workspace fermé : lecture seule. */
-        WorkspaceClosedError: {
-            /** @enum {string} */
-            code: "WORKSPACE_CLOSED";
-            message: string;
-            details: {
-                slug: string;
-            };
-        };
-        WorkspaceDeletion: {
-            /** @description Minuscules, chiffres et tirets, ex. « migration-auth ». */
-            slug: string;
-        };
-        InviteMemberInput: {
-            userId: string;
-        };
-        EntryPage: {
-            entries: components["schemas"]["WorkspaceEntry"][];
-            /** @description À repasser comme `since` (après la dernière entrée renvoyée). */
-            nextSeq: number;
-            /** @description Avec `since` : d’autres entrées suivent. Avec `before` : de plus anciennes existent. */
-            hasMore: boolean;
-        };
-        PostEntryInput: {
-            /**
-             * @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur).
-             * @default ui
-             */
-            session: string;
-            /**
-             * @description `owner/name`, ex. « allovoisins/front ».
-             * @default null
-             */
-            repo: string | null;
-            kind: components["schemas"]["AuthoredEntryKind"];
-            body: string;
-            /** @default [] */
-            files: string[];
-            /**
-             * @description Numéro (`seq`) d’une question du même workspace : la note ou la décision y répond.
-             * @default null
-             */
-            replyTo: number | null;
-        };
+        batchId: string | null
+      }
+      codeRef: components['schemas']['CodeRefInput']
+      /** @default [] */
+      linkedContextIds: string[]
+      /**
+       * @description Prérequis : slugs de missions existantes du même lot (`origin.batchId`).
+       * @default []
+       */
+      dependsOn: string[]
+      /**
+       * @description Workspace de la feature : son journal suit le cycle de vie de la mission.
+       * @default null
+       */
+      workspace: string | null
+    }
+    MissionScopeInput:
+      | {
+          /** @enum {string} */
+          kind: 'personal'
+        }
+      | {
+          /** @enum {string} */
+          kind: 'team'
+          team: string
+        }
+      | {
+          /** @enum {string} */
+          kind: 'project'
+          /** @description `owner/name`, ex. « allovoisins/front ». */
+          repo: string
+        }
+    CodeRefInput: {
+      /** @description `owner/name`, ex. « allovoisins/front ». */
+      repo: string
+      commit: string
+      /** @default [] */
+      files: string[]
+    }
+    MissionBatchPurge: {
+      batchId: string
+      purged: number
+    }
+    /** @description Jeton de réservation absent ou invalide pour la session détentrice. */
+    MissionReservationError: {
+      /** @enum {string} */
+      code: 'MISSION_RESERVATION'
+      message: string
+      details: {
+        slug: string
+      }
+    }
+    /** @description Commande refusée par le cycle de vie. */
+    MissionTransitionError: {
+      /** @enum {string} */
+      code: 'MISSION_TRANSITION'
+      message: string
+      details: {
+        /** @enum {string} */
+        rejection:
+          | 'invalid-status'
+          | 'actor-not-allowed'
+          | 'not-holder'
+          | 'claim-expired'
+          | 'not-due'
+          | 'prerequisites-pending'
+          | 'has-dependents'
+          | 'batch-not-closed'
+          | 'reason-required'
+          | 'summary-required'
+        status: components['schemas']['MissionStatus']
+        /** @enum {string} */
+        command:
+          | 'validate'
+          | 'reject'
+          | 'take'
+          | 'release'
+          | 'expireClaim'
+          | 'freshness'
+          | 'complete'
+          | 'drop'
+          | 'expire'
+          | 'reopen'
+          | 'unblock'
+          | 'renew'
+          | 'edit'
+          | 'purge'
+      }
+    }
+    /** @description Mission modifiée entre-temps : recharger. */
+    MissionConflictError: {
+      /** @enum {string} */
+      code: 'MISSION_CONFLICT'
+      message: string
+      details: {
+        slug: string
+        updatedAt: string
+      }
+    }
+    MissionBatch: {
+      batchId: string
+      label: string
+      session: components['schemas']['SessionRef'] | null
+      repo: string
+      commit: string
+      createdAt: string
+      counts: {
+        draft: number
+        ready: number
+        in_progress: number
+        done: number
+        dropped: number
+        expired: number
+      }
+      total: number
+    }
+    UpdateMissionInput: {
+      title?: string
+      summary?: string
+      prompt?: string
+      priority?: components['schemas']['Priority']
+      tags?: string[]
+      /** @description `updatedAt` lu : 409 MISSION_CONFLICT si la mission a changé depuis. */
+      expectedUpdatedAt: string
+    }
+    MissionActionInput: {
+      /** @description `updatedAt` de la mission affichée : 409 MISSION_CONFLICT si elle a changé depuis (facultatif). */
+      expectedUpdatedAt?: string
+    }
+    RejectMissionInput: {
+      /** @default null */
+      reason: string | null
+    }
+    ReleaseMissionInput: {
+      /** @description `updatedAt` de la mission affichée : 409 MISSION_CONFLICT si elle a changé depuis (facultatif). */
+      expectedUpdatedAt?: string
+      /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
+      session?: string
+      /** @description `owner/name`, ex. « allovoisins/front ». */
+      repo?: string | null
+      token?: string
+    }
+    DropMissionInput: {
+      reason: string
+      /** @description `updatedAt` de la mission affichée : 409 MISSION_CONFLICT si elle a changé depuis (facultatif). */
+      expectedUpdatedAt?: string
+    }
+    TakeMissionResult: {
+      /** @description null : aucune mission prête (`next`). */
+      taken: components['schemas']['TakenMission'] | null
+    }
+    TakenMission: {
+      mission: components['schemas']['Mission']
+      token: string
+      promptTokens: number
+      linkedContexts: components['schemas']['MissionLinkedContext'][]
+    }
+    TakeMissionInput: {
+      /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
+      session: string
+      /**
+       * @description `owner/name`, ex. « allovoisins/front ».
+       * @default null
+       */
+      repo: string | null
+      /** @description Mission précise ; absente : `next`. */
+      slug?: string
+      /** @description Prochaine mission prête portant tous ces tags (et ce repo, ce lot). */
+      next?: {
+        /** @default [] */
+        tags: string[]
         /**
-         * @description `system` est réservé au serveur.
-         * @enum {string}
+         * @description `owner/name`, ex. « allovoisins/front ».
+         * @default null
          */
-        AuthoredEntryKind: "note" | "decision" | "question" | "handoff" | "status";
-        ClaimList: {
-            claims: components["schemas"]["Claim"][];
-        };
-        /** @description La zone chevauche un claim actif d’une autre session (renvoyé). */
-        ClaimConflictError: {
-            /** @enum {string} */
-            code: "CLAIM_CONFLICT";
-            message: string;
-            details: {
-                claim: components["schemas"]["Claim"];
-            };
-        };
-        ClaimInput: {
-            /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
-            session: string;
-            /** @description Par défaut : le repo déclaré par la session à son join. Doit appartenir au workspace. */
-            repo?: string;
-            area: string;
-            ttlMinutes?: number;
-        };
-        ReleaseInput: {
-            /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
-            session: string;
-            /**
-             * @description null : tous les repos.
-             * @default null
-             */
-            repo: string | null;
-            /** @description Zone à libérer ; absente : toutes celles de la session. */
-            area?: string;
-        };
-        JoinResult: {
-            workspace: components["schemas"]["Workspace"];
-            participant: components["schemas"]["Participant"];
-            /** @description Résumé plafonné (≈ 1 500 tokens), données attribuées. */
-            digest: string;
-            cursor: number;
-        };
-        SessionInput: {
-            /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
-            session: string;
-            /**
-             * @description `owner/name`, ex. « allovoisins/front ».
-             * @default null
-             */
-            repo: string | null;
-        };
-        HeartbeatResult: {
-            /** Format: date-time */
-            lastSeenAt: string;
-            extendedClaims: number;
-        };
-        HeartbeatInput: {
-            /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
-            session: string;
-            /**
-             * @description `owner/name`, ex. « allovoisins/front ».
-             * @default null
-             */
-            repo: string | null;
-            /** @description Prochain `seq` à lire par la session (curseur après injection du delta). */
-            cursor?: number;
-        };
-        SyncResult: {
-            /** @description Delta plafonné (≈ 800 tokens), au format « données attribuées ». */
-            text: string;
-            count: number;
-            nextSeq: number;
-            remaining: number;
-        };
-        SyncInput: {
-            /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
-            session: string;
-            /**
-             * @description `owner/name`, ex. « allovoisins/front ».
-             * @default null
-             */
-            repo: string | null;
-            /** @description Curseur de la session (inclus). */
-            since: number;
-        };
-        CheckWriteResult: {
-            allowed: boolean;
-            holder: components["schemas"]["SessionRef"] | null;
-            claim: components["schemas"]["Claim"] | null;
-        };
-        CheckWriteInput: {
-            /** @description `owner/name`, ex. « allovoisins/front ». */
-            repo: string;
-            /** @description Relatif à la racine du repo. */
-            path: string;
-            /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
-            session: string;
-        };
-        MissionList: {
-            items: components["schemas"]["MissionSummary"][];
-            counts: {
-                todo: number;
-                to_validate: number;
-                ready: number;
-                in_progress: number;
-                archived: number;
-                all: number;
-            };
-            facets: components["schemas"]["MissionFacets"];
-        };
-        MissionSummary: {
-            id: string;
-            slug: string;
-            title: string;
-            summary: string;
-            priority: components["schemas"]["Priority"];
-            tags: string[];
-            scope: components["schemas"]["Scope"];
-            status: components["schemas"]["MissionStatus"];
-            origin: components["schemas"]["MissionOrigin"];
-            codeRef: components["schemas"]["CodeRef"];
-            freshness: components["schemas"]["Freshness"] | null;
-            linkedContextIds: string[];
-            workspaceId: string | null;
-            /** @description Instruction suspecte conservée (création humaine). */
-            suspicious: boolean;
-            validation: components["schemas"]["MissionValidation"] | null;
-            claim: components["schemas"]["MissionClaim"] | null;
-            result: components["schemas"]["MissionResult"] | null;
-            dropReason: string | null;
-            createdAt: string;
-            expiresAt: string;
-            closedAt: string | null;
-            updatedAt: string;
-            /** @description Prérequis : missions du même lot que celle-ci attend. */
-            dependsOn: components["schemas"]["MissionPrerequisite"][];
-            /** @description En attente : prête, avec au moins un prérequis non terminé (pas un statut). */
-            waiting: boolean;
-            /** @description Validée ou créée par un humain : déroulable sans nouvel accord. */
-            humanApproved: boolean;
-        };
-        /** @enum {string} */
-        Priority: "P1" | "P2" | "P3";
-        /** @enum {string} */
-        MissionStatus: "draft" | "ready" | "in_progress" | "done" | "dropped" | "expired";
-        MissionOrigin: {
-            label: string;
-            batchId: string | null;
-            session: components["schemas"]["SessionRef"] | null;
-            createdBy: string;
-        };
-        CodeRef: {
-            repo: string;
-            commit: string;
-            files: string[];
-        };
-        Freshness: {
-            checkedAt: string;
-            changedFiles: string[];
-            checkedBy: components["schemas"]["SessionRef"];
-        };
-        MissionValidation: {
-            by: string;
-            at: string;
-        };
-        MissionClaim: {
-            session: components["schemas"]["SessionRef"];
-            acquiredAt: string;
-            expiresAt: string;
-        };
-        MissionResult: {
-            summary: string;
-            deliverables: components["schemas"]["Deliverable"][];
-            metrics: components["schemas"]["Metric"][];
-            acceptanceMet: boolean;
-        };
-        Deliverable: {
-            /** @enum {string} */
-            kind: "pr" | "commit" | "url";
-            ref: string;
-        };
-        Metric: {
-            name: string;
-            before: string;
-            after: string;
-        };
-        MissionPrerequisite: {
-            slug: string;
-            title: string;
-            status: components["schemas"]["MissionStatus"];
-        };
-        /** @description Valeurs des menus de la file. Tags et Repo : toutes les missions visibles (du lot). Lot : les lots de toutes les missions visibles, quels que soient les filtres, au plus 50, du plus récemment créé au plus ancien (création de sa dernière mission), puis par identifiant. */
-        MissionFacets: {
-            tags: string[];
-            repos: string[];
-            batches: components["schemas"]["MissionBatchFacet"][];
-        };
-        MissionBatchFacet: {
-            batchId: string;
-            /** @description Libellé d'origine de la plus ancienne mission du lot : donnée non fiable. */
-            label: string;
-        };
+        repo: string | null
         /**
-         * @description todo : à valider, prêtes et en cours ; in_progress : en cours ; archived : terminées, abandonnées et expirées.
-         * @default todo
-         * @enum {string}
+         * @description Seulement ce lot.
+         * @default null
          */
-        MissionQueueFilter: "todo" | "to_validate" | "ready" | "in_progress" | "archived" | "all";
-        MissionDetail: {
-            mission: components["schemas"]["Mission"];
-            promptTokens: number;
-            linkedContexts: components["schemas"]["MissionLinkedContext"][];
-            events: components["schemas"]["MissionEvent"][];
-            /** @description Nom affiché par identifiant d’utilisateur cité (auteur, validation, acteurs). */
-            userNames: {
-                [key: string]: string;
-            };
-        };
-        Mission: {
-            id: string;
-            slug: string;
-            title: string;
-            summary: string;
-            prompt: string;
-            priority: components["schemas"]["Priority"];
-            tags: string[];
-            scope: components["schemas"]["Scope"];
-            status: components["schemas"]["MissionStatus"];
-            origin: components["schemas"]["MissionOrigin"];
-            codeRef: components["schemas"]["CodeRef"];
-            freshness: components["schemas"]["Freshness"] | null;
-            linkedContextIds: string[];
-            workspaceId: string | null;
-            /** @description Instruction suspecte conservée (création humaine). */
-            suspicious: boolean;
-            validation: components["schemas"]["MissionValidation"] | null;
-            claim: components["schemas"]["MissionClaim"] | null;
-            result: components["schemas"]["MissionResult"] | null;
-            dropReason: string | null;
-            createdAt: string;
-            expiresAt: string;
-            closedAt: string | null;
-            updatedAt: string;
-            /** @description Prérequis : missions du même lot que celle-ci attend. */
-            dependsOn: components["schemas"]["MissionPrerequisite"][];
-            /** @description En attente : prête, avec au moins un prérequis non terminé (pas un statut). */
-            waiting: boolean;
-            /** @description Validée ou créée par un humain : déroulable sans nouvel accord. */
-            humanApproved: boolean;
-        };
-        MissionLinkedContext: {
-            id: string;
-            slug: string;
-            title: string;
-            version: number;
-        };
-        MissionEvent: {
-            missionId: string;
-            missionSlug: string;
-            missionTitle: string;
-            at: string;
-            actor: components["schemas"]["MissionEventActor"];
-            /** @enum {string} */
-            type: "created" | "validated" | "rejected" | "taken" | "released" | "freshness" | "completed" | "dropped" | "expired" | "reopened" | "edited" | "unblocked" | "purged";
-            detail: string | null;
-        };
-        MissionEventActor: components["schemas"]["SessionRef"] | {
-            userId: string;
-        } | {
-            /** @enum {string} */
-            system: "job";
-        };
-        /** @description Prérequis changés à chaque relecture pendant la création : rejouer la demande. */
-        MissionPrerequisitesUnstableError: {
-            /** @enum {string} */
-            code: "MISSION_PREREQUISITES_UNSTABLE";
-            message: string;
-            details: {
-                rereads: number;
-            };
-        };
-        /** @description Mission refusée : gabarit incomplet, secret, instruction suspecte, champ invalide. */
-        MissionRuleError: {
-            /** @enum {string} */
-            code: "MISSION_RULE";
-            message: string;
-            details: {
-                violations: ("title-empty" | "control-character" | "title-too-long" | "summary-empty" | "summary-too-long" | "prompt-too-long" | "template-incomplete" | "secret-detected" | "suspicious-instruction" | "tag-invalid" | "too-many-tags" | "repo-invalid" | "commit-invalid" | "path-invalid" | "too-many-files" | "slug-taken" | "unknown-context" | "team-required" | "too-many-dependencies" | "duplicate-dependency" | "unknown-dependency" | "dependency-outside-batch" | "dependency-closed" | "dependency-outside-scope" | "personal-in-workspace" | "repo-forbidden")[];
-                missingSections: ("objective" | "finding" | "files" | "todo" | "acceptance")[];
-            };
-        };
-        CreateMissionInput: {
-            title: string;
-            summary: string;
-            /** @description Markdown autonome : Objectif, Constat, Fichiers, À faire, Critères d’acceptation. */
-            prompt: string;
-            priority?: components["schemas"]["Priority"];
-            /** @default [] */
-            tags: string[];
-            scope: components["schemas"]["MissionScopeInput"];
-            origin: {
-                label: string;
-                /**
-                 * @description Lot : les missions d’une même analyse, ex. « audit-perf-home-2026-11-25 ».
-                 * @default null
-                 */
-                batchId: string | null;
-            };
-            codeRef: components["schemas"]["CodeRefInput"];
-            /** @default [] */
-            linkedContextIds: string[];
-            /**
-             * @description Prérequis : slugs de missions existantes du même lot (`origin.batchId`).
-             * @default []
-             */
-            dependsOn: string[];
-            /**
-             * @description Workspace de la feature : son journal suit le cycle de vie de la mission.
-             * @default null
-             */
-            workspace: string | null;
-        };
-        MissionScopeInput: {
-            /** @enum {string} */
-            kind: "personal";
-        } | {
-            /** @enum {string} */
-            kind: "team";
-            team: string;
-        } | {
-            /** @enum {string} */
-            kind: "project";
-            /** @description `owner/name`, ex. « allovoisins/front ». */
-            repo: string;
-        };
-        CodeRefInput: {
-            /** @description `owner/name`, ex. « allovoisins/front ». */
-            repo: string;
-            commit: string;
-            /** @default [] */
-            files: string[];
-        };
-        MissionBatchPurge: {
-            batchId: string;
-            purged: number;
-        };
-        /** @description Jeton de réservation absent ou invalide pour la session détentrice. */
-        MissionReservationError: {
-            /** @enum {string} */
-            code: "MISSION_RESERVATION";
-            message: string;
-            details: {
-                slug: string;
-            };
-        };
-        /** @description Commande refusée par le cycle de vie. */
-        MissionTransitionError: {
-            /** @enum {string} */
-            code: "MISSION_TRANSITION";
-            message: string;
-            details: {
-                /** @enum {string} */
-                rejection: "invalid-status" | "actor-not-allowed" | "not-holder" | "claim-expired" | "not-due" | "prerequisites-pending" | "has-dependents" | "batch-not-closed" | "reason-required" | "summary-required";
-                status: components["schemas"]["MissionStatus"];
-                /** @enum {string} */
-                command: "validate" | "reject" | "take" | "release" | "expireClaim" | "freshness" | "complete" | "drop" | "expire" | "reopen" | "unblock" | "renew" | "edit" | "purge";
-            };
-        };
-        /** @description Mission modifiée entre-temps : recharger. */
-        MissionConflictError: {
-            /** @enum {string} */
-            code: "MISSION_CONFLICT";
-            message: string;
-            details: {
-                slug: string;
-                updatedAt: string;
-            };
-        };
-        MissionBatch: {
-            batchId: string;
-            label: string;
-            session: components["schemas"]["SessionRef"] | null;
-            repo: string;
-            commit: string;
-            createdAt: string;
-            counts: {
-                draft: number;
-                ready: number;
-                in_progress: number;
-                done: number;
-                dropped: number;
-                expired: number;
-            };
-            total: number;
-        };
-        UpdateMissionInput: {
-            title?: string;
-            summary?: string;
-            prompt?: string;
-            priority?: components["schemas"]["Priority"];
-            tags?: string[];
-            /** @description `updatedAt` lu : 409 MISSION_CONFLICT si la mission a changé depuis. */
-            expectedUpdatedAt: string;
-        };
-        MissionActionInput: {
-            /** @description `updatedAt` de la mission affichée : 409 MISSION_CONFLICT si elle a changé depuis (facultatif). */
-            expectedUpdatedAt?: string;
-        };
-        RejectMissionInput: {
-            /** @default null */
-            reason: string | null;
-        };
-        ReleaseMissionInput: {
-            /** @description `updatedAt` de la mission affichée : 409 MISSION_CONFLICT si elle a changé depuis (facultatif). */
-            expectedUpdatedAt?: string;
-            /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
-            session?: string;
-            /** @description `owner/name`, ex. « allovoisins/front ». */
-            repo?: string | null;
-            token?: string;
-        };
-        DropMissionInput: {
-            reason: string;
-            /** @description `updatedAt` de la mission affichée : 409 MISSION_CONFLICT si elle a changé depuis (facultatif). */
-            expectedUpdatedAt?: string;
-        };
-        TakeMissionResult: {
-            /** @description null : aucune mission prête (`next`). */
-            taken: components["schemas"]["TakenMission"] | null;
-        };
-        TakenMission: {
-            mission: components["schemas"]["Mission"];
-            token: string;
-            promptTokens: number;
-            linkedContexts: components["schemas"]["MissionLinkedContext"][];
-        };
-        TakeMissionInput: {
-            /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
-            session: string;
-            /**
-             * @description `owner/name`, ex. « allovoisins/front ».
-             * @default null
-             */
-            repo: string | null;
-            /** @description Mission précise ; absente : `next`. */
-            slug?: string;
-            /** @description Prochaine mission prête portant tous ces tags (et ce repo, ce lot). */
-            next?: {
-                /** @default [] */
-                tags: string[];
-                /**
-                 * @description `owner/name`, ex. « allovoisins/front ».
-                 * @default null
-                 */
-                repo: string | null;
-                /**
-                 * @description Seulement ce lot.
-                 * @default null
-                 */
-                batch: string | null;
-                /**
-                 * @description Seulement une mission validée ou créée par un humain.
-                 * @default false
-                 */
-                approvedOnly: boolean;
-            };
-        };
-        MissionHeartbeatResult: {
-            expiresAt: string;
-        };
-        MissionSessionInput: {
-            /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
-            session: string;
-            /**
-             * @description `owner/name`, ex. « allovoisins/front ».
-             * @default null
-             */
-            repo: string | null;
-            /** @description Jeton de réservation remis par take. */
-            token: string;
-        };
-        ApiTokenList: {
-            tokens: components["schemas"]["ApiToken"][];
-        };
-        ApiToken: {
-            id: string;
-            label: string;
-            /** @description Date ISO 8601 */
-            createdAt: string;
-            /** @description Date ISO 8601 */
-            lastUsedAt: string | null;
-            /** @description Date ISO 8601 */
-            expiresAt: string | null;
-            /** @description Date ISO 8601 */
-            revokedAt: string | null;
-            status: components["schemas"]["ApiTokenStatus"];
-        };
-        /** @enum {string} */
-        ApiTokenStatus: "active" | "expired" | "revoked";
-        IssuedApiToken: {
-            /** @description Jeton à copier maintenant : il ne sera plus affiché. */
-            token: string;
-            apiToken: components["schemas"]["ApiToken"];
-        };
-        CreateApiTokenInput: {
-            label: string;
-            /** @default 90 */
-            lifetimeDays: 30 | 90 | 365 | null;
-        };
-    };
-    responses: never;
-    parameters: never;
-    requestBodies: never;
-    headers: never;
-    pathItems: never;
+        batch: string | null
+        /**
+         * @description Seulement une mission validée ou créée par un humain.
+         * @default false
+         */
+        approvedOnly: boolean
+      }
+    }
+    MissionHeartbeatResult: {
+      expiresAt: string
+    }
+    MissionSessionInput: {
+      /** @description Label de la session Claude Code, ex. « web-1 » (unique par utilisateur). */
+      session: string
+      /**
+       * @description `owner/name`, ex. « allovoisins/front ».
+       * @default null
+       */
+      repo: string | null
+      /** @description Jeton de réservation remis par take. */
+      token: string
+    }
+    ApiTokenList: {
+      tokens: components['schemas']['ApiToken'][]
+    }
+    ApiToken: {
+      id: string
+      label: string
+      /** @description Date ISO 8601 */
+      createdAt: string
+      /** @description Date ISO 8601 */
+      lastUsedAt: string | null
+      /** @description Date ISO 8601 */
+      expiresAt: string | null
+      /** @description Date ISO 8601 */
+      revokedAt: string | null
+      status: components['schemas']['ApiTokenStatus']
+    }
+    /** @enum {string} */
+    ApiTokenStatus: 'active' | 'expired' | 'revoked'
+    IssuedApiToken: {
+      /** @description Jeton à copier maintenant : il ne sera plus affiché. */
+      token: string
+      apiToken: components['schemas']['ApiToken']
+    }
+    CreateApiTokenInput: {
+      label: string
+      /** @default 90 */
+      lifetimeDays: 30 | 90 | 365 | null
+    }
+  }
+  responses: never
+  parameters: never
+  requestBodies: never
+  headers: never
+  pathItems: never
 }
-export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export type $defs = Record<string, never>
+export type operations = Record<string, never>

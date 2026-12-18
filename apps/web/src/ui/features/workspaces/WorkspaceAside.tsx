@@ -12,7 +12,13 @@ import { Icon } from '../../components/Icon/Icon.tsx'
 import { Tag } from '../../components/Tag/Tag.tsx'
 import { cx } from '../../lib/cx.ts'
 import { failureOf } from '../../lib/errors.ts'
-import { useForceRelease } from './useWorkspaces.ts'
+import { Field, TextInput } from '../../components/Field/Field.tsx'
+import { fieldHintId } from '../../components/Field/fieldIds.ts'
+import {
+  useForceRelease,
+  useSendTestNotification,
+  useUpdateWorkspaceSettings,
+} from './useWorkspaces.ts'
 import { formatRelativeDate } from '../../lib/format.ts'
 import { Tooltip } from '../../components/Tooltip/Tooltip.tsx'
 import {
@@ -21,6 +27,7 @@ import {
   formatElapsed,
   minutesLeft,
   participantActivity,
+  TEAMS_WEBHOOK_HINT,
 } from './workspacePresentation.ts'
 import styles from './Workspace.module.scss'
 
@@ -33,6 +40,7 @@ export function WorkspaceAside({ detail }: { detail: WorkspaceDetail }) {
       <ParticipantsPanel detail={detail} />
       <ClaimsPanel detail={detail} />
       {detail.linkedContexts.length > 0 && <LinkedContextsPanel detail={detail} />}
+      {open && <NotificationsPanel detail={detail} />}
     </aside>
   )
 }
@@ -235,6 +243,134 @@ function LinkedContextsPanel({ detail }: { detail: WorkspaceDetail }) {
       <span className={styles.note}>
         Ces contextes publiés sont inclus dans le résumé injecté aux sessions.
       </span>
+    </section>
+  )
+}
+
+/**
+ * Notification Teams des questions : l'URL du webhook est un secret, saisie en `password` et jamais
+ * relue (le serveur ne sert que `notifyWebhookConfigured`).
+ */
+function NotificationsPanel({ detail }: { detail: WorkspaceDetail }) {
+  const slug = detail.workspace.slug
+  const update = useUpdateWorkspaceSettings(slug)
+  const sendTest = useSendTestNotification(slug)
+  const [webhook, setWebhook] = useState('')
+  const [removing, setRemoving] = useState(false)
+  const headingId = useId()
+  const inputId = useId()
+  const configured = detail.notifyWebhookConfigured
+  const error = failureOf(update.error) ?? failureOf(sendTest.error)
+
+  return (
+    <section aria-labelledby={headingId} className={cx(styles.panel, styles.notifyPanel)}>
+      <div className={styles.panelTitleLine}>
+        <h2 id={headingId} className={styles.sectionTitle}>
+          Notifications
+        </h2>
+        <HelpTip
+          label="À propos des notifications Teams"
+          text="Chaque question publiée dans ce workspace, par une session ou depuis l’UI, est envoyée dans le canal Teams du webhook. La carte affiche un extrait et un lien vers la question."
+        />
+      </div>
+      {configured ? (
+        <>
+          <p className={styles.notifyStatus}>
+            <span className={cx(styles.dot, styles.dotOk)} aria-hidden="true" />
+            Teams : configuré
+          </p>
+          <div className={styles.notifyActions}>
+            <Button
+              size="sm"
+              disabled={sendTest.isPending}
+              onClick={() => {
+                update.reset()
+                sendTest.mutate()
+              }}
+            >
+              {sendTest.isPending ? 'Envoi…' : 'Envoyer un test'}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                sendTest.reset()
+                setRemoving(true)
+              }}
+            >
+              Retirer
+            </Button>
+          </div>
+        </>
+      ) : (
+        <form
+          className={styles.notifyForm}
+          onSubmit={(event) => {
+            event.preventDefault()
+            sendTest.reset()
+            update.mutate(
+              { notifyWebhook: webhook.trim() },
+              {
+                onSuccess: () => {
+                  setWebhook('')
+                },
+              },
+            )
+          }}
+        >
+          <Field label="Webhook Teams" htmlFor={inputId} hint={TEAMS_WEBHOOK_HINT}>
+            <TextInput
+              id={inputId}
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby={fieldHintId(inputId)}
+              value={webhook}
+              onChange={(event) => {
+                setWebhook(event.target.value)
+              }}
+            />
+          </Field>
+          <Button type="submit" size="sm" disabled={webhook.trim() === '' || update.isPending}>
+            Enregistrer
+          </Button>
+        </form>
+      )}
+      <div role="status" className={styles.small}>
+        {sendTest.data?.delivered === true && 'Message de test envoyé dans le canal.'}
+        {sendTest.data?.delivered === false &&
+          'Teams n’a pas accepté le message : vérifiez le webhook dans Power Automate.'}
+      </div>
+      {error !== null && !removing && (
+        <p role="alert" className={styles.inlineError}>
+          {error}
+        </p>
+      )}
+      <ConfirmDialog
+        open={removing}
+        title="Retirer le webhook Teams ?"
+        confirmLabel="Retirer"
+        tone="danger"
+        pending={update.isPending}
+        error={failureOf(update.error)}
+        onConfirm={() => {
+          update.mutate(
+            { notifyWebhook: null },
+            {
+              onSuccess: () => {
+                setRemoving(false)
+              },
+            },
+          )
+        }}
+        onCancel={() => {
+          update.reset()
+          setRemoving(false)
+        }}
+      >
+        Les questions de ce workspace ne seront plus envoyées dans Teams. Pour les réactiver, il
+        faudra coller de nouveau l’URL du webhook.
+      </ConfirmDialog>
     </section>
   )
 }

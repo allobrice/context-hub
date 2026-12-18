@@ -15,6 +15,7 @@ import {
   removeTemplate,
   seedTemplate,
   startServer,
+  TEST_ENCRYPTION_KEY,
   type SeededTemplate,
 } from './testServer.ts'
 
@@ -29,7 +30,10 @@ afterAll(() => removeTemplate(template))
 describeServicesContract(
   'HTTP (serveur réel)',
   async () => {
-    const server = await startServer(template, DEV_LOGIN_ENV)
+    const server = await startServer(template, {
+      ...DEV_LOGIN_ENV,
+      MNEMO_ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
+    })
     // L'UI agit en session cookie (actions humaines réservées à ce canal) ; les sessions Claude
     // Code (`sessions`) gardent le jeton d'agent.
     const services = createHttpServices(

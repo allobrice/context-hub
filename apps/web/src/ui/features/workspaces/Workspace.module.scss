@@ -788,3 +788,35 @@ $entry-narrow: 760px;
 
   @include focus-ring;
 }
+
+// ── Notifications Teams ─────────────────────────────────────────────────────
+
+.notifyPanel {
+  gap: 10px;
+  padding: 14px;
+}
+
+.notifyStatus {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+}
+
+.notifyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.notifyForm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+
+  > :first-child {
+    align-self: stretch;
+  }
+}

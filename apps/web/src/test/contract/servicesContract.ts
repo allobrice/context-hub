@@ -531,6 +531,47 @@ export function describeServicesContract(
         ).rejects.toBeInstanceOf(WorkspaceClosedError)
       })
 
+      // Aucune question n'est postée après un réglage, ni de test envoyé : rien ne part vers Teams.
+      it('updateSettings : webhook Teams configuré puis retiré, jamais renvoyé', async () => {
+        expect((await services.workspaces.get(SLUG)).notifyWebhookConfigured).toBe(false)
+        const set = await services.workspaces.updateSettings(SLUG, { notifyWebhook: TEAMS_WEBHOOK })
+        expect(set.notifyWebhookConfigured).toBe(true)
+        expect(JSON.stringify(set)).not.toContain('logic.azure.com')
+        expect(set.entryCount).toBe(49)
+        const removed = await services.workspaces.updateSettings(SLUG, { notifyWebhook: null })
+        expect(removed.notifyWebhookConfigured).toBe(false)
+        const [entry] = (await services.workspaces.readEntries(SLUG, { since: 50, limit: 1 }))
+          .entries
+        expect(entry?.body).toBe('Brice a retiré la notification Teams des questions.')
+      })
+
+      it('updateSettings : URL hors allowlist refusée, test sans webhook refusé', async () => {
+        await expect(
+          services.workspaces.updateSettings(SLUG, {
+            notifyWebhook: 'https://logic.azure.com.evil.io/hook',
+          }),
+        ).rejects.toMatchObject({ violation: 'notify-webhook-invalid' })
+        await expect(services.workspaces.sendTestNotification(SLUG)).rejects.toMatchObject({
+          violation: 'notify-webhook-missing',
+        })
+      })
+
+      it('create avec un webhook Teams : configuré dès la création', async () => {
+        const created = await services.workspaces.create({
+          ...DRAFT_WORKSPACE,
+          slug: 'avec-teams',
+          notifyWebhook: TEAMS_WEBHOOK,
+        })
+        expect(created.notifyWebhookConfigured).toBe(true)
+        await expect(
+          services.workspaces.create({
+            ...DRAFT_WORKSPACE,
+            slug: 'teams-refuse',
+            notifyWebhook: 'http://prod-1.logic.azure.com/hook',
+          }),
+        ).rejects.toBeInstanceOf(WorkspaceRuleError)
+      })
+
       it('delete : un workspace ouvert est refusé (workspace-open), il reste lisible', async () => {
         await expect(services.workspaces.delete(SLUG)).rejects.toMatchObject({
           violation: 'workspace-open',
@@ -1064,6 +1105,10 @@ export function describeServicesContract(
     })
   })
 }
+
+/** Webhook Workflows de démo : jamais appelé (aucune question postée après le réglage). */
+const TEAMS_WEBHOOK =
+  'https://prod-1.westeurope.logic.azure.com/workflows/contrat/triggers/manual/paths/invoke?sig=contrat'
 
 const DRAFT_WORKSPACE = {
   title: 'Doublon',

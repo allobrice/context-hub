@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 
 import type {
   CreateWorkspaceCommand,
+  UpdateWorkspaceCommand,
   NewEntryCommand,
   WorkspaceListFilter,
 } from '../../../application/ports/WorkspaceRepository.ts'
@@ -259,4 +260,23 @@ export function useCreateWorkspace() {
       ])
     },
   })
+}
+
+/** Réglage du webhook Teams (`null` : retiré) : le détail renvoyé remplace le cache. */
+export function useUpdateWorkspaceSettings(slug: string) {
+  const { workspaces } = useServices()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (command: UpdateWorkspaceCommand) => workspaces.updateSettings(slug, command),
+    onSuccess: async (detail: WorkspaceDetail) => {
+      queryClient.setQueryData(workspaceKeys.detail(slug), detail)
+      await queryClient.invalidateQueries({ queryKey: workspaceKeys.tail(slug) })
+    },
+  })
+}
+
+/** « Envoyer un test » : rien à relire, le résultat s'affiche dans le panneau. */
+export function useSendTestNotification(slug: string) {
+  const { workspaces } = useServices()
+  return useMutation({ mutationFn: () => workspaces.sendTestNotification(slug) })
 }

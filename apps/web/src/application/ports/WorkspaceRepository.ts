@@ -17,6 +17,13 @@ export interface CreateWorkspaceCommand {
   readonly goal: string
   readonly repos: readonly string[]
   readonly linkedContextIds: readonly string[]
+  /** URL d'un webhook Workflows Teams (un secret, jamais relu) ; absente ou null : aucun. */
+  readonly notifyWebhook?: string | null
+}
+
+export interface UpdateWorkspaceCommand {
+  /** null : retire le webhook Teams. */
+  readonly notifyWebhook: string | null
 }
 
 export interface NewEntryCommand {
@@ -57,6 +64,18 @@ export interface WorkspaceRepository {
    * d'abord (accueil « À traiter ») : `OPEN_QUESTION_LIMIT` au plus, et le total.
    */
   openQuestions(): Promise<OpenQuestionList>
+  /**
+   * Réglages d'un workspace ouvert : webhook Teams des questions. Le serveur ne renvoie jamais l'URL,
+   * seulement `notifyWebhookConfigured`. `WorkspaceRuleError` : `notify-webhook-invalid` (hors
+   * `*.logic.azure.com` / `*.powerplatform.com`), `notify-webhook-unavailable` (pas de clé de
+   * chiffrement côté serveur).
+   */
+  updateSettings(slug: string, command: UpdateWorkspaceCommand): Promise<WorkspaceDetail>
+  /**
+   * Message de test vers le webhook enregistré : `delivered` false si Teams l'a refusé.
+   * `WorkspaceRuleError` `notify-webhook-missing` sans webhook.
+   */
+  sendTestNotification(slug: string): Promise<{ readonly delivered: boolean }>
   /** Libération forcée par un humain : une entrée système prévient la session détentrice. */
   forceReleaseClaim(slug: string, claimId: string): Promise<void>
 }

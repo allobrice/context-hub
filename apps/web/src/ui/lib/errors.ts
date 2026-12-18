@@ -55,6 +55,11 @@ const WORKSPACE_MESSAGES: Readonly<Record<WorkspaceRuleViolation, string>> = {
   'workspace-open': 'Seul un workspace fermé peut être supprimé : fermez-le d’abord.',
   'workspace-has-live-missions':
     'Une mission à valider, prête ou en cours est encore rattachée à ce workspace : terminez-la ou abandonnez-la d’abord.',
+  'notify-webhook-invalid':
+    'URL refusée : collez l’URL HTTPS d’un webhook Workflows Teams (*.logic.azure.com ou *.powerplatform.com).',
+  'notify-webhook-unavailable':
+    'Le serveur n’a pas de clé de chiffrement (MNEMO_ENCRYPTION_KEY) : le webhook ne peut pas être enregistré.',
+  'notify-webhook-missing': 'Aucun webhook Teams n’est enregistré pour ce workspace.',
 }
 
 const MISSION_RULE_MESSAGES: Readonly<Record<MissionRuleViolation, string>> = {
