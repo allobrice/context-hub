@@ -8,11 +8,11 @@ import { WORKSPACE_SLUG_PATTERN } from '@mnemo/domain/workspaces/types.ts'
 import { useServices } from '../../app/providers/servicesContext.ts'
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog.tsx'
 import { Field, TextInput } from '../../components/Field/Field.tsx'
-import { fieldHintId } from '../../components/Field/fieldIds.ts'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue.ts'
 import { failureOf } from '../../lib/errors.ts'
 import { useCreateWorkspace } from './useWorkspaces.ts'
 import { TEAMS_WEBHOOK_HINT } from './workspacePresentation.ts'
+import { WebhookInput } from './WebhookInput.tsx'
 import styles from './Workspace.module.scss'
 
 export interface CreateWorkspaceDialogProps {
@@ -158,17 +158,7 @@ export function CreateWorkspaceDialog({ open, onCancel, onCreated }: CreateWorks
         />
       </Field>
       <Field label="Webhook Teams (facultatif)" htmlFor={ids.webhook} hint={TEAMS_WEBHOOK_HINT}>
-        <TextInput
-          id={ids.webhook}
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          aria-describedby={fieldHintId(ids.webhook)}
-          value={webhook}
-          onChange={(event) => {
-            setWebhook(event.target.value)
-          }}
-        />
+        <WebhookInput id={ids.webhook} value={webhook} onChange={setWebhook} />
       </Field>
       <LinkedContextPicker
         inputId={ids.search}
