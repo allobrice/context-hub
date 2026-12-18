@@ -369,7 +369,32 @@ export class DrizzleWorkspaceStore implements WorkspaceStore {
       createdByName: row.createdByName,
       closedByName:
         row.workspace.closedBy === null ? null : await userNameIn(this.db, row.workspace.closedBy),
+      notifyWebhookConfigured: row.workspace.notifyWebhookEncrypted !== null,
     }
+  }
+
+  async notifyWebhookOf(workspaceId: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ encrypted: workspaces.notifyWebhookEncrypted })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId))
+    return row?.encrypted ?? null
+  }
+
+  setNotifyWebhook(
+    workspaceId: string,
+    encrypted: string | null,
+  ): Promise<'updated' | 'closed' | 'not-found'> {
+    return this.db.transaction(async (tx) => {
+      const status = await lockWorkspace(tx, workspaceId)
+      if (status === null) return 'not-found'
+      if (status === 'closed') return 'closed'
+      await tx
+        .update(workspaces)
+        .set({ notifyWebhookEncrypted: encrypted })
+        .where(eq(workspaces.id, workspaceId))
+      return 'updated'
+    })
   }
 
   async isMember(workspaceId: string, userId: UserId): Promise<boolean> {
@@ -456,7 +481,12 @@ export class DrizzleWorkspaceStore implements WorkspaceStore {
     return userNameIn(this.db, userId)
   }
 
-  create({ workspace, creator, entry }: CreateWorkspaceWrite): Promise<boolean> {
+  create({
+    workspace,
+    creator,
+    entry,
+    notifyWebhookEncrypted,
+  }: CreateWorkspaceWrite): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       // Slug déjà pris, y compris par une création concurrente : pas d'erreur, `false`.
       const inserted = await tx
@@ -474,6 +504,7 @@ export class DrizzleWorkspaceStore implements WorkspaceStore {
           closedAt: null,
           closedBy: null,
           nextSeq: 1,
+          notifyWebhookEncrypted,
         })
         .onConflictDoNothing({ target: workspaces.slug })
         .returning({ id: workspaces.id })

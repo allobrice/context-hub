@@ -299,6 +299,7 @@ export class WorkspaceService {
       workspace,
       creator: viewer.userId,
       entry: systemEntry('lifecycle', `Workspace créé par ${name}.`),
+      notifyWebhookEncrypted: null,
     })
     if (!created) throw new WorkspaceRuleError('slug-taken')
     return this.get(viewer, input.slug)
@@ -869,6 +870,7 @@ export class WorkspaceService {
       entryCounts,
       openQuestions: open,
       resolvedQuestionCount: entryCounts.question - open.length,
+      notifyWebhookConfigured: record.notifyWebhookConfigured,
     }
   }
 
