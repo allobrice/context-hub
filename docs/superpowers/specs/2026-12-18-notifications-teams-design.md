@@ -27,10 +27,10 @@ Teams choisi par les membres du workspace.
 - Les connecteurs Office 365 sont retirés ; seuls les webhooks Workflows restent : POST JSON vers une
   URL signée `https://*.logic.azure.com/…` ou `https://*.powerplatform.com/…`.
 - Corps : `{ "type": "message", "attachments": [{ "contentType":
-  "application/vnd.microsoft.card.adaptive", "content": <AdaptiveCard> }] }`.
+"application/vnd.microsoft.card.adaptive", "content": <AdaptiveCard> }] }`.
 - **Version de la card : 1.4.** Microsoft ne publie pas le maximum accepté par le bot Flow ; des
   retours de 2026 (Microsoft Q&A) signalent des échecs en 1.5. La card n'utilise que `TextBlock`,
-  `FactSet` et `Action.OpenUrl` (1.0), donc rien n'est perdu.
+  `RichTextBlock` / `TextRun` (1.2) et `Action.OpenUrl` (1.0), donc rien n'est perdu.
 - Le message s'affiche sous l'identité « <créateur du flow> via Workflows » : ni icône ni nom propres.
 
 ## Conception
@@ -39,13 +39,18 @@ Teams choisi par les membres du workspace.
 
 - `reviewNotifyWebhook(url)` → `{ ok: true, url } | { ok: false, reason }` : `https:`, hôte égal à
   `logic.azure.com` / `powerplatform.com` ou finissant par `.logic.azure.com` / `.powerplatform.com`,
-  sans identifiants (`user@`), port absent ou 443, longueur bornée. Rejouée à l'envoi.
+  sans identifiants (aucun `@`), port absent ou 443, sans fragment, longueur bornée. Rejouée à l'envoi.
+  Le domaine n'a pas `URL` (ni DOM ni Node) : analyse stricte par expression régulière ; l'adaptateur
+  revérifie avec `URL` avant l'envoi.
 - `questionNotification(workspace, entry, webOrigin)` → message neutre : titre, workspace, `#seq`,
   auteur (label de session), extrait (≤ 300 caractères, `maskSecretsIn`, espaces repliés), lien
   `webOrigin/workspaces/{slug}#question-{seq}`.
-- `adaptiveCardMessage(message)` → corps JSON du webhook. Textes en `TextBlock` simples ; les
-  caractères Markdown de l'extrait et de l'auteur sont échappés pour que Teams ne les interprète pas ;
-  une seule action `Action.OpenUrl` vers le lien ci-dessus ; aucune `Action.Submit`.
+- `adaptiveCardMessage(message)` → corps JSON du webhook. Seul le titre fixe (« Question #12 ») est
+  un `TextBlock` ; toute donnée attribuée (titre du workspace, auteur, extrait) est un `TextRun` dans
+  un `RichTextBlock` : Teams ne l'interprète jamais en Markdown (un `TextBlock` le ferait, et
+  l'échappement par `\` n'y est pas garanti). Une seule action `Action.OpenUrl` vers le lien
+  ci-dessus ; aucune `Action.Submit`.
+- `testNotification(workspace, webOrigin)` : message du bouton « Envoyer un test ».
 - Nouvelle source système `notification`.
 
 ### Application
@@ -77,8 +82,8 @@ pour les tests et un serveur sans configuration.
 
 - `CreateWorkspaceInput.notifyWebhook?: string | null`.
 - `PATCH /api/workspaces/{slug}` (`UpdateWorkspaceInput { notifyWebhook: string | null }`).
-- `POST /api/workspaces/{slug}/notify-test` → 204, ou 422 `WORKSPACE_RULE` (`notify-webhook-missing`)
-  ou 502 `NOTIFICATION_FAILED`.
+- `POST /api/workspaces/{slug}/notify-test` → 200 `{ delivered: boolean }` (un échec d'envoi n'est pas
+  une erreur d'API : pas de nouveau code), ou 422 `WORKSPACE_RULE` (`notify-webhook-missing`).
 - Lecture : `WorkspaceDetail.notifyWebhookConfigured: boolean`, jamais l'URL.
 - Les deux routes sont humaines (hors `AGENT_MUTATIONS`). Rien côté MCP.
 
