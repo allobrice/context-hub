@@ -196,6 +196,8 @@ export class WorkspaceService {
   private readonly lastBlockedWrite = new Map<string, number>()
   /** Notifications en cours d'envoi (jamais attendues par la publication). */
   private readonly pendingNotifications = new Set<Promise<void>>()
+  /** Arrêt en cours (`stopNotifications`) : plus aucun envoi ne part. */
+  private notificationsStopped = false
 
   constructor(deps: WorkspaceServiceDependencies) {
     this.store = deps.store
@@ -453,6 +455,26 @@ export class WorkspaceService {
       if (await this.store.replaceNotifyWebhook(workspaceId, encrypted, next)) rotated += 1
     }
     return { rotated, unreadable }
+  }
+
+  /**
+   * Arrêt du serveur : plus aucun envoi ne part, et ceux en cours sont attendus au plus `graceMs`
+   * (un envoi seul peut durer 15 s : essai, `Retry-After`, nouvel essai), pour rester sous le délai
+   * d'arrêt du conteneur. Un envoi encore en cours est perdu (pas d'outbox). Ne lève jamais.
+   */
+  async stopNotifications(graceMs: number): Promise<void> {
+    this.notificationsStopped = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const deadline = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, graceMs)
+    })
+    await Promise.race([Promise.allSettled([...this.pendingNotifications]), deadline])
+    clearTimeout(timer)
+    if (this.pendingNotifications.size > 0) {
+      this.logger.info('workspace.notifications_abandoned', {
+        count: this.pendingNotifications.size,
+      })
+    }
   }
 
   /** Attend les notifications en cours (tests, arrêt). Ne lève jamais. */
@@ -926,6 +948,10 @@ export class WorkspaceService {
    */
   private notifyQuestion(record: WorkspaceRecord, entry: WorkspaceEntry): void {
     const { workspace } = record
+    if (this.notificationsStopped) {
+      this.logger.info('workspace.notification_skipped', { slug: workspace.slug, seq: entry.seq })
+      return
+    }
     const run = (async () => {
       try {
         const encrypted = await this.store.notifyWebhookOf(workspace.id)
