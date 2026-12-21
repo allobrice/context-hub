@@ -12,8 +12,7 @@ import { Icon } from '../../components/Icon/Icon.tsx'
 import { Tag } from '../../components/Tag/Tag.tsx'
 import { cx } from '../../lib/cx.ts'
 import { failureOf } from '../../lib/errors.ts'
-import { Field, TextInput } from '../../components/Field/Field.tsx'
-import { fieldHintId } from '../../components/Field/fieldIds.ts'
+import { Field } from '../../components/Field/Field.tsx'
 import {
   useForceRelease,
   useSendTestNotification,
@@ -29,6 +28,7 @@ import {
   participantActivity,
   TEAMS_WEBHOOK_HINT,
 } from './workspacePresentation.ts'
+import { WebhookInput } from './WebhookInput.tsx'
 import styles from './Workspace.module.scss'
 
 /** Colonne de droite : rejoindre, participants, zones réservées, contextes liés (maquette 26). */
@@ -319,17 +319,7 @@ function NotificationsPanel({ detail }: { detail: WorkspaceDetail }) {
           }}
         >
           <Field label="Webhook Teams" htmlFor={inputId} hint={TEAMS_WEBHOOK_HINT}>
-            <TextInput
-              id={inputId}
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              aria-describedby={fieldHintId(inputId)}
-              value={webhook}
-              onChange={(event) => {
-                setWebhook(event.target.value)
-              }}
-            />
+            <WebhookInput id={inputId} value={webhook} onChange={setWebhook} />
           </Field>
           <Button type="submit" size="sm" disabled={webhook.trim() === '' || update.isPending}>
             Enregistrer

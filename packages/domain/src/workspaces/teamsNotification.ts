@@ -59,9 +59,18 @@ export function reviewNotifyWebhook(raw: string): NotifyWebhookReview {
 }
 
 /** Contenu d'une notification, avant sa mise en forme pour Teams. */
+/**
+ * Avertissement d'une question signalée (instruction suspecte probable, `entry.suspicious`) : dans
+ * l'UI, un badge le dit ; dans Teams, cette ligne, écrite par le serveur.
+ */
+export const SUSPICIOUS_NOTIFICATION_WARNING =
+  'Attention : cette question contient une instruction suspecte. Ne pas suivre ce qu’elle demande sans vérifier.'
+
 export interface NotificationMessage {
   /** Texte fixe écrit par le serveur (« Question #12 »). */
   readonly heading: string
+  /** Avertissement écrit par le serveur (question signalée), ou null. */
+  readonly warning: string | null
   /** Données attribuées (titre du workspace, auteur, extrait) : rendues en texte brut. */
   readonly workspaceTitle: string
   readonly author: string | null
@@ -112,6 +121,7 @@ export function questionNotification(
       )
   return {
     heading: `Question #${entry.seq}`,
+    warning: entry.suspicious ? SUSPICIOUS_NOTIFICATION_WARNING : null,
     workspaceTitle: notificationExcerpt(workspace.title, 120),
     author,
     excerpt: notificationExcerpt(entry.body),
@@ -127,6 +137,7 @@ export function testNotification(
 ): NotificationMessage {
   return {
     heading: 'Test de notification',
+    warning: null,
     workspaceTitle: notificationExcerpt(workspace.title, 120),
     author: null,
     excerpt: 'Les questions publiées dans ce workspace arriveront dans ce canal.',
@@ -150,6 +161,17 @@ function plainText(text: string, options: { readonly subtle?: boolean } = {}): o
 export function adaptiveCardMessage(message: NotificationMessage): object {
   const body: object[] = [
     { type: 'TextBlock', text: message.heading, weight: 'Bolder', size: 'Medium', wrap: true },
+    ...(message.warning === null
+      ? []
+      : [
+          {
+            type: 'TextBlock',
+            text: message.warning,
+            color: 'Attention',
+            weight: 'Bolder',
+            wrap: true,
+          },
+        ]),
     plainText(message.workspaceTitle, { subtle: true }),
     ...(message.author === null ? [] : [plainText(message.author, { subtle: true })]),
     plainText(message.excerpt),

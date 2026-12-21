@@ -820,3 +820,8 @@ $entry-narrow: 760px;
     align-self: stretch;
   }
 }
+
+// Webhook Teams (secret) : masqué sans `type="password"` (voir WebhookInput.tsx).
+.secretInput {
+  -webkit-text-security: disc;
+}

@@ -12,14 +12,19 @@ export interface SentNotification {
   readonly payload: object
 }
 
-/** Notifier factice : garde chaque envoi ; `fail` le fait échouer comme un webhook en panne. */
+/**
+ * Notifier factice : garde chaque envoi ; `fail` le fait échouer comme un webhook en panne, `hang`
+ * le laisse en suspens comme un Teams qui ne répond pas.
+ */
 export class RecordingNotifier implements QuestionNotifier {
   readonly sent: SentNotification[] = []
   fail = false
+  hang = false
 
   notify(webhookUrl: string, payload: object): Promise<void> {
     if (this.fail) return Promise.reject(new NotificationDeliveryError('rejected', 500))
     this.sent.push({ url: webhookUrl, payload })
+    if (this.hang) return new Promise<void>(() => undefined)
     return Promise.resolve()
   }
 }

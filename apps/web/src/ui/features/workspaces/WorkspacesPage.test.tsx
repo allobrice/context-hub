@@ -116,7 +116,9 @@ describe('Nouveau workspace', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Nouveau workspace' })
     await userEvent.type(within(dialog).getByLabelText('Titre'), 'Paiement Teams')
     const webhook = within(dialog).getByLabelText('Webhook Teams (facultatif)')
-    expect(webhook).toHaveAttribute('type', 'password')
+    expect(webhook).toHaveAttribute('type', 'text')
+    expect(webhook).toHaveAttribute('autocomplete', 'off')
+    expect(webhook).toHaveAttribute('data-1p-ignore')
     expect(webhook).toHaveAccessibleDescription(
       'URL d’un webhook Workflows Teams. Elle est traitée comme un secret.',
     )

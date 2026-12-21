@@ -84,19 +84,26 @@ maintenanceTimer.unref()
 
 /** Délai laissé aux requêtes en cours avant de couper les connexions restantes. */
 const SHUTDOWN_GRACE_MS = 10_000
+/**
+ * Délai laissé aux notifications Teams en cours. Avec `SHUTDOWN_GRACE_MS`, l'arrêt reste sous le
+ * `stop_grace_period` de 15 s des fichiers compose.
+ */
+const NOTIFICATION_GRACE_MS = 3_000
 
 function shutdown(): void {
   clearInterval(maintenanceTimer)
   // Ferme d'abord les sessions MCP et le relais (arrêt de l'écoute), puis termine les flux SSE de
   // /api/events (sinon `server.close` attendrait leur fin) ; les autres requêtes sont menées à terme.
-  // Les notifications Teams en cours sont attendues (bornées par leur timeout).
-  void Promise.allSettled([mcp.close(), live.close(), workspaces.settleNotifications()]).then(
-    async () => {
-      shutdownController.abort()
-      await closeHttpServer(server, SHUTDOWN_GRACE_MS)
-      await database.close().finally(() => instanceLock.release().finally(() => process.exit(0)))
-    },
-  )
+  // Plus aucune notification Teams ne part ; celles en cours ont NOTIFICATION_GRACE_MS pour finir.
+  void Promise.allSettled([
+    mcp.close(),
+    live.close(),
+    workspaces.stopNotifications(NOTIFICATION_GRACE_MS),
+  ]).then(async () => {
+    shutdownController.abort()
+    await closeHttpServer(server, SHUTDOWN_GRACE_MS)
+    await database.close().finally(() => instanceLock.release().finally(() => process.exit(0)))
+  })
 }
 
 process.on('SIGINT', shutdown)

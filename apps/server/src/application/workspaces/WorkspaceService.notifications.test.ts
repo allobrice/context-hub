@@ -218,3 +218,31 @@ describe('rotation de MNEMO_ENCRYPTION_KEY', () => {
     expect(notifier.sent.map(({ url }) => url)).toEqual([REVIEWED_WEBHOOK])
   })
 })
+
+describe('arrêt du serveur', () => {
+  it('attend les envois en cours au plus le délai donné, puis n’en lance plus aucun', async () => {
+    await configure()
+    notifier.hang = true
+    await service().postEntry(BRICE, SLUG, {
+      session: 'web-1',
+      repo: 'allovoisins/front',
+      kind: 'question',
+      body: 'Teams ne répond plus ?',
+      files: [],
+    })
+    const started = Date.now()
+    await service().stopNotifications(50)
+    expect(Date.now() - started).toBeLessThan(2_000)
+    expect(notifier.sent).toHaveLength(1)
+
+    notifier.hang = false
+    await service().postEntry(BRICE, SLUG, {
+      session: 'web-1',
+      repo: 'allovoisins/front',
+      kind: 'question',
+      body: 'Et pendant l’arrêt ?',
+      files: [],
+    })
+    expect(notifier.sent).toHaveLength(1)
+  })
+})
