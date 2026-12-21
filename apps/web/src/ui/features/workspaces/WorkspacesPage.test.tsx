@@ -120,7 +120,7 @@ describe('Nouveau workspace', () => {
     expect(webhook).toHaveAttribute('autocomplete', 'off')
     expect(webhook).toHaveAttribute('data-1p-ignore')
     expect(webhook).toHaveAccessibleDescription(
-      'URL d’un webhook Workflows Teams. Elle est traitée comme un secret.',
+      'URL d’un webhook Workflows Teams : dans le canal, « … » → Workflows → « Publier dans un canal lorsqu’une requête webhook est reçue ». Elle est traitée comme un secret.',
     )
     await userEvent.type(webhook, 'https://prod-1.westeurope.logic.azure.com/workflows/x')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Créer le workspace' }))

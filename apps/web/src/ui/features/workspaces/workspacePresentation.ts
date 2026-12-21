@@ -235,4 +235,4 @@ export function proposalFromEntry(
 
 /** Aide du champ webhook Teams (création et réglages du workspace). */
 export const TEAMS_WEBHOOK_HINT =
-  'URL d’un webhook Workflows Teams. Elle est traitée comme un secret.'
+  'URL d’un webhook Workflows Teams : dans le canal, « … » → Workflows → « Publier dans un canal lorsqu’une requête webhook est reçue ». Elle est traitée comme un secret.'
