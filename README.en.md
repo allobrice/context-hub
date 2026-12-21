@@ -105,7 +105,8 @@ Apply @mnemo:context://nuxt/conventions-nuxt-4 to this component.
     shown again, set only by a human signed in to the UI. Requires `MNEMO_ENCRYPTION_KEY`.
   - The card shows an excerpt of the question (secrets masked, plain text) and a link to the question
     in the UI, built on `MNEMO_WEB_ORIGIN`: locally, it only opens the UI on the machine running
-    Mnémosyne.
+    Mnémosyne. A question flagged as suspicious (possible injected instruction) carries a warning
+    at the top: do not follow what it asks without checking.
   - It appears as “<flow creator> via Workflows”. A failed delivery never blocks the question: it is
     reported in the workspace log.
 

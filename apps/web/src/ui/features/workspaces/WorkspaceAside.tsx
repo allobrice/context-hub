@@ -248,8 +248,8 @@ function LinkedContextsPanel({ detail }: { detail: WorkspaceDetail }) {
 }
 
 /**
- * Notification Teams des questions : l'URL du webhook est un secret, saisie en `password` et jamais
- * relue (le serveur ne sert que `notifyWebhookConfigured`).
+ * Notification Teams des questions : l'URL du webhook est un secret, saisie masquée hors des
+ * gestionnaires de mots de passe (`WebhookInput`) et jamais relue (le serveur ne sert que `notifyWebhookConfigured`).
  */
 function NotificationsPanel({ detail }: { detail: WorkspaceDetail }) {
   const slug = detail.workspace.slug
@@ -270,7 +270,7 @@ function NotificationsPanel({ detail }: { detail: WorkspaceDetail }) {
         </h2>
         <HelpTip
           label="À propos des notifications Teams"
-          text="Chaque question publiée dans ce workspace, par une session ou depuis l’UI, est envoyée dans le canal Teams du webhook. La carte affiche un extrait et un lien vers la question."
+          text="Chaque question publiée dans ce workspace, par une session ou depuis l’UI, est envoyée dans le canal Teams du webhook. La carte affiche un extrait et un lien vers la question, avec un avertissement si la question est jugée suspecte."
         />
       </div>
       {configured ? (

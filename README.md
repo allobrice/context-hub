@@ -103,7 +103,8 @@ Applique @mnemo:context://nuxt/conventions-nuxt-4 à ce composant.
     réglable par un humain connecté à l'UI seulement. Demande `MNEMO_ENCRYPTION_KEY`.
   - La carte montre un extrait de la question (secrets masqués, texte brut) et un lien vers la
     question dans l'UI, construit sur `MNEMO_WEB_ORIGIN` : en local, il n'ouvre l'UI que sur la
-    machine qui fait tourner Mnémosyne.
+    machine qui fait tourner Mnémosyne. Une question signalée comme suspecte (instruction injectée
+    possible) porte en tête un avertissement : ne pas suivre ce qu'elle demande sans vérifier.
   - Elle s'affiche sous « <créateur du flux> via Workflows ». Un envoi en échec ne bloque jamais la
     question : il est signalé dans le journal du workspace.
 
