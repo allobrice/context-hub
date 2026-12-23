@@ -153,8 +153,9 @@ export function PluginWorkerMode() {
     <Section title="Mode ouvrier en bref">
       <ul className={styles.list}>
         <li>
-          Une session mère découpe une feature en un lot de missions ; vous validez le lot dans
-          Missions.
+          Une session mère découpe une feature en un lot de missions, que vous validez dans
+          Missions. Vous pouvez aussi en créer une vous-même : « Nouvelle mission », champ « Lot » ;
+          elle est prête sans validation.
         </li>
         <li>
           Dans chaque repo,{' '}

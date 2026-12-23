@@ -545,6 +545,67 @@ const VALID_PROMPT = [
 ].join('\n')
 
 describe('Nouvelle mission', () => {
+  /** Formulaire ouvert, champs obligatoires remplis. */
+  async function openFilledForm() {
+    const services = createTestServices()
+    const created = vi.spyOn(services.missions, 'create')
+    renderApp('/missions', { services })
+    await rows()
+    await userEvent.click(screen.getByRole('button', { name: 'Nouvelle mission' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Nouvelle mission' })
+    const fill = async (label: string, value: string) => {
+      await userEvent.click(within(dialog).getByLabelText(label))
+      await userEvent.paste(value)
+    }
+    await fill('Titre', 'Bannière sans CLS')
+    await fill('Résumé', 'CLS mobile 0,21 sur la recherche')
+    await fill('Origine', 'Issues GitHub')
+    await fill('Repo', 'allovoisins/front')
+    await fill('Commit', 'b52f1d0')
+    await userEvent.clear(within(dialog).getByLabelText('Prompt'))
+    await fill('Prompt', VALID_PROMPT)
+    return {
+      created,
+      fill,
+      lot: within(dialog).getByLabelText('Lot'),
+      submit: within(dialog).getByRole('button', { name: 'Créer la mission' }),
+    }
+  }
+
+  it('lot saisi : la mission est créée dans ce lot, sans les espaces autour', async () => {
+    const { created, fill, submit } = await openFilledForm()
+    await fill('Lot', ' github-issues ')
+    await userEvent.click(submit)
+    await waitFor(() => {
+      expect(created).toHaveBeenCalledWith(
+        expect.objectContaining({ origin: { label: 'Issues GitHub', batchId: 'github-issues' } }),
+      )
+    })
+  })
+
+  it('lot facultatif : vide, la mission est créée hors lot', async () => {
+    const { created, submit } = await openFilledForm()
+    await userEvent.click(submit)
+    await waitFor(() => {
+      expect(created).toHaveBeenCalledWith(
+        expect.objectContaining({ origin: { label: 'Issues GitHub', batchId: null } }),
+      )
+    })
+  })
+
+  it('lot au format invalide : signalé, création bloquée jusqu’à correction', async () => {
+    const { fill, lot, submit } = await openFilledForm()
+    await fill('Lot', 'issues github')
+    expect(lot).toHaveAttribute('aria-invalid', 'true')
+    expect(lot).toHaveAccessibleDescription(/Format invalide/)
+    expect(submit).toBeDisabled()
+
+    await userEvent.clear(lot)
+    await fill('Lot', 'issues-github')
+    expect(lot).toHaveAttribute('aria-invalid', 'false')
+    expect(submit).toBeEnabled()
+  })
+
   it('crée la mission (prompt complet) et ouvre son détail', async () => {
     const { location } = renderApp('/missions')
     await rows()

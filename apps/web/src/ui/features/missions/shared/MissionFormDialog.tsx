@@ -6,6 +6,8 @@ import {
   validatePromptTemplate,
 } from '@mnemo/domain/missions/template.ts'
 import {
+  MISSION_BATCH_ID_MAX_LENGTH,
+  MISSION_BATCH_ID_PATTERN,
   MISSION_ORIGIN_LABEL_MAX_LENGTH,
   MISSION_PROMPT_MAX_LENGTH,
   MISSION_SUMMARY_MAX_LENGTH,
@@ -18,6 +20,7 @@ import {
 import type { MissionScopeInput } from '../../../../application/ports/MissionRepository.ts'
 import { ConfirmDialog } from '../../../components/ConfirmDialog/ConfirmDialog.tsx'
 import { Field, Select, TextInput } from '../../../components/Field/Field.tsx'
+import { fieldHintId } from '../../../components/Field/fieldIds.ts'
 import { failureOf } from '../../../lib/errors.ts'
 import styles from './MissionShared.module.scss'
 import { useCreateMission, useUpdateMission } from './useMissions.ts'
@@ -68,6 +71,7 @@ export function MissionFormDialog({ open, mode, onCancel, onSaved }: MissionForm
   const [scope, setScope] = useState<ScopeKind>('team')
   const [team, setTeam] = useState(DEFAULT_TEAM)
   const [originLabel, setOriginLabel] = useState('')
+  const [batch, setBatch] = useState('')
   const [repo, setRepo] = useState('')
   const [commit, setCommit] = useState('')
   const [files, setFiles] = useState('')
@@ -81,6 +85,7 @@ export function MissionFormDialog({ open, mode, onCancel, onSaved }: MissionForm
     scope: `${id}-scope`,
     team: `${id}-team`,
     origin: `${id}-origin`,
+    batch: `${id}-batch`,
     repo: `${id}-repo`,
     commit: `${id}-commit`,
     files: `${id}-files`,
@@ -90,6 +95,8 @@ export function MissionFormDialog({ open, mode, onCancel, onSaved }: MissionForm
   const missing = template.ok
     ? []
     : template.missing.map((section) => PROMPT_SECTION_TITLES[section])
+  const batchId = batch.trim()
+  const batchValid = batchId === '' || MISSION_BATCH_ID_PATTERN.test(batchId)
   const requiredFilled =
     title.trim() !== '' &&
     summary.trim() !== '' &&
@@ -123,10 +130,10 @@ export function MissionFormDialog({ open, mode, onCancel, onSaved }: MissionForm
             : scope === 'project'
               ? { kind: 'project', repo }
               : { kind: 'personal' },
-        origin: { label: originLabel, batchId: null },
+        origin: { label: originLabel, batchId: batchId === '' ? null : batchId },
         codeRef: { repo, commit, files: splitList(files) },
         linkedContextIds: [],
-        // Le formulaire ne pose ni prérequis ni workspace : les lots sont créés par les sessions.
+        // Le formulaire ne pose ni prérequis ni workspace : ils sont posés par les sessions.
         dependsOn: [],
         workspace: null,
       },
@@ -145,7 +152,7 @@ export function MissionFormDialog({ open, mode, onCancel, onSaved }: MissionForm
       confirmLabel={editing === null ? 'Créer la mission' : 'Enregistrer'}
       pending={mutation.isPending}
       error={failureOf(mutation.error)}
-      confirmDisabled={!requiredFilled || missing.length > 0}
+      confirmDisabled={!requiredFilled || !batchValid || missing.length > 0}
       onConfirm={save}
       onCancel={() => {
         mutation.reset()
@@ -253,20 +260,43 @@ export function MissionFormDialog({ open, mode, onCancel, onSaved }: MissionForm
               </Field>
             )}
           </div>
-          <Field
-            label="Origine"
-            htmlFor={ids.origin}
-            hint="Ex. « Audit perf · page d’accueil Nuxt »"
-          >
-            <TextInput
-              id={ids.origin}
-              value={originLabel}
-              maxLength={MISSION_ORIGIN_LABEL_MAX_LENGTH}
-              onChange={(event) => {
-                setOriginLabel(event.target.value)
-              }}
-            />
-          </Field>
+          <div className={styles.formRow}>
+            <Field
+              label="Origine"
+              htmlFor={ids.origin}
+              hint="Ex. « Audit perf · page d’accueil Nuxt »"
+            >
+              <TextInput
+                id={ids.origin}
+                value={originLabel}
+                maxLength={MISSION_ORIGIN_LABEL_MAX_LENGTH}
+                onChange={(event) => {
+                  setOriginLabel(event.target.value)
+                }}
+              />
+            </Field>
+            <Field
+              label="Lot"
+              htmlFor={ids.batch}
+              hint={
+                batchValid
+                  ? 'Facultatif, non modifiable ensuite. Ex. github-issues'
+                  : 'Format invalide : lettres sans accent, chiffres, « - », « _ » et « . », sans espace.'
+              }
+            >
+              <TextInput
+                id={ids.batch}
+                mono
+                value={batch}
+                maxLength={MISSION_BATCH_ID_MAX_LENGTH}
+                aria-invalid={!batchValid}
+                aria-describedby={fieldHintId(ids.batch)}
+                onChange={(event) => {
+                  setBatch(event.target.value)
+                }}
+              />
+            </Field>
+          </div>
           <div className={styles.formRow}>
             <Field label="Repo" htmlFor={ids.repo} hint="owner/name">
               <TextInput
