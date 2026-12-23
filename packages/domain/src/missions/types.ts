@@ -315,6 +315,9 @@ export const MISSION_TITLE_MAX_LENGTH = 120
 export const MISSION_SUMMARY_MAX_LENGTH = 200
 /** Libellé d'origine (« Audit perf · page d’accueil Nuxt ») : borne du transport. */
 export const MISSION_ORIGIN_LABEL_MAX_LENGTH = 200
+/** Identifiant de lot (`origin.batchId`), ex. « audit-perf-home-2026-11-25 ». */
+export const MISSION_BATCH_ID_MAX_LENGTH = 80
+export const MISSION_BATCH_ID_PATTERN = /^[\w.-]+$/
 export const MISSION_REASON_MAX_LENGTH = 1_000
 export const MISSION_MAX_TAGS = 10
 export const MISSION_MAX_FILES = 50

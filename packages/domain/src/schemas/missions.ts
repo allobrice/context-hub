@@ -9,6 +9,8 @@ import { z } from 'zod'
 import {
   DELIVERABLE_KINDS,
   MISSION_BATCH_FACET_LIMIT,
+  MISSION_BATCH_ID_MAX_LENGTH,
+  MISSION_BATCH_ID_PATTERN,
   MISSION_EVENT_TYPES,
   MISSION_MAX_DEPENDENCIES,
   MISSION_MAX_FILES,
@@ -255,8 +257,8 @@ export const MissionSlugSchema = z
 export const BatchIdSchema = z
   .string()
   .min(1)
-  .max(80)
-  .regex(/^[\w.-]+$/)
+  .max(MISSION_BATCH_ID_MAX_LENGTH)
+  .regex(MISSION_BATCH_ID_PATTERN)
   .meta({
     description: 'Lot : les missions d’une même analyse, ex. « audit-perf-home-2026-11-25 ».',
   })
