@@ -192,6 +192,7 @@ function core(spec: Spec, updatedAgo: number): MissionCore {
     workspaceId: lot.workspaceId,
     suspicious: false,
     createdAt: ago(spec.createdAgo),
+    batchedAt: null,
     expiresAt: ago(spec.createdAgo - MISSION_EXPIRY_MS),
     updatedAt: ago(updatedAgo),
   }

@@ -138,7 +138,7 @@ export type Transition =
 export type CreatorActor = Exclude<MissionActor, { readonly kind: 'job' }>
 
 /** Données d'une nouvelle mission, déjà validées (gabarit, scan, tailles) par le cas d'usage. */
-export type NewMission = Omit<MissionCore, 'createdAt' | 'expiresAt' | 'updatedAt'>
+export type NewMission = Omit<MissionCore, 'createdAt' | 'batchedAt' | 'expiresAt' | 'updatedAt'>
 
 // ── Création ─────────────────────────────────────────────────────────────────
 
@@ -165,6 +165,7 @@ export function createMission(
   const core: MissionCore = {
     ...input,
     createdAt: at,
+    batchedAt: null,
     expiresAt: new Date(now.getTime() + MISSION_EXPIRY_MS).toISOString(),
     updatedAt: at,
   }
@@ -385,14 +386,17 @@ export interface MissionEdit {
   readonly prompt: string
   readonly priority: Priority
   readonly tags: readonly string[]
+  /** Lot ; un changement est d'abord revu par `reviewBatchChange` (prérequis, dépendantes). */
+  readonly batchId: string | null
 }
 
 /**
- * Copie de `changes` réduite aux champs de `MissionEdit`, champ par champ : un objet plus large
+ * Copie de `changes` réduite aux champs de `MissionEdit` portés tels quels par la mission (le lot,
+ * lui, vit dans `origin` : voir `movedTo`), champ par champ : un objet plus large
  * (typage structurel) ne recopie rien d'autre. Un champ ajouté à `MissionEdit` et oublié ici ne
  * compile pas (propriété manquante).
  */
-function pickEdit(changes: MissionEdit): MissionEdit {
+function pickEdit(changes: MissionEdit): Omit<MissionEdit, 'batchId'> {
   return {
     title: changes.title,
     summary: changes.summary,
@@ -400,6 +404,20 @@ function pickEdit(changes: MissionEdit): MissionEdit {
     priority: changes.priority,
     tags: changes.tags,
   }
+}
+
+/**
+ * Changement de lot : l'entrée dans le nouveau lot est datée, pour que l'accord d'un lot donné avant
+ * (mode ouvrier) ne couvre pas une mission qui y arrive après. Même lot : rien ne bouge.
+ */
+function movedTo(
+  before: Mission,
+  batchId: string | null,
+  at: string,
+): Pick<MissionCore, 'origin' | 'batchedAt'> {
+  const { origin, batchedAt } = before
+  if (origin.batchId === batchId) return { origin, batchedAt }
+  return { origin: { ...origin, batchId }, batchedAt: batchId === null ? null : at }
 }
 
 /** Résultat d'une modification : la mission réécrite et l'événement « Modifiée par … » à tracer. */
@@ -422,7 +440,7 @@ export function applyEdit(
   const changed = changedFields(before, changes)
   if (changed.length === 0) return null
   const updatedAt = now.toISOString()
-  const edited = { ...pickEdit(changes), updatedAt }
+  const edited = { ...pickEdit(changes), ...movedTo(before, changes.batchId, updatedAt), updatedAt }
   const unvalidated = before.status === 'ready' && before.validation !== null
   const mission: DraftMission | ReadyMission = unvalidated
     ? { ...before, ...edited, status: 'draft', validation: null }
@@ -444,6 +462,7 @@ function changedFields(before: Mission, after: MissionEdit): string[] {
     prompt: { label: 'prompt', changed: before.prompt !== after.prompt },
     priority: { label: 'priorité', changed: before.priority !== after.priority },
     tags: { label: 'tags', changed: before.tags.join('\n') !== after.tags.join('\n') },
+    batchId: { label: 'lot', changed: before.origin.batchId !== after.batchId },
   }
   return Object.values(fields)
     .filter((field) => field.changed)

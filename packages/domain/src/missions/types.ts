@@ -107,6 +107,11 @@ export interface MissionCore {
    */
   readonly suspicious: boolean
   readonly createdAt: string
+  /**
+   * Entrée dans le lot courant quand « Modifier » l'a changé ; null pour une mission créée dans son
+   * lot (son entrée est `createdAt`) ou hors lot. Voir `batchEntryAt`. Pas dans la SPEC.
+   */
+  readonly batchedAt: string | null
   /** Échéance de la mission tant qu'elle n'est pas prise (14 jours par défaut). */
   readonly expiresAt: string
   /** Dernière écriture : garde de concurrence de « Modifier ». Pas dans le modèle de la SPEC. */
@@ -418,45 +423,50 @@ export function toMissionFacets(
   return { tags: sorted(tags), repos: sorted(repos), batches }
 }
 
-type CreationOrdered = Pick<Mission, 'id' | 'createdAt'>
+type BatchOrdered = Pick<Mission, 'id' | 'createdAt' | 'batchedAt'>
 
-/**
- * Ordre de création : `createdAt`, puis `id`, comparés octet par octet (collation « C » de
- * Postgres). La première mission d'un lot dans cet ordre donne son libellé (menu Lot, bloc Origine).
- */
-export function compareMissionCreation(a: CreationOrdered, b: CreationOrdered): number {
-  return compareCodePoints(a.createdAt, b.createdAt) || compareCodePoints(a.id, b.id)
+/** Entrée de la mission dans son lot : sa création, ou le changement de lot par « Modifier ». */
+export function batchEntryAt(mission: Pick<Mission, 'createdAt' | 'batchedAt'>): string {
+  return mission.batchedAt ?? mission.createdAt
 }
 
-type BatchFacetSource = Pick<Mission, 'id' | 'origin' | 'createdAt'>
+/**
+ * Ordre d'entrée dans le lot : `batchEntryAt`, puis `id`, comparés octet par octet (collation « C »
+ * de Postgres). La première mission d'un lot dans cet ordre donne son libellé (menu Lot, bloc
+ * Origine) : une mission plus ancienne déplacée dans le lot ne le renomme donc pas.
+ */
+export function compareBatchEntry(a: BatchOrdered, b: BatchOrdered): number {
+  return compareCodePoints(batchEntryAt(a), batchEntryAt(b)) || compareCodePoints(a.id, b.id)
+}
+
+type BatchFacetSource = Pick<Mission, 'id' | 'origin' | 'createdAt' | 'batchedAt'>
 
 /**
- * Lots des missions données, au plus `MISSION_BATCH_FACET_LIMIT`. Ordre : création la plus récente
- * d'une de ses missions (`max(createdAt)`) décroissante, puis `batchId` : stable, une modification
- * ne déplace pas un lot. Libellé : celui de sa première mission (`compareMissionCreation`), comme
+ * Lots des missions données, au plus `MISSION_BATCH_FACET_LIMIT`. Ordre : entrée la plus récente
+ * d'une de ses missions (`batchEntryAt`) décroissante, puis `batchId` : seul un changement de lot
+ * déplace un lot. Libellé : celui de sa première mission (`compareBatchEntry`), comme
  * le bloc « Origine ». Les missions sans lot sont ignorées.
  */
 export function toMissionBatchFacets(
   missions: Iterable<BatchFacetSource>,
 ): readonly MissionBatchFacet[] {
-  const lots = new Map<string, { first: BatchFacetSource; lastCreatedAt: string }>()
+  const lots = new Map<string, { first: BatchFacetSource; lastEntryAt: string }>()
   for (const mission of missions) {
     const { batchId } = mission.origin
     if (batchId === null) continue
+    const entryAt = batchEntryAt(mission)
     const lot = lots.get(batchId)
     if (lot === undefined) {
-      lots.set(batchId, { first: mission, lastCreatedAt: mission.createdAt })
+      lots.set(batchId, { first: mission, lastEntryAt: entryAt })
       continue
     }
-    if (compareMissionCreation(mission, lot.first) < 0) lot.first = mission
-    if (compareCodePoints(mission.createdAt, lot.lastCreatedAt) > 0) {
-      lot.lastCreatedAt = mission.createdAt
-    }
+    if (compareBatchEntry(mission, lot.first) < 0) lot.first = mission
+    if (compareCodePoints(entryAt, lot.lastEntryAt) > 0) lot.lastEntryAt = entryAt
   }
   return [...lots.entries()]
     .sort(
       ([idA, a], [idB, b]) =>
-        compareCodePoints(b.lastCreatedAt, a.lastCreatedAt) || compareCodePoints(idA, idB),
+        compareCodePoints(b.lastEntryAt, a.lastEntryAt) || compareCodePoints(idA, idB),
     )
     .slice(0, MISSION_BATCH_FACET_LIMIT)
     .map(([batchId, { first }]) => ({ batchId, label: first.origin.label }))

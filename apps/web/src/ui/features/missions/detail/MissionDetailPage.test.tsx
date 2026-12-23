@@ -133,6 +133,7 @@ describe('Mission : détail prête (maquette 35)', () => {
       summary: mission.summary,
       priority: mission.priority,
       tags: mission.tags,
+      batchId: mission.origin.batchId,
       prompt: `${LCP_PROMPT}\n\n<script>window.pwned = 1</script>\n\n<img src="https://evil.test/x.png" onerror="alert(1)"> <b>gras</b>`,
       expectedUpdatedAt: mission.updatedAt,
     })
@@ -181,6 +182,7 @@ describe('Mission : détail prête (maquette 35)', () => {
       prompt: mission.prompt,
       priority: 'P3',
       tags: mission.tags,
+      batchId: mission.origin.batchId,
       expectedUpdatedAt: mission.updatedAt,
     })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Abandonner la mission' }))
@@ -199,6 +201,33 @@ describe('Mission : détail prête (maquette 35)', () => {
     await title('Lazy-load du carrousel de la home')
     await userEvent.click(screen.getByRole('button', { name: 'Modifier' }))
     expect(screen.getByRole('dialog', { name: 'Modifier la mission' })).toBeInTheDocument()
+  })
+
+  it('Modifier : le lot est prérempli et se change', async () => {
+    const services = createTestServices()
+    renderApp(READY, { services })
+    await title('Lazy-load du carrousel de la home')
+    await userEvent.click(screen.getByRole('button', { name: 'Modifier' }))
+    const dialog = screen.getByRole('dialog', { name: 'Modifier la mission' })
+    const lot = within(dialog).getByLabelText('Lot')
+    expect(lot).toHaveValue('audit-perf-home-2026-11')
+    await userEvent.clear(lot)
+    await userEvent.type(lot, 'github-issues')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Modifier la mission' })).toBeNull()
+    })
+    expect((await services.missions.get('perf-lcp-carrousel')).mission.origin.batchId).toBe(
+      'github-issues',
+    )
+  })
+
+  it('Modifier une mission à prérequis : lot non modifiable, avec la raison', async () => {
+    renderApp('/missions/auth-session-ios')
+    await userEvent.click(await screen.findByRole('button', { name: 'Modifier' }))
+    const lot = within(screen.getByRole('dialog')).getByLabelText('Lot')
+    expect(lot).toBeDisabled()
+    expect(lot).toHaveAccessibleDescription(/a des prérequis/)
   })
 })
 

@@ -60,6 +60,7 @@ export function missionRow(mission: Mission): typeof missions.$inferInsert {
     workspaceId: mission.workspaceId,
     suspicious: mission.suspicious,
     createdAt: mission.createdAt,
+    batchedAt: mission.batchedAt,
     claimTokenHash: null,
   }
 }

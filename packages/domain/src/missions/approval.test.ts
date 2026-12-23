@@ -22,6 +22,7 @@ function core(session: MissionCore['origin']['session']): MissionCore {
     workspaceId: null,
     suspicious: false,
     createdAt: '2026-11-20T10:00:00.000Z',
+    batchedAt: null,
     expiresAt: '2026-12-04T10:00:00.000Z',
     updatedAt: '2026-11-20T10:00:00.000Z',
   }

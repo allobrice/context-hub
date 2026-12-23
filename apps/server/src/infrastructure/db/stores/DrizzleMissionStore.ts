@@ -29,6 +29,7 @@ import {
   livePrerequisites,
   pendingPrerequisites,
   type MissionPrerequisite,
+  reviewBatchChange,
 } from '@mnemo/domain/missions/dependencies.ts'
 import {
   applyEdit,
@@ -158,6 +159,7 @@ const SUMMARY_COLUMNS = {
   result: missions.result,
   dropReason: missions.dropReason,
   createdAt: missions.createdAt,
+  batchedAt: missions.batchedAt,
   expiresAt: missions.expiresAt,
   closedAt: missions.closedAt,
   updatedAt: missions.updatedAt,
@@ -259,6 +261,7 @@ function summaryCoreOf(
     workspaceId: row.workspaceId,
     suspicious: row.suspicious,
     createdAt: row.createdAt,
+    batchedAt: row.batchedAt,
     expiresAt: row.expiresAt,
     updatedAt: row.updatedAt,
   }
@@ -407,8 +410,10 @@ function tokenColumn(mission: Mission, tokenHash: string | undefined) {
 
 // ── Requêtes ─────────────────────────────────────────────────────────────────
 
-/** Ordre de création de `compareMissionCreation` (domaine) : `created_at`, puis `id`, octet par octet. */
-const CREATION_ORDER = [sql`${missions.createdAt} collate "C"`, sql`${missions.id} collate "C"`]
+/** Entrée dans le lot (`batchEntryAt` du domaine). */
+const BATCH_ENTRY_AT = sql`coalesce(${missions.batchedAt}, ${missions.createdAt}) collate "C"`
+/** Ordre de `compareBatchEntry` (domaine) : entrée dans le lot, puis `id`, octet par octet. */
+const BATCH_ENTRY_ORDER = [BATCH_ENTRY_AT, sql`${missions.id} collate "C"`]
 
 async function findVisibleIn(
   db: Db,
@@ -469,7 +474,7 @@ function queueConditions(
 /**
  * Lots des missions visibles dont le statut est dans `statuses` (l'onglet affiché), quels que
  * soient les autres filtres : même règle que `toMissionBatchFacets` (au plus
- * `MISSION_BATCH_FACET_LIMIT`, création la plus récente en tête). Le statut ne sert qu'à choisir
+ * `MISSION_BATCH_FACET_LIMIT`, entrée la plus récente en tête). Le statut ne sert qu'à choisir
  * les lots (et leur ordre) : le libellé est celui de la première mission visible du lot, tous
  * statuts, donc stable d'un onglet à l'autre (comme `batchOrigin`). Deux lectures : les lots
  * retenus (agrégat borné), puis la première mission de chacun (`DISTINCT ON`).
@@ -487,10 +492,7 @@ async function batchFacetsIn(
     .from(missions)
     .where(visibleInBatch)
     .groupBy(missions.originBatchId)
-    .orderBy(
-      desc(sql`max(${missions.createdAt} collate "C")`),
-      sql`${missions.originBatchId} collate "C"`,
-    )
+    .orderBy(desc(sql`max(${BATCH_ENTRY_AT})`), sql`${missions.originBatchId} collate "C"`)
     .limit(MISSION_BATCH_FACET_LIMIT)
   const batchIds = lots.flatMap(({ batchId }) => (batchId === null ? [] : [batchId]))
   if (batchIds.length === 0) return []
@@ -501,7 +503,7 @@ async function batchFacetsIn(
     })
     .from(missions)
     .where(and(visibleTo(viewer), inArray(missions.originBatchId, batchIds)))
-    .orderBy(missions.originBatchId, ...CREATION_ORDER)
+    .orderBy(missions.originBatchId, ...BATCH_ENTRY_ORDER)
   const labels = new Map(firsts.map(({ batchId, label }) => [batchId, label]))
   return batchIds.flatMap((batchId) => {
     const label = labels.get(batchId)
@@ -757,13 +759,16 @@ async function takeRow(
   return { kind: 'taken', mission: value.mission, event: value.event }
 }
 
-/** Un prérequis revu a disparu ou changé de statut depuis la revue. */
+/** Un prérequis revu a disparu, ou changé de statut ou de lot, depuis la revue. */
 function prerequisitesChanged(
   reviewed: readonly FoundPrerequisite[],
   locked: readonly FoundPrerequisite[],
 ): boolean {
-  const statusById = new Map(locked.map((found) => [found.id, found.status]))
-  return reviewed.some((found) => statusById.get(found.id) !== found.status)
+  const lockedById = new Map(locked.map((found) => [found.id, found]))
+  return reviewed.some((found) => {
+    const now = lockedById.get(found.id)
+    return now?.status !== found.status || now.batchId !== found.batchId
+  })
 }
 
 /** Commande complète : le fait du rejet (dépendantes) est compté sous le verrou de la mission. */
@@ -875,7 +880,7 @@ export class DrizzleMissionStore implements MissionStore {
       .from(missions)
       .leftJoin(users, eq(users.id, missions.originUserId))
       .where(and(...conditions))
-      .orderBy(...CREATION_ORDER)
+      .orderBy(...BATCH_ENTRY_ORDER)
       .limit(1)
     if (first === undefined) return null
     const names: Names = new Map(
@@ -923,6 +928,15 @@ export class DrizzleMissionStore implements MissionStore {
       if (mission.status !== 'draft' && mission.status !== 'ready') {
         return { kind: 'not-editable', status: mission.status }
       }
+      const { batchId } = mission.origin
+      if (batchId !== changes.batchId) {
+        // Liens lus sous le verrou de la mission : une création qui la cite la tient en `FOR SHARE`,
+        // elle est donc terminée (comptée ici), ou relira le lot changé (`prerequisitesChanged`).
+        const prerequisites = (await prerequisiteIdsIn(tx, [row.id])).get(row.id) ?? []
+        const links = prerequisites.length + (await dependentCountOf(tx, row.id))
+        const violations = reviewBatchChange(batchId, changes.batchId, links)
+        if (violations.length > 0) return { kind: 'rejected', violations }
+      }
       // Règle du domaine : une mission prête validée repasse à valider. Rien de changé : rien d'écrit.
       const edited = applyEdit(mission, changes, viewer.userId, at)
       if (edited === null) return { kind: 'updated', mission, event: null }
@@ -935,6 +949,8 @@ export class DrizzleMissionStore implements MissionStore {
           summary: updated.summary,
           prompt: updated.prompt,
           priority: updated.priority,
+          originBatchId: updated.origin.batchId,
+          batchedAt: updated.batchedAt,
           suspicious: updated.suspicious,
         })
         .where(eq(missions.id, row.id))
@@ -1039,7 +1055,7 @@ export class DrizzleMissionStore implements MissionStore {
         .select()
         .from(missions)
         .where(and(eq(missions.originBatchId, batchId), visibleTo(viewer)))
-        .orderBy(...CREATION_ORDER)
+        .orderBy(...BATCH_ENTRY_ORDER)
         .for('update')
       const verdict = canPurgeBatch(rows)
       if (verdict.ok) {

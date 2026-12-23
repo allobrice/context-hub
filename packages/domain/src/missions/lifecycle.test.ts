@@ -120,6 +120,7 @@ const NEW_MISSION: NewMission = {
 const CORE: MissionCore = {
   ...NEW_MISSION,
   createdAt: CREATED_AT,
+  batchedAt: null,
   expiresAt: MISSION_DUE,
   updatedAt: CREATED_AT,
 }
@@ -424,6 +425,7 @@ describe('initialStatus et createMission', () => {
     expect(mission).toEqual({
       ...input,
       createdAt: NOW_ISO,
+      batchedAt: null,
       expiresAt: new Date(NOW.getTime() + MISSION_EXPIRY_MS).toISOString(),
       updatedAt: NOW_ISO,
       status: expected,
@@ -848,6 +850,7 @@ describe('applyEdit', () => {
     prompt: mission.prompt,
     priority: mission.priority,
     tags: mission.tags,
+    batchId: mission.origin.batchId,
   })
 
   it('une mission prête validée repasse à valider, sans validation, et l’événement le dit', () => {
@@ -881,7 +884,7 @@ describe('applyEdit', () => {
     expect(applyEdit(mission, edit(mission), 'u', NOW)).toBeNull()
   })
 
-  it('ne recopie que les cinq champs modifiables, jamais un champ en trop', () => {
+  it('ne recopie que les champs modifiables, jamais un champ en trop', () => {
     const mission = readyMission()
     // Un appelant pourrait passer un objet plus large que MissionEdit (typage structurel).
     const changes = { ...edit(mission), title: 'Autre', status: 'done', workspaceId: 'w-pirate' }
@@ -916,6 +919,33 @@ describe('applyEdit', () => {
       type: 'edited',
       detail: 'titre, prompt, priorité',
     })
+  })
+
+  it('lot changé : entrée datée, l’origine garde le reste, la création ne bouge pas', () => {
+    const mission = { ...readyMission(), validation: null }
+    const moved = applyEdit(mission, { ...edit(mission), batchId: 'b-2' }, 'u', NOW)
+    expect(moved?.mission).toMatchObject({
+      status: 'ready',
+      origin: { ...mission.origin, batchId: 'b-2' },
+      createdAt: CREATED_AT,
+      batchedAt: NOW_ISO,
+    })
+    expect(moved?.event.detail).toBe('lot')
+  })
+
+  it('sortie du lot : plus de date d’entrée ; autre champ modifié : date conservée', () => {
+    const mission = { ...readyMission(), validation: null, batchedAt: CREATED_AT }
+    const out = applyEdit(mission, { ...edit(mission), batchId: null }, 'u', NOW)
+    expect(out?.mission).toMatchObject({ origin: { batchId: null }, batchedAt: null })
+    const kept = applyEdit(mission, { ...edit(mission), title: 'Autre' }, 'u', NOW)
+    expect(kept?.mission.batchedAt).toBe(CREATED_AT)
+  })
+
+  it('mission validée changée de lot : elle repasse à valider', () => {
+    const mission = readyMission()
+    const moved = applyEdit(mission, { ...edit(mission), batchId: 'b-2' }, 'u', NOW)
+    expect(moved?.mission).toMatchObject({ status: 'draft', validation: null })
+    expect(moved?.event.detail).toBe('lot (validation retirée)')
   })
 
   it('tags : l’ordre compte', () => {

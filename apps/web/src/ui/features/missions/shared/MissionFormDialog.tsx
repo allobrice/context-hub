@@ -13,7 +13,7 @@ import {
   MISSION_SUMMARY_MAX_LENGTH,
   MISSION_TITLE_MAX_LENGTH,
   PRIORITIES,
-  type Mission,
+  type MissionView,
   type Priority,
 } from '@mnemo/domain/missions/types.ts'
 
@@ -44,7 +44,7 @@ function splitList(raw: string): string[] {
 }
 
 export type MissionFormMode =
-  { readonly kind: 'create' } | { readonly kind: 'edit'; readonly mission: Mission }
+  { readonly kind: 'create' } | { readonly kind: 'edit'; readonly mission: MissionView }
 
 export interface MissionFormDialogProps {
   open: boolean
@@ -71,7 +71,7 @@ export function MissionFormDialog({ open, mode, onCancel, onSaved }: MissionForm
   const [scope, setScope] = useState<ScopeKind>('team')
   const [team, setTeam] = useState(DEFAULT_TEAM)
   const [originLabel, setOriginLabel] = useState('')
-  const [batch, setBatch] = useState('')
+  const [batch, setBatch] = useState(editing?.origin.batchId ?? '')
   const [repo, setRepo] = useState('')
   const [commit, setCommit] = useState('')
   const [files, setFiles] = useState('')
@@ -97,6 +97,8 @@ export function MissionFormDialog({ open, mode, onCancel, onSaved }: MissionForm
     : template.missing.map((section) => PROMPT_SECTION_TITLES[section])
   const batchId = batch.trim()
   const batchValid = batchId === '' || MISSION_BATCH_ID_PATTERN.test(batchId)
+  // Une dépendante, elle, n'est connue que du serveur : il refuse alors le changement (`batch-locked`).
+  const batchLocked = editing !== null && editing.dependsOn.length > 0
   const requiredFilled =
     title.trim() !== '' &&
     summary.trim() !== '' &&
@@ -110,9 +112,10 @@ export function MissionFormDialog({ open, mode, onCancel, onSaved }: MissionForm
       priority,
       tags: splitList(tags.toLowerCase()),
     }
+    const lot = batchId === '' ? null : batchId
     if (editing !== null) {
       update.mutate(
-        { ...common, expectedUpdatedAt: editing.updatedAt },
+        { ...common, batchId: lot, expectedUpdatedAt: editing.updatedAt },
         {
           onSuccess: (detail) => {
             onSaved(detail.mission.slug)
@@ -130,7 +133,7 @@ export function MissionFormDialog({ open, mode, onCancel, onSaved }: MissionForm
             : scope === 'project'
               ? { kind: 'project', repo }
               : { kind: 'personal' },
-        origin: { label: originLabel, batchId: batchId === '' ? null : batchId },
+        origin: { label: originLabel, batchId: lot },
         codeRef: { repo, commit, files: splitList(files) },
         linkedContextIds: [],
         // Le formulaire ne pose ni prérequis ni workspace : ils sont posés par les sessions.
@@ -144,6 +147,28 @@ export function MissionFormDialog({ open, mode, onCancel, onSaved }: MissionForm
       },
     )
   }
+
+  const batchHint = batchLocked
+    ? 'Non modifiable : la mission a des prérequis dans ce lot.'
+    : batchValid
+      ? 'Facultatif. Ex. github-issues'
+      : 'Format invalide : lettres sans accent, chiffres, « - », « _ » et « . », sans espace.'
+  const batchField = (
+    <Field label="Lot" htmlFor={ids.batch} hint={batchHint}>
+      <TextInput
+        id={ids.batch}
+        mono
+        value={batch}
+        disabled={batchLocked}
+        maxLength={MISSION_BATCH_ID_MAX_LENGTH}
+        aria-invalid={!batchValid}
+        aria-describedby={fieldHintId(ids.batch)}
+        onChange={(event) => {
+          setBatch(event.target.value)
+        }}
+      />
+    </Field>
+  )
 
   return (
     <ConfirmDialog
@@ -228,6 +253,7 @@ export function MissionFormDialog({ open, mode, onCancel, onSaved }: MissionForm
           />
         </Field>
       </div>
+      {editing !== null && batchField}
       {editing === null && (
         <>
           <div className={styles.formRow}>
@@ -275,27 +301,7 @@ export function MissionFormDialog({ open, mode, onCancel, onSaved }: MissionForm
                 }}
               />
             </Field>
-            <Field
-              label="Lot"
-              htmlFor={ids.batch}
-              hint={
-                batchValid
-                  ? 'Facultatif, non modifiable ensuite. Ex. github-issues'
-                  : 'Format invalide : lettres sans accent, chiffres, « - », « _ » et « . », sans espace.'
-              }
-            >
-              <TextInput
-                id={ids.batch}
-                mono
-                value={batch}
-                maxLength={MISSION_BATCH_ID_MAX_LENGTH}
-                aria-invalid={!batchValid}
-                aria-describedby={fieldHintId(ids.batch)}
-                onChange={(event) => {
-                  setBatch(event.target.value)
-                }}
-              />
-            </Field>
+            {batchField}
           </div>
           <div className={styles.formRow}>
             <Field label="Repo" htmlFor={ids.repo} hint="owner/name">

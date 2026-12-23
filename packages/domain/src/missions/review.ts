@@ -57,6 +57,8 @@ export type MissionRuleViolation =
   | 'dependency-closed'
   /** Prérequis d'une autre portée que la mission créée. */
   | 'dependency-outside-scope'
+  /** Changement de lot d'une mission qui a des prérequis ou des dépendantes. */
+  | 'batch-locked'
   /** Mission personnelle rattachée à un workspace : son titre serait visible de tous les membres. */
   | 'personal-in-workspace'
   /** Repo vérifiable (org de l'instance) auquel GitHub ne donne pas accès au créateur. */
@@ -87,6 +89,7 @@ export const MISSION_RULE_VIOLATIONS = [
   'dependency-outside-batch',
   'dependency-closed',
   'dependency-outside-scope',
+  'batch-locked',
   'personal-in-workspace',
   'repo-forbidden',
 ] as const satisfies readonly MissionRuleViolation[]

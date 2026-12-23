@@ -350,6 +350,7 @@ export function describeServicesContract(
           prompt: mission.prompt,
           priority: 'P3',
           tags: mission.tags,
+          batchId: mission.origin.batchId,
           expectedUpdatedAt: mission.updatedAt,
         })
         const result = await validateMissions(services.missions, shown)
@@ -795,6 +796,7 @@ export function describeServicesContract(
           prompt: mission.prompt,
           priority: 'P3',
           tags: mission.tags,
+          batchId: mission.origin.batchId,
           expectedUpdatedAt: seen,
         })
         const stale = services.missions.drop('perf-lcp-carrousel', 'Doublon', seen)
@@ -848,6 +850,7 @@ export function describeServicesContract(
           prompt: mission.prompt,
           priority: 'P2',
           tags: mission.tags,
+          batchId: mission.origin.batchId,
           expectedUpdatedAt: mission.updatedAt,
         } as const
         expect(mission.humanApproved).toBe(true)
@@ -876,6 +879,38 @@ export function describeServicesContract(
             expectedUpdatedAt: updated.mission.updatedAt,
           }),
         ).rejects.toBeInstanceOf(MissionRuleError)
+      })
+
+      it('update : change le lot d’une mission sans lien, refusé si elle en a (batch-locked)', async () => {
+        const move = async (slug: string, batchId: string | null) => {
+          const { mission } = await services.missions.get(slug)
+          return services.missions.update(slug, {
+            title: mission.title,
+            summary: mission.summary,
+            prompt: mission.prompt,
+            priority: mission.priority,
+            tags: mission.tags,
+            batchId,
+            expectedUpdatedAt: mission.updatedAt,
+          })
+        }
+        const { mission, events } = await move('perf-hydratation-footer', 'github-issues')
+        expect(mission.origin.batchId).toBe('github-issues')
+        expect(mission.batchedAt).toBe(mission.updatedAt)
+        expect(events.at(-1)).toMatchObject({ type: 'edited', detail: 'lot' })
+        expect((await services.missions.batch('github-issues')).total).toBe(1)
+
+        const dependent = await services.missions.create(
+          newMission('Après le footer', {
+            origin: { label: 'Contrat', batchId: 'github-issues' },
+            dependsOn: ['perf-hydratation-footer'],
+          }),
+        )
+        for (const slug of ['perf-hydratation-footer', dependent.mission.slug]) {
+          const refused = move(slug, null)
+          await expect(refused).rejects.toBeInstanceOf(MissionRuleError)
+          await expect(refused).rejects.toMatchObject({ violations: ['batch-locked'] })
+        }
       })
 
       it('create : prête directement (humain), refusée sans gabarit complet', async () => {

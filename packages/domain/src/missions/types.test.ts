@@ -5,7 +5,7 @@ import {
   InconsistentMissionError,
   MISSION_STATUSES,
   MISSION_BATCH_FACET_LIMIT,
-  compareMissionCreation,
+  compareBatchEntry,
   missionFromFields,
   toMissionBatchFacets,
   toMissionFacets,
@@ -122,10 +122,17 @@ describe('toMissionSummary', () => {
 })
 
 describe('toMissionBatchFacets', () => {
-  const mission = (id: string, batchId: string | null, label: string, createdAt: string) => ({
+  const mission = (
+    id: string,
+    batchId: string | null,
+    label: string,
+    createdAt: string,
+    batchedAt: string | null = null,
+  ) => ({
     id,
     origin: { ...core.origin, batchId, label },
     createdAt,
+    batchedAt,
   })
   const day = (n: number) => `2026-11-${String(n).padStart(2, '0')}T00:00:00.000Z`
 
@@ -137,6 +144,19 @@ describe('toMissionBatchFacets', () => {
       mission('m4', null, 'Sans lot', day(9)),
     ])
     expect(facets).toEqual([
+      { batchId: 'lot-a', label: 'Lot A' },
+      { batchId: 'lot-b', label: 'Lot B' },
+    ])
+  })
+
+  it('une mission plus ancienne déplacée dans un lot ne le renomme pas, et le fait remonter', () => {
+    expect(
+      toMissionBatchFacets([
+        mission('m1', 'lot-a', 'Lot A', day(3)),
+        mission('m2', 'lot-b', 'Lot B', day(5)),
+        mission('m0', 'lot-a', 'Ancienne', day(1), day(9)),
+      ]),
+    ).toEqual([
       { batchId: 'lot-a', label: 'Lot A' },
       { batchId: 'lot-b', label: 'Lot B' },
     ])
@@ -171,12 +191,18 @@ describe('toMissionBatchFacets', () => {
     expect(facets.map(({ batchId }) => batchId)).not.toContain('lot-000')
   })
 
-  it('compareMissionCreation : createdAt puis id, octet par octet', () => {
+  it('compareBatchEntry : entrée dans le lot, puis id, octet par octet', () => {
     expect(
-      compareMissionCreation({ id: 'b', createdAt: day(1) }, { id: 'a', createdAt: day(2) }),
+      compareBatchEntry(
+        { id: 'b', createdAt: day(1), batchedAt: null },
+        { id: 'a', createdAt: day(2), batchedAt: null },
+      ),
     ).toBeLessThan(0)
     expect(
-      compareMissionCreation({ id: 'B', createdAt: day(1) }, { id: 'a', createdAt: day(1) }),
+      compareBatchEntry(
+        { id: 'B', createdAt: day(1), batchedAt: null },
+        { id: 'a', createdAt: day(1), batchedAt: null },
+      ),
     ).toBeLessThan(0)
   })
 

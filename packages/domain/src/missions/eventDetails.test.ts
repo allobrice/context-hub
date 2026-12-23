@@ -49,7 +49,11 @@ describe('détails des événements : écriture et relecture', () => {
     const fixture = MISSION_FIXTURES.find(({ mission }) => mission.slug === 'perf-lcp-carrousel')
     if (fixture?.mission.status !== 'ready') throw new Error('fixture prête attendue')
     const { mission } = fixture
-    const edit = { ...mission, title: `${mission.title} (révisé)` }
+    const edit = {
+      ...mission,
+      title: `${mission.title} (révisé)`,
+      batchId: mission.origin.batchId,
+    }
     const applied = applyEdit(mission, edit, 'brice', new Date('2026-11-23T12:00:00Z'))
     expect(applied?.event.detail).toBe('titre (validation retirée)')
     expect(applied && isValidationWithdrawal(applied.event)).toBe(true)

@@ -34,6 +34,7 @@ import type {
   Priority,
   ReadyMission,
 } from '@mnemo/domain/missions/types.ts'
+import type { MissionRuleViolation } from '@mnemo/domain/missions/review.ts'
 import type { SessionRef } from '@mnemo/domain/sessions/session.ts'
 
 import type { Viewer } from '../viewer.ts'
@@ -160,7 +161,7 @@ export type CreateResult =
   | { readonly kind: 'created' }
   | { readonly kind: 'slug-taken' }
   /**
-   * Un prérequis a changé (statut) ou disparu depuis la revue : rien n'est créé. `found` = les
+   * Un prérequis a changé (statut, lot) ou disparu depuis la revue : rien n'est créé. `found` = les
    * prérequis relus sous verrou, à revoir par le domaine avant de réessayer.
    */
   | { readonly kind: 'prerequisites-changed'; readonly found: readonly FoundPrerequisite[] }
@@ -193,6 +194,7 @@ export interface MissionChanges {
   readonly prompt: string
   readonly priority: Priority
   readonly tags: readonly string[]
+  readonly batchId: string | null
   readonly suspicious: boolean
 }
 
@@ -216,6 +218,8 @@ export type UpdateResult =
   | { readonly kind: 'conflict'; readonly updatedAt: string }
   /** Seules les missions à valider ou prêtes se modifient. */
   | { readonly kind: 'not-editable'; readonly status: MissionStatus }
+  /** Changement de lot refusé (`reviewBatchChange`, liens comptés sous verrou) : rien n'est écrit. */
+  | { readonly kind: 'rejected'; readonly violations: readonly MissionRuleViolation[] }
 
 export interface MissionStore {
   /**

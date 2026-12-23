@@ -4,7 +4,8 @@
  * la mission reste `ready` ; le store compte les prérequis ouverts et passe ce fait au cycle de vie.
  *
  * Une mission ne dépend que de missions existantes de son lot : le graphe est acyclique par
- * construction (une mission ne peut pas citer une mission créée après elle).
+ * construction (une mission ne peut pas citer une mission créée après elle). Une mission liée à
+ * d'autres (prérequis ou dépendante) ne change donc pas de lot (`reviewBatchChange`).
  */
 import type { Scope } from '../context/types.ts'
 import type { MissionRuleViolation } from './review.ts'
@@ -97,4 +98,16 @@ export function reviewDependencies(
     else if (CLOSED_STATUSES.has(mission.status)) violations.add('dependency-closed')
   }
   return [...violations]
+}
+
+/**
+ * Changement de lot par « Modifier ». `links` : prérequis et dépendantes de la mission, comptés par le
+ * store sous verrou. Un lien ne traverse jamais deux lots : une mission liée garde le sien.
+ */
+export function reviewBatchChange(
+  before: string | null,
+  after: string | null,
+  links: number,
+): MissionRuleViolation[] {
+  return before !== after && links > 0 ? ['batch-locked'] : []
 }

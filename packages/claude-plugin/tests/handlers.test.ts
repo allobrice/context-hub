@@ -1176,6 +1176,16 @@ describe('mode ouvrier (/mnemo:worker)', () => {
         { createdAt: '2026-11-23T10:00:00.000Z' },
         'ajoutée au lot après l’accord',
       ],
+      [
+        'ancienne mais déplacée dans le lot après l’accord',
+        { batchedAt: '2026-11-23T10:05:00.000Z' },
+        'ajoutée au lot après l’accord (déplacée le',
+      ],
+      [
+        'à la date d’entrée dans le lot illisible',
+        { batchedAt: 'hier' },
+        'date d’entrée dans le lot illisible',
+      ],
       ['sans date de création', { createdAt: undefined }, 'date de création illisible'],
       ['à la date de création illisible', { createdAt: 'hier' }, 'date de création illisible'],
       [
@@ -1210,6 +1220,18 @@ describe('mode ouvrier (/mnemo:worker)', () => {
       expect(text).not.toContain('exécute sans redemander')
       expect(readMissionState(dataDir, SESSION_A)?.batch).toBeUndefined()
     })
+
+    it.each([null, '2026-11-23T09:59:59.000Z'])(
+      'mission entrée dans le lot avant l’accord (batchedAt : %s) : couverte',
+      async (batchedAt) => {
+        openWorker()
+        routes.set('POST /api/missions/take', () => ok(workerTaken({ batchedAt })))
+        const text =
+          contextOf(await onUserPromptSubmit(input(SESSION_A, { prompt: 'continue' }), deps())) ??
+          ''
+        expect(text).toContain('exécute sans redemander')
+      },
+    )
 
     it('mission créée avant l’accord du lot : couverte par lui', async () => {
       openWorker()

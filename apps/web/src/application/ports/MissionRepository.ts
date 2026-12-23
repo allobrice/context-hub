@@ -55,6 +55,11 @@ export interface UpdateMissionCommand {
   readonly prompt: string
   readonly priority: Priority
   readonly tags: readonly string[]
+  /**
+   * Lot, null pour l'en sortir. Changement refusé (`MissionRuleError`, `batch-locked`) si la mission a
+   * des prérequis ou des dépendantes.
+   */
+  readonly batchId: string | null
   readonly expectedUpdatedAt: string
 }
 
