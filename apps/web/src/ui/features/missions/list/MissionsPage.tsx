@@ -31,7 +31,6 @@ import { MissionOrigin } from './MissionOrigin.tsx'
 import { MissionPreviewPane, type PreviewCommands } from './MissionPreviewPane.tsx'
 import {
   DEFAULT_MISSION_QUERY,
-  facetOptionText,
   facetValues,
   nextCommand,
   parseMissionParams,
@@ -173,7 +172,6 @@ export function MissionsPage() {
   const isEmpty = list.data !== undefined && !isStale && isQueueEmpty(query, list.data)
 
   const batchOptions = toBatchOptions(list.data?.facets.batches ?? [], query.batchId)
-  const batch = batchOptions.find(({ value }) => value === query.batchId)
 
   /** Annonce (aria-live) ; un texte identique au précédent est tout de même relu. */
   const announce = (text: string) => {
@@ -469,7 +467,7 @@ export function MissionsPage() {
             name="Lot"
             selection="single"
             allLabel="Tous les lots"
-            activeValue={batch === undefined ? null : facetOptionText(batch)}
+            activeValue={query.batchId}
             options={batchOptions}
             isChecked={(batchId) => batchId === query.batchId}
             onSelect={(batchId) => {

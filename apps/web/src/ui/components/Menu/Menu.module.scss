@@ -72,3 +72,11 @@
 
   color: var(--fg-3);
 }
+
+// Complément en texte (un compteur, lui, reste entier) : il se tronque avant le libellé, qui nomme
+// l'entrée. Facteur assez grand pour que le libellé ne perde pas même une fraction de pixel.
+.metaText {
+  @include truncate;
+
+  flex-shrink: 100000;
+}

@@ -253,6 +253,12 @@ function OriginPanel({ detail }: { detail: MissionDetail }) {
         </dd>
         <dt>Depuis</dt>
         <dd>{origin.label}</dd>
+        {origin.batchId !== null && (
+          <>
+            <dt>Lot</dt>
+            <dd className={styles.mono}>{origin.batchId}</dd>
+          </>
+        )}
         {mission.workspaceId !== null && <WorkspaceFact workspaceId={mission.workspaceId} />}
         <dt>Scan</dt>
         {mission.suspicious ? (

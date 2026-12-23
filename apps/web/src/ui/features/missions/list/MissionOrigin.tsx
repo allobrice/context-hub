@@ -105,8 +105,9 @@ function OriginPanel({
     <section className={styles.origin} aria-label="Origine des missions">
       <div className={styles.originText}>
         <span className={styles.originEyebrow}>Origine</span>
-        <span className={styles.originLabel}>{batch.label}</span>
+        <span className={styles.originLabel}>Lot {batch.batchId}</span>
         <span className={styles.originMeta}>
+          {batch.label} ·{' '}
           {batch.session && (
             <>
               Session <span className={styles.mono}>{batch.session.sessionLabel}</span> (
@@ -208,7 +209,7 @@ function PurgeBatch({ batch, onPurged }: { batch: MissionBatch; onPurged: () => 
       >
         <p>
           {plural(batch.total, 'mission sera supprimée', 'missions seront supprimées')}{' '}
-          définitivement avec le lot « {batch.label} ». Leur historique est conservé en base (non
+          définitivement avec le lot « {batch.batchId} ». Leur historique est conservé en base (non
           consultable dans l’UI).
         </p>
       </ConfirmDialog>
