@@ -94,9 +94,7 @@ export function MissionsToValidate({ onAnnounce, onFocusLost }: MissionsToValida
   // Un lot d'une seule mission n'a pas de bouton : « Valider » suffit.
   const shownBatch = commonBatch(shown)
   const batchMissions =
-    shownBatch === null
-      ? []
-      : all.filter((mission) => mission.origin.batchId === shownBatch.batchId)
+    shownBatch === null ? [] : all.filter((mission) => mission.origin.batchId === shownBatch)
   const batch = batchMissions.length > 1 ? shownBatch : null
   const urgency = urgencyLabel(all, clock.now())
   const pending = validate.isPending
@@ -193,7 +191,7 @@ export function MissionsToValidate({ onAnnounce, onFocusLost }: MissionsToValida
                   <>
                     {' '}
                     · {batchMissions.length === all.length ? 'toutes' : batchMissions.length} du lot
-                    « {batch.label} »
+                    « {batch} »
                   </>
                 )}
               </span>
@@ -287,7 +285,7 @@ export function MissionsToValidate({ onAnnounce, onFocusLost }: MissionsToValida
       {batch !== null && (
         <ConfirmDialog
           open={confirmBatch}
-          title={`Valider le lot « ${batch.label} » ?`}
+          title={`Valider le lot « ${batch} » ?`}
           confirmLabel={`Valider ${plural(batchMissions.length, 'mission', 'missions')}`}
           pending={pending}
           error={failureOf(validate.error)}

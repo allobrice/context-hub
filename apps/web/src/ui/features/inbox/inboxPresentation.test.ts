@@ -44,10 +44,7 @@ describe('accueil « À traiter » : présentation', () => {
     const lot = (batchId: string | null) => ({
       origin: { label: 'Perf déconnecté', batchId, session: null, createdBy: 'brice' },
     })
-    expect(commonBatch([lot('perf'), lot('perf')])).toEqual({
-      batchId: 'perf',
-      label: 'Perf déconnecté',
-    })
+    expect(commonBatch([lot('perf'), lot('perf')])).toBe('perf')
     expect(commonBatch([lot('perf'), lot('audit')])).toBeNull()
     expect(commonBatch([lot(null)])).toBeNull()
     expect(commonBatch([])).toBeNull()

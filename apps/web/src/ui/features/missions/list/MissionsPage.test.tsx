@@ -200,15 +200,17 @@ describe('Missions : file (SPEC-UX §2)', () => {
         .map((item) => item.textContent),
     ).toEqual([
       'Tous les lots',
-      'Migration auth · sessions Nitro',
-      'Audit perf · page d’accueil Nuxt',
+      'auth-sessions-2026-11Migration auth · sessions Nitro',
+      'audit-perf-home-2026-11Audit perf · page d’accueil Nuxt',
     ])
     expect(within(menu).getByRole('menuitemradio', { name: 'Tous les lots' })).toHaveAttribute(
       'aria-checked',
       'true',
     )
     await userEvent.click(
-      within(menu).getByRole('menuitemradio', { name: 'Audit perf · page d’accueil Nuxt' }),
+      within(menu).getByRole('menuitemradio', {
+        name: 'audit-perf-home-2026-11 · Audit perf · page d’accueil Nuxt',
+      }),
     )
     const params = new URLSearchParams(location().search)
     expect(params.get('batch')).toBe('audit-perf-home-2026-11')
@@ -216,7 +218,7 @@ describe('Missions : file (SPEC-UX §2)', () => {
     expect(params.get('tags')).toBe('perf')
     expect(params.get('mock')).toBe('1')
     expect(
-      await screen.findByRole('button', { name: 'Lot : Audit perf · page d’accueil Nuxt' }),
+      await screen.findByRole('button', { name: 'Lot : audit-perf-home-2026-11' }),
     ).toHaveAttribute('aria-haspopup', 'menu')
     expect(await screen.findByRole('region', { name: 'Origine des missions' })).toBeVisible()
   })
@@ -230,15 +232,46 @@ describe('Missions : file (SPEC-UX §2)', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Lot' }))
     await userEvent.click(
-      screen.getByRole('menuitemradio', { name: 'Migration auth · sessions Nitro' }),
+      screen.getByRole('menuitemradio', {
+        name: 'auth-sessions-2026-11 · Migration auth · sessions Nitro',
+      }),
     )
     expect(search().get('batch')).toBe('auth-sessions-2026-11')
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Lot : Migration auth · sessions Nitro' }),
+      await screen.findByRole('button', { name: 'Lot : auth-sessions-2026-11' }),
     )
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Tous les lots' }))
     expect(search().get('batch')).toBeNull()
     expect(search().get('repo')).toBe('allovoisins/api')
+  })
+
+  it('mission déplacée : le menu montre son nouveau lot, plus l’ancien', async () => {
+    const services = createTestServices()
+    const { items } = await services.missions.list({
+      filter: 'all',
+      tags: [],
+      repo: null,
+      batchId: 'perf-deconnecte-2026-11',
+    })
+    for (const { slug } of items) {
+      const { mission } = await services.missions.get(slug)
+      const { title, summary, prompt, priority, tags, updatedAt } = mission
+      await services.missions.update(slug, {
+        title,
+        summary,
+        prompt,
+        priority,
+        tags,
+        batchId: 'github-issues',
+        expectedUpdatedAt: updatedAt,
+      })
+    }
+    renderApp('/missions?filter=all', { services })
+    await rows()
+    await userEvent.click(screen.getByRole('button', { name: 'Lot' }))
+    const names = screen.getAllByRole('menuitemradio').map((item) => item.textContent)
+    expect(names).toContain('github-issuesPerf déconnecté')
+    expect(names.join()).not.toContain('perf-deconnecte-2026-11')
   })
 
   it('lien vers un lot absent des facettes : chip nommée par l’identifiant, retirable', async () => {
@@ -264,7 +297,7 @@ describe('Missions : bloc Origine', () => {
   it('file filtrée par lot : libellé, session, repo @ commit, date et avancement', async () => {
     renderApp('/missions?batch=audit-perf-home-2026-11')
     const origin = await screen.findByRole('region', { name: 'Origine des missions' })
-    expect(origin).toHaveTextContent('Audit perf · page d’accueil Nuxt')
+    expect(origin).toHaveTextContent('Lot audit-perf-home-2026-11Audit perf · page d’accueil Nuxt')
     expect(origin).toHaveTextContent('Session perf-1 (Brice)')
     expect(origin).toHaveTextContent('allovoisins/front @ a41c9e2')
     expect(origin).toHaveTextContent('22 nov., 14:16')
@@ -685,7 +718,9 @@ describe('Missions : aperçu (SPEC-UX §2, maquette 02)', () => {
     )
     expect(within(article).getByRole('heading', { name: 'Ce que la session fera' })).toBeVisible()
     expect(article).toHaveTextContent('Scan : aucun secret, aucune instruction suspecte')
-    expect(article).toHaveTextContent('créée par perf-1 (Brice) · lot « Perf déconnecté »')
+    expect(article).toHaveTextContent(
+      'créée par perf-1 (Brice) · origine « Perf déconnecté » · lot perf-deconnecte-2026-11',
+    )
     expect(
       within(article).getByRole('button', { name: /Valider et passer à la suivante/ }),
     ).toBeVisible()

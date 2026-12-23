@@ -50,16 +50,10 @@ export function shownLabel(
   return `Les ${String(shown.length)} plus prioritaires sur ${String(total)}`
 }
 
-/** Lot commun à toutes les missions données (« Valider le lot (N)… »), ou null. */
-export function commonBatch(
-  missions: readonly Pick<MissionSummary, 'origin'>[],
-): { readonly batchId: string; readonly label: string } | null {
-  const first = missions[0]
-  const batchId = first?.origin.batchId ?? null
-  if (first === undefined || batchId === null) return null
-  return missions.every((mission) => mission.origin.batchId === batchId)
-    ? { batchId, label: first.origin.label }
-    : null
+/** Identifiant du lot commun à toutes les missions données (« Valider le lot (N)… »), ou null. */
+export function commonBatch(missions: readonly Pick<MissionSummary, 'origin'>[]): string | null {
+  const batchId = missions[0]?.origin.batchId ?? null
+  return missions.every((mission) => mission.origin.batchId === batchId) ? batchId : null
 }
 
 export const BLOCKER_LABELS: Readonly<Record<PublishBlocker, string>> = {

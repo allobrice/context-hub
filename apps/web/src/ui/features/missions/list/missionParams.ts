@@ -150,14 +150,14 @@ export function facetValues(shown: Iterable<string>, selected: Iterable<string>)
   return [...new Set([...shown, ...selected])].sort((a, b) => a.localeCompare(b, 'fr'))
 }
 
-/** Valeur d'un menu de filtre : `label` affiché, `meta` en secondaire (ex. identifiant). */
+/** Valeur d'un menu de filtre : `label` affiché, `meta` en secondaire (ex. origine d'un lot). */
 export interface FacetOption {
   readonly value: string
   readonly label: string
   readonly meta?: string
 }
 
-/** Texte complet d'une option : « libellé · identifiant » quand l'identifiant est montré. */
+/** Texte complet d'une option : « libellé · complément » s'il y en a un. */
 export function facetOptionText(option: FacetOption): string {
   return option.meta === undefined ? option.label : `${option.label} · ${option.meta}`
 }
@@ -169,9 +169,9 @@ export function valueOptions(values: readonly string[]): FacetOption[] {
 
 /**
  * Options du menu Lot : les lots de la file dans l'ordre servi (activité la plus récente), plus le
- * lot choisi s'il n'y figure pas (lien vers un lot invisible ou facettes pas encore chargées), nommé
- * par son identifiant. L'identifiant est montré en secondaire quand plusieurs lots partagent un
- * libellé.
+ * lot choisi s'il n'y figure pas (lien vers un lot invisible ou facettes pas encore chargées). Un lot
+ * est nommé par son identifiant (saisi dans « Modifier », tapé dans `/mnemo:worker`) ; le libellé
+ * d'origine de sa première mission, qui ne suit pas un changement de lot, n'est qu'un complément.
  */
 export function toBatchOptions(
   batches: readonly MissionBatchFacet[],
@@ -181,11 +181,9 @@ export function toBatchOptions(
     selected === null || batches.some(({ batchId }) => batchId === selected)
       ? batches
       : [...batches, { batchId: selected, label: selected }]
-  const labelCounts = new Map<string, number>()
-  for (const { label } of all) labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1)
   return all.map(({ batchId, label }) =>
-    (labelCounts.get(label) ?? 0) > 1 && label !== batchId
-      ? { value: batchId, label, meta: batchId }
-      : { value: batchId, label },
+    label === batchId
+      ? { value: batchId, label: batchId }
+      : { value: batchId, label: batchId, meta: label },
   )
 }

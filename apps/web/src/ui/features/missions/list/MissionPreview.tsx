@@ -139,7 +139,13 @@ export function MissionPreview({
           {mission.origin.session === null
             ? userNameOf(mission.origin.createdBy, detail.userNames)
             : `${mission.origin.session.sessionLabel} (${mission.origin.session.userName})`}{' '}
-          · lot « {mission.origin.label} »
+          · origine « {mission.origin.label} »
+          {mission.origin.batchId !== null && (
+            <>
+              {' '}
+              · lot <span className={styles.mono}>{mission.origin.batchId}</span>
+            </>
+          )}
         </span>
       </p>
       <p className={styles.previewHint}>

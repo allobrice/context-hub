@@ -171,7 +171,11 @@ export function Menu({
               )}
               {item.icon && <Icon name={item.icon} size={14} />}
               <span className={styles.itemLabel}>{item.label}</span>
-              {item.meta !== undefined && <span className={styles.meta}>{item.meta}</span>}
+              {item.meta !== undefined && (
+                <span className={cx(styles.meta, typeof item.meta === 'string' && styles.metaText)}>
+                  {item.meta}
+                </span>
+              )}
             </button>
           ))}
         </div>

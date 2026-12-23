@@ -128,25 +128,16 @@ describe('toBatchOptions', () => {
     { batchId: 'lot-a', label: 'Audit A' },
   ]
 
-  it('garde l’ordre servi, libellé d’origine, sans identifiant quand les libellés diffèrent', () => {
+  it('garde l’ordre servi ; nommé par l’identifiant, origine en complément', () => {
     expect(toBatchOptions(lots, 'lot-a')).toEqual([
-      { value: 'lot-b', label: 'Audit B' },
-      { value: 'lot-a', label: 'Audit A' },
+      { value: 'lot-b', label: 'lot-b', meta: 'Audit B' },
+      { value: 'lot-a', label: 'lot-a', meta: 'Audit A' },
     ])
   })
 
-  it('libellés partagés : identifiant en secondaire', () => {
-    expect(
-      toBatchOptions(
-        [
-          { batchId: 'lot-2', label: 'Audit' },
-          { batchId: 'lot-1', label: 'Audit' },
-        ],
-        null,
-      ),
-    ).toEqual([
-      { value: 'lot-2', label: 'Audit', meta: 'lot-2' },
-      { value: 'lot-1', label: 'Audit', meta: 'lot-1' },
+  it('libellé égal à l’identifiant : pas de complément', () => {
+    expect(toBatchOptions([{ batchId: 'perf', label: 'perf' }], null)).toEqual([
+      { value: 'perf', label: 'perf' },
     ])
   })
 
@@ -165,7 +156,7 @@ describe('toBatchOptions', () => {
         'lot-a',
       ),
     ).toEqual([
-      { value: 'lot-b', label: 'Audit B' },
+      { value: 'lot-b', label: 'lot-b', meta: 'Audit B' },
       { value: 'lot-a', label: 'lot-a' },
     ])
     expect(facetValues(todoFacets.tags, ['ancien'])).toEqual(['ancien', 'perf'])

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { FacetFilter } from './MissionFilters.tsx'
-import { facetOptionText, toBatchOptions } from './missionParams.ts'
+import { toBatchOptions } from './missionParams.ts'
 
 const LONG_LABEL = `Audit ${'très long libellé '.repeat(12)}`.trim()
 
@@ -16,14 +16,13 @@ function renderLotFilter(selected: string | null) {
     ],
     selected,
   )
-  const active = options.find(({ value }) => value === selected)
   const onSelect = vi.fn()
   render(
     <FacetFilter
       name="Lot"
       selection="single"
       allLabel="Tous les lots"
-      activeValue={active === undefined ? null : facetOptionText(active)}
+      activeValue={selected}
       options={options}
       isChecked={(value) => value === selected}
       onSelect={onSelect}
@@ -34,12 +33,12 @@ function renderLotFilter(selected: string | null) {
 }
 
 describe('FacetFilter : menu Lot', () => {
-  it('libellés partagés : identifiant séparé dans le nom accessible, texte complet en info-bulle', async () => {
+  it('identifiant puis origine dans le nom accessible, texte complet en info-bulle', async () => {
     const { onSelect } = renderLotFilter(null)
     await userEvent.click(screen.getByRole('button', { name: 'Lot' }))
-    const entry = screen.getByRole('menuitemradio', { name: 'Audit · lot-2' })
-    expect(entry).toHaveAttribute('title', 'Audit · lot-2')
-    expect(screen.getByRole('menuitemradio', { name: 'Audit · lot-1' })).toBeInTheDocument()
+    const entry = screen.getByRole('menuitemradio', { name: 'lot-2 · Audit' })
+    expect(entry).toHaveAttribute('title', 'lot-2 · Audit')
+    expect(screen.getByRole('menuitemradio', { name: 'lot-1 · Audit' })).toBeInTheDocument()
     await userEvent.click(entry)
     expect(onSelect).toHaveBeenCalledWith('lot-2')
   })
@@ -47,22 +46,16 @@ describe('FacetFilter : menu Lot', () => {
   it('libellé long : nom accessible et info-bulle complets sur l’entrée', async () => {
     renderLotFilter(null)
     await userEvent.click(screen.getByRole('button', { name: 'Lot' }))
-    expect(screen.getByRole('menuitemradio', { name: LONG_LABEL })).toHaveAttribute(
+    expect(screen.getByRole('menuitemradio', { name: `lot-long · ${LONG_LABEL}` })).toHaveAttribute(
       'title',
-      LONG_LABEL,
+      `lot-long · ${LONG_LABEL}`,
     )
   })
 
-  it('puce active : identifiant ajouté si le libellé est partagé, texte complet en info-bulle', () => {
+  it('puce active : l’identifiant seul, texte complet en info-bulle', () => {
     renderLotFilter('lot-1')
-    const trigger = screen.getByRole('button', { name: 'Lot : Audit · lot-1' })
-    expect(trigger.querySelector('[title]')).toHaveAttribute('title', 'Lot : Audit · lot-1')
-    expect(screen.getByRole('button', { name: 'Retirer le filtre Lot' })).toBeInTheDocument()
-  })
-
-  it('puce active d’un libellé long : nom accessible complet, croix présente', () => {
-    renderLotFilter('lot-long')
-    expect(screen.getByRole('button', { name: `Lot : ${LONG_LABEL}` })).toBeInTheDocument()
+    const trigger = screen.getByRole('button', { name: 'Lot : lot-1' })
+    expect(trigger.querySelector('[title]')).toHaveAttribute('title', 'Lot : lot-1')
     expect(screen.getByRole('button', { name: 'Retirer le filtre Lot' })).toBeInTheDocument()
   })
 })
