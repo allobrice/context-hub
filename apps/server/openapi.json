@@ -2587,6 +2587,13 @@
           "createdAt": {
             "type": "string"
           },
+          "batchedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Entrée dans le lot courant après un changement de lot ; null : créée dans son lot, ou hors lot."
+          },
           "expiresAt": {
             "type": "string"
           },
@@ -2635,6 +2642,7 @@
           "result",
           "dropReason",
           "createdAt",
+          "batchedAt",
           "expiresAt",
           "closedAt",
           "updatedAt",
@@ -3061,6 +3069,13 @@
           "createdAt": {
             "type": "string"
           },
+          "batchedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Entrée dans le lot courant après un changement de lot ; null : créée dans son lot, ou hors lot."
+          },
           "expiresAt": {
             "type": "string"
           },
@@ -3110,6 +3125,7 @@
           "result",
           "dropReason",
           "createdAt",
+          "batchedAt",
           "expiresAt",
           "closedAt",
           "updatedAt",
@@ -3301,6 +3317,7 @@
                     "dependency-outside-batch",
                     "dependency-closed",
                     "dependency-outside-scope",
+                    "batch-locked",
                     "personal-in-workspace",
                     "repo-forbidden"
                   ]
@@ -3768,6 +3785,16 @@
               "maxLength": 60
             },
             "maxItems": 20
+          },
+          "batchId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[\\w.-]+$",
+            "description": "Lot, ou null pour l’en sortir ; absent : inchangé. 422 `batch-locked` si la mission a des prérequis ou des dépendantes."
           },
           "expectedUpdatedAt": {
             "type": "string",

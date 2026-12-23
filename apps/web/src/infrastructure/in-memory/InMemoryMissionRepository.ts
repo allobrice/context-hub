@@ -10,7 +10,11 @@ import {
   MissionTransitionError,
 } from '@mnemo/domain/missions/errors.ts'
 import { countStatuses, toFilterCounts } from '@mnemo/domain/missions/counts.ts'
-import { pendingPrerequisites, reviewDependencies } from '@mnemo/domain/missions/dependencies.ts'
+import {
+  pendingPrerequisites,
+  reviewBatchChange,
+  reviewDependencies,
+} from '@mnemo/domain/missions/dependencies.ts'
 import {
   applyEdit,
   createMission,
@@ -29,7 +33,7 @@ import {
   type MissionList,
   missionUserIds,
   promptTokens,
-  compareMissionCreation,
+  compareBatchEntry,
   toMissionBatchFacets,
   toMissionFacets,
   type MissionActor,
@@ -172,7 +176,7 @@ export class InMemoryMissionRepository implements MissionRepository {
     return toMissionBatchFacets(inTab.map(({ mission }) => mission)).map(({ batchId }) => {
       const first = everyone
         .filter((mission) => mission.origin.batchId === batchId)
-        .sort(compareMissionCreation)[0]
+        .sort(compareBatchEntry)[0]
       return { batchId, label: first?.origin.label ?? batchId }
     })
   }
@@ -180,8 +184,8 @@ export class InMemoryMissionRepository implements MissionRepository {
   batch(batchId: string): Promise<MissionBatch> {
     return simulateSecondary(this.simulation, () => {
       const records = this.visible().filter(({ mission }) => mission.origin.batchId === batchId)
-      // Même première mission que la facette Lot (et que le serveur) : `createdAt`, puis `id`.
-      const first = [...records].sort((a, b) => compareMissionCreation(a.mission, b.mission))[0]
+      // Même première mission que la facette Lot (et que le serveur) : entrée dans le lot, puis `id`.
+      const first = [...records].sort((a, b) => compareBatchEntry(a.mission, b.mission))[0]
       if (first === undefined) throw new MissionBatchNotFoundError(batchId)
       const { mission } = first
       return {
@@ -304,7 +308,14 @@ export class InMemoryMissionRepository implements MissionRepository {
         prompt: command.prompt,
         priority: command.priority,
         tags: command.tags,
+        batchId: command.batchId,
       }
+      const violations = reviewBatchChange(
+        mission.origin.batchId,
+        command.batchId,
+        record.dependsOn.length + dependentsOf(this.state, mission.id).length,
+      )
+      if (violations.length > 0) throw new MissionRuleError(violations)
       // Comme le serveur : une mission prête validée repasse à valider ; rien de changé, rien d'écrit.
       const edited = applyEdit(mission, changes, CURRENT_USER_ID, this.clock.now())
       if (edited === null) return this.detail(record)

@@ -58,6 +58,20 @@ async function seed(
   return mission
 }
 
+/** « Modifier » le seul lot de la mission. */
+async function moveTo(slug: string, batchId: string | null, at = later(5)) {
+  const mission = await store.findBySlug(BRICE, slug)
+  if (mission === null) throw new Error(`mission ${slug} attendue`)
+  const { title, summary, prompt, priority, tags, suspicious, updatedAt } = mission
+  return store.update({
+    viewer: BRICE,
+    slug,
+    expectedUpdatedAt: updatedAt,
+    changes: { title, summary, prompt, priority, tags, batchId, suspicious },
+    at,
+  })
+}
+
 /** Mission créée par une session : à valider en portée équipe, prête en portée personnelle. */
 async function seedBySession(
   slug: string,
@@ -224,6 +238,17 @@ describe('DrizzleMissionStore : prérequis changés pendant la création', () =>
       found: [{ slug: 'contrat-api', status: 'dropped' }],
     })
     expect(await store.findBySlug(BRICE, 'ios')).toBeNull()
+  })
+
+  it('un prérequis passé dans un autre lot depuis la revue : rien n’est créé', async () => {
+    await seed('contrat-api')
+    const reviewed = await found(['contrat-api'])
+    expect(await moveTo('contrat-api', 'autre-lot')).toMatchObject({ kind: 'updated' })
+    const { mission, event } = readyMission('ios')
+    expect(await store.create(mission, event, reviewed)).toMatchObject({
+      kind: 'prerequisites-changed',
+      found: [{ slug: 'contrat-api', batchId: 'autre-lot' }],
+    })
   })
 
   it('un prérequis disparu depuis la revue (rejeté) : faits relus sans lui, aucune erreur de clé', async () => {
@@ -500,6 +525,7 @@ describe('DrizzleMissionStore : « Modifier » une mission validée', () => {
         prompt: `${mission.prompt}\nPrécision.`,
         priority: mission.priority,
         tags: mission.tags,
+        batchId: mission.origin.batchId,
         suspicious: false,
       },
       at: later(5),
@@ -534,11 +560,58 @@ describe('DrizzleMissionStore : « Modifier » une mission validée', () => {
       viewer: BRICE,
       slug: 'ios',
       expectedUpdatedAt: mission.updatedAt,
-      changes: { ...mission, suspicious: false },
+      changes: { ...mission, batchId: mission.origin.batchId, suspicious: false },
       at: later(5),
     })
     expect(result).toMatchObject({ kind: 'updated', mission: { status: 'ready' } })
     expect((await store.findBySlug(BRICE, 'ios'))?.validation).not.toBeNull()
     expect(await eventTypes('ios')).toEqual(['created', 'validated'])
+  })
+})
+
+describe('DrizzleMissionStore : changement de lot', () => {
+  it('écrit le lot et la date d’entrée ; la mission se prend dans son nouveau lot', async () => {
+    await seed('ios')
+    expect(await moveTo('ios', 'github-issues')).toMatchObject({ kind: 'updated' })
+    expect(await store.findBySlug(BRICE, 'ios')).toMatchObject({
+      status: 'ready',
+      origin: { batchId: 'github-issues' },
+      createdAt: MISSION_NOW.toISOString(),
+      batchedAt: later(5).toISOString(),
+    })
+    expect(await moveTo('ios', null, later(6))).toMatchObject({ kind: 'updated' })
+    expect(await store.findBySlug(BRICE, 'ios')).toMatchObject({
+      origin: { batchId: null },
+      batchedAt: null,
+    })
+  })
+
+  it('refusé pour une mission qui a un prérequis, comme pour ce prérequis : rien n’est écrit', async () => {
+    await seed('contrat-api')
+    await seed('ios', ['contrat-api'])
+    for (const slug of ['contrat-api', 'ios']) {
+      expect(await moveTo(slug, 'autre-lot')).toEqual({
+        kind: 'rejected',
+        violations: ['batch-locked'],
+      })
+      expect((await store.findBySlug(BRICE, slug))?.origin.batchId).toBe('batch-perf')
+      expect(await eventTypes(slug)).toEqual(['created'])
+    }
+  })
+
+  it('une mission plus ancienne déplacée dans un lot ne change ni son libellé ni son origine', async () => {
+    const origin = { ...newMission('x').origin }
+    await seed(
+      'vieille',
+      [],
+      { origin: { ...origin, label: 'Ancienne', batchId: null } },
+      later(-60),
+    )
+    await seed('recente', [], { origin: { ...origin, label: 'Issues GitHub', batchId: 'issues' } })
+    await moveTo('vieille', 'issues')
+    expect(await store.batchOrigin(BRICE, 'issues')).toMatchObject({ label: 'Issues GitHub' })
+    expect((await store.facets(BRICE, null, MISSION_FILTER_STATUSES.all)).batches).toEqual([
+      { batchId: 'issues', label: 'Issues GitHub' },
+    ])
   })
 })

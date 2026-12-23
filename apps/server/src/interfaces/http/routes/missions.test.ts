@@ -673,6 +673,24 @@ describe('PATCH /api/missions/{slug}', () => {
     })
   })
 
+  it('batchId : change le lot, absent le laisse, null en sort, format invalide refusé', async () => {
+    const slug = await createReady()
+    const move = async (body: Record<string, unknown>) => {
+      const { updatedAt } = (await getMission(slug)).mission
+      clock.advanceMinutes(1)
+      return patch(slug, { ...body, expectedUpdatedAt: updatedAt })
+    }
+    const moved = await detail(await move({ batchId: 'github-issues' }))
+    expect(moved.mission.origin.batchId).toBe('github-issues')
+    expect(moved.mission.batchedAt).toBe(moved.mission.updatedAt)
+    const kept = await detail(await move({ title: 'Autre titre' }))
+    expect(kept.mission.origin.batchId).toBe('github-issues')
+    expect(kept.mission.batchedAt).toBe(moved.mission.batchedAt)
+    expect((await move({ batchId: 'avec espace' })).status).toBe(400)
+    const out = await detail(await move({ batchId: null }))
+    expect(out.mission).toMatchObject({ origin: { batchId: null }, batchedAt: null })
+  })
+
   it('409 MISSION_TRANSITION (`edit`) sur une mission en cours', async () => {
     const slug = await createInProgress()
     const { updatedAt } = (await getMission(slug)).mission

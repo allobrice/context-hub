@@ -4,6 +4,7 @@ import {
   isWaiting,
   livePrerequisites,
   pendingPrerequisites,
+  reviewBatchChange,
   reviewDependencies,
   type FoundDependency,
   type MissionPrerequisite,
@@ -37,6 +38,7 @@ function missionFixture(): MissionCore {
     workspaceId: null,
     suspicious: false,
     createdAt: new Date(0).toISOString(),
+    batchedAt: null,
     expiresAt: new Date(MISSION_EXPIRY_MS).toISOString(),
     updatedAt: new Date(0).toISOString(),
   }
@@ -266,5 +268,16 @@ describe('reviewDependencies', () => {
     expect(
       reviewDependencies(['a', 'a', 'x', 'y', 'z'], BATCH, TEAM, [found('a'), found('z', 'b-2')]),
     ).toEqual(['duplicate-dependency', 'unknown-dependency', 'dependency-outside-batch'])
+  })
+})
+
+describe('reviewBatchChange', () => {
+  it.each([
+    ['lot changé sans lien', 'b-1', 'b-2', 0, []],
+    ['lot changé avec un lien', 'b-1', 'b-2', 1, ['batch-locked']],
+    ['sortie du lot avec un lien', 'b-1', null, 1, ['batch-locked']],
+    ['même lot avec des liens', 'b-1', 'b-1', 3, []],
+  ])('%s', (_label, before, after, links, expected) => {
+    expect(reviewBatchChange(before, after, links)).toEqual(expected)
   })
 })

@@ -456,6 +456,8 @@ export const missions = pgTable(
     result: text('result'),
     dropReason: text('drop_reason'),
     createdAt: text('created_at').notNull(),
+    /** Entrée dans le lot courant après un changement de lot ; null : `created_at` en tient lieu. */
+    batchedAt: text('batched_at'),
     expiresAt: text('expires_at').notNull(),
     closedAt: text('closed_at'),
     updatedAt: text('updated_at').notNull(),

@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import type { Mission } from '@mnemo/domain/missions/types.ts'
+import type { MissionView } from '@mnemo/domain/missions/types.ts'
 
 import { paths } from '../../../app/paths.ts'
 import { ConfirmDialog } from '../../../components/ConfirmDialog/ConfirmDialog.tsx'
@@ -18,7 +18,7 @@ export type MissionActionMutation = ReturnType<typeof useMissionAction>
 
 export interface MissionActionDialogsProps {
   dialog: MissionDialog | null
-  mission: Mission
+  mission: MissionView
   action: MissionActionMutation
   onClose: () => void
   /** Après un rejet (la mission n'existe plus). Défaut : retour à la file des missions. */

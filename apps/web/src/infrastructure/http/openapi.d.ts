@@ -5511,6 +5511,8 @@ export interface components {
             result: components["schemas"]["MissionResult"] | null;
             dropReason: string | null;
             createdAt: string;
+            /** @description Entrée dans le lot courant après un changement de lot ; null : créée dans son lot, ou hors lot. */
+            batchedAt: string | null;
             expiresAt: string;
             closedAt: string | null;
             updatedAt: string;
@@ -5620,6 +5622,8 @@ export interface components {
             result: components["schemas"]["MissionResult"] | null;
             dropReason: string | null;
             createdAt: string;
+            /** @description Entrée dans le lot courant après un changement de lot ; null : créée dans son lot, ou hors lot. */
+            batchedAt: string | null;
             expiresAt: string;
             closedAt: string | null;
             updatedAt: string;
@@ -5667,7 +5671,7 @@ export interface components {
             code: "MISSION_RULE";
             message: string;
             details: {
-                violations: ("title-empty" | "control-character" | "title-too-long" | "summary-empty" | "summary-too-long" | "prompt-too-long" | "template-incomplete" | "secret-detected" | "suspicious-instruction" | "tag-invalid" | "too-many-tags" | "repo-invalid" | "commit-invalid" | "path-invalid" | "too-many-files" | "slug-taken" | "unknown-context" | "team-required" | "too-many-dependencies" | "duplicate-dependency" | "unknown-dependency" | "dependency-outside-batch" | "dependency-closed" | "dependency-outside-scope" | "personal-in-workspace" | "repo-forbidden")[];
+                violations: ("title-empty" | "control-character" | "title-too-long" | "summary-empty" | "summary-too-long" | "prompt-too-long" | "template-incomplete" | "secret-detected" | "suspicious-instruction" | "tag-invalid" | "too-many-tags" | "repo-invalid" | "commit-invalid" | "path-invalid" | "too-many-files" | "slug-taken" | "unknown-context" | "team-required" | "too-many-dependencies" | "duplicate-dependency" | "unknown-dependency" | "dependency-outside-batch" | "dependency-closed" | "dependency-outside-scope" | "batch-locked" | "personal-in-workspace" | "repo-forbidden")[];
                 missingSections: ("objective" | "finding" | "files" | "todo" | "acceptance")[];
             };
         };
@@ -5781,6 +5785,8 @@ export interface components {
             prompt?: string;
             priority?: components["schemas"]["Priority"];
             tags?: string[];
+            /** @description Lot, ou null pour l’en sortir ; absent : inchangé. 422 `batch-locked` si la mission a des prérequis ou des dépendantes. */
+            batchId?: string | null;
             /** @description `updatedAt` lu : 409 MISSION_CONFLICT si la mission a changé depuis. */
             expectedUpdatedAt: string;
         };

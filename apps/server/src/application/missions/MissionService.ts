@@ -118,6 +118,8 @@ export interface UpdateMissionInput {
   readonly prompt?: string | undefined
   readonly priority?: Priority | undefined
   readonly tags?: readonly string[] | undefined
+  /** Lot, null pour l'en sortir ; absent : inchangé. */
+  readonly batchId?: string | null | undefined
   readonly expectedUpdatedAt: string
 }
 
@@ -330,6 +332,7 @@ export class MissionService {
         prompt: content.prompt,
         priority: input.priority ?? current.priority,
         tags: content.tags,
+        batchId: input.batchId === undefined ? current.origin.batchId : input.batchId,
         suspicious: review.suspicious,
       },
     })
@@ -777,5 +780,7 @@ function updatedOrThrow(slug: string, result: UpdateResult): Mission {
         status: result.status,
         command: 'edit',
       })
+    case 'rejected':
+      throw new MissionRuleError(result.violations)
   }
 }

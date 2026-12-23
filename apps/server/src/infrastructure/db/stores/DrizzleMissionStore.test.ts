@@ -555,6 +555,7 @@ describe('DrizzleMissionStore : balayage et modification', () => {
         prompt: `${mission.prompt}\nPrécision.`,
         priority: 'P3',
         tags: mission.tags,
+        batchId: mission.origin.batchId,
         suspicious: false,
       },
       at: later(5),

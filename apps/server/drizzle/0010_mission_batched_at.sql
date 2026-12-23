@@ -1,0 +1,1 @@
+ALTER TABLE "missions" ADD COLUMN "batched_at" text;

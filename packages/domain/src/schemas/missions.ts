@@ -107,6 +107,10 @@ export const MissionSchema = z
     result: orNull(MissionResultSchema),
     dropReason: z.string().nullable(),
     createdAt: z.string(),
+    batchedAt: z.string().nullable().meta({
+      description:
+        'Entrée dans le lot courant après un changement de lot ; null : créée dans son lot, ou hors lot.',
+    }),
     expiresAt: z.string(),
     closedAt: z.string().nullable(),
     updatedAt: z.string(),
@@ -317,6 +321,10 @@ export const UpdateMissionInputSchema = z
     prompt: MissionInputFields.prompt.optional(),
     priority: PrioritySchema.optional(),
     tags: MissionInputFields.tags.optional(),
+    batchId: BatchIdSchema.nullable().optional().meta({
+      description:
+        'Lot, ou null pour l’en sortir ; absent : inchangé. 422 `batch-locked` si la mission a des prérequis ou des dépendantes.',
+    }),
     expectedUpdatedAt: z.string().meta({
       description: '`updatedAt` lu : 409 MISSION_CONFLICT si la mission a changé depuis.',
     }),

@@ -204,7 +204,8 @@ function uncoveredReasons(mission, worker, unknownFreshness, receivedAt) {
 }
 
 /**
- * L'accord du lot ne couvre qu'une mission créée STRICTEMENT avant lui : une mission ajoutée au lot
+ * L'accord du lot ne couvre qu'une mission entrée dans le lot STRICTEMENT avant lui : créée avant, et
+ * déplacée avant si « Modifier » a changé son lot (`batchedAt`, null ou absent sinon). Une mission ajoutée
  * après la commande tapée (par exemple par une session sous injection, le jeton étant partagé) n'a
  * pas été vue par l'utilisateur. `createdAt` est à l'heure du serveur, `consentAt` à celle du
  * poste : le décalage est estimé par l'heure serveur de la prise (`claim.acquiredAt`) moins l'heure
@@ -217,7 +218,7 @@ function uncoveredReasons(mission, worker, unknownFreshness, receivedAt) {
  * @returns {string[]}
  */
 function creationReasons(mission, consentAt, receivedAt) {
-  const { createdAt, claim } = mission
+  const { createdAt, batchedAt, claim } = mission
   const acquiredAt = isRecord(claim) ? claim.acquiredAt : undefined
   if (typeof acquiredAt !== 'string' || Number.isNaN(Date.parse(acquiredAt))) {
     return ['heure serveur de la prise illisible']
@@ -227,9 +228,18 @@ function creationReasons(mission, consentAt, receivedAt) {
   const consent = Date.parse(consentAt)
   if (Number.isNaN(created) || Number.isNaN(consent)) return ['date de création illisible']
   const skew = Date.parse(acquiredAt) - receivedAt.getTime()
-  return created < Math.min(consent, consent + skew)
+  const limit = Math.min(consent, consent + skew)
+  if (created >= limit) {
+    return [`ajoutée au lot après l’accord (créée le ${dateTime(createdAt)})`]
+  }
+  // Absent : serveur d'avant le changement de lot, aucune mission n'a pu être déplacée.
+  if (batchedAt === null || batchedAt === undefined) return []
+  if (typeof batchedAt !== 'string' || Number.isNaN(Date.parse(batchedAt))) {
+    return ['date d’entrée dans le lot illisible']
+  }
+  return Date.parse(batchedAt) < limit
     ? []
-    : [`ajoutée au lot après l’accord (créée le ${dateTime(createdAt)})`]
+    : [`ajoutée au lot après l’accord (déplacée le ${dateTime(batchedAt)})`]
 }
 
 /**
